@@ -1,112 +1,98 @@
 # Conic Gradients
 
-Source: https://courses.joshwcomeau.com/css-for-js/09-little-big-details/05.03-conic-gradients
+`conic-gradient()` rotates colors around a center point. Stop positions describe angles around that point rather than distances along a line or radius, which makes conic gradients useful for color wheels, segmented rings, and fan-shaped light.
 
-Conic gradients are the newest member of the gradient family, and they're *nifty*.
+## Basic syntax
 
-Gradient Function
+The optional prelude follows this order:
 
-linear-gradient
-
-radial-gradient
-
-conic-gradient
-
-Conic gradients are what would happen if you took a straight line with a linear gradient, and formed it into a circle:
-
-Like our other gradient functions, this one looks pretty similar:
-
-> Browser support
->
-> Conic gradients are supported by [all major browsers](https://caniuse.com/css-conic-gradients), but not supported in Internet Explorer.
-
-## Smoothing it out
-
-By default, we wind up with a pretty harsh line running vertically through the top half. This is because our start and end colors are so different! Unlike the other gradient functions, we don't get a seamless blended result automatically with conic gradients.
-
-If our gradient ends with the same color it started with, we can create a smoother effect:
-
-```html
-<style>
-  .box {
-    width: 200px;
-    height: 200px;
-    border: 3px solid;
-    background-image: conic-gradient(
-      deeppink,
-      coral,
-      gold,
-      coral,
-      deeppink /* <-- same color! */
-    );
-  }
-</style>
-
-<div class="box"></div>
-```
-
-Alternatively, we can make *all* of the lines harsh, by shifting the color stops to be adjacent.
-
-This can be useful for creating pie charts!
-
-```html
-<style>
-  .box {
-    width: 200px;
-    height: 200px;
-    border: 3px solid;
-    border-radius: 50%;
-    background-image: conic-gradient(
-      deeppink 0% 33.3%,
-      gold 33.3% 66.7%,
-      slateblue 66.7% 100%
-    );
-  }
-</style>
-
-<div class="box"></div>
-```
-
-## Gradient angle and position
-
-Linear gradients are given an angle (eg. `45deg`), and radial gradients are given a position (`circle at 50% 100%`). Conic gradients take both.
-
-The format is as follows:
-
-```css
+```text
 from <angle> at <position>
 ```
 
-This format is pretty weird, but it becomes intuitive with a bit of experimentation. Try it out here:
+```html
+<div class="wheel" aria-hidden="true"></div>
 
-from 0deg at 50% 50%
+<style>
+  .wheel {
+    inline-size: 12rem;
+    aspect-ratio: 1;
+    border-radius: 50%;
+    background-image: conic-gradient(
+      from 45deg at 50% 50%,
+      deeppink,
+      gold,
+      turquoise,
+      slateblue,
+      deeppink
+    );
+  }
+</style>
+```
 
-Angle
+`from 45deg` rotates the zero-angle seam, while `at 50% 50%` places the center in the middle.
 
-Horizontal Offset
+## Control the seam
 
-Vertical Offset
+The final color meets the first color at the zero-angle seam. If those colors differ, the seam is abrupt. Repeat the starting color at the end for a continuous blend:
 
-**Let's get some practice.** Using this tool, can you recreate these two images?
+```css
+.smooth-wheel {
+  background-image: conic-gradient(
+    deeppink,
+    coral,
+    gold,
+    coral,
+    deeppink
+  );
+}
+```
 
-![](../../images/10_little_big_details_22_01_conic_gradient_goal_1.png)
+To make every boundary abrupt, give neighboring colors adjacent ranges:
 
-![](../../images/10_little_big_details_22_02_conic_gradient_goal_2.png)
+```css
+.segments {
+  border-radius: 50%;
+  background-image: conic-gradient(
+    deeppink 0% 33.333%,
+    gold 33.333% 66.667%,
+    slateblue 66.667% 100%
+  );
+}
+```
 
-> Solutions
->
-> Here are the settings to recreate the two gradients shown above:
->
+If the segments represent data, the gradient is only presentation. Provide the values as text, a table, or accessible SVG semantics rather than relying on colored wedges alone.
 
->
-> ```
-> // First gradient:
-> Angle: 90deg
-> Horizontal offset: 50%
-> Vertical offset: 100%
->
-> // Second gradient:
-> Angle: 270deg
-> Horizontal offset: 100%
-> Vertical offset: 25%
-> ```
+## Practice: match two origins
+
+Recreate the direction and center shown in these targets:
+
+![Conic gradient whose seam starts at ninety degrees from the bottom center](../../images/10_little_big_details_22_01_conic_gradient_goal_1.png)
+
+![Conic gradient whose seam starts at two hundred seventy degrees near the right edge](../../images/10_little_big_details_22_02_conic_gradient_goal_2.png)
+
+### Solution
+
+```css
+.first-target {
+  background-image: conic-gradient(
+    from 90deg at 50% 100%,
+    deeppink,
+    gold,
+    slateblue,
+    deeppink
+  );
+}
+
+.second-target {
+  background-image: conic-gradient(
+    from 270deg at 100% 25%,
+    deeppink,
+    gold,
+    slateblue,
+    deeppink
+  );
+}
+```
+
+Changing `from` rotates the color sequence without moving its center. Changing the position after `at` moves the center itself, so some of the circular sweep can lie outside the element.

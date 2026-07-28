@@ -1,118 +1,97 @@
-# 练习
+# 裁剪练习
 
-Source: https://courses.joshwcomeau.com/css-for-js/09-little-big-details/08.04-exercises
+请先独立完成每项任务，再比较完整解答。
 
-## 滴入文本
+## 1. 下落文字
 
-使用剪辑路径和键框动画,重现以下效果:
+让带高亮背景的标签从顶边逐渐显现，同时向下移动一小段距离。禁用动画时，最终内容仍必须保持可读。
 
-对于奖金点数,用变换来突出效果!
+### 解答
 
-**Solution:**
+```html
+<p class="highlighted">A carefully clipped entrance</p>
 
-> 视频跳过 。
+<style>
+  @keyframes unfurl {
+    from {
+      clip-path: inset(0 0 100% 0);
+      transform: translateY(-0.75rem);
+    }
 
-> 解决方案代码
->
+    to {
+      clip-path: inset(0);
+      transform: translateY(0);
+    }
+  }
 
->
-> ```css
-> @keyframes unfurl {
->   from {
->     transform: translateY(-10px);
->     clip-path: polygon(
->       0% 0%,
->       100% 0%,
->       100% 0%,
->       0% 0%
->     );
->   }
->   to {
->     transform: translateY(0px);
->     clip-path: polygon(
->       0% 0%,
->       100% 0%,
->       100% 100%,
->       0% 100%
->     );
->   }
-> }
->
-> .highlighted {
->   background: hsl(50deg 100% 70%);
->   padding: 12px 24px;
->   font-size: 1.25rem;
->   font-weight: bold;
->   width: -moz-fit-content;
->   width: fit-content;
->   border-radius: 4px;
->   animation: unfurl 1000ms;
-> }
-> ```
+  .highlighted {
+    inline-size: fit-content;
+    padding: 0.75rem 1.25rem;
+    border-radius: 0.35rem;
+    background: hsl(50deg 100% 70%);
+    font: 700 1.25rem/1.2 system-ui;
+    animation: unfurl 700ms ease-out both;
+  }
 
-## 上升的导航链接
+  @media (prefers-reduced-motion: reduce) {
+    .highlighted {
+      animation: none;
+    }
+  }
+</style>
+```
 
-在这项工作中,我们的目标是重新创造这种效果:
+`clip-path: inset(0 0 100% 0)` 会把可见区域向顶边收拢，但不会改变布局。`transform` 增加位移，`both` 则让动画在活动区间之外也应用首尾关键帧。动画被移除后，基础规则仍会完整显示内容。
 
-正如我们在上一个模块的车间中所看到的那样,为了达到这个效果,我们需要编辑标记. 确保也考虑无障碍问题。
+## 2. 上升的导航标签
 
-对于粉红色,你可以使用 `hsl(333deg 100% 50%)` (或你喜欢的任何颜色!).
+创建一个链接，让强调色副本在悬停和键盘焦点时从底部升起。辅助技术不能把重复文字朗读两次。
 
-**Solution:**
+### 解答
 
-> 视频跳过 。
+```html
+<nav aria-label="Primary">
+  <a class="nav-link" href="#work">
+    <span>Selected work</span>
+    <span class="nav-link__reveal" aria-hidden="true">Selected work</span>
+  </a>
+</nav>
 
-> 解决方案代码
->
+<style>
+  .nav-link {
+    position: relative;
+    display: inline-block;
+    color: hsl(225deg 18% 20%);
+    font: 650 1.25rem/1.2 system-ui;
+    text-decoration-thickness: 0.12em;
+    text-underline-offset: 0.2em;
+  }
 
->
-> ```jsx
-> function NavLink({ href, children }) {
->   return (
->     <NavLinkAnchor href={href}>
->       {children}
->       <Revealed aria-hidden={true}>
->         {children}
->       </Revealed>
->     </NavLinkAnchor>
->   );
-> }
->
-> const NavLinkAnchor = styled.a`
->   display: block;
->   position: relative;
->   text-decoration: none;
->   color: inherit;
->   font-weight: 500;
->   font-size: 1.25rem;
-> `;
->
-> const Revealed = styled.span`
->   color: hsl(333deg 100% 50%);
->   position: absolute;
->   top: 0;
->   left: 0;
->   filter: drop-shadow(0px 0px 4px white);
->   clip-path: polygon(
->     0% 100%,
->     100% 100%,
->     100% 100%,
->     0% 100%
->   );
->   transition: clip-path 1000ms;
->
->   ${NavLinkAnchor}:hover & {
->     clip-path: polygon(
->       0% 0%,
->       100% 0%,
->       100% 100%,
->       0% 100%
->     );
->     transition: clip-path 300ms;
->   }
-> `;
-> ```
->
-> **Note:** 你也许觉得最好用假元素 `::after` 包含重复文本,但这可以引入无障碍问题。 有些阅读者会读出里面的内容 `::before` / `::after` ([Source](https://accessibleweb.com/question-answer/how-is-css-pseudo-content-treated-by-screen-readers/)).
->
-> 最好用次要元素来使用 `aria-hidden` 以确保屏幕阅读器不会同时发出声音。
+  .nav-link__reveal {
+    position: absolute;
+    inset: 0;
+    color: hsl(333deg 100% 42%);
+    clip-path: inset(100% 0 0);
+    filter: drop-shadow(0 0 0.2rem white);
+    pointer-events: none;
+    transition: clip-path 300ms ease-out;
+  }
+
+  .nav-link:is(:hover, :focus-visible) .nav-link__reveal {
+    clip-path: inset(0);
+  }
+
+  .nav-link:focus-visible {
+    outline: 0.2rem solid currentColor;
+    outline-offset: 0.25rem;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .nav-link__reveal {
+      transition: none;
+    }
+  }
+</style>
+```
+
+第一个 `span` 提供链接的无障碍名称。绝对定位的副本只负责呈现，因此 `aria-hidden="true"` 会防止重复朗读，`pointer-events: none` 则让命中测试仍落在链接上。`:focus-visible` 同时为键盘用户触发显现效果，并提供清晰轮廓。

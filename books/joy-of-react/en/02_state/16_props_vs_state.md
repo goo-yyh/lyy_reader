@@ -1,7 +1,5 @@
 # Props Vs. State
 
-Source: https://courses.joshwcomeau.com/joy-of-react/02-state/05-props-vs-state
-
 When learning React, it's normal for the concepts of "props" and "state" to be a bit intermingled. What's the difference between them, exactly? When do you use props, and when do you use state?
 
 In this lesson, our goal is to clarify this common source of confusion.
@@ -31,14 +29,14 @@ But what if we wanted stuff to change over time? That's where state comes in.
 
 Let's tweak our example a bit:
 
-```html
+```jsx
 import React from 'react';
 
 import Button from './Button';
 
 function App() {
   const [hasAgreed, setHasAgreed] = React.useState(false);
-  
+
   return (
     <div className="box">
       <p>
@@ -49,8 +47,10 @@ function App() {
         <input
           id="confirm-checkbox"
           type="checkbox"
-          value={hasAgreed}
-          onChange={() => setHasAgreed(!hasAgreed)}
+          checked={hasAgreed}
+          onChange={(event) => {
+            setHasAgreed(event.currentTarget.checked);
+          }}
         />
         <span>
           I agree with <a href="/terms">the terms</a>.
@@ -81,40 +81,16 @@ We have a new bit of state, `hasAgreed`, and we need to use that data to power o
 
 Let's dig into this idea.
 
-Video Summary
-
-- React state is used to track data that changes over time. In this case,
-  
-  hasAgreed
-  
-  can flip between true/false as the user toggles the checkbox.
-- By default, state is only made available to the
-  
-  current
-  
-  component. Our
-  
-  Button.js
-  
-  component isn't privy to the
-  
-  hasAgreed
-  
-  state variable. State isn't global.
+- React state is used to track data that changes over time. In this case, hasAgreed can flip between true/false as the user toggles the checkbox.
+- By default, state is only made available to the `current` component. Our `Button.js` component isn't privy to the hasAgreed state variable. State isn't global.
 - Props allow us to funnel data from one component to another. You can think of it as an interstate highway system for our data, or like a network of tunnels that data can flow through.
-- We can pass static values (strings, numbers, boolean values) through props,
-  
-  or
-  
-  we can pass dynamic state variables. It doesn't matter to React.
-
-> Video skipped.
+- We can pass static values (strings, numbers, boolean values) through props, or we can pass dynamic state variables. It doesn't matter to React.
 
 > Coming up with the right prop names
 >
 > Instead of making up an `isEnabled` prop, I could have chosen to name my prop `disabled`, like this:
 >
-> ```js
+> ```jsx
 > function Button({ variant, disabled, children }) {
 >   return (
 >     <button

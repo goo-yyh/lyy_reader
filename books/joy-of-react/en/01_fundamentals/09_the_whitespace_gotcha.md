@@ -1,7 +1,5 @@
 # The Whitespace Gotcha
 
-Source: https://courses.joshwcomeau.com/joy-of-react/01-fundamentals/02.04-whitespace
-
 Let's talk about one of the most common "gotchas" with JSX.
 
 Here's a quick example:
@@ -27,16 +25,8 @@ Our `<div>` has two children, the `<strong>` tag and the `daysUntilSantaReturns`
 
 Remember, **JSX doesn't compile to HTML, it compiles to JavaScript.** And when that JavaScript is executed, it's only going to create and append two HTML nodes:
 
-- A
-  
-  <strong>
-  
-  tag with some text.
-- A text node, for the number
-  
-  123
-  
-  .
+- A `<strong>` tag with some text.
+- A text node, for the number 123.
 
 **So how do we fix it?** The most common solution is to add a single whitespace character, in curly braces:
 
@@ -70,25 +60,17 @@ I've come to realize, though, that this behavior is actually more of a feature t
 
 Let's talk about it.
 
-Video Summary
-
 - On the web, whitespace serves two different purposes:
-  
+
   - It creates grammatical space characters between words in sentences
   - It serves as indentation, to improve code readability for developers
 - Any tool that processes HTML or JSX will need to figure out how to interpret every single whitespace character. Should it be a space, or is it indentation?
 - In HTML, every whitespace character (along with newline characters!) will produce a single visible space. In some cases, this works to our advantage, but in other circumstances, it gets in the way.
-- For example, suppose we have 3 images that are meant to be side-by-side (see code playground below). By default, HTML will render them with a single whitespace character between them.
+- For example, suppose we have three images that are meant to be side by side. By default, HTML renders a single whitespace character between them.
 - It also depends on the layout algorithm. In Flexbox, the browser will ignore all whitespace and indentation, just like the JSX compiler.
-- The JSX trick of adding
-  
-  {' '}
-  
-  , therefore, may not be as hacky as it feels. It's a way of us to signify to the compiler that a whitespace character is meant to be a grammatical space, and isn't indentation.
+- The JSX trick of adding `{' '}`, therefore, may not be as hacky as it feels. It's a way of us to signify to the compiler that a whitespace character is meant to be a grammatical space, and isn't indentation.
 
-> Video skipped.
-
-Here's the 3-images playground from the video:
+The following HTML demonstrates the gap that source whitespace can create between three inline images:
 
 ```html
 <style>
@@ -122,6 +104,4 @@ Here's the 3-images playground from the video:
 >
 > **Here's the good news:** Prettier knows about this whitespace gotcha, and will automatically add the `{' '}` whitespace character for us when it's necessary.
 >
-> On this course platform, I've integrated Prettier into the code playgrounds. You can trigger it by clicking the icon, or by using the “Save” keyboard shortcut.
->
-> Later in this course, we'll learn how to use Prettier in our own projects. You can [check it out now 👀](https://courses.joshwcomeau.com/joy-of-react/11-tools-of-the-trade/04-prettier) if you're curious!
+> Running Prettier on the file will insert the required `{' '}` automatically. The [Prettier reference lesson](../13_tools_of_the_trade/13_prettier.md) explains how to add it to a project.

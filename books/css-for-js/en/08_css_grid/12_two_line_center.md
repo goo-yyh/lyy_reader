@@ -1,32 +1,91 @@
 # Two-Line Center
 
-Source: https://courses.joshwcomeau.com/css-for-js/07-css-grid/13-two-line-centering
+Sometimes the middle item must sit at the exact center of a container even when the content on the two sides has different widths.
 
-Let's say that we want to center one element within its parent, both horizontally and vertically:
+![A box centered within its parent](../../images/08_css_grid_12_01_a_box_that_is_horizontally_and_vertically_centered_within_its_parent.svg)
 
-![A box that is horizontally and vertically centered within its parent](../../images/08_css_grid_12_01_a_box_that_is_horizontally_and_vertically_centered_within_its_parent.svg)
+`display: flex` with `justify-content: space-between` does not guarantee this: the middle item is centered between its siblings' edges, not necessarily between the container edges.
 
-For a long time, this was a notoriously tricky challenge, especially if we wanted to keep the element in-flow.
-
-When Flexbox launched, this challenge became a lot less daunting; we could do it in 3 lines of CSS:
-
-In CSS Grid, we can use the same trick. For consistency, we'll use `align-content` instead of `align-items` (though both should produce a similar result in this circumstance).
-
-Because we're setting `justify-content` and `align-content` to the same value, we can take advantage of a nifty shorthand:
+## Equal flexible side tracks
 
 ```html
+<header class="site-header">
+  <a class="back" href="/">Back to projects</a>
+  <strong class="brand">Atlas</strong>
+  <button class="menu">Menu</button>
+</header>
+
 <style>
-  .wrapper {
+  .site-header {
     display: grid;
-    place-content: center;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    align-items: center;
+    gap: 1rem;
+  }
+
+  .back {
+    justify-self: start;
+    min-width: 0;
+  }
+
+  .brand {
+    grid-column: 2;
+  }
+
+  .menu {
+    justify-self: end;
   }
 </style>
-
-<section class="wrapper">
-  <div class="box"></div>
-</section>
 ```
 
-The `place-content` property will set both `justify-content` and `align-content` at the same time. This means that we now have a CSS centering trick that's **just 2 declarations long!**
+The first and third tracks receive equal shares of remaining space, so the auto-sized middle track stays on the container's center line. `minmax(0, 1fr)` allows the side tracks to shrink instead of forcing the whole header wider.
 
-Modern CSS is pretty friggin cool.
+## Handling long side content
+
+Mathematical centering cannot create space that does not exist. Decide how side content should yield:
+
+```css
+.site-header .back {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (width < 30rem) {
+  .site-header {
+    grid-template-columns: 1fr auto;
+  }
+
+  .site-header .brand {
+    grid-column: 1;
+    grid-row: 1;
+    justify-self: start;
+  }
+
+  .site-header .back {
+    display: none;
+  }
+}
+```
+
+At narrow widths, preserving every label and exact centering may be impossible. A responsive structural change is more robust than allowing items to overlap.
+
+## Overlay alternative
+
+Absolute positioning can also center the brand independently:
+
+```css
+.site-header {
+  position: relative;
+  display: flex;
+  justify-content: space-between;
+}
+
+.site-header .brand {
+  position: absolute;
+  inset-inline-start: 50%;
+  translate: -50% 0;
+}
+```
+
+This removes the brand from normal flow, so the side content can pass underneath it. Use the three-track grid when collision avoidance and intrinsic sizing matter; use an overlay only when overlap is explicitly managed.

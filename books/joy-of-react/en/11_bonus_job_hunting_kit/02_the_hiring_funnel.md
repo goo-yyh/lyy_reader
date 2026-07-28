@@ -1,25 +1,33 @@
 # The Hiring Funnel
 
-Source: https://courses.joshwcomeau.com/joy-of-react/bonus-job-hunting-kit/01-hiring-funnel
+An employer cannot usually give every applicant the most expensive form of evaluation. Candidates therefore move through stages that require progressively more time from both sides.
 
-Let's imagine, for a moment, that instead of looking for a job as a developer, you're looking to *hire* a developer.
+![An example hiring funnel: application, screen, interviews, and offer](../../images/11_bonus_job_hunting_kit_02_01_a_funnel_that_starts_wide_and_gets_narrow_with_4_levels_submitted_application_to.svg)
 
-Suppose you're working in HR at a mid-sized tech company, Widgets Inc., and your team needs a new front-end developer. You create a new job listing that describes the skills and traits you're looking for, and post it online.
+The names and order vary, but a useful model is:
 
-A few days later, you check in, and you discover that *400 people* have applied to the role.
+1. **Application review:** résumé, short answers, referral, cover letter, and work samples.
+2. **Initial screen:** motivation, role expectations, availability, location constraints, and a high-level skills check.
+3. **Interviews or work sample:** technical exercise, project discussion, debugging, system design, collaboration scenarios, or a paid trial where lawful and appropriate.
+4. **Decision and offer:** references where relevant, leveling, compensation, terms, and mutual due diligence.
 
-Now, *ideally,* you would thoroughly evaluate each and every candidate to find the best fit, by having them go through the full interview process. But you can't do that, because you don't have the resources.
+No stage is a pure measure of engineering ability. An application can fail because the evidence did not match the role, a constraint was incompatible, the role changed, or another candidate was a closer fit. Ask for feedback when appropriate, but do not invent a cause when none is provided.
 
-Most companies will have at least two interviews: a technical interview, run by one of the developers on the team, and a “culture fit” interview, run by one of the managers. These interviews are *expensive.* In order to run a technical interview, we have to pull one of our developers away from their work, and we already don't have enough developers (that's why we're hiring a new one!).
+## Diagnose the stage, not your identity
 
-And so, companies have found ways to shrink the candidate pool, to reduce the number of applicants who will be given a full interview. I'll be referring to this process as **the hiring funnel.**
+Track each application in a small table:
 
-![A funnel that starts wide and gets narrow, with 4 levels. “Submitted application”, to “Phone screen”, to “Interviews”, to “Offer”](../../images/11_bonus_job_hunting_kit_02_01_a_funnel_that_starts_wide_and_gets_narrow_with_4_levels_submitted_application_to.svg)
+- role, company, date, and source;
+- the version of the résumé or work sample used;
+- current stage and next action;
+- dates of replies and interviews;
+- factual notes about questions, constraints, and outcomes.
 
-It's different at every company, and so this funnel is just an example. I've worked for companies where the entire process was two casual conversations with people in leadership positions. I've also gone through a grueling **9-interview marathon** that took several months.
+After a meaningful sample, look for patterns:
 
-It's pretty universal, however, that companies won't be able to grant a full interview to everyone who applies.
+- Few screens may indicate poor role targeting or unclear application evidence.
+- Screens that do not progress may reveal a mismatch in expectations or an answer that needs more precision.
+- Repeated technical-interview difficulties point to specific practice areas.
+- Offers that are consistently unsuitable may mean the search criteria need adjustment.
 
-**This is important to know.** So many job-hunting resources focus exclusively on the “technical interview” portion of the process, but that stuff won't help if you never even make it that far!
-
-And so, the first couple of lessons in this module will focus on the top-of-the-funnel stages to this process. You'll learn how we can use cover letters and portfolio sites to boost our chances of *making it* to the technical interview.
+Conversion rates are diagnostic signals, not grades. Small samples are noisy, and hiring conditions change. Use them to choose the next experiment: revise one project description, narrow the target roles, rehearse one interview format, or ask a trusted reviewer to inspect a specific artifact.

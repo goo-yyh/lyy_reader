@@ -1,299 +1,171 @@
-# 对象解析结构
+# 对象解构
 
-Source: https://courses.joshwcomeau.com/joy-of-react/10-javascript-primer/05-object-destructuring
-
-对象的解构提供了从对象中提取一些变量的流利方式.
-
-举个例子:
+对象解构会把属性提取为绑定：
 
 ```js
 const user = {
-  name: 'François Bouchard',
-  city: 'Saint-Louis-du-Ha! Ha!',
-  province: 'Québec',
+  id: 'u1',
+  name: 'François',
   country: 'Canada',
-  postalCode: 'A1B 2C3',
 };
 
 const { name, country } = user;
 
-console.log(name); // ‘François Bouchard’
-console.log(country); // ‘Canada’
+console.log(name); // François
+console.log(country); // Canada
 ```
 
-这实际上与这样做相同:
+属性名决定提取内容，属性顺序并不重要。
+
+## 重命名与默认值
+
+使用 `property: localName` 可以避开命名冲突，或创建更清晰的局部绑定：
 
 ```js
-const name = user.name;
-const country = user.country;
+const name = 'Application name';
+const user = { name: 'Mei', role: 'admin' };
+
+const { name: userName, role } = user;
+
+console.log(name); // Application name
+console.log(userName); // Mei
 ```
 
-我们可以拿出我们想要的多少或多少价值。
-
-## 重命名提取值
-
-考虑这种情况:
+只有属性值为 `undefined` 时，默认值才会生效：
 
 ```js
-const name = 'Hello!';
+const settings = {
+  language: undefined,
+  theme: null,
+};
 
-const user = { name: 'Marie-Hélene Pelletier' };
+const {
+  language = 'en',
+  theme = 'light',
+  density = 'comfortable',
+} = settings;
 
-const { name } = user;
-// Uncaught SyntaxError:
-// Identifier 'name' has already been declared
+console.log(language); // en
+console.log(theme); // null
+console.log(density); // comfortable
 ```
 
-我们试图调整结构 `name` 属性进入自己的变量,但我们遇到了一个问题:已经有一个变量叫做 `name`!
+`null` 是显式值，因此不会触发解构默认值。
 
-在这种情况下,我们可以 *rename* 打开时的值 :
+## 嵌套解构
+
+解构模式可以沿着对象形状展开：
 
 ```js
-const name = 'Hello!';
+const order = {
+  id: 'o1',
+  shipping: {
+    city: 'Shanghai',
+    country: 'China',
+  },
+};
 
-const user = { name: 'Marie-Hélene Pelletier' };
-
-const { name: userName } = user;
-
-console.log(name); // ‘Hello!’
-console.log(userName); // ‘Marie-Hélene Pelletier’
+const {
+  id,
+  shipping: { city, country },
+} = order;
 ```
 
-## 默认值
-
-这里有一个问题:如果我们试图从一个没有定义的对象中解构一个密钥,会发生什么?
+这个模式要求 `shipping` 不是 nullish 值。如果它可能缺失，应提供一个默认对象：
 
 ```js
-const user = { name: 'Marie-Hélene Pelletier' };
-
-const { status } = user;
-
-console.log(status); // ???
+const {
+  shipping: {
+    city = 'Unknown',
+  } = {},
+} = order;
 ```
 
-那个 `user.status` 没有定义,所以 `status` 将设定为 `undefined`.
+这能处理 `shipping === undefined`，但不能处理 `shipping === null`。如果两种情况都可能出现，应先规范化可空数据，再做解构。
 
-如果需要, 我们可以使用任务运算符设置默认值 :
+## 对象 rest
+
+对象 rest 会把其余自有可枚举属性收集到一个新对象中：
 
 ```js
-const { status = 'idle' } = user;
+const product = {
+  id: 'p1',
+  name: 'Keyboard',
+  price: 120,
+  internalCost: 75,
+};
+
+const { internalCost, ...publicProduct } = product;
+
+console.log(publicProduct);
+// { id: 'p1', name: 'Keyboard', price: 120 }
 ```
 
-如果 `user` 对象有一个 `status` 属性中,该值将被提取并分配给新的 `status` 不变。 否则 `status` 将被分配到字符串 `"idle"`.
+这是浅拷贝，嵌套对象仍然共享引用。
 
-换句话说,这是一个现代版本:
+## 解构函数参数
 
-```js
-const status = typeof user.status === 'undefined'
-  ? 'idle'
-  : user.status;
-```
-
-## 调整函数参数
-
-假设我们有一个函数,它把一个对象作为第一个参数:
+函数经常接收一个 options 对象，并在边界处解构：
 
 ```js
-function validateUser(user) {
-  if (typeof user.name !== 'string') {
-    return false;
-  }
-
-  if (user.password.length < 12) {
-    return false;
-  }
-
-  return true;
+function createRequest({
+  method = 'GET',
+  retries = 2,
+  signal,
+} = {}) {
+  return { method, retries, signal };
 }
+
+createRequest();
+createRequest({ method: 'POST', retries: 0 });
 ```
 
-如果我们愿意,我们可以在功能的顶端解析这些值:
+外层 `= {}` 处理缺失参数；属性默认值处理对象内部缺失或为 `undefined` 的属性。
 
-```js
-function validateUser(user) {
-  const { name, password } = user;
-
-  if (typeof name !== 'string') {
-    return false;
-  }
-
-  if (password.length < 12) {
-    return false;
-  }
-
-  return true;
-}
-```
-
-使用 *parameter destructuring*,我们可以在函数参数中进行此解构:
-
-```js
-function validateUser({ name, password }) {
-  if (typeof name !== 'string') {
-    return false;
-  }
-
-  if (password.length < 12) {
-    return false;
-  }
-
-  return true;
-}
-```
-
-这些代码片段全部3个都是等效的,但许多开发者都享受使用函数参数解构. 特别流行在 React 来解构我们组件中的道具
-
-> 命名参数
->
-> 一些语言有"命名参数",其中开发者可以选择将其传递到函数的参数标注.
->
-> JavaScript 没有这个特征,因此,可能很难理解不同论点的作用是什么.
->
-> 例如,假设你在做一个代码库, 你偶然发现了这个代码:
->
-> ```js
-> trackSession(user.id, 5, null);
-> ```
->
-> 为什么此函数收到 `5` (单位:千美元) `null`这是完全神秘的。 我们需要查找这个函数被定义的文件,以了解这些值是什么.
->
-> 假设,虽然, `trackSession` 吃了个 *object* 作为它唯一的论据。
->
-> 然后它会是这样的:
->
-> ```js
-> trackSession({
->   userId: user.id,
->   version: 5,
->   additionalMetadata: null,
-> });
-> ```
->
-> 通过提供物品,我们实际上必须给每个值贴上标签! 这与其他语言中的“名声辩论”相当有效。
->
-> 当我写一个函数时, 我将经常使用参数解构 特定的,这样我就可以通过一个 *object* 而不是一堆个人论点 这样,更容易理解所提供的数据是什么.
-
-### 重新命名函数参数
-
-更名新创造的变量:
+React 组件经常解构 props：
 
 ```jsx
-const name = 'Hello!';
-
-const user = { name: 'Marie-Hélene Pelletier' };
-
-// Pluck out the `name` property, but define the
-// variable as `userName` instead:
-const { name: userName } = user;
-
-console.log(name); // ‘Hello!’
-console.log(userName); // ‘Marie-Hélene Pelletier’
+function IconButton({ icon: Icon, label, disabled = false }) {
+  return (
+    <button type="button" disabled={disabled}>
+      <Icon aria-hidden="true" />
+      {label}
+    </button>
+  );
+}
 ```
 
-不错的一点对称是,我们可以 *also* 3⁄4 ̄ ̧漯B 我想最清楚的就是举个例子:
+把 `icon` 重命名为 `Icon`，可以创建 JSX 组件所要求的首字母大写绑定。
+
+## 练习
+
+实现 `summarizeUser`。它应允许不传参数，支持缺失的 `preferences` 对象，把 `name` 重命名为 `displayName`，并把主题默认设为 `"system"`。
 
 ```js
-function validateName({
-  name: userName,
-}) {
-  return userName.length > 0;
-}
-
-validateName({
-  name: 'Joyce',
+summarizeUser({
+  name: 'Ada',
+  preferences: { theme: 'dark' },
 });
+// { displayName: 'Ada', theme: 'dark' }
+
+summarizeUser({ name: 'Lin' });
+// { displayName: 'Lin', theme: 'system' }
 ```
 
-我们提供 `validateName` 与物体, `{ name: 'Joyce' }`我们提取 `name` 属性来自此对象,但我们也将它重新命名为 `userName`在 `validateName` 函数, `name` 未定义和 `userName` 分配给 `Joyce`.
-
-这是一个相当特殊的东西,但它可以帮助。 内 React,组件需要从 Capital Letter 开始,这样我们就可以使用这个技巧转换小写道具.
-
-以下是模块4的快速预览:
-
-```jsx
-// Renames the `icon` prop so that it is accessed as `Icon`
-// within the component:
-function IconButton({ icon: Icon }) {
-  console.log(Icon); // “ArrowRight” component
-}
-
-// Rendered as:
-<IconButton icon={ArrowRight} />
-```
-
-### 默认参数值
-
-和典型的对象解构一样,我们可以提供默认值,用于参数.
-
-举个例子:
+## 解答
 
 ```js
-function sendApiRequest({ method = 'GET', numOfRetries }) {
-  // Stuff
+function summarizeUser({
+  name: displayName = 'Anonymous',
+  preferences: {
+    theme = 'system',
+  } = {},
+} = {}) {
+  return {
+    displayName,
+    theme,
+  };
 }
 ```
 
-当我称之为这个功能,我可以提供我自己的价值 `method`:
-
-```js
-sendApiRequest({ method: 'PUT', numOfRetries: 4 });
-```
-
-或者,如果我想让它和 `GET`我可以完全省略这个
-
-```js
-sendApiRequest({ numOfRetries: 4 });
-```
-
-> 找到: 必须提供论据
->
-> 假设我们添加默认值 *both* 我们函数中的属性:
->
-> ```js
-> function sendApiRequest({ method = 'GET', numOfRetries = 5 }) {
->   // Stuff
-> }
-> ```
->
-> 然后我们调用此函数而不指定参数,因为我们想要使用所有默认值:
->
-> ```js
-> sendApiRequest();
-> ```
->
-> 不幸的是,我们发现一个错误:
->
-> 未发生类型错误: 无法读取未定义的属性( 正在读取“ 方法 ”)
->
-> 问题是,我们正在分解 `method` 和 `numOfRetries` 来自对象的属性,但当我们调用 `sendApiRequest` 函数,我们不是 *providing* 一个物体。
->
-> 下面是同一问题的另一个例子,这可能会使问题更加明确:
->
-> ```js
-> function sendApiRequest(properties) {
->   // `properties` is undefined, and so we'll get the same
->   // error when we try and extract values from it:
->   const {
->     method = 'GET',
->     numOfRetries = 5
->   } = properties;
-> }
->
-> sendApiRequest();
-> ```
->
-> 为了解决这个问题,我们可以设定第一个参数的默认值,即我们正在从下列参数中解析的对象:
->
-> ```js
-> function sendApiRequest(
->   { method = 'GET', numOfRetries = 5 } = {}
-> ) {
->   // Stuff
-> }
->
-> sendApiRequest(); // ✅ No problem!
-> ```
->
-> 当我们打电话 `sendApiRequest` 在不通过任何参数的情况下,第一个参数被初始化为空对象。 接下来, `method` 和 `numOfRetries` 属性是使用它们的默认值初始化的,因为它们没有在该空对象中定义。
->
-> **This stuff gets pretty complex.** 你当然不会 *need* 利用这些现代语法 我只是想让你知道 这是一个你可能会遇到的问题。
+这里有两个相互独立的默认值：外层默认值保护缺失的函数参数，嵌套默认值保护缺失的 `preferences` 属性。

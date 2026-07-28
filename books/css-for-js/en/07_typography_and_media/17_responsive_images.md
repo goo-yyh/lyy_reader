@@ -1,150 +1,205 @@
 # Responsive Images
 
-Source: https://courses.joshwcomeau.com/css-for-js/06-typography-and-media/16-responsive-images
+A responsive image gives the browser enough information to choose an appropriate file before downloading the image bytes. The choice can account for rendered slot width, device-pixel ratio, supported format, and art direction.
 
-As we learned in Module 5, modern screens come in all sorts of configurations and densities. A new iPhone has a 3-to-1 ratio between hardware and software pixels. These are known as "high-DPI" displays.
+Responsive markup does not replace image optimization. Every candidate still needs correct dimensions, compression, color profile, and visual quality.
 
-If we render an image at its native size, it's going to be fuzzy on a high-DPI display. To keep things crisp, we need to serve different images depending on the screen's pixel ratio.
+## Density descriptors
 
-When exporting assets from the design tool, it's common to export 2 or 3 versions of the image. The ratio is generally included in the filename, like this:
+When an image always renders at one CSS size, provide density variants:
 
-- cat.jpg
-  
-  (300 × 300)
-- cat@2x.jpg
-  
-  (600 × 600)
-- cat@3x.jpg
-  
-  (900 × 900)
+```html
+<img
+  src="/images/avatar-320.jpg"
+  srcset="/images/avatar-320.jpg 1x, /images/avatar-640.jpg 2x"
+  alt="Nora smiling"
+  width="320"
+  height="320"
+/>
+```
 
-Let's talk about how we can use those assets properly.
+`1x` and `2x` describe resource pixel density, not a media-query breakpoint. A browser can choose the candidate appropriate for display density, zoom, and its own loading policy.
 
-> Image components
->
-> Image optimization is a *huge* topic, and we're only going to scratch the surface of it in this course.
->
-> If you use a meta-framework like Gatsby or Next, there's some good news: these tools come with battle-tested Image components that implement all the hard stuff for you:
->
-> - next/image
-> - gatsby-image
->
-> These packages offer a ton of neat features out-of-the-box:
->
+All density candidates must depict the same content at the same aspect ratio. The descriptors must match the files; a `640 × 640` file labelled `2x` is appropriate for a `320 × 320` slot.
 
->
-> 1. They create high-res variants and apply them automatically (the topic of this lesson)
-> 2. They automatically generate and use next-gen image formats like .webp and .avif, gracefully falling back to jpg/png on unsupported browsers.
-> 3. They implement lazy-loading, and some of them even support special effects, like embedding an SVG outline into the page whilst the image loads
->
-> Unfortunately, to accomplish these goals, the framework needs to integrate with your build system, which is why you won't find these features built straight into React or Vue.
->
-> If you're interested in learning more about image optimization, I strongly recommend Addy Osmani's insightful book, [Image Optimization](https://www.smashingmagazine.com/printed-books/image-optimization/).
+## Width descriptors and `sizes`
 
-## The srcset attribute
+When the rendered width changes with layout, describe each file's intrinsic width:
 
-The quickest way to get up and running with responsive images is to use the `srcset` HTML attribute:
+```html
+<img
+  src="/images/forest-800.jpg"
+  srcset="
+    /images/forest-480.jpg 480w,
+    /images/forest-800.jpg 800w,
+    /images/forest-1200.jpg 1200w,
+    /images/forest-1600.jpg 1600w
+  "
+  sizes="
+    (min-width: 64rem) 50vw,
+    (min-width: 40rem) 75vw,
+    100vw
+  "
+  alt="Morning light entering a pine forest"
+  width="1600"
+  height="1067"
+/>
+```
 
-`srcset` is essentially a "plural" version of `src`. The browser will scan through the list and apply the first one that matches.
+`480w` means the file is 480 resource pixels wide. `sizes` predicts the **rendered slot width in CSS pixels**:
 
-We keep a redundant `src` property strictly for older browsers: `srcset` enjoys [universal browser support](https://caniuse.com/srcset) amongst modern browsers, but the `src` attribute ensures that IE users will still see our images.
+- at `64rem` and wider, the image occupies about half the viewport;
+- from `40rem`, it occupies about three quarters;
+- otherwise it occupies the viewport width.
 
-To help debug, the browser devtools will let you know which source is currently being served if you hover over the URL in the *Elements* pane:
+The browser combines that slot estimate with display density and chooses a candidate. It does not simply take the first matching URL.
 
-![](../../images/07_typography_and_media_17_01_responsive_image_devtools.png)
+Keep `sizes` aligned with CSS. If CSS limits the image to `40rem` but `sizes` says `100vw` on a wide desktop, the browser may download an unnecessarily large candidate:
 
-> camelCase in JSX
->
-> React expects all HTML attributes to be camelCase. This means that this attribute should be written as `srcSet`, not `srcset`.
->
-> If you forget, a helpful console warning will let you know.
+```css
+.article-image {
+  display: block;
+  inline-size: min(100%, 40rem);
+  block-size: auto;
+}
+```
 
-## The picture element
+Developer tools expose the selected file through `currentSrc`:
 
-There's another way to solve the same problem: the `<picture>` element!
+```js
+const image = document.querySelector(".article-image");
+console.log(image.currentSrc);
+```
 
-Here's what that looks like:
+![Inspecting a selected responsive image candidate](../../images/07_typography_and_media_17_01_responsive_image_devtools.png)
+
+## The `<picture>` element
+
+Use `<picture>` when selection involves **format** or **different compositions**, not merely a different resolution.
+
+### Format alternatives
 
 ```html
 <picture>
   <source
-    srcset="
-      https://courses.joshwcomeau.com/cfj-mats/responsive-diamond.png 1x,
-      https://courses.joshwcomeau.com/cfj-mats/responsive-diamond@2x.png 2x,
-      https://courses.joshwcomeau.com/cfj-mats/responsive-diamond@3x.png 3x
-    "
+    type="image/avif"
+    srcset="/images/harbor-800.avif 800w, /images/harbor-1600.avif 1600w"
+    sizes="(min-width: 60rem) 50vw, 100vw"
+  />
+  <source
+    type="image/webp"
+    srcset="/images/harbor-800.webp 800w, /images/harbor-1600.webp 1600w"
+    sizes="(min-width: 60rem) 50vw, 100vw"
   />
   <img
-    alt=""
-    src="https://courses.joshwcomeau.com/cfj-mats/responsive-diamond.png"
+    src="/images/harbor-800.jpg"
+    srcset="/images/harbor-800.jpg 800w, /images/harbor-1600.jpg 1600w"
+    sizes="(min-width: 60rem) 50vw, 100vw"
+    alt="Fishing boats returning to a harbor"
+    width="1600"
+    height="1067"
+    loading="lazy"
+    decoding="async"
   />
 </picture>
 ```
 
-Structurally, this looks pretty similar to our `srcset` solution. We've essentially moved the `srcset` solution to a new `<source>` element, and wrapped the whole thing in a `<picture>`.
+The browser examines `<source>` elements in order and uses the first whose `type` and `media` are supported and match. It then chooses a candidate within that element's `srcset`. The nested `<img>` is mandatory: it owns the alternative text, loading behavior, intrinsic dimensions, and final rendered box.
 
-The benefit to this approach is that we can specify *multiple sources*. This allows us to supply different file formats:
+Always keep a broadly usable `<img src>` fallback. A newer format is valuable only when its encoded result is smaller at equivalent visual quality; compare real files rather than assuming.
 
-If you're not familiar, AVIF is a fascinating new image format. It's based on the lessons learned in video compression, and it creates dramatically smaller images; in this example, the `.avif` version of our 3x image is 75% smaller than the `.png`!
+### Art direction
 
-`<picture>` allows us to use modern image formats in a safe way, by providing fallbacks for other browsers.
+A wide desktop crop may make the subject too small on a phone. Supply a different composition:
 
-When the browser encounters a `<picture>` tag, it scans through the `<source>` children, and the individual paths within `srcset`. **The order matters:** When the browser finds a match, it will download the image from the server and show it to the user. We want our smallest files (AVIF) to be on top.
+```html
+<picture>
+  <source
+    media="(max-width: 40rem)"
+    srcset="/images/team-portrait-640.jpg 640w, /images/team-portrait-960.jpg 960w"
+    sizes="100vw"
+  />
+  <img
+    src="/images/team-wide-1200.jpg"
+    srcset="/images/team-wide-1200.jpg 1200w, /images/team-wide-1800.jpg 1800w"
+    sizes="(min-width: 70rem) 70rem, 100vw"
+    alt="The product team gathered around a worktable"
+    width="1800"
+    height="900"
+  />
+</picture>
+```
 
-When I originally published this lesson, AVIF hadn’t yet made it into all modern browsers, but things have changed quite a bit. As of April 2026, AVIF is supported in all major browsers since January 2024, and it’s [sitting around 95% support](https://caniuse.com/avif). So, really, *most* people will load the optimized `.avif` image, but it’s always a good idea to have fallbacks for folks on older or more niche browsers.
+Every crop must preserve the meaning expressed by the one `alt` string. If the compositions communicate different information, they are not interchangeable responsive candidates.
 
-Here are some resources, if you're interested in learning more about modern image formats, or using them in your applications:
+## Styling `<picture>`
 
-- “AVIF Has Landed”
-  
-  , an introductory article by Jake Archibald.
-- Squoosh
-  
-  , a webapp created by Google to allow comparison and conversion between modern image formats.
+`<source>` contributes selection metadata and has no rendered box. Style the `<picture>` wrapper or its final `<img>`:
 
-> Why so funky?
->
-> The `<picture>` element has been rightly criticized for being overly complex. Why does it need to have a nested `<img>` tag? Can't it just be its own thing?
->
-> In fact, there's a very good reason for the bewildering structure: backwards-compatibility.
->
+```css
+.responsive-figure picture,
+.responsive-figure img {
+  display: block;
+}
 
->
-> HTML is an incredibly forgiving language. If it sees an element that it doesn't recognize, it treats it like a `<div>` and moves on. If we were to view the above code in a legacy browser, it would be interpreted as this:
->
-> ```html
-> <div>
->   <div></div>
->   <div></div>
->   <img
->     alt=""
->     src="https://courses.joshwcomeau.com/cfj-mats/responsive-diamond.png"
->   />
-> </div>
-> ```
->
-> Buried inside our modern `<picture>` element is a plain ol' `<img>` tag. It may not be the most optimal format or size, but that's way better than not having an image at all.
->
-> Nowadays, `<picture>` is [widely supported across all major browsers](https://caniuse.com/picture), but that wasn’t always true.
+.responsive-figure img {
+  inline-size: 100%;
+  block-size: auto;
+  border-radius: 0.75rem;
+}
+```
 
-### Styling and targeting picture elements
+Do not put `alt`, `loading`, or dimensions on `<picture>`; those belong on `<img>`.
 
-Because `<picture>` breaks what was a single element (`img`) into multiple elements (`picture`, `source`, `img`), it may not be clear how to style it.
+In JSX, use `srcSet` and `fetchPriority`, while `sizes`, `loading`, `width`, and `height` keep their names.
 
-First, we should ignore `<source>` tags from a styling perspective. They're essentially metadata: they aren't visible, and shouldn't be targeted.
+## Performance rules
 
-Next, it's important to understand that no matter which source is selected, the `<img>` tag will always be used, and it acts like any other image tag. The sources exist to "swap out" the `src` attribute. We want to add additional properties, like alt text, to the `<img>` tag, and not to `<picture>` or `<source>`.
+- Include `width` and `height` so the browser reserves space.
+- Keep same-content candidates at the same aspect ratio.
+- Lazy-load only images below the first viewport.
+- Use `fetchpriority="high"` for at most the likely critical image, not a gallery.
+- Generate only useful breakpoints; ten nearly identical widths increase build and cache complexity.
+- Do not mix `w` and `x` descriptors in one `srcset`.
+- Test `currentSrc` at representative viewports and device-pixel ratios.
 
-Finally, the `<picture>` element behaves like a `<span>`, an inline wrapper that wraps around the `<img>` tag*.
+The complete selection algorithm is defined in the [HTML Standard](https://html.spec.whatwg.org/multipage/images.html).
 
-This `<picture>` wrapper comes in handy. For example, we can use it to our advantage inside a Flex container:
+## Practice: a responsive article figure
 
-## Deciding which to use
+Assume the build produces three same-crop JPEG files at `640`, `1024`, and `1600` pixels wide. The article is full width on small screens and capped at `48rem`.
 
-There's no doubt about it: the `<picture>` element can do some pretty cool stuff. We've only scratched the surface!
+```html
+<figure class="article-figure">
+  <img
+    src="/images/workbench-1024.jpg"
+    srcset="
+      /images/workbench-640.jpg 640w,
+      /images/workbench-1024.jpg 1024w,
+      /images/workbench-1600.jpg 1600w
+    "
+    sizes="(min-width: 48rem) 48rem, 100vw"
+    alt="Hand tools arranged on a wooden workbench"
+    width="1600"
+    height="1067"
+    loading="lazy"
+    decoding="async"
+  />
+  <figcaption>Choosing by slot width avoids sending the largest file to every screen.</figcaption>
+</figure>
+```
 
-It can also add quite a bit of friction to our work, however. If we want to support 3 media types and 3 device pixel ratios, we need to generate 9 images for every image! This can be very tedious if you don't have a process to do it automatically.
+```css
+.article-figure {
+  inline-size: min(100%, 48rem);
+  margin-inline: auto;
+}
 
-You'll need to find the right balance for you and your team.
+.article-figure img {
+  display: block;
+  inline-size: 100%;
+  block-size: auto;
+}
+```
 
-As mentioned at the start of this article, there are projects that exist to solve these problems for you, things like [next/image](https://nextjs.org/docs/api-reference/next/image) and [gatsby-image](https://www.gatsbyjs.com/plugins/gatsby-image/). They do have some tradeoffs of their own, but they can reduce a lot of the associated friction.
+At each test width, compare the CSS-rendered size, `sizes` estimate, selected `currentSrc`, and transfer bytes. A responsive image is correct only when those four facts agree.

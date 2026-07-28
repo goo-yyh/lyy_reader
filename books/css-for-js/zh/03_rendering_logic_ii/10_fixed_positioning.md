@@ -1,248 +1,188 @@
 # 固定定位
 
-Source: https://courses.joshwcomeau.com/css-for-js/02-rendering-logic-2/13-fixed
-
-Fixed position 是 absolute positioning 的近亲。主要区别在于它更加叛逆：它*只能*由视口包含。它不关心 containing blocks。
-
-固定定位元素的主要优势是，它们不受滚动影响。
-
-例如，下面是一个 help 按钮，无论滚动位置如何，它都会固定在右下角：
+`position: fixed` 会让盒子脱离常规流，并把它放进一个**固定定位包含块**。如果没有祖先建立这种包含块，它就以布局 viewport 为基础，因此文档滚动时盒子仍停留在原位置。
 
 ```html
 <style>
-  .help-btn {
+  .help-button {
     position: fixed;
-    right: 32px;
-    bottom: 32px;
+    right: max(24px, env(safe-area-inset-right));
+    bottom: max(24px, env(safe-area-inset-bottom));
   }
 </style>
 
-<button class="help-btn">
+<button class="help-button" type="button">
   Help
 </button>
 ```
 
-当你在“Result”面板中滚动时，这个按钮不会移动。它像被水泥固定住了一样。
+在支持的设备上，安全区域环境变量会让按钮避开屏幕缺口和系统界面。
 
-在很多方面，“fixed”可以被理解为*更带劲的 absolute*。它的原理非常相似——会被拿出 flow，并根据某种父级边界定位——但它使用的边界不同。它不会听最近的 non-static 祖先，而是听*“initial containing block”*，也就是与视口大小和位置相同的盒子。
+## 脱离常规流与 inset 行为
 
-我们为 absolute positioning 学到的很多技巧也适用于这里：例如，fixed 元素可以使用[同一个小技巧](https://courses.joshwcomeau.com/css-for-js/02-rendering-logic-2/03-centering-trick#absolute-centering)在屏幕上居中。这很适合 modal 这类 overlay：
+与绝对定位盒子一样，固定定位盒子不会预留空间：
 
-```html
-<style>
-  .modal {
-    /*
-      For this party trick, we need:
-      - Position absolute or fixed
-      - All sides set to '0'
-      - explicit dimensions
-      - auto margins
-    */
-    position: fixed;
-    top: 0;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    width: 85%;
-    height: 200px;
-    margin: auto;
-  }
-</style>
-
-<div>
-  <div class="modal-backdrop"></div>
-  <div class="modal">Hello World</div>
-</div>
-<p>Background text</p>
-```
-
-试着把 `.modal` 从 `position: fixed` 改成 `position: absolute`，然后滚动页面看看区别！
-
-> 没有锚点的 fixed？
->
-> 给你一个问题：如果我们移除 fixed-position 元素的“锚点”（`top`、`left`、`right` 和 `bottom`），你觉得会发生什么？
->
-> 好吧，我们来试试！下面的 playground 锚定在右下角。试着移除 `right` 和 `bottom` 属性：
->
-> ```html
-> <style>
->   .help-btn {
->     position: fixed;
->     /* 👇 Remove these two properties */
->     right: 32px;
->     bottom: 32px;
->   }
-> </style>
->
-> <div class="wrapper">
->   <button class="help-btn">
->     Help
->   </button>
-> </div>
-> ```
->
-> 你应该会看到：
->
-> 如果我们不设置锚点，**它们会停在自己的 in-flow 位置**。如果这个元素不是 `position: fixed`，它会位于父元素 `.wrapper` 的左上角。这个行为与绝对定位一致。
->
-> 不过神奇的是，fixed positioning 仍然生效！当我们滚动“Result”面板时，这个盒子仍然锁定在原地！
->
-> 这主要是一个有趣的细节，但在某些情况下也会有用：当我们希望“继承”一个 in-flow 位置，同时仍然保持 fixed 时。
-
-## 与某些 CSS 属性不兼容
-
-某些 CSS 属性应用到祖先元素时，会干扰固定定位。
-
-例如，如果某个祖先（父级、祖父级……）使用了 `transform` 属性，它就不再锁定到视口：
-
-```html
-<style>
-  .container {
-    margin: 50px;
-    border: solid hotpink;
-    /*
-      This property breaks
-      fixed positioning on
-      ALL descendants:
-    */
-    transform: translate(1px, 1px);
-  }
-
-  .fixed {
-    position: fixed;
-    top: 0;
-  }
-
-  /*
-    Artificially boost the size of the
-    "body", so that the frame can be
-    scrolled.
-  */
-  html, body {
-    height: 125%;
-  }
-</style>
-
-<div class="container">
-  <button class="fixed">
-    ☹️ I'm not really fixed
-  </button>
-</div>
-```
-
-**这里发生的是：** 通过给 `.container` 应用 transform，它会成为这个 fixed-position 子元素的 containing block。结果是，它的行为像一个绝对定位子元素。
-
-当我们使用 `filter` CSS 属性，以及 `will-change` 属性时，也会发生同样的事情：
-
-```html
-<style>
-  .container {
-    margin: 50px;
-    border: solid hotpink;
-    will-change: transform;
-  }
-
-  .fixed {
-    position: fixed;
-    top: 0;
-  }
-
-  html, body {
-    height: 125%;
-  }
-</style>
-
-<div class="container">
-  <!-- Notice all the layers! -->
-  <div>
-    <div>
-      <div>
-        <button class="fixed">
-          ☹️ I'm not really fixed
-        </button>
-      </div>
-    </div>
-  </div>
-</div>
-```
-
-（我知道我们还没见过 `transform`、`filter` 或 `will-change`，但请放心，我们会在第 8 模块和第 9 模块深入讲它们！）
-
-你可以在 [Eric Meyer 的博客](http://meyerweb.com/eric/thoughts/2011/09/12/un-fixing-fixed-elements-with-css-transforms/)上阅读更多关于这种奇特行为的内容。
-
-### 诊断问题
-
-让人沮丧的是，这个问题经常出现在大型复杂应用中。fixed-position 元素上方可能有 15-20 个祖先；我们难道必须*全部*检查一遍吗？
-
-我创建了一个短代码片段，可以帮助我们自动找到罪魁祸首：
-
-```js
-// Replace “.the-fixed-child” for a CSS selector
-// that matches the fixed-position element:
-const selector = '.the-fixed-child';
-
-function findCulprits(elem) {
-  if (!elem) {
-    throw new Error(
-      'Could not find element with that selector'
-    );
-  }
-
-  let parent = elem.parentElement;
-
-  while (parent) {
-    const {
-      transform,
-      willChange,
-      filter,
-    } = getComputedStyle(parent);
-
-    if (
-      transform !== 'none' ||
-      willChange === 'transform' ||
-      filter !== 'none'
-    ) {
-      console.warn(
-        '🚨 Found a culprit! 🚨\n',
-        parent,
-        { transform, willChange, filter }
-      );
-    }
-    parent = parent.parentElement;
-  }
+```css
+.site-banner {
+  position: fixed;
+  top: 0;
+  right: 0;
+  left: 0;
 }
 
-findCulprits(document.querySelector(selector));
+main {
+  /* Reserve space intentionally if the banner covers content. */
+  padding-block-start: var(--banner-height);
+}
 ```
 
-要使用这个片段，把它复制/粘贴到浏览器控制台中。它会打印出所有设置了这些麻烦 CSS 属性之一的祖先元素。你会在下面的练习中有机会实践。
+不要假设文档其余部分会主动让开。如果横幅高度是动态的，应优先让它留在常规流中，或明确测量并暴露其尺寸。
 
-在 Chrome 中，你可以右键返回的元素，选择 “Open in Elements pane”，在上下文中查看该元素。要修复这个问题，有几个选项：
+如果某条轴两端的 inset 都是 `auto`，固定定位会根据盒子原本参与布局的位置推导静态位置。盒子仍脱离常规流，并固定在其包含块上；不过显式 inset 更容易理解和维护。
 
-1. 你可以尝试移除或替换那个麻烦的 CSS 属性（例如，对于
-  
-  filter: drop-shadow
-  
-  ，可以改用
-  
-  box-shadow
-  
-  ）。
-2. 如果你不能修改 CSS，可以
-  
-  使用 portal
-  
-  ，就像上一课看到的那样，或者用其他方式把 fixed 元素移动到另一个容器。
+绝对定位的拉伸和居中规则同样适用：
 
-> 小心 iframes！
->
-> 如果你试图在本课程平台的练习中，或者在 Codepen 这类工具上使用这个片段，可能会遇到 *“Could not find element with that selector”* 错误。
->
-> 这是因为相关元素被渲染在 *iframe 内部*。playground 在其中嵌入了一个完全独立的 HTML 文档，它有自己的 DOM 和 JavaScript 环境。
->
-> 要解决这个问题，我们需要在运行代码片段之前选择正确的环境。下面是在 Chrome 中的做法：
->
-> 在 Firefox 中，可以点击这个图标进行切换：
->
-> ![Screenshot of the Firefox devtools](../../images/03_rendering_logic_ii_10_01_screenshot_of_the_firefox_devtools.png)
+```css
+.viewport-scrim {
+  position: fixed;
+  inset: 0;
+  background: rgb(0 0 0 / 0.5);
+}
 
+.legacy-panel {
+  position: fixed;
+  inset: 0;
+  width: min(32rem, calc(100% - 32px));
+  height: min(24rem, calc(100dvh - 32px));
+  margin: auto;
+}
+```
+
+对于真正的模态框，应尽量优先使用 `<dialog>.showModal()`。它会提供顶层放置与模态行为，而固定定位 `<div>` 不会。
+
+## fixed 并不总等于固定在 viewport
+
+多种属性都可能让祖先建立固定定位包含块。常见例子包括：
+
+- `transform`，以及独立的 `translate`、`rotate` 和 `scale` 属性；
+- `perspective`；
+- 当前浏览器实现中的 `filter` 和 `backdrop-filter`；
+- `contain: layout`、`contain: paint`、`contain: content` 或 `contain: strict`；
+- `content-visibility: auto`；
+- 能预告上述效果的 `will-change` 值。
+
+```html
+<style>
+  .panel {
+    transform: translateX(0);
+    height: 240px;
+    overflow: auto;
+    border: 3px solid;
+  }
+
+  .save-button {
+    position: fixed;
+    right: 8px;
+    bottom: 8px;
+  }
+
+  .spacer {
+    height: 600px;
+  }
+</style>
+
+<section class="panel">
+  <div class="spacer"></div>
+  <button class="save-button" type="button">Save</button>
+</section>
+```
+
+恒等 transform 仍会改变布局语义。`.panel` 成为按钮的包含块，按钮会随面板的滚动内容移动，行为近似绝对定位后代。
+
+transform 和 containment 的这种行为有规范定义；某些效果的细节在不同引擎间曾有差异。如果依赖不常见的触发条件，应测试需要支持的浏览器。
+
+## 排查被祖先捕获的 fixed 元素
+
+需要检查每一层祖先。下面的辅助函数会报告常见嫌疑项，但它不能取代规范和 DevTools：
+
+```js
+function findFixedPositionSuspects(element) {
+  const suspects = [];
+  let ancestor = element?.parentElement;
+  const differsFromNone = (value) =>
+    Boolean(value && value !== 'none');
+
+  while (ancestor) {
+    const style = getComputedStyle(ancestor);
+    const reasons = [];
+
+    if (differsFromNone(style.transform)) reasons.push('transform');
+    if (differsFromNone(style.translate)) reasons.push('translate');
+    if (differsFromNone(style.rotate)) reasons.push('rotate');
+    if (differsFromNone(style.scale)) reasons.push('scale');
+    if (differsFromNone(style.perspective)) reasons.push('perspective');
+    if (differsFromNone(style.filter)) reasons.push('filter');
+    if (differsFromNone(style.backdropFilter)) {
+      reasons.push('backdrop-filter');
+    }
+    if (style.contentVisibility === 'auto') reasons.push('content-visibility');
+
+    const contain = style.contain.split(/\s+/);
+    if (
+      contain.some((value) =>
+        ['layout', 'paint', 'content', 'strict'].includes(value)
+      )
+    ) {
+      reasons.push('contain');
+    }
+
+    const willChange = style.willChange
+      .split(',')
+      .map((value) => value.trim());
+    if (
+      willChange.some((value) =>
+        [
+          'transform',
+          'translate',
+          'rotate',
+          'scale',
+          'perspective',
+          'filter',
+          'backdrop-filter',
+          'contain',
+        ].includes(value)
+      )
+    ) {
+      reasons.push('will-change');
+    }
+
+    if (reasons.length > 0) {
+      suspects.push({ element: ancestor, reasons });
+    }
+
+    ancestor = ancestor.parentElement;
+  }
+
+  return suspects;
+}
+
+const target = document.querySelector('.save-button');
+console.table(findFixedPositionSuspects(target));
+```
+
+找到嫌疑祖先后：
+
+1. 在计算样式中确认它，并临时禁用声明验证。
+2. 如果声明没有必要，就移除它。
+3. 如果组件架构允许，把 fixed 元素移动到该祖先之外的 DOM 目标。
+4. 如果使用 React Portal，要记住只有当 **Portal 目标**位于问题祖先之外时才有帮助。
+5. 如果界面本质上是对话框或 popover，考虑使用原生顶层原语。
+
+## viewport 与打印注意事项
+
+- 固定内容可能遮住放大后的文字、浏览器控件或屏幕键盘。应约束尺寸，并确保关键控件始终可达。
+- 对许多全高界面，`100dvh` 比旧的 `100vh` 更能跟随动态 viewport，但内容仍应允许滚动。
+- 在分页媒体中，固定定位盒子与页面区域关联，可能在每一页重复。如果不希望如此，应编写打印样式。
+- 放在固定定位包含块之外的部分可能无法通过文档滚动到达。
+
+当前包含块定义见 [CSS Positioned Layout](https://www.w3.org/TR/css-position-3/#def-cb)。

@@ -1,27 +1,36 @@
 # Margin Collapse
 
-Source: https://courses.joshwcomeau.com/css-for-js/01-rendering-logic-1/11-margin-collapse-intro
+Margin is often described as a box's “personal space”. Two people who each request the same amount of personal space do not necessarily need twice that distance between them; their protected areas can overlap.
 
-Earlier, we talked about how margin is akin to "personal space". Let's suppose that we want to keep 6 feet* of personal space.
+![A person waiting at a bus shelter with a circle showing personal space.](../../images/02_rendering_logic_i_11_01_an_illustration_of_a_bus_shelter_a_person_stands_waiting_for_the_bus_wearing_a_winter_coat_they_have_a_circle_showing_their_personal_space.png)
 
-When we think about it, though, that 6 feet can be "shared". If each person has a 6-foot bubble, we don't actually need to be 12 feet away!
+Some block-axis margins behave similarly. Under the right conditions, adjacent margins **collapse** into one shared margin instead of adding together.
 
-![An illustration of a bus shelter. A person stands waiting for the bus, wearing a winter coat. They have a circle showing their “personal space”.](../../images/02_rendering_logic_i_11_01_an_illustration_of_a_bus_shelter_a_person_stands_waiting_for_the_bus_wearing_a_winter_coat_they_have_a_circle_showing_their_personal_space.png)
+```html
+<style>
+  p {
+    margin-block: 24px;
+  }
+</style>
 
-![](../../images/02_rendering_logic_i_11_02_person_standing.png)
+<p>Paragraph one</p>
+<p>Paragraph two</p>
+```
 
-![](../../images/02_rendering_logic_i_11_03_person_walking.png)
+The first paragraph asks for 24px after itself, and the second asks for 24px before itself. In ordinary block layout, those margins collapse, so the paragraphs are 24px apart—not 48px.
 
-Drag this fella
+The declarations have not changed. Developer tools still report both 24px margins. Their margin areas simply occupy the same region during layout.
 
-(Or focus him and press Left/Right)
+This behavior supports document rhythm. A heading, paragraph, and list can each declare the space they need without every neighboring pair automatically doubling the gap.
 
-![](../../images/02_rendering_logic_i_11_04_arrow_diagonal_2.png)
+Margin collapse is narrow and conditional:
 
-Margins work in a similar fashion—adjacent margins will sometimes "collapse", and overlap.
+- It concerns adjoining block-axis margins in block layout.
+- Inline-axis margins do not collapse.
+- Flex and grid item margins do not collapse.
+- Padding and borders never collapse.
+- Parent–child and empty-block cases can join more than two margins into one collapsed set.
 
-This can lead to some surprising behaviour. Let's explore an example.
+That last point causes most surprises. A child's margin can sometimes collapse through its parent, making it look as if the margin moved outside the parent. The next article defines exactly when this happens and how a block formatting context stops it.
 
-> Video skipped.
-
-If you'd like, you can [poke around with the same example](https://courses.joshwcomeau.com/demos/margin-collapse).
+For now, keep one mental model: **collapsing margins share space; they do not sum**. Then inspect the formatting context and the material separating the boxes.

@@ -1,128 +1,164 @@
-# Recipes
+# Flexbox Recipes
 
-Source: https://courses.joshwcomeau.com/css-for-js/04-flexbox/12-recipes
+These patterns combine the sizing, alignment, and interaction rules from the module. Treat each requirement as an exercise before reading its implementation.
 
-Now that we've covered all of the theory when it comes to Flexbox, let's see how we can use it in some practical every-day examples!
+## Holy Grail page layout
 
-If you prefer, you can treat these as exercises, and try to complete them before watching the videos. Totally up to you!
+The classic layout contains a header and footer around a flexible middle region with navigation, main content, and a related-information sidebar.
 
-## Holy Grail layout
+```html
+<div class="page">
+  <header class="site-header">Site header</header>
+  <div class="middle">
+    <nav class="primary-nav" aria-label="Primary">
+      Navigation
+    </nav>
+    <main class="article">Main content</main>
+    <aside class="related">Related information</aside>
+  </div>
+  <footer class="site-footer">Site footer</footer>
+</div>
+```
 
-For a long time, the "Holy Grail" layout was simultaneously extremely common, and extremely difficult to implement correctly with the tools of the time (tables and floats).
+```css
+.page {
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+}
 
-Fortunately, Flexbox can handle it without any weird hacks!
+.site-header,
+.site-footer {
+  flex: none;
+}
 
-Here's what we're going for:
+.middle {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+}
 
-Let's take a look at it!
+.primary-nav,
+.related {
+  flex: 0 0 12rem;
+}
 
-> Video skipped.
+.article {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+@media (max-width: 48rem) {
+  .middle {
+    flex-direction: column;
+  }
+
+  .primary-nav,
+  .related {
+    flex-basis: auto;
+  }
+}
+```
+
+The outer Flex column lets the middle region grow to fill a short viewport while allowing the page to become taller when content requires it. The inner Flex row assigns fixed bases to the rails and remaining space to the article. The breakpoint changes the relationship rather than forcing three unreadably narrow columns.
+
+If the middle region itself must be a fixed-height application viewport with internal scrolling, keep `min-height: 0` and put `overflow: auto` on the intended scrolling child. For an ordinary document page, let the document scroll naturally.
 
 ## Sticky sidebar
 
-It's common for a sidebar to use `position: sticky`, to follow the user as they scroll through an article.
-
-Does this work within a Flex container?
-
-At first glance, it appears not to:
+The default `align-items: stretch` can make a sidebar as tall as its article, leaving no cross-axis travel for sticky positioning. Override the sidebar's alignment:
 
 ```html
-<style>
-  .wrapper {
-    display: flex;
-  }
-
-  nav {
-    position: sticky;
-    top: 0;
-    height: fit-content;
-  }
-
-  main {
-    flex: 1;
-  }
-</style>
-
-<section class="wrapper">
-  <nav class="box">
-    <h2>Navigation</h2>
-    <ul>
-      <li>Section One</li>
-      <li>Section Two</li>
-    </ul>
+<section class="article-layout">
+  <nav class="article-nav" aria-label="On this page">
+    <a href="#one">Section one</a>
+    <a href="#two">Section two</a>
   </nav>
-  <main class="box">
-    <p>This container contains random stuff to increase its height.</p>
-    <img src="https://courses.joshwcomeau.com/cfj-mats/cat-300px.jpg" />
-    <p>Normally, a blog post would exist in this container.</p>
-    <img src="https://courses.joshwcomeau.com/cfj-mats/dog-one-300px.jpg" />
-    <p>This container contains random stuff to increase its height.</p>
-    <img src="https://courses.joshwcomeau.com/cfj-mats/cat-two-300px.jpg" />
-    <p>Normally, a blog post would exist in this container.</p>
-    <img src="https://courses.joshwcomeau.com/cfj-mats/dog-two-300px.jpg" />
+  <main class="article">
+    <h1>Article title</h1>
+    <section id="one">
+      <h2>Section one</h2>
+      <p>Long article content.</p>
+    </section>
+    <section id="two">
+      <h2>Section two</h2>
+      <p>More long article content.</p>
+    </section>
   </main>
 </section>
 ```
 
-There is a way to make this work, however! Let's explore:
+```css
+.article-layout {
+  display: flex;
+  align-items: stretch;
+  gap: 2rem;
+}
 
-> Video skipped.
+.article-nav {
+  flex: 0 0 14rem;
+  align-self: flex-start;
+  position: sticky;
+  top: 1rem;
+  max-height: calc(100dvh - 2rem);
+  overflow: auto;
+}
 
-> An alternative approach
->
-> We can also solve this problem by constraining the height of the `<nav>` element:
->
-> ```css
-> nav {
->   position: sticky;
->   top: 0;
->   height: fit-content;
-> }
-> ```
->
-> This works because `height` overrides the default “stretch” alignment in Flexbox. The Flexbox can't stretch the `<nav>` to fill the parent container's height anymore. As a result, the `<nav>` element has a bunch of empty space below, and it can stick to the edge of the viewport as the user scrolls.
->
-> This is a 100% acceptable solution, though it does feel a bit more complicated to me. Instead of tweaking the Flexbox algorithm to do what we want, we're forcing a conflict between size and alignment.
->
-> It reminds me a bit of what I mentioned a couple of lessons ago: [it's easy to mistake familiarity for simplicity](https://courses.joshwcomeau.com/css-for-js/04-flexbox/04-grow-shrink-basis#an-alternative-solution).
->
-> Most CSS developers are more comfortable with `height` than with Flexbox cross-axis alignment, and so it *feels* simpler to tweak `height` and not have to fuss with Flexbox. I would have felt this way, a few years ago.
->
-> Ultimately, this is a personal-preference thing, and I'm not suggesting that one approach is better than the other. Some developers might be *very* comfortable with Flexbox, and yet still prefer the `height` approach. But I want to make sure you're not leaning on familiar CSS properties as a crutch, to avoid developing your Flexbox muscles. ❤️
+.article {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+```
 
-## Overstuffed and centered
+`align-self: flex-start` keeps the navigation at its content height. The maximum height and internal overflow prevent a long navigation list from extending beyond the viewport.
 
-There are many ways to center an item in a container, like this cat image:
+Sticky positioning follows the nearest scrolling ancestor. If an ancestor has `overflow: auto`, `scroll`, `hidden`, or `overlay`, inspect which box becomes the sticky scroll container and whether it has enough room to move.
 
-![A 300px-wide cat image centered within a 400px-wide container](../../images/05_flexbox_13_01_a_300px_wide_cat_image_centered_within_a_400px_wide_container.png)
+## Center an oversized item
 
-What if we want it to stay centered *even if it exceeds its container?*
+A fixed-width image is easy to center while it fits:
 
-![A 300px-wide cat image centered within a 200px-wide container, sticking out from both ends evenly](../../images/05_flexbox_13_02_a_300px_wide_cat_image_centered_within_a_200px_wide_container_sticking_out_from_both_ends_evenly.png)
+![A 300px cat image centered in a 400px container](../../images/05_flexbox_13_01_a_300px_wide_cat_image_centered_within_a_400px_wide_container.png)
 
-Give it a shot:
+`align-self: center` can keep it geometrically centered even when it is wider than the container:
+
+![A 300px cat image overflowing equally from both sides of a 200px container](../../images/05_flexbox_13_02_a_300px_wide_cat_image_centered_within_a_200px_wide_container_sticking_out_from_both_ends_evenly.png)
 
 ```html
-<style>
-  .wrapper {
-    width: 40vw;
-    display: flex;
-    flex-direction: column;
-  }
-  img {
-    display: block;
-    width: 300px;
-    margin-top: 16px;
-    align-self: center;
-  }
-</style>
-
-<section class="wrapper">
+<section class="figure">
   <p>This is a cat:</p>
-  <img src="https://courses.joshwcomeau.com/cfj-mats/cat-300px.jpg" />
+  <img src="/images/cat.jpg" alt="A cat looking at the camera" />
 </section>
 ```
 
-Here's how I solved it:
+```css
+.figure {
+  inline-size: 12.5rem;
+  display: flex;
+  flex-direction: column;
+  overflow: visible;
+}
 
-> Video skipped.
+.figure img {
+  display: block;
+  inline-size: 18.75rem;
+  max-inline-size: none;
+  align-self: center;
+}
+```
+
+The Flex column's cross axis is the inline axis. Center alignment places the image's center on the container's center, so overflow is shared across both sides.
+
+This pattern requires deliberate visible overflow and may cause horizontal page scrolling near a viewport edge. Use it for intentional art direction, not as a substitute for responsive media. Most content images should instead use `max-inline-size: 100%`.
+
+## Review questions
+
+For each recipe, identify:
+
+1. the flex container and its direct flex items;
+2. the main and cross axes at each nesting level;
+3. which item contributes the base size;
+4. where positive or negative free space goes;
+5. which minimum, maximum, overflow, or positioning rule limits the result.
+
+If any answer is unclear, inspect that relationship before adding another declaration.

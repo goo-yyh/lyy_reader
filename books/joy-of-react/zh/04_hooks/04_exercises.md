@@ -1,29 +1,22 @@
 # 练习
 
-Source: https://courses.joshwcomeau.com/joy-of-react/03-hooks/02.01-rule-exercises
+## 修复 Hook 规则违规
 
-## 纠正违法行为
+搜索界面包含一个切换按钮。`showSearchField` 为 `true` 时显示搜索输入框，为 `false` 时隐藏它。初始实现只在输入框可见时调用 `React.useId()`，因此 Hook 调用次数会随状态变化，违反顶层调用规则。
 
-下面,我们有一个"Search"UI,带有有条件的文本输入. 单击“ ” 图标将文本输入幻灯片放入位置:
+你的任务是修正结构，同时保持交互不变。
 
-下面的代码违反了虎克规则! 你的任务是更新代码以遵守规则
+**验收条件：**
 
-**Acceptance Criteria:**
+- lint 不再报告 Hooks 调用规则警告。
+- 点击搜索按钮能够显示或隐藏搜索输入框。
+- 输入框显示时，`label` 的 `htmlFor` 与输入框的 `id` 相同。
 
-- 不应显示提示 。
-- 点击搜索按钮应显示搜索输入。
+**解法：**
 
-**Solution:**
-
-> 视频跳过 。
-
-> 解决方案代码
+> 解法一：始终在 `App` 顶层生成 ID
 >
-
->
-> 这里有两个可能的解决办法。
->
-> 第一个是永远生成一个 `searchId` 内部 `App` 组件 :
+> 无论搜索框是否显示，都调用 `useId`：
 >
 > ```jsx
 > // Change this code:
@@ -36,7 +29,11 @@ Source: https://courses.joshwcomeau.com/joy-of-react/03-hooks/02.01-rule-exercis
 > const searchId = React.useId();
 > ```
 >
-> 第二个是提取 `SearchField` 组件 :
+> 这样每次渲染的 Hook 序列相同。搜索框隐藏时虽然不会使用这个 ID，但不会造成有意义的性能负担。
+
+> 解法二：提取 `SearchField`
+>
+> 也可以把条件边界移到组件外层。`App` 决定是否挂载 `SearchField`，而 `SearchField` 每次渲染时都会在自己的顶层调用 `useId`：
 >
 > ```jsx
 > import React from 'react';
@@ -91,3 +88,5 @@ Source: https://courses.joshwcomeau.com/joy-of-react/03-hooks/02.01-rule-exercis
 >
 > export default App;
 > ```
+>
+> 两种方案都符合规则。第一种适合结构很小、ID 仍由父组件使用的情况；第二种把搜索框的标记和 ID 封装在一起，更适合独立维护与复用。

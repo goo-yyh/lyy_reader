@@ -1,29 +1,80 @@
-# Gradient Dead Zones
+# Avoiding Muddy Gradient Midpoints
 
-Source: https://courses.joshwcomeau.com/css-for-js/09-little-big-details/05.06-gradient-dead-zone
+Two vivid endpoint colors can produce a dull or gray-looking region between them. The endpoints are not the problem; the interpolation path passes through low-chroma colors.
 
-Have you ever noticed that sometimes, gradients get a bit "grey" in the middle?
+Legacy gradients made from named, hexadecimal, `rgb()`, or `hsl()` colors are interpolated in gamma-encoded sRGB for web compatibility. In a rectangular color space, the straight path between distant hues can cross a desaturated center:
 
-Dead zone
+![Color wheel with a straight interpolation path crossing a muted center](../../images/10_little_big_details_25_01_color_wheel_with_a_line_between_both_colors.svg)
 
-This happens because gradients in CSS are essentially like your car's GPS: it will try and take the shortest, most direct route between two colors, using RGB values.
+A hue-based polar space can travel around the color wheel instead and preserve more chroma:
 
-We can approximate this effect by drawing a line on the color wheel:
+![Color wheel with a curved interpolation path following vivid hues](../../images/10_little_big_details_25_02_color_wheel_with_a_line_between_both_colors.svg)
 
-![Color wheel with a line between both colors](../../images/10_little_big_details_25_01_color_wheel_with_a_line_between_both_colors.svg)
+## Add an intentional midpoint
 
-What if, instead, we took the scenic route? If we curve around the color wheel, we'll wind up with a much nicer-looking gradient:
+The broadly compatible technique is to choose one or more intermediate colors:
 
-![Color wheel with a line between both colors](../../images/10_little_big_details_25_02_color_wheel_with_a_line_between_both_colors.svg)
+```css
+.vivid-fallback {
+  background-image: linear-gradient(
+    to right,
+    hsl(320deg 85% 55%),
+    hsl(20deg 95% 58%) 45%,
+    hsl(55deg 95% 55%)
+  );
+}
+```
 
-Here's the before/after:
+The midpoint controls the route instead of letting the browser take a direct path between the endpoints. Inspect the entire gradient: an oversaturated midpoint can create a new band rather than solving the transition.
 
-By picking saturated midpoint colors, we create a much more vibrant gradient!
+## Choose an interpolation space
 
-How do we come up with appropriate midpoint values? As it happens, I have a blog post all about this! Check it out, if you'd like a deeper dive: [“Make Beautiful Gradients”](https://www.joshwcomeau.com/css/make-beautiful-gradients/).
+Modern gradient syntax can state the interpolation space explicitly:
 
-I've also created a handy tool that will generate gradients for you:
+```css
+.perceptual {
+  background-image: linear-gradient(
+    in oklab to right,
+    oklch(65% 0.24 330),
+    oklch(82% 0.2 85)
+  );
+}
 
-- Gradient Generator
+.chroma-preserving {
+  background-image: linear-gradient(
+    in oklch longer hue to right,
+    oklch(65% 0.24 330),
+    oklch(82% 0.2 85)
+  );
+}
+```
 
-Finally, there's also an entry in the [Treasure Trove](https://courses.joshwcomeau.com/css-for-js/treasure-trove/013-gradient-generator) that digs a bit deeper into the design aspect (coming up with nice gradient colors), and shares some additional tools.
+Oklab is rectangular and designed for more perceptually uniform changes. Oklch is polar: lightness, chroma, and hue are interpolated separately. Its hue keyword chooses the route around the color circle:
+
+- `shorter hue` uses the shorter arc and is the default for polar spaces.
+- `longer hue` uses the longer arc.
+- `increasing hue` and `decreasing hue` force one angular direction.
+
+The most colorful route is not always the correct route. A status gradient, brand gradient, or data scale may require a particular intermediate hue or monotonic lightness.
+
+## Provide a fallback
+
+Place a legacy declaration first, followed by the enhanced declaration. A browser that cannot parse the second value keeps the first:
+
+```css
+.hero {
+  background-image: linear-gradient(
+    to right,
+    deeppink,
+    coral,
+    gold
+  );
+  background-image: linear-gradient(
+    in oklch longer hue to right,
+    oklch(65% 0.24 330),
+    oklch(82% 0.2 85)
+  );
+}
+```
+
+Finally, check gamut and contrast. Highly chromatic intermediate colors may be mapped into the display's available gamut, and a beautiful transition can still place unreadable colors behind text.

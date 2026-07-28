@@ -1,80 +1,98 @@
 # Import Aliases
 
-Source: https://courses.joshwcomeau.com/joy-of-react/06-full-stack-react/06.02-import-aliases
-
-One of the downsides to file-based routing is that we tend to wind up with sprawling directory structures. It's not uncommon to see stuff like this:
+Deeply nested files often produce fragile relative imports:
 
 ```jsx
-// /src/app/profiles/[:profileId]/page.js
-import React from 'react';
+// src/app/profiles/[profileId]/page.jsx
+import { getProfileInfo } from '../../../helpers/profiles';
+```
 
-import { getProfileInfo } from '../../../helpers';
+Moving the page to another directory changes the path even though the dependency did not change. An import alias gives stable, project-root-based paths:
 
-async function ProfilePage({ params }) {
-  // Stuff here
+```jsx
+import { getProfileInfo } from '@/helpers/profiles';
+```
+
+## Configure an alias
+
+Next.js reads the standard `baseUrl` and `paths` options from `tsconfig.json` or `jsconfig.json`. A project with source code under `src/` can use:
+
+```json
+{
+  "compilerOptions": {
+    "baseUrl": ".",
+    "paths": {
+      "@/*": ["./src/*"]
+    }
+  }
 }
-
-export default ProfilePage;
 ```
 
-As you might've already discovered, having to count the number of `../` gets pretty annoying 😬. It also makes it hard to restructure things and move files around.*
+The key and target both contain `*`:
 
-Fortunately, there's a solution: *import aliases*.
+- `@/helpers/profiles` matches the `@/*` pattern.
+- The captured part, `helpers/profiles`, replaces `*` in `./src/*`.
+- The result resolves to `./src/helpers/profiles`.
 
-This comes built into Next, when you use create-next-app. It looks like this:
+If the application does not use a `src/` directory, point the alias at the project root:
 
-```js
-import { getProfileInfo } from '@/helpers';
+```json
+{
+  "compilerOptions": {
+    "baseUrl": ".",
+    "paths": {
+      "@/*": ["./*"]
+    }
+  }
+}
 ```
 
-`@` is an *alias* for our root directory, `src`. This makes the import paths *absolute* instead of relative; we can move this file anywhere in the codebase, and the import will still resolve correctly.
+Restart the development server and, if necessary, the editor's TypeScript service after changing this configuration.
 
-We can also customize the symbol we want to use as the import alias. That's what this question is about, during the initial project creation flow:
+## Use aliases intentionally
 
-```js
-? Would you like to customize the default import alias? › No / Yes
+Aliases work well for imports that cross feature or route boundaries:
+
+```jsx
+import { getProfileInfo } from '@/data/profiles';
+import Avatar from '@/components/avatar';
 ```
 
-If you select “Yes”, you'll be prompted to select a new character. In practice, most devs stick with the default. The only other semi-popular option I've seen is the dollar sign (`$`). I've also heard from some folks who use the tilde (`~`).
+Short relative imports remain useful for files that belong together:
 
-> Configuring the alias
->
-> When you bootstrap a new project using create-next-app, you'll be given the choice of customizing the alias. But what does this actually do? And how might we edit our alias later?
->
-> This setting lives in a file called `jsconfig.json`:
->
-> ```json
-> {
->   "compilerOptions": {
->     "paths": {
->       "@/*": ["./src/*"]
->     }
->   }
-> }
-> ```
->
-> This file, `jsconfig.json`, is used by IDEs like VS Code to enable things like auto-completion. Rather than have a duplicate setting inside `next.config.js`, the Next team smartly decided to use an existing industry standard.
->
-> If you want to pick a different alias for your Next project, you can edit it here. For example, if I wanted to use `$` for the alias, I would make the following tweak:
->
-> ```json
-> {
->   "compilerOptions": {
->     "paths": {
->       "$/*": ["./src/*"]
->     }
->   }
-> }
-> ```
+```jsx
+import styles from './profile-card.module.css';
+import { formatName } from './format-name';
+```
 
-## Downsides?
+This distinction communicates ownership: nearby files use relative paths, while shared modules use a stable alias.
 
-Import aliases offer a pretty big quality-of-life improvement, especially when working with Next. That said, that benefit isn't free. There's one significant trade-off that may be worth considering.
+## Aliases are resolution rules
 
-Import aliases aren't *actually* a thing in JavaScript. This is custom syntax, implemented at the bundler level; tools like Webpack will essentially do a find-and-replace for us during the build, filling in the *real* paths.
+An alias is not a JavaScript package and does not create an architectural boundary. It is a mapping interpreted by the compiler, bundler, editor, and other tools.
 
-This can cause problems if we have other tools that need to work with these files. For example, if you have a unit testing library and you try to import some of these files, that tool will throw an exception, since it won't know how to resolve the file path.
+Every tool that resolves imports must understand the same mapping. Test runners, component explorers, standalone scripts, and lint rules may need their own configuration. If a tool fails with “module not found” while Next.js succeeds, compare its resolver configuration with `tsconfig.json`.
 
-A few years ago, this was a really common issue. Fortunately, nowadays, most tools support import aliases. Usually, it's a quick matter of checking the docs for the project in question, and figuring out how to configure it to use the same alias as the Next app.
+TypeScript's `paths` option also does not rewrite import strings by itself. The runtime or build tool must perform the same resolution. This is why aliases that work inside a Next.js build may fail in a plain Node.js script.
 
-And so, I think import aliases are safe to use for *most* developers, but if you happen to use niche or obscure JS tooling, it may be worth checking for compatibility first.
+For a monorepo boundary, prefer real workspace packages with `package.json` exports. Aliases are best used inside one application; package exports provide a contract that other applications and tools can consume.
+
+## Avoid ambiguous mappings
+
+Keep the alias set small and non-overlapping:
+
+```json
+{
+  "compilerOptions": {
+    "baseUrl": ".",
+    "paths": {
+      "@/*": ["./src/*"],
+      "@tests/*": ["./tests/*"]
+    }
+  }
+}
+```
+
+Avoid mappings that hide which package is imported or that shadow installed packages. After changing an alias, verify both the application build and any tooling that imports application modules.
+
+See the [Next.js installation guide](https://nextjs.org/docs/app/getting-started/installation) for the current generator options and the [TypeScript module reference](https://www.typescriptlang.org/docs/handbook/modules/reference.html#paths) for the exact `paths` semantics.

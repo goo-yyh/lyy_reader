@@ -1,107 +1,74 @@
-# Selection Colors
+# Text Selection Colors
 
-Source: https://courses.joshwcomeau.com/css-for-js/09-little-big-details/04.02-selection-colors
+Selected text is represented by a highlight pseudo-element rather than an ordinary DOM box. Style it with `::selection`:
 
-Throughout this course, we've been using `color` and `background-color` to change the colors for the DOM nodes on our page.
-
-What if we want to change the styles of things not clearly identifiable within the DOM, though?
-
-In this lesson, we'll learn how to tweak the colors for text selection, scrollbars, and native form controls.
-
-## Selection colors
-
-By default, when we select text, a blue background is applied*:
-
-We can tweak both the background and text color for the selection box using the `::selection` pseudo-element:
-
-This is a small detail, but it can be surprisingly charming.
-
-## Tweaking selection styles by element
-
-Sometimes, you may wish to use different selection styles for different elements on the page, rather than a single "global" selection style.
-
-For example, on this course platform, I have different selection styles depending on whether you're "on paper" (white background) or "in space" (black background).
-
-Setting this up, however, is surprisingly tricky.
-
-For example, try selecting the text in the paragraph:
-
-```html
-<style>
-  p::selection {
-    color: black;
-    background-color: yellow;
-  }
-</style>
-
-<p>
-  This paragraph has <em>some emphasized text</em>, in the middle.
-</p>
+```css
+::selection {
+  color: hsl(230deg 45% 15%);
+  background: hsl(52deg 100% 68%);
+}
 ```
 
-In certain browsers, the child `<em>` will continue to use the *default* selection styles, like this:
+Only a limited set of properties applies to selection highlights. Color, background color, and text-decoration-related properties are appropriate; layout properties such as padding and margin do not create a larger selection box.
 
-![screenshot showing a selected paragraph. Most of the text has a yellow background, but the three words in the middle use the default light-blue selection color](../../images/10_little_big_details_17_01_screenshot_showing_a_selected_paragraph_most_of_the_text_has_a_yellow_background.png)
+Keep the treatment recognizable. Selection is useful feedback for copying, editing, and tracking a drag gesture, so foreground and background need clear contrast.
 
-[According to the spec](https://drafts.csswg.org/css-pseudo/#highlight-cascade), `::selection` styles should be inheritable, but as I write this in September 2025, both Firefox and Safari continue to violate the spec. Fortunately, Chrome has fixed this issue, and hopefully in the future, other browsers will follow suit!
+## Different surfaces
 
-In the meantime, we can use CSS variables to work around the issue:
+A single pair of colors may work on a light article but feel wrong inside a dark code sample. Define semantic custom properties on the originating elements and consume them in one shared selection rule:
 
 ```html
-<style>
+<article class="paper">
+  <p>Select this paragraph on a light surface.</p>
+
+  <pre class="code-sample"><code>Select this code on a dark surface.</code></pre>
+</article>
+```
+
+```css
+:root {
+  --selection-foreground: hsl(230deg 45% 15%);
+  --selection-background: hsl(52deg 100% 68%);
+}
+
+.code-sample {
+  --selection-foreground: white;
+  --selection-background: hsl(270deg 75% 48%);
+
+  color: hsl(210deg 20% 92%);
+  background: hsl(225deg 24% 14%);
+}
+
+::selection {
+  color: var(--selection-foreground);
+  background: var(--selection-background);
+  text-shadow: none;
+}
+```
+
+Custom properties are resolved from the element whose content is selected. This lets nested regions change tokens without duplicating `::selection` rules for every descendant.
+
+Avoid `*::selection` as a blanket reset. Highlight pseudo-elements have their own inheritance model, and a universal selector can prevent useful highlight inheritance. A bare `::selection` rule establishes a global default while allowing scoped overrides.
+
+## Accessibility
+
+Custom selection color is optional decoration. Preserve the user agent's defaults when the design cannot guarantee an improvement.
+
+- Test selected normal text, links, code, and disabled-looking content.
+- Check both the selected foreground/background pair and the highlight's visibility against the surrounding surface.
+- Remove text shadows that reduce clarity inside the highlight.
+- Do not make selected text transparent or indistinguishable.
+- Verify light, dark, high-contrast, and forced-color modes.
+
+Allow forced colors to use system highlight colors:
+
+```css
+@media (forced-colors: active) {
   ::selection {
-    color: var(--selection-color);
-    background-color:
-      var(--selection-background);
+    color: HighlightText;
+    background: Highlight;
   }
-  
-  html {
-    /*
-      Define global defaults for selection colors…
-    */
-    --selection-color:
-      hsl(25deg 100% 20%);
-    --selection-background:
-      hsl(55deg 100% 60%);
-  }
-  
-  figure {
-    /*
-      …But then override those values for specific parts of the page!
-    */
-    --selection-color: hsl(0deg 0% 0%);
-    --selection-background:
-      hsl(333deg 100% 50%);
-  }
-</style>
-
-<p>
-  Lorem Ipsum is simply <em>dummy text of the printing and typesetting industry</em>. Lorem Ipsum has been the industry's standard dummy text ever since the 1500s, when an unknown printer took a galley of type and scrambled it to make a type specimen book.
-</p>
-
-<figure>
-  <img
-    alt="Handsome-looking dog"
-    src="https://courses.joshwcomeau.com/cfj-mats/article-image-spot.jpg"
-  />
-  <figcaption>
-    Try selecting this text! The styles are different
-  </figcaption>
-</figure>
+}
 ```
 
-Essentially, every element on the page has the exact same `::selection` styles, but they rely on CSS variables rather than hardcoded values. When we change the value of a CSS variable, the selection styles change, *for that element and all of its descendants.*
-
-> Accessibility concerns
->
-> There are valid accessibility concerns when it comes to overriding default selection styles.
->
-> Changing the default selection styles can cause confusion, especially amongst people who are still developing technological literacy, as well as those with cognitive disabilities.
->
-> Personally, because I build products that are aimed at software developers, I'm comfortable tweaking the default selection colors. But you'll need to consider your own product's audience, and see if the benefits outweigh the risks.
->
-> It's also important to check that the color and background color are sufficiently high-contrast, as discussed in the [Color Accessibility lesson](https://courses.joshwcomeau.com/css-for-js/09-little-big-details/04.01-color-accessibility).
-
-> Browser support
->
-> This property is [universally supported](https://caniuse.com/css-selection) across desktop browsers. On mobile, it's supported by Android but not iOS.
+Selection behavior varies on touch devices and inside native form controls. Treat the style as progressive enhancement: copying and text selection must work even when the browser ignores the custom colors.

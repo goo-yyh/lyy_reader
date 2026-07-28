@@ -1,158 +1,120 @@
 # Mental Model
 
-Source: https://courses.joshwcomeau.com/css-for-js/07-css-grid/02-mental-model
+A grid is a coordinate system created by a container. Its direct in-flow children become grid items and are placed inside that system.
 
-Let's start with the mental model I use for understanding CSS Grid.
+![A symmetrical grid with two columns and three rows](../../images/08_css_grid_02_01_a_symmetrical_grid_with_2_columns_and_3_rows.png)
 
-In CSS Grid, our element's content box is sliced into rows and columns. The rows/columns don't have to be the same size, but they do have to be consistent. If a column is 250px wide, each cell in that column will share that width.
+## The vocabulary
 
-![A symmetrical grid with 2 columns and 3 rows](../../images/08_css_grid_02_01_a_symmetrical_grid_with_2_columns_and_3_rows.png)
+The terms describe different parts of the same structure:
 
-![](../../images/08_css_grid_02_02_mark_good.svg)
+- **Grid line:** a boundary. Three columns have four column lines.
+- **Track:** the space between two adjacent lines—a row or a column.
+- **Cell:** the intersection of one row track and one column track.
+- **Area:** one or more adjacent cells forming a rectangle.
+- **Gap:** space inserted between tracks; it is not an extra track.
+- **Grid item:** a direct in-flow child of the grid container.
 
-Valid Grid
+Tracks do not have to be symmetrical:
 
-![An asymmetrical grid with 3 rows](../../images/08_css_grid_02_03_an_asymmetrical_grid_with_3_rows.png)
+![An asymmetrical grid with three rows](../../images/08_css_grid_02_03_an_asymmetrical_grid_with_3_rows.png)
 
-![](../../images/08_css_grid_02_04_mark_good.svg)
+A useful way to think about the system is “lines first, boxes second.” We define invisible boundaries; items choose which boundaries they occupy.
 
-Valid Grid
+## The explicit and implicit grid
 
-![An asymmetrical grid with 3 rows](../../images/08_css_grid_02_05_an_asymmetrical_grid_with_3_rows.png)
-
-![](../../images/08_css_grid_02_06_mark_bad.svg)
-
-Invalid Grid
-
-CSS Grid doesn't support zig-zag columns like this. Every cell in the same column needs to have the same width. The same is true for rows: every cell in the same row needs to have the same height.
-
-We also can't end a row or column prematurely; If our grid has 2 columns and 3 rows, each column will have 3 cells. **This sort of thing is illegal:**
-
-![The “holy grail” layout](../../images/08_css_grid_02_07_the_holy_grail_layout.png)
-
-Every row needs to have the same number of columns (and vice-versa). We can't have a grid where the first row has 1 column, the second row has 2 columns.
-
-But wait just a minute: how can this be illegal? Many common grid layouts require doing this sort of thing. The popular "Holy Grail" layout has columns that don't extend to the top or bottom of the grid:
-
-![](../../images/08_css_grid_02_08_holy_grail.png)
-
-To solve this apparent paradox, we'll need to dig a bit deeper into how CSS Grid works.
-
-## Rows/columns are invisible markers
-
-Every tangible object in the physical world can be broken down into a complex combination of atoms. A plastic bottle of water might be made up of hydrogen, oxygen, carbon, and sulfur.
-
-Similarly, on the web, every layout can be broken down into a complex combination of divs, spans, sections, headers, buttons, etc.
-
-The web is made up of boxes inside boxes inside boxes. If we were to add a red outline to every DOM node on the page, we expect to see a full representation of that page's structure.
-
-For example, say we have an HTML table:
+Tracks named by `grid-template-columns`, `grid-template-rows`, or `grid-template-areas` form the **explicit grid**. If placement requires more space, Grid creates **implicit tracks**.
 
 ```html
-<table>
-  <thead>
-    <tr>
-      <th>Name</th>
-      <th>Email</th>
-    </tr>
-  </thead>
-  <tbody>
-    <tr>
-      <td>Axel Duproprio</td>
-      <td>axel@gmail.com</td>
-    </tr>
-    <tr>
-      <td>Beatrice Bouchard</td>
-      <td>beatrice@gmail.com</td>
-    </tr>
-  </tbody>
-</table>
-```
+<div class="grid">
+  <div>A</div>
+  <div>B</div>
+  <div>C</div>
+</div>
 
-We haven't talked much about tables in this course, but here's how it breaks down:
-
-- Each
-  
-  tr
-  
-  element creates a new row
-- Each
-  
-  th
-  
-  /
-  
-  td
-  
-  element creates a new cell
-- All of those
-  
-  th
-  
-  /
-  
-  td
-  
-  elements will align neatly into columns
-
-We can add an outline to every HTML element, and see the structure clearly:
-
-```html
 <style>
-  * {
-    outline: 1px solid red;
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    grid-auto-rows: 4rem;
+    gap: 0.75rem;
   }
 </style>
-
-<table>
-  <thead>
-    <tr>
-      <th>Name</th>
-      <th>Email</th>
-    </tr>
-  </thead>
-  <tbody>
-    <tr>
-      <td>Axel Duproprio</td>
-      <td>axel@gmail.com</td>
-    </tr>
-    <tr>
-      <td>Beatrice Bouchard</td>
-      <td>beatrice@gmail.com</td>
-    </tr>
-  </tbody>
-</table>
 ```
 
-CSS Grid is fundamentally different, because the structure happens *exclusively* in CSS. There are no DOM nodes that represent the rows or columns in CSS Grid. Instead, the rows and columns are invisible markers, tools that our HTML elements can use to position themselves.
+The two columns are explicit. No rows were declared, so auto-placement creates two implicit rows and sizes each with `grid-auto-rows`.
 
-**Rows and columns are like the lines painted on the ground in parking lots.** Drivers can use these lines to align their vehicles, but really they're just symbols. It's up to the driver to decide how to use them.
+Implicit tracks are not errors; they are part of Grid's design. The distinction matters because:
 
-This has been very abstract, so let's put it in concrete terms. Here's how we'd set up a CSS Grid to recreate a “Holy Grail” layout:
+- negative line numbers count from the edges of the explicit grid;
+- `grid-auto-rows` and `grid-auto-columns` size implicit tracks;
+- an accidental far-away placement can silently create extra tracks.
 
-![The “holy grail” layout](../../images/08_css_grid_02_09_the_holy_grail_layout.png)
+## Items occupy areas, not “slots”
 
-It looks *almost* the same as that “illegal” grid structure we saw earlier, but with 1 critical difference—the first column stretches all the way from top to bottom:
+![The holy-grail page layout](../../images/08_css_grid_02_07_the_holy_grail_layout.png)
 
-![Close-up shot of the last image, with the annotation “column cuts through behind element”](../../images/08_css_grid_02_10_close_up_shot_of_the_last_image_with_the_annotation_column_cuts_through_behind_e.png)
+One item may span several cells:
 
-The "parking lot" analogy works in a number of ways:
+```html
+<div class="page">
+  <header>Header</header>
+  <nav>Navigation</nav>
+  <main>Main content</main>
+  <aside>Aside</aside>
+  <footer>Footer</footer>
+</div>
 
-- Like the chaotic-evil driver who parks sideways and takes up 3 parking spots instead of 1, elements can choose to span multiple cells
-- An HTML element can fit snugly in its assigned cell (like a truck that barely fits in the spot), or only a tiny part of it (like a Mini Cooper in an extra-wide spot)
-- Cells can be totally empty! A parking lot with 50 spots might only have 1 car, in a seemingly-random spot
-- A single grid cell can contain multiple children, like 3 motorcycles parked in the same spot.
-  
-  *
+<style>
+  .page {
+    display: grid;
+    grid-template-columns: 12rem minmax(0, 1fr) 14rem;
+    grid-template-rows: auto 1fr auto;
+    min-height: 100dvh;
+  }
 
-The thing that makes CSS Grid so powerful is that the grid structure can be *selectively ignored*. All kinds of cool layouts are made possible by this unique quirk, and we'll be exploring it throughout this module.
+  header,
+  footer {
+    grid-column: 1 / -1;
+  }
+</style>
+```
 
-> Inset grids
->
-> In the examples we've seen so far, 100% of the grid's content space is taken up by rows and columns. Technically, this isn't a requirement for CSS Grid.
->
-> Let's suppose that we create a grid with 4 columns that are each 100px wide. If the container is larger than 400px, we'll wind up with some "dead space" at the end:
->
-> ![A grid with extra space on the right](../../images/08_css_grid_02_11_a_grid_with_extra_space_on_the_right.png)
->
-> In practice, we rarely want to take advantage of this feature. It's usually simpler if our grids do span the entire area. I'm mentioning it here just to give you an accurate mental model, *not* suggesting that you should structure your grids this way.
+The header and footer cross all explicit columns. The grid lines still continue behind those items; an element does not cut or erase a track.
+
+![Grid lines continue through spanning items](../../images/08_css_grid_02_10_close_up_shot_of_the_last_image_with_the_annotation_column_cuts_through_behind_e.png)
+
+Items may also overlap if their assigned areas intersect. Painting order then follows the grid painting rules and can be controlled with `z-index`.
+
+## The grid and its container are not always the same size
+
+Fixed or content-sized tracks can use less space than the container. `justify-content` and `align-content` position the track collection inside the remaining space.
+
+![A grid with unused inline space](../../images/08_css_grid_02_11_a_grid_with_extra_space_on_the_right.png)
+
+By contrast, `justify-items` and `align-items` align each item inside its own grid area. Keeping these two levels separate prevents many alignment mistakes.
+
+## Only direct children participate
+
+```html
+<div class="grid">
+  <section class="card">
+    <h2>Title</h2>
+    <p>Copy</p>
+  </section>
+</div>
+```
+
+`.card` is a grid item. Its `h2` and `p` are not part of `.grid`; they use `.card`'s own layout mode. To share the parent tracks with deeper descendants, the intermediate item must itself become a grid, and in suitable cases can use `subgrid`.
+
+## A reliable debugging sequence
+
+When a grid surprises you, ask:
+
+1. Which element establishes the grid?
+2. Which children are actual grid items?
+3. Which tracks are explicit, and which are implicit?
+4. What are the items' start and end lines?
+5. Is the extra space inside an item, a track, or the container?
+
+Browser grid overlays make these invisible boundaries visible, but the vocabulary above is what lets us interpret the overlay.

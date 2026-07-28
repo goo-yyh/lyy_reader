@@ -1,79 +1,92 @@
-# Feature Queries
+# Feature Queries with `@supports`
 
-Source: https://courses.joshwcomeau.com/css-for-js/05-responsive-css/19-feature-queries
-
-In this module, we’ve learned how we can use media and container queries to apply CSS conditionally based on things like the window width. Sometimes, though, we want to apply CSS conditionally based on the *browser support* of a CSS feature.
-
-For example, suppose we wanted to apply a background color to an element, but *only* if the user’s browser supports container queries.
-
-Here’s how we’d do that:
-
-The `@supports` at-rule creates a new **feature query**. It works quite a bit like media queries, but instead of using a narrow set of media features like `min-width`, we can pass *any CSS declaration*. If that CSS declaration is recognized by the browser, the CSS within will be applied. Otherwise, it will have no effect:
-
-This is really useful because it gives us a *ton* of control over the fallback experience when we use modern CSS features. Without feature queries, we can provide fallback values for individual properties, but we can’t control *other* properties based on that support.
-
-For example, if we want to set a background color using a modern color format like LCH, we can duplicate the `background-color` property:
+`@supports` conditionally applies a group of rules when the browser accepts a CSS declaration or selector syntax:
 
 ```css
-.thing {
-  /* Fallback color for older browsers: */
-  background-color: hsl(0deg 100% 50%);
-
-  /* More-vibrant color for newer browsers: */
-  background-color: oklch(0.65 0.3 30);
-}
-```
-
-On older browsers, `oklch()` won’t exist, and so that second declaration will be considered invalid and will be completely ignored. On *newer* browsers, that second declaration will overwrite the first `hsl()` declaration.
-
-This works great in basic cases like this, but it doesn’t provide a way to “group” other styles based on support. With feature queries, we can do stuff like this:
-
-```css
-/* Use Flexbox on older browsers */
-.wrapper {
+.gallery {
   display: flex;
-  align-content: flex-start;
+  flex-wrap: wrap;
 }
 
-/* Use CSS Grid on newer browsers */
 @supports (display: grid) {
-  .wrapper {
+  .gallery {
     display: grid;
-    grid-template-columns: 1fr 1fr;
-    align-content: start;
+    grid-template-columns:
+      repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
   }
 }
 ```
 
-If the user’s browser supports CSS Grid, we want to apply grid-specific properties like `grid-template-columns`, and we *also* want to change shared properties like `align-content`. We can group all of our grid-based styles within a feature query, to make sure we can produce the best experience in both cases.
+The fallback must work on its own. The feature query then enhances the whole related rule set, including properties shared by both implementations.
 
-The examples we’ve seen in this lesson are a bit contrived, but we’ll see some real-world examples later in the course when we learn about `aspect-ratio`, `:has`, and subgrid.
+For a single value, normal CSS error handling is often enough:
 
-> What if `@supports` isn't supported?
->
-> Feature queries are not new; they’ve been in all major browsers since 2015. As I write this in December 2025, support is sitting around [99.5% of tracked browsers on caniuse](https://caniuse.com/css-featurequeries).*
->
-> That said, it’s an interesting question: what happens if someone visits the site using a super old browser? What will happen with our feature query?
->
-> Well, let’s think about this. Suppose we have the following code:
->
-> ```css
-> .wrapper {
->   display: flex;
->   align-content: flex-start;
-> }
->
-> @supports (display: grid) {
->   .wrapper {
->     display: grid;
->     grid-template-columns: 1fr 1fr;
->     align-content: start;
->   }
-> }
-> ```
->
-> **If the browser doesn’t support feature queries, that entire second chunk of CSS will be considered invalid.** Everything inside that `@supports` block will be ignored. Only that first rule will be applied.
->
-> This is exactly what we want! At this point, feature queries have been around for longer than most of the CSS features we’d want to test for, so if the browser doesn’t support feature queries, it almost certainly won’t support whatever CSS we’re testing for. So, we *want* all of this stuff to be ignored.
->
-> For more information, check out this [awesome article by Jen Simmons about feature queries](https://hacks.mozilla.org/2016/08/using-feature-queries-in-css/).
+```css
+.badge {
+  background: hsl(15deg 90% 45%);
+  background: oklch(65% 0.22 35);
+}
+```
+
+An older browser ignores the value it cannot parse and keeps the earlier declaration. Use `@supports` when support changes several declarations or the fallback needs explicit cleanup:
+
+```css
+.card-shell {
+  /* Usable fallback layout */
+}
+
+@supports (container-type: inline-size) {
+  .card-shell {
+    container-type: inline-size;
+  }
+
+  @container (inline-size >= 30rem) {
+    .card {
+      grid-template-columns: 10rem minmax(0, 1fr);
+    }
+  }
+}
+```
+
+## Conditions
+
+Combine declaration tests with `and`, `or`, and `not`:
+
+```css
+@supports (text-wrap: balance) and (font-size: 1cqi) {
+  .card-title {
+    text-wrap: balance;
+  }
+}
+
+@supports not (aspect-ratio: 1) {
+  .thumbnail::before {
+    content: "";
+    display: block;
+    padding-block-start: 100%;
+  }
+}
+```
+
+Test selector syntax with `selector()`:
+
+```css
+@supports selector(.field:has(input:invalid)) {
+  .field:has(input:invalid) {
+    border-color: red;
+  }
+}
+```
+
+## What a feature query proves
+
+A positive result means the browser recognizes the tested syntax and claims to support it. It does not prove that:
+
+- the implementation is bug-free;
+- every related subfeature is supported;
+- the feature is appropriate for the current input method or user;
+- the final design is accessible.
+
+Test the exact property/value or selector combination that the enhanced rules require. Do not use a loosely related proxy such as `@supports (display: grid)` to infer container-query support.
+
+JavaScript can run the same declaration test through `CSS.supports()`, but presentation fallbacks usually belong in CSS. See [MDN's feature-query guide](https://developer.mozilla.org/en-US/docs/Web/CSS/Guides/Conditional_rules/Using_feature_queries) for the complete grammar.

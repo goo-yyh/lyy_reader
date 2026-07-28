@@ -1,300 +1,139 @@
-# Full Bleed Layouts
+# Full-Bleed Layouts
 
-Source: https://courses.joshwcomeau.com/css-for-js/07-css-grid/15-full-bleed
+Long-form content is easier to read in a narrow column, but images, diagrams, and callouts sometimes need more room.
 
-A common blog layout involves a single, centered column of text:
+![An article constrained to one readable column](../../images/08_css_grid_14_01_a_blog_layout_with_a_single_large_column.png)
 
-![A blog layout with a single large column](../../images/08_css_grid_14_01_a_blog_layout_with_a_single_large_column.png)
+![An article with selected elements extending wider](../../images/08_css_grid_14_02_a_blog_layout_with_a_single_large_column.png)
 
-In Module 1, we learned about [a max-width wrapper utility](https://courses.joshwcomeau.com/css-for-js/01-rendering-logic-1/10-widths#max-width-wrapper) that can help us with this. We can even combine it with [the “ch” unit](https://courses.joshwcomeau.com/css-for-js/06-typography-and-media/06-text-styling) from Module 6, for a pretty solid approach:
+Instead of adding independent widths and margins to every exception, define shared content and full-bleed boundaries once.
 
-(In a *real* setting, we'd want to use 50-75ch, but I've chosen a smaller value in this case because the “Result” tab is so narrow!)
-
-Using a max-width wrapper is a solid approach, but it does lock us in; every in-flow child will be constrained by that container.
-
-But what if we wanted to allow certain children to "break free", and fill the entire window width?
-
-![A blog layout with a single large column](../../images/08_css_grid_14_02_a_blog_layout_with_a_single_large_column.png)
-
-Having an element stretch from edge to edge is known as a "full-bleed" element, a term borrowed from the publishing world when magazine ads would be printed right to the edge of the page.
-
-At first blush, this seems like an impossible problem. If our child is in-flow, it will be bound by its containing block (in this case, `.max-width-wrapper`). And if we take it out of flow, it will break our layout / cause overlaps.
-
-Fortunately, CSS Grid offers a very clever solution to this problem.
-
-Here's an MVP of the solution. Take a moment and see if you can figure out how it works:
+## The four-line article grid
 
 ```html
-<style>
-  .wrapper {
-    display: grid;
-    grid-template-columns:
-      1fr
-      min(30ch, 100%)
-      1fr;
-  }
-  .wrapper > * {
-    grid-column: 2;
-  }
-  .full-bleed {
-    grid-column: 1 / -1;
-  }
-  
-  .meerkat {
-    display: block;
-    width: 100%;
-    height: 300px;
-    object-fit: cover;
-  }
-</style>
-
-<main class="wrapper">
-  <h1>Some Heading</h1>
-  <p>
-    Lorem Ipsum is simply dummy text of the printing and typesetting industry. Lorem Ipsum has been the industry's standard dummy text ever since the 1500s, when an unknown printer took a galley of type and scrambled it to make a type specimen book. It has survived not only five centuries, but also the leap into electronic typesetting, remaining essentially unchanged.
-  </p>
-  <div class="full-bleed">
-    <img
-      alt="a satisfied-looking cute meerkat"
-      src="https://courses.joshwcomeau.com/cfj-mats/meerkat.jpg"
-      class="meerkat"
-    />
-  </div>
-  <p>
-    It was popularised in the 1960s with the release of Letraset sheets containing Lorem Ipsum passages, and more recently with desktop publishing software like Aldus PageMaker including versions of Lorem Ipsum.
-  </p>
-</main>
+<article class="article">
+  <h1>Designing with constraints</h1>
+  <p>Ordinary paragraphs use the readable content measure.</p>
+  <figure class="full-bleed">
+    <img src="diagram.png" alt="A system diagram" />
+    <figcaption>The diagram uses the available page width.</figcaption>
+  </figure>
+  <p>The next paragraph returns to the content measure.</p>
+</article>
 ```
 
-There's a lot going on here, so let's unpack it!
-
-## Grid construction
-
-We've created a grid with 3 explicit columns.
-
-- Our left column takes up
-  
-  1fr
-- Our center column, where our content will go, takes up
-  
-  min(30ch, 100%)
-- Our right column takes up
-  
-  1fr
-
-[As we saw in an earlier lesson](https://courses.joshwcomeau.com/css-for-js/06-typography-and-media/06-text-styling), the `ch` unit is equal to the width of the `0` character, in the current font. Let's assume that in the current situation, our `0` character is 15px wide. This means that our `30ch` value translates to `450px`.
-
-`450px` is too wide to fit on many mobile displays. That's why we have that `min()` function. It clamps this value so that it never grows above 100% of the available space. On a 375px-wide phone, our center column will be 375px wide, not 450px.
-
-Our two side columns will share whatever space remains. Like auto margins, this is a clever way to make sure the middle column is centered.
-
-Let's imagine that our window is 650px wide. Our center column eats up 450px of space, so there's 200px left over. Because both side columns consume `1fr`, they each take 100px, pushing the middle column into the center of the screen.
-
-Here's a visualization showing how this works:
-
-1fr
-
-30ch
-
-1fr
-
-## Column assignments
-
-As we start adding children to this grid, they'll be assigned into the first available cell. This doesn't work for us: we want all of our content to be assigned to that middle column by default!
-
-That's where this CSS comes in:
-
 ```css
-.wrapper > * {
-  grid-column: 2;
+.article {
+  --gutter: clamp(1rem, 4vw, 3rem);
+  --measure: 42rem;
+
+  display: grid;
+  grid-template-columns:
+    [full-start] minmax(var(--gutter), 1fr)
+    [content-start] minmax(0, var(--measure))
+    [content-end] minmax(var(--gutter), 1fr)
+    [full-end];
 }
-```
 
-The asterisk (`*`) is a wildcard: it matches everything. This means that every child we pop into this grid will be lined up inside the 2nd column.
-
-Every new child will create its own implicit row, and occupy the center column:
-
-<h1>
-
-<p>
-
-<p>
-
-<p>
-
-> Wildcard performance
->
-> You may have heard that using the wildcard selector (*) is bad practice. Some will tell you that it is slow, and can affect the overall performance of your page.
->
-> 20 years ago, this was something to think about. Today, browsers are so optimized that we don't really need to worry so much about selector performance; a [2011 article from Nicole Sullivan](https://calendar.perfplanet.com/2011/css-selector-performance-has-changed-for-the-better/) talks about some of the optimizations that browsers make to optimize selector lookups, and it's only gotten more sophisticated since then.
->
-> There probably are synthetic benchmarks that show a perceptible difference between different selector patterns, but in my own work, I've never noticed any issues using the wildcard selector.
-
-## Full-bleed children
-
-Finally, we need a way to "opt in" to the full-bleed behaviour!
-
-That's where this fella comes in:
-
-```css
-.full-bleed {
-  grid-column: 1 / -1;
+.article > * {
+  grid-column: content-start / content-end;
 }
-```
 
-Any child that applies the `.full-bleed` class will stretch from the first column line to the last column line.
+.article > .full-bleed {
+  grid-column: full-start / full-end;
+}
 
-Here's how this works by default:
-
-<h1>
-
-<p>
-
-<img class="full-bleed">
-
-<p>
-
-This can lead to some *very* tall images, on very wide screens, so I like to combine it with a fixed height and `object-fit`:
-
-```css
-.meerkat {
+.article img {
   display: block;
-  width: 100%;
-  height: 300px;
-  object-fit: cover;
+  max-width: 100%;
+  height: auto;
 }
 ```
 
-For more information on `object-fit`, check out the lesson on [Fit and Position](https://courses.joshwcomeau.com/css-for-js/06-typography-and-media/14-img-fit).
+The two outer tracks split extra space equally and never become smaller than the responsive gutter. The middle track grows up to the reading measure and can shrink to zero when necessary.
 
-> Negative numbers?
->
-> Our `.full-bleed` class sets its column to `1 / -1`. Why are we mixing positive and negative numbers??
->
-> Every grid line has a positive number (counting from the left) and a negative number (counting from the right). We're saying in this snippet that we want our element to start on the first column from the left, and end on the first column from the right, spanning the entire grid.
->
-> It's functionally equivalent to this:
->
-> ```css
-> .full-bleed {
->   grid-column: 1 / 4;
-> }
-> ```
->
-> The benefit to using `1 / -1` is that it future-proofs our code. If we ever decide to add another column to this grid, `1 / 4` will need to be updated to `1 / 5`, but `1 / -1` will always stretch across the *whole* grid, no matter how many columns it has.
+Using named lines turns the placement into meaning: ordinary children use `content`, while selected children use `full`.
 
-## Adding gutters
+## Viewport edge or container edge?
 
-You may have noticed that when the window is smaller, things feel very cramped:
+This pattern bleeds to the edges of `.article`, not automatically to the viewport. That is usually desirable because the article may live inside an application shell.
 
-![Screenshot from a smaller window with no padding](../../images/08_css_grid_14_03_screenshot_from_a_smaller_window_with_no_padding.png)
-
-We haven't added any gap or padding to this grid, and so it makes sense that the contents would run right up to the edge.
-
-If we add padding to the grid itself, it will give us some breathing room, but it also stops the full-bleed elements from truly being full-bleed:
+If a section truly needs the viewport width, treat that as a separate constraint:
 
 ```css
-.wrapper {
-  display: grid;
-  grid-template-columns:
-    1fr
-    min(30ch, 100%)
-    1fr;
-  padding-left: 16px;
-  padding-right: 16px;
+.viewport-bleed {
+  position: relative;
+  inset-inline-start: 50%;
+  width: 100vw;
+  margin-inline-start: -50vw;
 }
 ```
 
-![Screenshot from a smaller window with padding](../../images/08_css_grid_14_04_screenshot_from_a_smaller_window_with_padding.png)
+Viewport units can include scrollbar space in some environments and may create horizontal overflow. Prefer the shared Grid pattern whenever the intended boundary is a known container.
 
-Notice that our meerkat photo isn't actually full-bleed anymore. This is actually kind of a tricky problem: how do we give standard children a bit of breathing room without affecting `.full-bleed` ones?
+## A wider breakout tier
 
-We can have our cake and eat it too by using *negative margin* on the full-bleed children:
-
-```html
-<style>
-  .wrapper {
-    display: grid;
-    grid-template-columns:
-      1fr
-      min(30ch, 100%)
-      1fr;
-    padding-left: 16px;
-    padding-right: 16px;
-  }
-  .wrapper > * {
-    grid-column: 2;
-  }
-  .full-bleed {
-    grid-column: 1 / -1;
-    margin-left: -16px;
-    margin-right: -16px;
-  }
-</style>
-
-<main class="wrapper">
-  <h1>Some Heading</h1>
-  <p>
-    Lorem Ipsum is simply dummy text of the printing and typesetting industry. Lorem Ipsum has been the industry's standard dummy text ever since the 1500s, when an unknown printer took a galley of type and scrambled it to make a type specimen book. It has survived not only five centuries, but also the leap into electronic typesetting, remaining essentially unchanged.
-  </p>
-  <div class="full-bleed">
-    <img
-      alt="a satisfied-looking cute meerkat"
-      src="https://courses.joshwcomeau.com/cfj-mats/meerkat.jpg"
-      class="meerkat"
-    />
-  </div>
-  <p>
-    It was popularised in the 1960s with the release of Letraset sheets containing Lorem Ipsum passages, and more recently with desktop publishing software like Aldus PageMaker including versions of Lorem Ipsum.
-  </p>
-</main>
-```
-
-Our container has 16px of padding, but our full-bleed children will undo that, using the negative margin trick we saw [way back in Module 1](https://courses.joshwcomeau.com/css-for-js/01-rendering-logic-1/07-margin#stretched-content)!
-
-The only problem with this approach is that there's an *implicit dependency* between the parent's padding and the child's margin. Later, we may wish to tweak the parent's padding, and forget to update the margin, breaking the layout.
-
-We can address this with CSS variables:
+A layout can define a middle “wide” range between content and full:
 
 ```css
-.wrapper {
-  --breathing-room: 16px;
-
+.article {
   display: grid;
   grid-template-columns:
-    1fr
-    min(30ch, 100%)
-    1fr;
-  padding-left: var(--breathing-room);
-  padding-right: var(--breathing-room);
+    [full-start] minmax(1rem, 1fr)
+    [wide-start] minmax(0, 8rem)
+    [content-start] minmax(0, 42rem)
+    [content-end] minmax(0, 8rem)
+    [wide-end] minmax(1rem, 1fr)
+    [full-end];
 }
-.wrapper > * {
-  grid-column: 2;
+
+.article > * {
+  grid-column: content;
 }
-.full-bleed {
-  grid-column: 1 / -1;
-  margin-left: calc(
-    var(--breathing-room) * -1
-  );
-  margin-right: calc(
-    var(--breathing-room) * -1
-  );
+
+.article > .wide {
+  grid-column: wide;
+}
+
+.article > .full-bleed {
+  grid-column: full;
 }
 ```
 
-With this variable, there's no way to tweak the padding without also updating the margin.
+When a start and end line share the same base name, `grid-column: content`, `wide`, or `full` uses the generated pair.
 
-> Getting fancy with calc
->
-> The approach shown above was suggested by Discord user TheKayser. I've amended this lesson because I much prefer their approach to my original one!
->
-> If you're curious, though, here's how I solved it initially:
->
+## Gutters and narrow screens
 
->
-> Here's how this works:
->
-> - I add 16px of horizontal gap between columns. This effectively creates gutters around the center column
-> - To prevent a scrollburglar from popping up, I reduce the width of the center column by 32px, the total size of the gutters
->
-> Both approaches work well, but this latter approach feels a little too “clever”. And when it comes to real-world production code, “clever” is rarely a good thing.
+![A narrow article without sufficient gutter](../../images/08_css_grid_14_03_screenshot_from_a_smaller_window_with_no_padding.png)
+
+![A narrow article with a readable gutter](../../images/08_css_grid_14_04_screenshot_from_a_smaller_window_with_padding.png)
+
+The gutters are tracks, so full-bleed children cross them. If an image should be wider than text but still retain page padding, use the `wide` tier instead of `full`.
+
+You can also let a full-bleed wrapper reach the edge while padding its caption:
+
+```css
+.full-bleed figcaption {
+  max-width: var(--measure);
+  margin-inline: auto;
+  padding-inline: var(--gutter);
+}
+```
+
+## Important direct-child rule
+
+Only direct children of `.article` can be assigned to its lines. If a content renderer adds a wrapper around every block, that wrapper is the grid item.
+
+Either make the wrapper carry the placement class or establish the Grid on the wrapper that directly owns the blocks. `display: contents` can flatten a wrapper's box, but it has semantic and accessibility caveats and should not be a default escape hatch.
+
+## Overflow audit
+
+Full-bleed intentionally changes horizontal bounds, so test:
+
+- a `320px` viewport;
+- long code and unbreakable URLs;
+- images with missing intrinsic dimensions;
+- nested figures and captions;
+- page zoom and different writing directions.
+
+The grid defines where content may go; individual media still need `max-width: 100%` or an intentional local scroller.

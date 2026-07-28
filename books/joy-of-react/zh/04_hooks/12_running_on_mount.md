@@ -1,12 +1,10 @@
-# 运行在山上
+# 在挂载时建立同步
 
-Source: https://courses.joshwcomeau.com/joy-of-react/03-hooks/05.04-running-on-mount
+有些外部同步需要从组件挂载开始，并持续到组件卸载。例如，让刚出现的输入框获得焦点，或在窗口上注册全局事件。
 
-视频摘要
+## 挂载后聚焦输入框
 
-在这个视频中,我们探索如何构建“自动聚焦”文本输入,该输入在组件上架时捕获焦点。
-
-假设我们有以下代码:
+先从一个受控搜索框开始：
 
 ```jsx
 function App() {
@@ -32,7 +30,7 @@ function App() {
 }
 ```
 
-我们可以抓住一个 *reference* 输入 `useRef` 钩子,我们之前看到的:
+要调用输入框的 `.focus()` 方法，先用 ref 保存 DOM 节点：
 
 ```jsx
 function App() {
@@ -41,7 +39,7 @@ function App() {
     setSearchTerm,
   ] = React.useState('');
 
-  const inputRef = React.useRef();
+  const inputRef = React.useRef(null);
 
   return (
     <main>
@@ -60,9 +58,7 @@ function App() {
 }
 ```
 
-投入 DOM 节点有一个 `.focus()` 方法我们可以调用它聚焦, 但我如何做到这一点在挂载?
-
-我可以试着做正确的事情:
+不能在渲染期间直接调用节点方法：
 
 ```jsx
 function App() {
@@ -71,20 +67,16 @@ function App() {
     setSearchTerm,
   ] = React.useState('');
 
-  const inputRef = React.useRef();
+  const inputRef = React.useRef(null);
   inputRef.current.focus();
 
   // ✂️
 }
 ```
 
-不幸的是,这导致了一个错误:
+渲染时 React 还没有把本次结果提交到 DOM，`inputRef.current` 仍为 `null`，上面的代码会产生 “Cannot read properties of null” 错误。节点要到提交阶段才会写入 ref。
 
-无法读取未定义的属性( 读取“ 焦点 ” ) 。
-
-问题是,当我们第一次创建 `inputRef`,是空的(`{ current: undefined }`). 它只捕捉输入 DOM 节点 *after* 第一次变身
-
-解决办法是使用 `useEffect` 钩子 :
+如果聚焦行为依赖应用逻辑，可以在提交后的 Effect 中执行：
 
 ```jsx
 function App() {
@@ -93,47 +85,39 @@ function App() {
     setSearchTerm,
   ] = React.useState('');
 
-  const inputRef = React.useRef();
+  const inputRef = React.useRef(null);
 
   React.useEffect(() => {
-    inputRef.current.focus();
+    inputRef.current?.focus();
   }, []);
 
   // ✂️
 }
 ```
 
-关键是 我们要通过一个 *empty dependency array*。这就是我们告诉 React“这种影响并不取决于任何其他价值”。 如果它不依赖于任何价值,它永远不会重跑!
+空依赖数组表示这段 Effect 不读取会随渲染变化的响应式值。生产环境中，每次挂载会在首次提交后运行一次；根级 Strict Mode 会在开发环境额外执行一次设置与清理检查。可选链 `?.` 则让节点意外不存在时不会抛错。
 
-效应总是在第一次渲染后发生,然后在依赖关系发生变化时再次发生。 这个结构保证它只在第一次渲染后运行.
-
-> 视频跳过 。
-
-这是视频里的沙盒 解析效果中的线条以拉动焦点 :
-
-> “自动聚焦”属性
+> 优先考虑 `autoFocus`
 >
-> HTML 窗体输入有 `autofocus` 属性,用于自动将元素聚焦在页面负载上 :
+> 原生 HTML 属性写作：
 >
 > ```html
 > <input autofocus type="text" />
 > ```
 >
-> 鉴于有内在的方法 自动聚焦一个输入, 我们为什么要经历所有的麻烦 `useRef` 和 `useEffect`??
+> JSX 对应的 prop 使用驼峰命名：
 >
-> **Unfortunately, it isn't safe to use the `autofocus` attribute in React.**
+> ```jsx
+> <input autoFocus type="text" />
+> ```
 >
-> 那个 `autofocus` 属性只有在该元素在页面首次加载时才可靠。 如果元素在之后被动态地注入页面,那就行不通了.
+> 如果输入框每次挂载时都应直接获得焦点，优先使用 `autoFocus`。当焦点取决于业务条件、需要与其他系统协调，或目标节点在运行时才能确定时，再使用 ref 与 Effect。
 >
-> 并进 React, **pretty much every element is dynamically injected!** 唯一的例外是,如果您使用服务器侧渲染,即使如此,也只能用于用户访问您网站的第一个页面。
->
-> 因此,上面显示的解决方案, 捕捉一个输入 与一个参考和触发 `.focus()` 在某种效果中,是解决问题的最佳方式 React.
+> 无论采用哪种方式，都应谨慎移动焦点。没有明确交互原因的自动聚焦可能让键盘和屏幕阅读器用户失去当前位置。
 
-## 订阅
+## 全局订阅
 
-假设我们要跟踪用户的光标位置. 当他们移动他们的鼠标, 我们会更新一些状态。
-
-我们可以加上 `onMouseMove` 事件处理器到特定 DOM 节点,像这样:
+如果只想在某个区域内跟踪指针，可以把 `onMouseMove` 写在对应元素上：
 
 ```jsx
 <div
@@ -146,17 +130,15 @@ function App() {
 >
 ```
 
-只有在用户盘旋于此特定区域时, 才会成功 。 `<div>`虽然... 如果我们想跟踪他们的光标位置, 不论鼠标在视图中在哪里?
-
-花点时间修补一下,如果你想的话, 看看能不能找到一个解决方案。 提供了一个沙盒:
+但要在整个窗口中跟踪指针，需要订阅 `window` 的 `mousemove` 事件。开始前，组件可以先只负责显示坐标：
 
 > 提示
 >
-> 为了倾听全球事件,你可以使用 `window.addEventListener`。欲了解更多信息,请查看 [“Global Events” Lesson 👀](https://courses.joshwcomeau.com/joy-of-react/10-javascript-primer/14-global-events) 从 JavaScript 初标.
+> 全局事件通过 `window.addEventListener` 注册。可以复习 JavaScript Primer 的[全局事件](../12_javascript_primer/17_global_events.md)。
 >
-> 具体来说,你会想听 `mousemove` 事件。 您可以使用 `event.clientX` 和 `event.clientY`.
+> `mousemove` 事件的 `clientX` 与 `clientY` 提供相对于视口的指针坐标。
 
-```html
+```jsx
 import React from 'react';
 
 function MouseCoords() {
@@ -164,7 +146,7 @@ function MouseCoords() {
     mousePosition,
     setMousePosition
   ] = React.useState({ x: 0, y: 0 });
-  
+
   return (
     <div className="wrapper">
       <p>
@@ -177,21 +159,7 @@ function MouseCoords() {
 export default MouseCoords;
 ```
 
-> 此游乐场禁用热重装
->
-> 我在这个课程平台上使用的游乐场组件,有一个热重装机。 当您对代码进行修改时,这些修改会立即应用,而不使用“result”面板进行全新更新。
->
-> 这在大部分时间都非常有效, 但在某些情况下,重新运行 JavaScript 因为热重装机不够聪明, 无法清理或取消全球事件听众等内容。
->
-> 为了防止任何可能的混乱, 我为这个游乐场取消了热装填器。 因此,“result”面板将完全重新装入每个代码更改。
->
-> 此课程中还有少数其他游乐场也使热重装机停用. 在操场工具栏上,
-
-让我们谈谈:
-
-视频摘要
-
-要听到全球鼠标移动事件,我们需要使用 `window.addEventListener`我们可以在效果钩上注册,像这样:
+一种不完整的实现是在没有依赖数组的 Effect 中注册监听器：
 
 ```jsx
 React.useEffect(() => {
@@ -206,17 +174,12 @@ React.useEffect(() => {
 });
 ```
 
-乍一看,这个 *seems* 工作时, **but there are two problems with this approach.**
+这段代码有两个问题：
 
-首先,我们从来没有清理 我们的活动听众。 先把那个放在后面,我们谈谈清理 [the next lesson](https://courses.joshwcomeau.com/joy-of-react/03-hooks/05.06-cleanup).
+1. 没有移除监听器。
+2. 没有依赖数组，因此每次提交后都会再注册一个新监听器。第一次移动引发状态更新和渲染，新的提交又继续叠加订阅。
 
-我想谈的是 **we're adding multiple event listeners.**
-
-因为我们没有指定一个依赖阵列,这种效果将在每次渲染后运行. 这意味着每次用户的鼠标位置改变,我们都会打电话 `window.addEventListener` *again*如果100个鼠标移动事件起火,我们将有100个事件听众。
-
-**`window.addEventListener` is a subscription.** 我们只想要订阅一次,当组件首次上架时。
-
-正确的解决办法是这样的:
+完整的订阅必须把注册与取消写在同一个 Effect 中：
 
 ```jsx
 React.useEffect(() => {
@@ -228,44 +191,36 @@ React.useEffect(() => {
   }
 
   window.addEventListener('mousemove', handleMouseMove);
+
+  return () => {
+    window.removeEventListener('mousemove', handleMouseMove);
+  };
 }, []);
 ```
 
-`window.addEventListener` 不属于 React,这是的一部分 DOM。当我们称之为这种方法时,我们建立了一个长期的过程,它将在每次调用时调用我们的召回功能。 `mousemove` 检测到事件。
+这里的 `window.addEventListener` 是浏览器 API。Effect 负责连接 React 与这套外部事件系统，返回的函数负责断开连接。类似模式还适用于定时器、WebSocket 和 `ResizeObserver`。
 
-这与许多其他情况相同,例如:
+## 对比执行过程
 
-- 运行间隔
-- 打开网络套接字连接
-- 使用
-  
-  调整观察员大小
+空依赖数组使订阅与一次组件挂载对应：
 
-我有一些插图,可以显示这里正在发生的事情。
+![空依赖数组下，首次提交后只建立一个长期过程](../../images/04_hooks_12_01_illustration_showing_how_the_effect_only_runs_after_the_first_render_starting_a.svg)
 
-使用空依存数组,在第一次渲染后,效果只运行一次,开始一个单一的长期过程:
+没有依赖数组时，每次提交都会再次建立过程：
 
-![Illustration showing how the effect only runs after the first render, starting a long-running process](../../images/04_hooks_12_01_illustration_showing_how_the_effect_only_runs_after_the_first_render_starting_a.svg)
+![没有依赖数组时，多次渲染不断建立长期过程](../../images/04_hooks_12_02_illustration_showing_how_the_effect_only_runs_after_the_first_render_starting_a.svg)
 
-*Without* 然而,空依赖数组,我们的效果在每次渲染后运行,开始多个长期运行的过程:
+用时序图表示，空依赖数组对应单次设置：
 
-![Illustration showing how the effect only runs after the first render, starting a long-running process](../../images/04_hooks_12_02_illustration_showing_how_the_effect_only_runs_after_the_first_render_starting_a.svg)
+![空依赖数组的 Effect 时序](../../images/04_hooks_12_03_illustration_showing_how_the_effect_only_runs_after_the_first_render_starting_a.svg)
 
-> 视频跳过 。
+省略依赖数组则对应每次提交后设置：
 
-以下是影片中的图表:
+![省略依赖数组的 Effect 时序](../../images/04_hooks_12_04_illustration_showing_how_the_effect_only_runs_after_the_first_render_starting_a.svg)
 
-**With an empty dependency array:**
+最终组件如下：
 
-![Illustration showing how the effect only runs after the first render, starting a long-running process](../../images/04_hooks_12_03_illustration_showing_how_the_effect_only_runs_after_the_first_render_starting_a.svg)
-
-**With no dependency array:**
-
-![Illustration showing how the effect only runs after the first render, starting a long-running process](../../images/04_hooks_12_04_illustration_showing_how_the_effect_only_runs_after_the_first_render_starting_a.svg)
-
-以下是影片中的最后解决方案:
-
-```html
+```jsx
 import React from 'react';
 
 function MouseCoords() {
@@ -283,6 +238,10 @@ function MouseCoords() {
     }
 
     window.addEventListener('mousemove', handleMouseMove);
+
+    return () => {
+      window.removeEventListener('mousemove', handleMouseMove);
+    };
   }, []);
 
   return (
@@ -297,8 +256,4 @@ function MouseCoords() {
 export default MouseCoords;
 ```
 
-> 缺少清理!
->
-> 在我的解决方案上,我 *adding* 一个活动听众,但我从来没有 *remove* 活动听众。 这是一个问题——它可以引入内存泄漏和其他问题.
->
-> [Soon](https://courses.joshwcomeau.com/joy-of-react/03-hooks/05.06-cleanup)我们看看如何清理我们的订阅。 在你完成这个课程之前,请不要在现实世界的项目中应用这些模式!
+清理函数不仅防止内存与行为泄漏，也保证开发环境 Strict Mode 的额外设置检查不会留下第二份监听器。下一节会进一步说明依赖变化与卸载时的清理顺序。

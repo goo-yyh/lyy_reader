@@ -1,230 +1,240 @@
-# Flexbox 互动
+# Flexbox 与其他布局机制的交互
 
-Source: https://courses.joshwcomeau.com/css-for-js/04-flexbox/11-flex-interactions
+Flexbox 并不会孤立运行。定位、溢出、外边距和堆叠分别与 Flex 格式化上下文存在明确的交互规则。
 
-到目前为止,我们一直在讨论 Flexbox 独自一人。 让我们看看如何 Flexbox 与其他属性和布局模式交互。
+## 绝对定位与固定定位子元素会离开 Flex 布局
 
-## 定位弹性子女
-
-如果一个灵活的孩子得到绝对定位或固定定位,你会怎么想?
+Flex 容器中绝对定位的直接子元素会脱离常规流，不再作为 Flex 项目参与布局：
 
 ```html
-<style>
-  .row {
-    display: flex;
-  }
-
-  .help-btn {
-    flex: 1;
-    position: fixed;
-    right: 0;
-    bottom: 0;
-  }
-</style>
-
-<section class="row">
-  <main>
-    <!-- Stuff here -->
-  </main>
-  <div class="help-btn"></div>
+<section class="page-row">
+  <main>Main content</main>
+  <button class="help-button" type="button">
+    Help
+  </button>
 </section>
 ```
 
-我们把 `.help-btn` 通过请它参与弹性布局(带有 `flex: 1`),但也给出了定位布局(与 `position: fixed`).
+```css
+.page-row {
+  display: flex;
+}
 
-当布局模式发生冲突时, **positioned layout always wins.** 我们的帮助按钮将固定在景点右下角, `.row` Flex 容器会忽略它,并假装它只有一个孩子(`<main>`).
+.page-row main {
+  flex: 1;
+}
 
-一般来说,元素不能同时参与多个布局模式. 要么是使用弹性箱,要么是使用定位布局. 这归根结底是件好事 因为 CSS 如果这不是真的,那会复杂得多!
-
-自己看——尝试在其中添加各种弹性属性 `.row` (如: ) `justify-content`, `flex-direction`,并尝试删除 `<div class="help-btn">` 键。 它不应该影响任何事情:
-
-```html
-<style>
-  .row {
-    display: flex;
-  }
-
-  .help-btn {
-    flex: 1;
-    position: relative;
-    right: 0;
-    bottom: 0;
-  }
-</style>
-
-<section class="row">
-  <main>
-    Hello World
-  </main>
-  <div class="help-btn">?</div>
-</section>
+.help-button {
+  position: fixed;
+  inset-inline-end: 1rem;
+  inset-block-end: 1rem;
+}
 ```
 
-> 相对定位呢?
->
-> 这个规则的一个例外是相对定位,但它是一种特殊的情况.
->
-> 当你给出某种相对位置时,你指示它根据其正常位置移动. 这个正常位置从它碰巧通过何种布局模式得到"继承".
->
-> 如果给出一个弹性子相对定位,则该元素在技术上是用两种不同的布局模式渲染的,但它们是相容的;该元素首先布置在弹性容器内,然后用上/左/右/下方的布局进行移植.
->
-> 同样,粘性定位也可以在弹性容器中工作,尽管那里有一点"gotcha". 下课再看!
+`main` 是唯一在流的 Flex 项目。即使为 `.help-button` 添加 `flex` 声明，也不会改变它的尺寸，更不会在 Flex 行中为它预留位置。
 
-## 边际崩溃
+`position: fixed` 通常以视口为包含块。某些祖先元素（包括设置了变换的元素）可以建立不同的包含块，因此“固定”控件应放进真实应用外壳中测试。
 
-在单元1中,我们了解到 [margin collapse](https://courses.joshwcomeau.com/css-for-js/01-rendering-logic-1/11-margin-collapse-intro)当两个区块级元素相邻或筑巢时,它们的边距可以重叠,或者被吸收.
+绝对定位徽标通常以一个经过定位的 Flex 项目作为包含块：
 
-*Margin collapse is exclusive to Flow layout.* 当元素被布置在弹性框母体内时,就不会发生.
+```css
+.card {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
 
-作为网络的"原始"布局模式,Flow是围绕文档构建的,边距崩溃在文档涉及时会有很多意义. 但是当我们构建动态网络应用的布局时,崩溃的边际并不那么合理.
+.badge {
+  position: absolute;
+  inset-block-start: 0.5rem;
+  inset-inline-end: 0.5rem;
+}
+```
 
-这里有一个演示。 尝试改变 `.column`'Display' 属性到"块",看边缘会怎样!
+`.card` 仍是父容器中的 Flex 项目，同时也是自身在流子元素的 Flex 容器。`.badge` 相对 `.card` 定位，不占用 Flex 空间。如果徽标不能遮挡内容，应明确预留内边距。
+
+如果 Flex 容器中绝对定位的子元素把所有 inset 都设为 `auto`，Flexbox 对齐可能影响它的静态位置矩形。这是专门的回退规则，生产定位不应依赖它来代替明确的 inset。
+
+[Flexbox 规范的绝对定位子元素章节](https://www.w3.org/TR/css-flexbox-1/#abspos-items)定义了这项行为。
+
+## 相对定位仍保留项目的流内位置
+
+`position: relative` 不会把 Flex 项目移出常规流：
+
+```css
+.status {
+  position: relative;
+  inset-block-start: 0.25rem;
+}
+```
+
+Flexbox 先把 `.status` 放到正常位置，定位布局再以偏移后的坐标绘制它；兄弟项目仍会为原始位置保留空间。因此，较大的相对偏移可能产生视觉重叠，却不会改变 Flex 计算。
+
+## 粘性定位仍参与常规流
+
+粘性元素会先参与 Flex 布局，再在滚动容器越过指定 inset 时进入吸附状态：
+
+```css
+.article-layout {
+  display: flex;
+  align-items: stretch;
+  gap: 2rem;
+}
+
+.table-of-contents {
+  flex: 0 0 14rem;
+  align-self: flex-start;
+  position: sticky;
+  top: 1rem;
+}
+```
+
+默认的交叉轴拉伸可能让侧边栏与文章同高，从而没有可供移动的空间。`align-self: flex-start` 让它的交叉轴尺寸重新由内容决定。显式设置 `height: fit-content` 可以产生类似结果，但对齐声明更直接地说明了为什么这个项目不应拉伸。
+
+粘性定位相对于最近具有滚动机制的祖先工作，并不总是相对于视口。祖先的溢出设置、滚动范围不足，以及没有设置 `top` 等 inset，都是粘性定位看似失效的常见原因。
+
+## Flex 项目的外边距不会折叠
+
+相邻 Flex 项目之间的外边距不会折叠。Flex 容器的外边距也不会与其 Flex 项目的外边距折叠：
 
 ```html
-<style>
-  .column {
-    flex-direction: column
-  }
-  p {
-    margin: 16px;
-  }
-</style>
-
 <section class="column">
-  <p>This is a paragraph.</p>
-  <p>Because it's in a flex column, its margins won't collapse.</p>
-  <p>This is a good thing, but it can be confusing.</p>
+  <p>First paragraph.</p>
+  <p>Second paragraph.</p>
+  <p>Third paragraph.</p>
 </section>
 ```
 
-## Flexbox 和z指数
+```css
+.column {
+  display: flex;
+  flex-direction: column;
+}
 
-有个谜语要告诉你: `z-index` 似乎在这个例子中起作用?
+.column p {
+  margin-block: 1rem;
+}
+```
+
+两个段落之间的垂直间距是 `2rem`，而不是 `1rem`，因为两侧外边距都会保留。如果这段空间表达的是兄弟项目之间的关系，应优先在容器上使用 `gap`：
+
+```css
+.column {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.column p {
+  margin: 0;
+}
+```
+
+Flex 项目**内部**的后代元素如果参与普通块级格式化上下文，它们之间的外边距仍可能折叠。不折叠规则针对 Flex 项目本身，而不是所有后代。
+
+## Flex 项目无需定位即可使用 z-index
+
+Flex 项目的 `z-index` 只要不是 `auto`，即使 `position` 仍为 `static`，也会参与 Flex 项目堆叠并建立堆叠上下文：
 
 ```html
-<style>
-  .wrapper {
-    display: flex;
-  }
-
-  .first {
-    z-index: 2;
-    width: 100px;
-    height: 100px;
-    background: slateblue;
-  }
-  .second {
-    /*
-      Change z-index to 3, and watch
-      the order flip! This happens
-      even though these elements are
-      not using Positioned layout.
-    */
-    z-index: 3;
-    width: 100px;
-    height: 100px;
-    background: deeppink;
-    margin-left: -25px;
-    margin-top: 25px;
-  }
-</style>
-
-<section class="wrapper">
+<section class="overlap">
   <div class="first"></div>
   <div class="second"></div>
 </section>
 ```
 
-这是好奇,对不对? 两者 `.first` 和 `.second` 静态定位。 粉色盒子应该坐到蓝色的上面 然而,因为 `.first` 已经 `z-index: 2`它飘在上面!
+```css
+.overlap {
+  display: flex;
+}
 
-之前,我们得知 `z-index` 属性被定位布局算法使用。 这在流程布局上没有任何影响 所以我们需要添加 `position: relative` 设置 `z-index`.
+.first,
+.second {
+  width: 6rem;
+  height: 6rem;
+}
 
-但事实证明, Flexbox 算法 *also supports z-index*如果我们的元素被设定为 Flexbox时,它使用 `z-index` 仿佛是按定位布局完成的。
+.first {
+  z-index: 2;
+  background: slateblue;
+}
 
-同样的事情也是 CSS Grid; 儿童在 Grid 可使用布局 `z-index` 不设置 `position: relative`.
+.second {
+  z-index: 1;
+  margin-inline-start: -1.5rem;
+  margin-block-start: 1.5rem;
+  background: deeppink;
+}
+```
 
-记住 CSS 由布局模式组成,每个布局模式决定每个属性应做什么。 已经定位, Flexbox,以及 Grid 全部执行 Z 索引支持 。 流量布局没有。
+第一个项目会绘制在第二个项目上方，不需要再设置 `position: relative`。堆叠上下文仍会限制后代的堆叠范围；提高某个后代的 `z-index`，无法让它逃离祖先堆叠上下文并压过无关上下文。
 
-## 练习
+## 练习：由第一栏决定高度
 
-### 组合布局模式
-
-虽然 Flexbox 是超级强大的, 有某些事情 它不能自己做。
-
-假设我们试图建立这种UI:
-
-具体而言,它有这些制约因素:
-
-- 两个等宽的列
-- 容器应该是
-  
-  第一栏
-  
-  .
-- 第二栏应垂直滚动,因为它将不适合较短的容器。
-
-这是一个棘手的练习!
+创建两个等宽栏目。第一栏决定容器高度；第二栏内容更多，必须在这个高度内独立滚动。
 
 ```html
-<style>
-  section {
-    display: flex;
-    gap: 32px;
-    border: 3px solid hotpink;
-    overflow: hidden;
-  }
-  
-  .col {
-    flex: 1;
-    padding: 16px;
-  }
-</style>
+<section class="comparison">
+  <article class="column summary">
+    <h2>Summary</h2>
+    <p>This column determines the section's height.</p>
+    <p>Its content remains in normal flow.</p>
+  </article>
 
-<section>
-  <div class="col">
-    <h1>Growing Column</h1>
-    <p>This column will grow very tall indeed, whilst the adjacent one will be clamped to whatever height this one rests at!</p>
-    <p>Lorem Ipsum is simply dummy text of the printing and typesetting industry. Lorem Ipsum has been the industry's standard dummy text ever since the 1500s, when an unknown printer took a galley of type and scrambled it to make a type specimen book.</p>
-  </div>
-  
-  <div class="col">
-    <p>Here is a list of all the letters in the English language:</p>
-    <ol>
-      <li>Item A</li>
-      <li>Item B</li>
-      <li>Item C</li>
-      <li>Item D</li>
-      <li>Item E</li>
-      <li>Item F</li>
-      <li>Item G</li>
-      <li>Item H</li>
-      <li>Item I</li>
-      <li>Item J</li>
-      <li>Item K</li>
-      <li>Item L</li>
-      <li>Item M</li>
-      <li>Item N</li>
-      <li>Item O</li>
-      <li>Item P</li>
-      <li>Item Q</li>
-      <li>Item R</li>
-      <li>Item S</li>
-      <li>Item T</li>
-      <li>Item U</li>
-      <li>Item V</li>
-      <li>Item W</li>
-      <li>Item X</li>
-      <li>Item Y</li>
-      <li>Item Z</li>
-    </ol>
+  <div class="column scroll-shell">
+    <div
+      class="scroll-content"
+      role="region"
+      aria-label="Alphabet list"
+      tabindex="0"
+    >
+      <ol>
+        <li>Item A</li>
+        <li>Item B</li>
+        <li>Item C</li>
+        <li>Item D</li>
+        <li>Item E</li>
+        <li>Item F</li>
+        <li>Item G</li>
+        <li>Item H</li>
+        <li>Item I</li>
+        <li>Item J</li>
+      </ol>
+    </div>
   </div>
 </section>
 ```
 
-**Solution:**
+```css
+.comparison {
+  display: flex;
+  align-items: stretch;
+  gap: 2rem;
+  overflow: hidden;
+  border: 3px solid hotpink;
+}
 
-> 视频跳过 。
+.column {
+  flex: 1 1 0;
+  min-width: 0;
+}
 
-一个常见的替代解决方案是使用绝对定位(检查 [an example from Poissoj](https://stackblitz.com/edit/js-fagkqf?file=index.html) 和 [another from Guglielmo](https://codepen.io/guglielmodanna/pen/bGqqPbG)).
+.summary {
+  padding: 1rem;
+}
 
-这些解决方案非常有效,但有一个小的区别:光标必须放在列表上才能滚动工作。 在粘着的溶液中,滚动在粉色盒内任何地方都有效.
+.scroll-shell {
+  position: relative;
+}
+
+.scroll-content {
+  position: absolute;
+  inset: 0;
+  overflow: auto;
+  padding: 1rem;
+}
+```
+
+绝对定位的 `.scroll-content` 不参与 section 的固有高度计算。因此，在流的摘要栏会决定 Flex 行的交叉轴尺寸，而拉伸对齐让 `.scroll-shell` 获得相同高度。定位子元素填满这个外壳，并在内部滚动。
+
+这套方案有意识地组合了两种布局模式：Flexbox 建立等宽栏目与交叉轴尺寸；定位布局让长内容退出固有高度计算；溢出属性提供滚动。除了指针滚轮操作，还应测试滚动区域的键盘访问能力与可见焦点。

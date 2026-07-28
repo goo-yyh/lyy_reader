@@ -1,110 +1,116 @@
 # 块方向与行内方向
 
-Source: https://courses.joshwcomeau.com/css-for-js/01-rendering-logic-1/03-cardinality
+CSS 有两条相对于内容流的轴：**行内轴（inline axis）**和**块轴（block axis）**。它们源自文字与段落在文档中的推进方式。
 
-Web 最初是为了展示互相链接的文档而构建的。很多 CSS 机制和术语都继承自印刷世界。
+![A sheet of paper showing several paragraphs and a heading.](../../images/02_rendering_logic_i_03_01_a_sheet_of_paper_showing_the_lyrics_to_the_fresh_prince_of_bel_air_written_across_several_paragraphs_with_the_title_will_s_story.png)
 
-我们以一张写满文字的纸为例：
+在横排英文中，字符和单词沿一行从左向右前进，这就是**行内轴**；各行和段落再从上向下堆叠，这就是**块轴**。
 
-![A sheet of paper showing the lyrics to “The Fresh Prince of Bel-Air”, written across several paragraphs, with the title “Will's Story”.](../../images/02_rendering_logic_i_03_01_a_sheet_of_paper_showing_the_lyrics_to_the_fresh_prince_of_bel_air_written_across_several_paragraphs_with_the_title_will_s_story.png)
+![The same page annotated with its block and inline directions.](../../images/02_rendering_logic_i_03_02_the_same_page_as_earlier_but_with_animated_annotations_labels_show_the_block_direction_vertical_and_the_inline_direction_horizontal.png)
 
-英语是一种从左到右书写的语言，也就是说，单词会从左到右并排放置。单个单词会组合成 *块*，比如标题和段落。
+![Illustration of people waiting side by side in a line.](../../images/02_rendering_logic_i_03_17_illustration_of_people_waiting_in_line_as_if_at_a_bank_or_store.png)
 
-页面由一个个块构成，它们一个接一个垂直排列。当页面中添加一个新段落时，它会被插入到前一个块元素下方。
+很容易把“行内就是水平、块就是垂直”记成固定规则，但它只适用于横排书写模式。每条轴对应的物理方向取决于 `writing-mode` 和 `direction`：
 
-换句话说，英文文档有两个“方向”：页面由垂直排列的块组成，而块内部由水平排列的单词组成：
+- 当 `writing-mode: horizontal-tb` 且文字从左向右时，行内起点在左侧，块起点在顶部。
+- 当 `writing-mode: horizontal-tb` 且文字从右向左时，行内起点变到右侧，块起点仍在顶部。
+- 当 `writing-mode: vertical-rl` 时，行内轴通常从上向下，而一列列内容沿块轴从右向左推进。
 
-![The same page as earlier, but with animated annotations. Labels show the block direction (vertical) and the inline direction (horizontal).](../../images/02_rendering_logic_i_03_02_the_same_page_as_earlier_but_with_animated_annotations_labels_show_the_block_direction_vertical_and_the_inline_direction_horizontal.png)
-
-![](../../images/02_rendering_logic_i_03_03_block_label.png)
-
-![](../../images/02_rendering_logic_i_03_04_pink_box_1.png)
-
-![](../../images/02_rendering_logic_i_03_05_pink_box_2.png)
-
-![](../../images/02_rendering_logic_i_03_06_pink_box_3.png)
-
-![](../../images/02_rendering_logic_i_03_07_pink_box_4.png)
-
-![](../../images/02_rendering_logic_i_03_08_inline_label.png)
-
-![](../../images/02_rendering_logic_i_03_09_purple_circle_1.png)
-
-![](../../images/02_rendering_logic_i_03_10_purple_circle_2.png)
-
-![](../../images/02_rendering_logic_i_03_11_purple_circle_3.png)
-
-![](../../images/02_rendering_logic_i_03_12_purple_circle_4.png)
-
-![](../../images/02_rendering_logic_i_03_13_purple_circle_5.png)
-
-![](../../images/02_rendering_logic_i_03_14_purple_circle_6.png)
-
-![](../../images/02_rendering_logic_i_03_15_purple_circle_7.png)
-
-![](../../images/02_rendering_logic_i_03_16_purple_circle_8.png)
-
-CSS 基于这个体系建立了自己的方向概念。它有块方向（垂直方向）和行内方向（水平方向）。
-
-对于横排语言，可以用一个简单方式记住这两个方向：
-
-- 块方向像积木块：它们会一个叠一个往上堆。
-- 行内方向像人们排队：
-  
-  in-line
-  
- ；他们会并排站着，而不是一个站在另一个上面。
-
-![Illustration of people waiting in line, as if at a bank or store.](../../images/02_rendering_logic_i_03_17_illustration_of_people_waiting_in_line_as_if_at_a_bank_or_store.png)
-
-> 在本课程中，我们会聚焦于横向书写的语言。Web 上纵向书写的语言相对少见；即使是传统上可以纵向书写的汉字文化圈语言（比如中文、日文、韩文），在 Web 上也经常采用横向书写。
->
-> 我们也会主要关注像英语这样的从左到右语言。我们会顺带提到一些从右到左语言（比如阿拉伯语）的细节，但大部分内容不在本课程范围内。
->
-> 你可以在 Jen Simmons 的这篇 [精彩文章](https://24ways.org/2016/css-writing-modes/) 中了解更多不同书写模式。
+因此，这两条轴描述的是内容流，而不是固定的屏幕坐标。
 
 ## 逻辑属性
 
-前面我们学过 [“内置”样式](https://courses.joshwcomeau.com/css-for-js/01-rendering-logic-1/01-built-ins-and-inheritance) —— 也就是每个浏览器开箱自带、定义在 user-agent stylesheet 里的规则。
+物理属性直接指定一个固定方向：
 
-下面是 Chrome 中 `p` 标签的内置样式：
+```css
+.card {
+  margin-top: 24px;
+  padding-left: 16px;
+  border-right: 1px solid;
+  width: 40rem;
+}
+```
+
+逻辑属性则根据元素的书写模式描述同一个盒子：
+
+```css
+.card {
+  margin-block-start: 24px;
+  padding-inline-start: 16px;
+  border-inline-end: 1px solid;
+  inline-size: 40rem;
+}
+```
+
+在从左向右的横排文字中，常见映射关系是：
+
+- `block-start` → 上
+- `block-end` → 下
+- `inline-start` → 左
+- `inline-end` → 右
+- `inline-size` → 宽度
+- `block-size` → 高度
+
+书写模式或文字方向改变后，这些映射也会改变。因此，逻辑属性很适合多语言界面，也适合可能改为竖排显示的组件。
+
+逻辑简写可以简洁地表达对称间距：
+
+```css
+.article {
+  max-inline-size: 65ch;
+  margin-inline: auto;
+  padding-block: 2rem;
+  padding-inline: 1.25rem;
+}
+```
+
+`margin-inline` 同时设置行内轴两侧，`padding-block` 同时设置块轴两侧。margin、padding、border、尺寸、定位偏移以及部分圆角属性都提供了同一套逻辑词汇。
+
+浏览器默认样式经常使用逻辑声明，原因也在这里。段落的默认间距可以不假设哪个物理方向才是“下方”：
 
 ```css
 p {
   display: block;
-  margin-block-start: 1em;
-  margin-block-end: 1em;
-  margin-inline-start: 0px;
-  margin-inline-end: 0px;
+  margin-block: 1em;
+  margin-inline: 0;
 }
 ```
 
-你可能以前没见过 `margin-block-start`，但你能根据上下文猜出它的含义吗？你能想出为什么 Chrome 选择使用这些属性，而不是标准的 `margin` 属性吗？
+物理属性和逻辑属性并不是两套互不相关的间距。它们最终会映射到同一组实际边；如果两条声明指向同一边，就在映射完成后由层叠决定胜负：
 
-先自己想一想，然后点击按钮继续：
+```css
+.example {
+  margin-left: 8px;
+  margin-inline-start: 16px;
+}
+```
 
-这些属性等价于 4 个方位：`margin-top`、`margin-bottom`、`margin-left` 和 `margin-right`。
+在从左向右的横排文字中，两条声明都设置左外边距，所以后者胜出；在从右向左的文字中，它们会设置不同的边。因此，在同一规则里混用两套坐标会增加理解难度；一个组件最好统一采用其中一套。
 
-`margin-block` 指的是垂直轴。`margin-block-start` 指顶部，因为块元素从上到下堆叠。类似地，`margin-inline-start` 指左边缘，因为 “inline” 是水平方向，而单词从左到右排列。
+现代浏览器已经广泛支持逻辑属性。完整的属性映射可以参考 [MDN 的逻辑属性指南](https://developer.mozilla.org/en-US/docs/Web/CSS/Guides/Logical_properties_and_values)。
 
-为什么要使用这些替代写法？因为并不是所有语言都是从左到右、从上到下的。如果你把浏览器语言切换为阿拉伯语，`margin-inline-start` 会把间距加到右侧而不是左侧，因为阿拉伯语是从右到左书写的语言。
+## 练习
 
-这些替代属性被称为 *逻辑属性*。不只是 margin：padding、border、overflow 也都有对应的逻辑属性变体。
+看下面这个可复用提示框：
 
-某些简写变体（例如 `margin-block`，而不是 `margin-block-start`）周围仍然有一些小问题，但我们看到的这些属性已经被 [所有主流浏览器支持](https://caniuse.com/css-logical-props)。
+```css
+.notice {
+  border-inline-start: 4px solid rebeccapurple;
+  padding-inline-start: 1rem;
+  margin-block: 2rem;
+}
+```
 
-可以在 MDN 上进一步学习 [逻辑属性](https://developer.mozilla.org/en-US/docs/Web/CSS/CSS_Logical_Properties)。
+在以下环境中，边框和间距分别位于哪里？
 
-注意，此时我们讨论的纯粹是 *方向*。`display` 属性可以设置为 `block` 和 `inline` 并不是巧合，但 *我们现在还没有真正讨论这些值本身*；目前重要的是理解：内容会沿着块轴和行内轴组织，就像现实世界中的文档一样。
+1. 从左向右的横排英文
+2. 从右向左的横排阿拉伯文
+3. `writing-mode: vertical-rl`
 
-### 什么时候应该使用逻辑属性？
+### 解答
 
-逻辑属性的目标是 *完全替代* 传统属性。未来，我们可能都会写 `margin-inline-start`，而不是 `margin-left`！
+1. 在从左向右的横排文字中，边框和内边距位于左侧，外边距位于上、下两侧。
+2. 在从右向左的横排文字中，边框和内边距移到右侧，块轴外边距仍位于上、下两侧。
+3. 在 `vertical-rl` 中，行内起点通常位于顶部，所以边框和内边距移到顶部；块轴改为水平方向，因此 `margin-block` 会在左、右两侧留出空间。
 
-话虽如此，惯性很难克服。老实说，我还是会习惯性地去写 `margin-left`。😅
-
-逻辑属性的主要卖点是 *国际化*。如果你希望产品同时支持像英语这样的从左到右语言，和像阿拉伯语这样的从右到左语言，使用逻辑属性可以省掉很多麻烦。
-
-反对使用逻辑属性的主要理由是浏览器支持。先说清楚，逻辑属性的浏览器支持已经 [非常好](https://caniuse.com/css-logical-props) —— 截至本文写作时，98% 的设备都支持它们。但仍然存在一些明显缺口，包括 Internet Explorer 10 和 11、Opera Mini，以及相对较新的 Safari 版本。
-
-在本课程中，我们会主要使用 `margin-left` 这类传统属性；但如果你正在启动一个新项目，我鼓励你尝试逻辑属性！
+这条规则表达的是同一个语义意图——强调阅读行的起点——却没有把它绑定到某个物理方向。

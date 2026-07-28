@@ -1,96 +1,171 @@
 # Exercise
 
-Source: https://courses.joshwcomeau.com/joy-of-react/05-happy-practices/09.01-portals-exercises
+## Portal an accessible toast shelf
 
-## ToastShelf portal
+Build a `ToastShelf` that renders visual notifications under `document.body` without moving keyboard focus.
 
-In the 2nd project, we built a generic `Toast` component from scratch:
+### Acceptance criteria
 
-In addition to the `Toast` component, we *also* created a `ToastShelf` component, which was responsible for rendering a list of toasts in the bottom-right corner of the page.
+- Keep `ToastShelf` mounted even when there are no toasts, so its live region exists before a message is added.
+- Select `document.body` only after the component mounts, making the component safe to render on a server.
+- Render the shelf with `createPortal`.
+- Use a persistent polite live region for ordinary status messages.
+- Keep the visual list separate from the live announcement so removing a toast is not announced as new content.
+- Give every toast a stable key and a labelled dismiss button.
+- Do not use `aria-live="assertive"` for routine confirmations.
 
-Let's use a portal to ensure that the `ToastShelf` component always renders without issue!
+## Solution
 
-**Acceptance Criteria:**
+```jsx
+// App.js
+import { useState } from 'react';
 
-- The
-  
-  ToastShelf
-  
-  component should use the
-  
-  createPortal
-  
-  function from React DOM to render its contents (the
-  
-  <ol>
-  
-  ) in a different root node.
-  
-  - You'll need to add this new root to the
-    
-    index.html
-    
-    file.
+import ToastShelf from './ToastShelf';
 
-**Solution:**
+function App() {
+  const [toasts, setToasts] = useState([]);
 
-> Video skipped.
+  function addToast(message) {
+    setToasts((currentToasts) => [
+      ...currentToasts,
+      {
+        id: crypto.randomUUID(),
+        message,
+      },
+    ]);
+  }
 
-> Solution code
->
+  function dismissToast(id) {
+    setToasts((currentToasts) =>
+      currentToasts.filter(
+        (toast) => toast.id !== id
+      )
+    );
+  }
 
->
-> ```html
-> <!DOCTYPE html>
-> <html lang="en">
->   <head>
->     <meta charset="UTF-8">
->     <meta name="viewport" content="width=device-width, initial-scale=1.0">
->     <title>Toast Example</title>
->   </head>
->   <body>
->     <div id="root"></div>
->     <div id="toast-root"></div>
->   </body>
-> </html>
-> ```
->
-> ```jsx
-> // ToastShelf.js
-> import React from 'react';
-> import { createPortal } from 'react-dom';
->
-> import { ToastContext } from '../ToastProvider';
-> import Toast from '../Toast';
-> import styles from './ToastShelf.module.css';
->
-> function ToastShelf() {
->   const { toasts } = React.useContext(ToastContext);
->
->   return createPortal(
->     <ol
->       className={styles.wrapper}
->       role="region"
->       aria-live="assertive"
->       aria-label="Notification"
->     >
->       {toasts.map((toast) => (
->         <li
->           key={toast.id}
->           className={styles.toastWrapper}
->         >
->           <Toast
->             id={toast.id}
->             variant={toast.variant}
->           >
->             {toast.message}
->           </Toast>
->         </li>
->       ))}
->     </ol>,
->     document.querySelector('#toast-root')
->   );
-> }
->
-> export default ToastShelf;
-> ```
+  return (
+    <main>
+      <button
+        type="button"
+        onClick={() => {
+          addToast('Preferences saved.');
+        }}
+      >
+        Save preferences
+      </button>
+
+      <ToastShelf
+        toasts={toasts}
+        onDismiss={dismissToast}
+      />
+    </main>
+  );
+}
+
+export default App;
+```
+
+```jsx
+// ToastShelf.js
+import {
+  useEffect,
+  useState,
+} from 'react';
+import { createPortal } from 'react-dom';
+import { X } from 'lucide-react';
+
+import styles from './ToastShelf.module.css';
+
+function ToastShelf({ toasts, onDismiss }) {
+  const [portalRoot, setPortalRoot] =
+    useState(null);
+
+  useEffect(() => {
+    setPortalRoot(document.body);
+  }, []);
+
+  if (portalRoot === null) {
+    return null;
+  }
+
+  const latestToast = toasts.at(-1);
+
+  return createPortal(
+    <>
+      <div
+        aria-atomic="true"
+        aria-live="polite"
+        className={styles.visuallyHidden}
+        role="status"
+      >
+        {latestToast?.message ?? ''}
+      </div>
+
+      <section
+        aria-label="Notifications"
+        className={styles.shelf}
+      >
+        <ol>
+          {toasts.map((toast) => (
+            <li key={toast.id}>
+              <span>{toast.message}</span>
+              <button
+                aria-label={`Dismiss: ${toast.message}`}
+                type="button"
+                onClick={() => onDismiss(toast.id)}
+              >
+                <X aria-hidden="true" />
+              </button>
+            </li>
+          ))}
+        </ol>
+      </section>
+    </>,
+    portalRoot
+  );
+}
+
+export default ToastShelf;
+```
+
+```css
+/* ToastShelf.module.css */
+.shelf {
+  position: fixed;
+  z-index: 1000;
+  right: 24px;
+  bottom: 24px;
+  width: min(360px, calc(100vw - 48px));
+}
+
+.shelf ol {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.shelf li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  border-radius: 8px;
+  background: hsl(220deg 20% 15%);
+  color: white;
+  padding: 12px 16px;
+}
+
+.visuallyHidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+```
+
+`role="status"` is appropriate for advisory information and is implicitly polite. The explicit attributes make the intended announcement behavior easy to inspect. Reserve `role="alert"` or an assertive live region for important, time-sensitive messages, and avoid automatically removing content before users have enough time to perceive it. See the WAI guidance for [`role="status"`](https://www.w3.org/WAI/WCAG22/Techniques/aria/ARIA22) and the [alert pattern](https://www.w3.org/WAI/ARIA/apg/patterns/alert/).

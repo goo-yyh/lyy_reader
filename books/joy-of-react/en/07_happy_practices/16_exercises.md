@@ -1,107 +1,166 @@
 # Exercises
 
-Source: https://courses.joshwcomeau.com/joy-of-react/05-happy-practices/07.02-use-reducer-exercises
+## Art store with a reducer
 
-## Art Store, Revisited
+Build a small art store whose cart is managed by `useReducer`.
 
-Let's get some practice! We'll update the “art store” example we saw [earlier in this module](https://courses.joshwcomeau.com/joy-of-react/05-happy-practices/04.01-lifting-content-up-exercises) to use `useReducer`.
+### Acceptance criteria
 
-**Acceptance Criteria:**
+- The reducer supports `cart_item_added`, `cart_item_removed`, and `cart_cleared`.
+- Every action describes a user interaction and carries the minimum required data.
+- Line-item IDs are generated outside the reducer.
+- Every `case` is block-scoped and returns a new state.
+- Unknown actions throw a useful error.
+- The cart displays a count, a total, and a remove button for every line item.
 
-- The
-  
-  cartItems
-  
-  state should use the
-  
-  useReducer
-  
-  hook.
-- You should use the conventional switch/case structure discussed in the
-  
-  previous lesson
-  
-  within your reducer.
+## Solution
 
-**Solution:**
+```jsx
+import { useReducer } from 'react';
 
-> Video skipped.
+const PAINTINGS = [
+  {
+    id: 'summer-jubilee',
+    title: 'Summer Jubilee',
+    price: 12000,
+  },
+  {
+    id: 'spectacular-end',
+    title: 'A Spectacular End',
+    price: 4000,
+  },
+  {
+    id: 'crossing-the-chasm',
+    title: 'Crossing the Chasm',
+    price: 3600,
+  },
+];
 
-> Solution code
->
+const currency = new Intl.NumberFormat('en-US', {
+  style: 'currency',
+  currency: 'USD',
+  maximumFractionDigits: 0,
+});
 
->
-> ```jsx
-> import React from 'react';
->
-> import Shop from './Shop';
-> import Header from './Header';
-> import CartButton from './CartButton';
->
-> function reducer(cartItems, action) {
->   switch (action.type) {
->     case 'add-to-cart': {
->       return [...cartItems, action.item];
->     }
->   }
-> }
->
-> function App() {
->   const [cartItems, dispatch] = React.useReducer(reducer, []);
->
->   function addToCart(item) {
->     dispatch({
->       type: 'add-to-cart',
->       item,
->     });
->   }
->
->   return (
->     <>
->       <Header actions={<CartButton numOfItems={cartItems.length} />} />
->
->       <Shop paintings={DATA} addToCart={addToCart} />
->     </>
->   );
-> }
->
-> const DATA = [
->   {
->     id: 'summer-jubilee',
->     title: 'Summer Jubilee',
->     caption: 'Oil on canvas, 80" × 64"',
->     src: '/img/painting-01.jpg',
->     price: 12000,
->   },
->   {
->     id: 'spectacular-end',
->     title: 'A Spectacular End',
->     caption: 'Oil on canvas, 40" × 32"',
->     src: '/img/painting-02.jpg',
->     price: 4000,
->   },
->   {
->     id: 'crossing-the-chasm',
->     title: 'Crossing The Chasm',
->     caption: 'Oil on canvas, 32" × 24"',
->     src: '/img/painting-03.jpg',
->     price: 3600,
->   },
->   {
->     id: 'underneath',
->     title: 'Underneath',
->     caption: 'Oil on canvas, 40" × 32"',
->     src: '/img/painting-04.jpg',
->     price: 3000,
->   },
->   {
->     id: 'it-is-what-it-is',
->     title: 'It Is What It Is',
->     caption: 'Oil on canvas, 40" × 32"',
->     src: '/img/painting-05.jpg',
->     price: 6000,
->   },
-> ];
->
-> export default App;
-> ```
+function cartReducer(cartItems, action) {
+  switch (action.type) {
+    case 'cart_item_added': {
+      return [
+        ...cartItems,
+        {
+          ...action.painting,
+          lineId: action.lineId,
+        },
+      ];
+    }
+
+    case 'cart_item_removed': {
+      return cartItems.filter(
+        (item) => item.lineId !== action.lineId
+      );
+    }
+
+    case 'cart_cleared': {
+      return [];
+    }
+  }
+
+  throw new Error(
+    `Unknown action: ${action.type}`
+  );
+}
+
+function ArtStore() {
+  const [cartItems, dispatch] = useReducer(
+    cartReducer,
+    []
+  );
+
+  const total = cartItems.reduce(
+    (sum, item) => sum + item.price,
+    0
+  );
+
+  function addToCart(painting) {
+    dispatch({
+      type: 'cart_item_added',
+      painting,
+      lineId: crypto.randomUUID(),
+    });
+  }
+
+  return (
+    <main>
+      <h1>Art store</h1>
+
+      <section aria-labelledby="paintings-heading">
+        <h2 id="paintings-heading">Paintings</h2>
+        <ul>
+          {PAINTINGS.map((painting) => (
+            <li key={painting.id}>
+              <span>
+                {painting.title} —{' '}
+                {currency.format(painting.price)}
+              </span>
+              <button
+                type="button"
+                onClick={() => addToCart(painting)}
+              >
+                Add to cart
+              </button>
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      <section aria-labelledby="cart-heading">
+        <h2 id="cart-heading">
+          Cart ({cartItems.length})
+        </h2>
+
+        {cartItems.length === 0 ? (
+          <p>Your cart is empty.</p>
+        ) : (
+          <>
+            <ul>
+              {cartItems.map((item) => (
+                <li key={item.lineId}>
+                  <span>
+                    {item.title} —{' '}
+                    {currency.format(item.price)}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      dispatch({
+                        type: 'cart_item_removed',
+                        lineId: item.lineId,
+                      });
+                    }}
+                  >
+                    Remove
+                  </button>
+                </li>
+              ))}
+            </ul>
+
+            <p>Total: {currency.format(total)}</p>
+            <button
+              type="button"
+              onClick={() => {
+                dispatch({ type: 'cart_cleared' });
+              }}
+            >
+              Clear cart
+            </button>
+          </>
+        )}
+      </section>
+    </main>
+  );
+}
+
+export default ArtStore;
+```
+
+The reducer contains only deterministic state transitions. Formatting prices, generating IDs, and responding to clicks remain outside it.

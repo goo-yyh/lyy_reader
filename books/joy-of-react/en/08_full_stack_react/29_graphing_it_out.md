@@ -1,72 +1,95 @@
-# Graphing It Out
+# Graphing the Request
 
-Source: https://courses.joshwcomeau.com/joy-of-react/06-full-stack-react/09.02-graphing-it-out
+Loading performance becomes easier to reason about when the work is placed on a timeline. Compare three ways to render a page with a slow product query.
 
-In the previous lesson, we explored the performance implications of various data-fetching strategies using the “Performance” tab of the Chrome developer tools.
+## Three flows
 
-![Screenshot of the Chrome developer tools' “Performance” tab](../../images/08_full_stack_react_29_01_screenshot_of_the_chrome_developer_tools_performance_tab.png)
+### Blocking server rendering
 
-This view is powerful indeed, but it can definitely feel overwhelming. It also doesn't tell the full story, since it doesn't know what's happening on the server.
+```text
+request
+  -> query data
+  -> render all HTML
+  -> send response
+  -> download client JavaScript
+  -> hydrate interactive components
+```
 
-I took the liberty of creating an interactive graph that shows the flow of events across 3 different strategies:
+The initial HTML contains the data, but the browser sees nothing useful until the slow query and full render finish.
 
-1. Traditional server-side rendering.
-2. Doing a light server-side render, and then fetching the data on the client with SWR.
-3. The fancy new solution using Suspense and Streaming SSR.
+### Client-side data fetching
 
-**Spend a few moments exploring these strategies in the graph.** Afterwards, I'll walk you through it, and (hopefully) answer any questions you have about it!
+```text
+request
+  -> render and send shell
+  -> download JavaScript
+  -> hydrate
+  -> request data from browser
+  -> render results
+```
 
-Classic Server Side Rendering
+The shell arrives early, but the data request begins later. This can create a waterfall when the browser must first download and execute JavaScript.
 
-SSR
+### Streaming server rendering
 
-SWR
+```text
+request
+  ├─> render and send shell plus fallback
+  └─> query data -> render boundary -> stream result
+browser
+  -> paints shell
+  -> hydrates available Client Components
+  -> inserts streamed boundary when it arrives
+```
 
-Streaming SSR
+The data query and browser work overlap. The server sends one response progressively rather than requiring a second client request for the initial data.
 
-0
+## Compare the trade-offs
 
-10
+| Strategy | Early useful shell | Initial data in server response | Requires hydration before data request |
+| --- | --- | --- | --- |
+| Blocking server render | No | Yes | No |
+| Client fetch | Yes | No | Usually |
+| Streaming server render | Yes | Yes, in a later chunk | No |
 
-20
+Streaming does not make the database faster. It reduces the time during which that database work blocks unrelated UI.
 
-30
+## Avoid server waterfalls
 
-40
+Suspense boundaries only help when independent work starts independently. This is sequential:
 
-Server
+```ts
+const profile = await getProfile(id);
+const activity = await getActivity(id);
+```
 
-Client
+Start both requests before awaiting:
 
-Render App
+```ts
+const profilePromise = getProfile(id);
+const activityPromise = getActivity(id);
 
-Hydrate
+const [profile, activity] = await Promise.all([
+  profilePromise,
+  activityPromise,
+]);
+```
 
-Download JS
+Or place independent async components behind sibling Suspense boundaries so React and the framework can schedule them separately.
 
-Database Query
+Use `React.cache` when several components need the same request-scoped result. Starting the same database query twice in parallel is still duplicate work.
 
-## Graph walkthrough
+## Measure the right events
 
-Video Summary
+Record at least:
 
-This video walks through the 3 different strategies shown in the graph, explaining exactly what each step represents, and how things vary between strategies. It would be difficult to transcribe.
+- **TTFB:** when the first response byte arrives.
+- **FCP:** when the first content paints.
+- **LCP:** when the largest important element paints.
+- **INP:** responsiveness to user interactions.
+- Server query and render durations.
+- The arrival time of each streamed boundary.
 
-This video also explains something mentioned briefly in the previous lesson: *Streaming SSR*.
+Test a production build over realistic latency. Development tooling, local databases, warm caches, and loopback networking can hide the actual critical path.
 
-In the “Suspense with Streaming SSR” version, our initial request sends *two* separate HTML chunks:
-
-![Screenshot showing the two “render” steps in the Suspense graph](../../images/08_full_stack_react_29_02_screenshot_showing_the_two_render_steps_in_the_suspense_graph.png)
-
-This works because React is taking advantage of a super-power that web servers have: the ability to send the response in chunks. This is known as *streaming*.
-
-It's the same fundamental idea as video streaming. When you watch a video on this course platform, you don't have to wait for the entire video to be received before you can start watching. The server sends the data in chunks.
-
-React does something similar. It generates and sends the initial layout HTML with the skeleton placeholder, but it doesn't end the request there. Instead, it continues working to generate the rest of the HTML, the grid of shoes with real data.
-
-Essentially, by sending multiple chunks of HTML, we're able to gain the benefits of both other approaches:
-
-- Like the “SWR” approach, we're able to load the initial UI very quickly, without waiting for the slow database query
-- Like the “Classic SSR” approach, we're able to show the full set of sneakers in a reasonable amount of time, by doing that work in parallel.
-
-> Video skipped.
+Also test the infrastructure. A proxy or adapter that buffers the response collapses a streaming timeline back into one blocking response.

@@ -1,247 +1,114 @@
-# 切换/ 大小写
+# `switch` / `case`
 
-Source: https://courses.joshwcomeau.com/joy-of-react/05-happy-practices/07.01-switch-case
-
-在最后一个例子中,我们的减员由一堆假设/假设的声明组成:
+Reducer 可以使用 `if` 语句、查找表，或者任何清晰的控制流。`switch` 语句是一种常见约定，因为每种 action 类型都会成为一个明确可见的分支：
 
 ```js
-function reducer(todos, action) {
-  if (action.type === 'create-todo') {
-    return /* ✂️ */;
-  } else if (action.type === 'toggle-todo') {
-    return /* ✂️ */;
-  } else if (action.type === 'delete-todo') {
-    return /* ✂️ */;
-  }
-}
-```
-
-这工作很顺利,但是在Redux问题上有一个比较常见的公约: **switch/case statements**.
-
-这里看起来是这样的,如果我们重写这个压缩器来使用开关/大小写:
-
-```js
-function reducer(todos, action) {
+function reducer(state, action) {
   switch (action.type) {
-    case 'create-todo': {
-      return /* ✂️ */;
+    case 'item_added': {
+      return {
+        ...state,
+        items: [...state.items, action.item],
+      };
     }
-    case 'toggle-todo': {
-      return /* ✂️ */;
-    }
-    case 'delete-todo': {
-      return /* ✂️ */;
+
+    case 'item_removed': {
+      return {
+        ...state,
+        items: state.items.filter(
+          (item) => item.id !== action.id
+        ),
+      };
     }
   }
+
+  throw new Error(
+    `Unknown action: ${action.type}`
+  );
 }
 ```
 
-内部 `switch()` 帕伦斯,我们把某种 JS 表达式,可以具有多个可接受的值。 在这种情况下,我们想在不同的逻辑分支之间切换,视其价值而定。 `action.type`.
+`switch` 使用严格相等比较括号中的表达式和每个 `case`。找到匹配项后，执行会从该分支开始。
 
-每个 `case` 中给出了匹配值。 因此,如果 `action.type` 等于 `"delete-todo"`它跳过前两个 `case` 语句,第三个语句被执行。
+## 为每个分支创建作用域
 
-从功能上来说,它和上面的组合完全一样。 对同一结果来说,这是不同的综合选择.
-
-**But, it happens to be an *难以置信* common convention.*几乎所有我在野外看到的减员 都有一个开关/箱子在里面,检查价值 `action.type`.
-
-有几个家伙需要知道 开关/箱子。
-
-## 添加括号
-
-严格地说,我在上面展示的例子有一些不必要的语法:我们不需要每个字的括号. `case`:
+`case` 后面的花括号并不是 `switch` 语法的必需部分，但它们能创建独立的块级作用域：
 
 ```js
-switch (status) {
-  case 'loading': // <-- No "{"!
-    const showSpinner = !action.invisible;
+switch (action.type) {
+  case 'request_started': {
+    const requestedAt = action.requestedAt;
 
     return {
-      loading: true,
-      showSpinner,
-    };
-
-  case 'ready':
-    return {
-      loading: false,
-      data: action.data,
-    }
-}
-```
-
-通过加盖的括号,我们创建一个 *scope* 每个案例。 这意味着,任何变量都将在 `case` 将适用于该具体案件。
-
-没有这些小混混,我们可以遇到这样的问题:
-
-```js
-switch (status) {
-  case 'loading':
-    const showSpinner = !action.invisible;
-
-    return {
-      loading: true,
-      showSpinner,
-    };
-
-  case 'ready':
-    // 🚫 Uncaught SyntaxError:
-    // Identifier 'showSpinner' has already been declared
-    const showSpinner = false;
-
-    return {
-      loading: false,
-      showSpinner,
-      data: action.data,
-    }
-}
-```
-
-我们宣布 `showSpinner` 第一个变量 `case`但因为整个 `switch` 是一个大范围,当我们尝试在另一个情况中创建一个同名变量时,我们就会发现一个错误。
-
-当我们加入尖锐的括号,这个问题就解决了:
-
-```js
-switch (status) {
-  case 'loading': {
-    const showSpinner = !action.invisible;
-
-    return {
-      loading: true,
-      showSpinner,
+      status: 'loading',
+      requestedAt,
     };
   }
 
-  case 'ready': {
-    // ✅ No problem!
-    const showSpinner = false;
+  case 'request_finished': {
+    const requestedAt = state.requestedAt;
 
     return {
-      loading: false,
-      showSpinner,
+      status: 'ready',
+      requestedAt,
       data: action.data,
-    }
+    };
   }
 }
 ```
 
-在我的精神模型中,每个 `case` 是它自己的分支,它自己的微型环境。 通过增加尖锐的括号,我们把现实与这个精神模型联系起来. 创建于 `let` 或 `const` 将归入其分支。
+如果没有这些花括号，两个 `const requestedAt` 声明会共享同一个 `switch` 代码块，并导致语法错误。把每个分支视为独立作用域，也能降低以后修改代码的风险。
 
-## 坠落
+## 防止意外贯穿
 
-因此,有一个完全 困惑的事情 关于切换/病例。
-
-看一下以下片段. 你想在控制台上记录什么?
+如果没有 `return`、`break` 或 `throw`，执行会继续进入后面的所有 case：
 
 ```js
-const n = 2;
+const messages = [];
 
-switch (n) {
-  case 1: {
-    console.log(1);
+switch ('warning') {
+  case 'warning': {
+    messages.push('Check the input');
   }
-  case 2: {
-    console.log(2);
-  }
-  case 3: {
-    console.log(3);
-  }
-  case 4: {
-    console.log(4);
+  case 'success': {
+    messages.push('Saved');
   }
 }
+
+console.log(messages);
+// ['Check the input', 'Saved']
 ```
 
-那个 `n` 等于2,所以我期望2号会被记录下来,对吧?
-
-这样吧 *actually* 登录 :
-
-```
-2
-3
-4
-```
-
-默认一旦我们找到匹配的病例 案件内部的代码就会运行... *along with every subsequent case!*
-
-为了避免这种行为,我们需要用特殊的关键词结束每个案件 `break`:
+贯穿有时是有意为之，但应该很少使用并添加清晰注释。常规的不可变 reducer 会从每个分支返回，因此会退出整个 reducer：
 
 ```js
-switch (n) {
-  case 1: {
-    console.log(1);
-    break;
-  }
-  case 2: {
-    console.log(2);
-    break;
-  }
-  case 3: {
-    console.log(3);
-    break;
-  }
-  case 4: {
-    console.log(4);
-    break;
-  }
+case 'quantity_changed': {
+  return {
+    ...state,
+    quantity: action.quantity,
+  };
 }
 ```
 
-当开关/ 大小写在函数内时, 就像它与 `useReducer`,我们还有另一个选择: 我们可以从整个功能中保释出来,使用 `return` 关键字 :
+Immer reducer 往往会修改 draft，而不是返回新对象。在这种风格中，需要用 `break` 或 `return` 结束分支：
 
 ```js
-function reducer(todos, action) {
-  switch (action.type) {
-    case 'create-todo': {
-      return /* ✂️ */;
-    }
-
-    case 'toggle-todo': {
-      return /* ✂️ */;
-    }
-
-    case 'delete-todo': {
-      return /* ✂️ */;
-    }
-  }
+case 'quantity_changed': {
+  draft.quantity = action.quantity;
+  break;
 }
 ```
 
-我们没有用 `break` 在这里,但没关系,因为我们中止了整个 `reducer()` 函数调用。 我们不是停止执行开关/大小写,而是停止执行整个函数!
+## 明确处理未知 action
 
-我想提出这一点有两个原因:
-
-1. 有时,当我黑入商业逻辑时,我想在代码完成前运行代码,登录一个值,看看我是否在正确的轨道上. 如果我还没有添加
-  
-  返回时
-  
-  我可能会看到一些非常特殊的行为!
-2. 在几课中,我们讨论一下艾默. 当与Immer合作时,
-  
-  换行
-  
-  关键词比较常见.
-
-## 默认案件
-
-通过切换语句,可以添加默认大小写:
+如果局部 reducer 只接收应用自身控制的 action，那么未知类型通常意味着拼写错误或遗漏了分支。可以在 `switch` 之后快速失败：
 
 ```js
-switch (fruit) {
-  case 'apple': {
-    console.log('Keep the doctor away');
-    break;
-  }
-  case 'banana': {
-    console.log("You're the top banana!");
-    break;
-  }
-  default: {
-    console.log('Unrecognized fruit');
-  }
-}
+throw new Error(
+  `Unknown action: ${action.type}`
+);
 ```
 
-如果无一匹配的话 里面的密码 `default` 块会运行。
+静默返回 `undefined` 很危险，因为它会把整个 reducer 状态替换为 `undefined`。对于设计为接收无关第三方 action 的 reducer，返回现有状态可能是合理选择，但这应该是有意设计的 API 决策，而不是意外的兜底行为。
 
-在Redux中,默认案例是必要的,因为对状态是如何初始化的怪异. 与 `useReducer`然而,我们 *don't* 通常需要默认情况。
-
-令人沮丧的,肯定的 [ESLint 👀](https://courses.joshwcomeau.com/joy-of-react/11-tools-of-the-trade/05-eslint) 如果开关语句没有默认大小写,配置会发出警告. 规则是 [default-case](https://eslint.org/docs/latest/rules/default-case)我建议在与 `useReducer`.
+在 TypeScript 中，判别联合配合穷尽检查可以在开发时发现遗漏的 action 类型。在 JavaScript 中，明确的运行时错误能够提供最清楚的失败信息。

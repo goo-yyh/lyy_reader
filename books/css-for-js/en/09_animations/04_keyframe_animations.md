@@ -1,353 +1,209 @@
-# Keyframe Animations
+# CSS Keyframe Animations
 
-Source: https://courses.joshwcomeau.com/css-for-js/08-animations/03-keyframe-animations
-
-CSS keyframe animations are declared using the `@keyframes` at-rule. We can specify a transition from one set of CSS declarations to another:
+Transitions connect two computed states. A keyframe animation can describe several stops, repeat, reverse, pause, and start without a preceding style change.
 
 ```css
-@keyframes slide-in {
+@keyframes rise-and-settle {
   from {
-    transform: translateX(-100%);
+    opacity: 0;
+    transform: translateY(0.75rem);
+  }
+  70% {
+    opacity: 1;
+    transform: translateY(-0.1rem);
   }
   to {
-    transform: translateX(0%);
+    opacity: 1;
+    transform: translateY(0);
   }
+}
+
+.notice {
+  animation: rise-and-settle 320ms ease-out;
 }
 ```
 
-Each `@keyframes` statement needs a name! In this case, we've chosen to name it `slide-in`. You can think of this like a global variable.*
+`from` and `to` are aliases for `0%` and `100%`.
 
-Keyframe animations are meant to be general and reusable. We can apply them to specific selectors with the `animation` property:
+## Keyframe assembly
 
-(To re-run the animation, refresh the “Result” pane by clicking the    icon.)
-
-As with the `transition` property, `animation` requires a duration. Here we've said that the animation should last 1 second (1000ms).
-
-The browser will *interpolate* the declarations within our `from` and `to` blocks, over the duration specified. This happens immediately, as soon as the property is set.
-
-We can animate multiple properties in the same animation declaration. Here's a fancier example that changes multiple properties:
-
-```html
-<style>
-  @keyframes drop-in {
-    from {
-      transform:
-        rotate(-30deg) translateY(-100%);
-      opacity: 0;
-    }
-    to {
-      transform:
-        rotate(0deg) translateY(0%);
-      opacity: 1;
-    }
-  }
-
-  .box {
-    animation: drop-in 1000ms;
-  }
-</style>
-
-<div class="box">
-  Hello World
-</div>
-```
-
-## Timing functions
-
-As with `transition`, keyframe animations default to an `ease` timing curve, but can be overridden.
-
-We can do this with the `animation-timing-function` property:
-
-```html
-<style>
-  @keyframes drop-in {
-    from {
-      transform: translateY(-100%);
-    }
-    to {
-      transform: translateY(0%);
-    }
-  }
-
-  .box {
-    animation: drop-in 1000ms;
-    animation-timing-function: linear;
-  }
-</style>
-
-<div class="box">
-  Hello World
-</div>
-```
-
-## Looped animations
-
-By default, keyframe animations will only run once, but we can control this with the `animation-iteration-count` property:
-
-```html
-<style>
-  @keyframes slide-in {
-    from {
-      transform: translateX(-100%);
-      opacity: 0.25;
-    }
-    to {
-      transform: translateX(0%);
-      opacity: 1;
-    }
-  }
-
-  .box {
-    animation: slide-in 1000ms;
-    animation-iteration-count: 3;
-  }
-</style>
-
-<div class="box">
-  Hello World
-</div>
-```
-
-It's somewhat rare to specify an integer like this, but there is one special value that comes in handy: `infinite`.
-
-For example, we can use it to create a loading spinner:
-
-```html
-<style>
-  @keyframes spin {
-    from {
-      transform: rotate(0turn);
-    }
-    to {
-      transform: rotate(1turn);
-    }
-  }
-  
-  .spinner {
-    animation: spin 1000ms;
-    animation-timing-function: linear;
-    animation-iteration-count: infinite;
-  }
-</style>
-
-<img
-  class="spinner"
-  alt="Loading…"
-  src="https://courses.joshwcomeau.com/cfj-mats/loader.svg"
-/>
-```
-
-Note that for spinners, we generally want to use a `linear` timing function so that the motion is constant (though this is somewhat subjective—try changing it and see what you think!).
-
-## Multi-step animations
-
-In addition to the `from` and `to` keywords, we can also use percentages. This allows us to add more than 2 steps:
-
-```html
-<style>
-  @keyframes fancy-spin {
-    0% {
-      transform: rotate(0turn) scale(1);
-    }
-    25% {
-      transform: rotate(1turn) scale(1);
-    }
-    50% {
-      transform: rotate(1turn) scale(1.5);
-    }
-    75% {
-      transform: rotate(0turn) scale(1.5);
-    }
-    100% {
-      transform: rotate(0turn) scale(1);
-    }
-  }
-  
-  .spinner {
-    animation: fancy-spin 2000ms;
-    animation-iteration-count: infinite;
-  }
-</style>
-
-<img
-  class="spinner"
-  alt="Loading…"
-  src="https://courses.joshwcomeau.com/cfj-mats/loader.svg"
-/>
-```
-
-The percentages refer to the progress through the animation. `from` is really just syntactic sugar? for `0%`. `to` is sugar for `100%`.
-
-Importantly, *the timing function applies to each step*. We don't get a single ease for the entire animation:
-
-```html
-<style>
-  @keyframes spin {
-    0% {
-      transform: rotate(0turn);
-    }
-    100% {
-      transform: rotate(1turn)
-    }
-  }
-  @keyframes multi-step-spin {
-    0% {
-      transform: rotate(0turn);
-    }
-    25% {
-      transform: rotate(0.25turn);
-    }
-    50% {
-      transform: rotate(0.5turn);
-    }
-    75% {
-      transform: rotate(0.75turn);
-    }
-    100% {
-      transform: rotate(1turn);
-    }
-  }
-  
-  .spinner {
-    animation: spin 2000ms;
-    animation-iteration-count: infinite;
-  }
-  .multi-step-spinner {
-    animation: multi-step-spin 2000ms;
-    animation-iteration-count: infinite;
-  }
-</style>
-
-<img
-  class="spinner"
-  alt="Loading…"
-  src="https://courses.joshwcomeau.com/cfj-mats/loader.svg"
-/>
-<img
-  class="multi-step-spinner"
-  alt="Loading…"
-  src="https://courses.joshwcomeau.com/cfj-mats/loader.svg"
-/>
-```
-
-In this playground, both spinners complete 1 full rotation in 2 seconds. But `multi-step-spin` breaks it into 4 distinct steps, and each step has the timing function applied.
-
-There's no way around it using CSS keyframe animations, though it *is* possible to configure this behaviour in the Web Animations API. We take a brief look at this [at the end of the module](https://courses.joshwcomeau.com/css-for-js/08-animations/16-ecosystem-world-tour#the-web-animations-api)
-
-## Alternating animations
-
-Let's suppose that we want an element to "breathe", inflating and deflating.
-
-We could set it up as a 3-step animation:
-
-```html
-<style>
-  @keyframes grow-and-shrink {
-    0% {
-      transform: scale(1);
-    }
-    50% {
-      transform: scale(1.5);
-    }
-    100% {
-      transform: scale(1);
-    }
-  }
-
-  .box {
-    animation: grow-and-shrink 4000ms;
-    animation-iteration-count: infinite;
-    animation-timing-function: ease-in-out;
-  }
-</style>
-
-<div class="box"></div>
-```
-
-It spends the first half of the duration growing to be 1.5x its default size. Once it reaches that peak, it spends the second half shrinking back down to 1x.
-
-This works, but there's a more-elegant way to accomplish the same effect. We can use the `animation-direction` property:
-
-```html
-<style>
-  @keyframes grow-and-shrink {
-    0% {
-      transform: scale(1);
-    }
-    100% {
-      transform: scale(1.5);
-    }
-  }
-
-  .box {
-    animation: grow-and-shrink 2000ms;
-    animation-timing-function: ease-in-out;
-    animation-iteration-count: infinite;
-    animation-direction: alternate;
-  }
-</style>
-
-<div class="box"></div>
-```
-
-`animation-direction` controls the order of the keyframes. The default value is `normal`, going from 0% to 100% over the course of the specified duration.
-
-We can also set it to `reverse`. This will play the animation backwards, going from 100% to 0%.
-
-The interesting part, though, is that we can set it to `alternate`, which ping-pongs between `normal` and `reverse` on subsequent iterations.
-
-Instead of having 1 big animation that grows and shrinks, we set our animation to grow, and then reverse it on the next iteration, causing it to shrink.
-
-> Half the duration
->
-> Originally, our "breathe" animation lasted 4 seconds. When we switched to the alternate strategy, however, we cut the duration in half, down to 2 seconds.
->
-> This is because *each iteration only performs half the work*. It always took 2 seconds to grow, and 2 seconds to shrink. Before, we had a single 4-second-long animation. Now, we have a 2-second-long animation that requires 2 iterations to complete a full cycle.
-
-## Shorthand values
-
-We've picked up a lot of animation properties in this lesson, and it's been a lot of typing!
-
-Fortunately, as with `transition`, we can use the `animation` shorthand to combine all of these properties.
-
-The above animation can be rewritten:
+Each animated property is assembled independently. If a property is missing at an offset, the browser interpolates through that point using the nearest values that define it. Missing endpoints use the underlying computed value:
 
 ```css
-.box {
-  /*
-  From this:
-    animation: grow-and-shrink 2000ms;
-    animation-timing-function: ease-in-out;
-    animation-iteration-count: infinite;
-    animation-direction: alternate;
-
-  ...to this:
-  */
-  animation: grow-and-shrink 2000ms ease-in-out infinite alternate;
+@keyframes highlight {
+  50% {
+    background-color: gold;
+    transform: scale(1.04);
+  }
 }
 ```
 
-Here's a piece of good news, as well: **the order doesn't matter.** For the most part, you can toss these properties in any order you want.
+This animation starts and ends at the element's underlying background and transform. Explicit endpoints are easier to reason about when those underlying styles can change.
 
-This works because different properties accept different values; `alternate`, for example, isn't a valid timing-function or iteration-count, so the browser can deduce that you mean to assign it to `animation-direction`.
+Multiple keyframe blocks at the same offset participate in the cascade instead of creating separate moments:
 
 ```css
-.box {
-  /* This works: */
-  animation: grow-and-shrink 2000ms ease-in-out infinite alternate;
-
-  /* This also works! */
-  animation: grow-and-shrink alternate infinite 2000ms ease-in-out;
+@keyframes pulse {
+  50% { opacity: 0.6; }
+  50% { transform: scale(1.08); }
 }
 ```
 
-There is an exception: `animation-delay`, a property we'll talk more about shortly, needs to come after the duration, since both properties take the same value type (milliseconds/seconds).
+## Timing between stops
 
-For that reason, I prefer to exclude delay from the shorthand:
+`animation-timing-function` on the animated element applies across each keyframe interval. A timing function declared inside a keyframe controls the segment that begins at that keyframe:
 
 ```css
-.box {
-  animation: grow-and-shrink 2000ms ease-in-out infinite alternate;
-  animation-delay: 500ms;
+@keyframes bounce-once {
+  0% {
+    transform: translateY(0);
+    animation-timing-function: ease-out;
+  }
+  45% {
+    transform: translateY(-1rem);
+    animation-timing-function: ease-in;
+  }
+  100% {
+    transform: translateY(0);
+  }
 }
 ```
+
+The easing on the final keyframe has no following segment to affect.
+
+## Iteration and direction
+
+The longhands expose the animation timeline:
+
+```css
+@keyframes orbit {
+  to {
+    transform: rotate(1turn);
+  }
+}
+
+.loader {
+  animation-name: orbit;
+  animation-duration: 900ms;
+  animation-timing-function: linear;
+  animation-delay: 0ms;
+  animation-iteration-count: infinite;
+  animation-direction: normal;
+  animation-fill-mode: none;
+  animation-play-state: running;
+}
+```
+
+`animation-direction` can be `normal`, `reverse`, `alternate`, or `alternate-reverse`. Alternating direction avoids a jump when the end state should flow back to the start. A fractional iteration count is valid and can end partway through the final cycle.
+
+A negative delay starts the animation as though part of its timeline has already elapsed. This is useful for distributing identical loops without adding separate keyframes:
+
+```css
+.dot:nth-child(2) {
+  animation-delay: -200ms;
+}
+
+.dot:nth-child(3) {
+  animation-delay: -400ms;
+}
+```
+
+## Multiple animations and composition
+
+Comma-separated animation lists can target the same element:
+
+```css
+@keyframes enter {
+  from {
+    opacity: 0;
+    transform: translateY(0.5rem);
+  }
+}
+
+@keyframes glow {
+  to {
+    box-shadow: 0 0 1rem gold;
+  }
+}
+
+.badge {
+  animation:
+    enter 240ms ease-out both,
+    glow 1.2s 240ms ease-in-out infinite alternate;
+}
+```
+
+By default, animations that affect the same property use replacement composition, and later effects can override earlier ones. `animation-composition` introduces `add` and `accumulate` behavior for compositable values, but engines and value types have gained this capability at different times. Use feature detection and verify the exact property before relying on additive results.
+
+Keeping separate concerns on nested wrappers is often more predictable: one element can translate while its child scales.
+
+## Lifecycle and events
+
+An animation is created when a non-`none` animation name begins applying. Removing and immediately re-adding an identical class does not guarantee a distinct style change or restart.
+
+The events `animationstart`, `animationiteration`, `animationend`, and `animationcancel` can observe playback. They should not be the only source of application correctness: removal, cancellation, reduced-motion styles, or a zero duration can change which events occur.
+
+## Practice
+
+Create a three-dot pending indicator. Each dot should rise and fade in sequence without three different keyframe definitions. It must expose a stable text label and become static when reduced motion is requested.
+
+## Solution
+
+```html
+<span class="pending" role="status">
+  <span class="pending__label">Saving</span>
+  <span class="pending__dots" aria-hidden="true">
+    <span></span><span></span><span></span>
+  </span>
+</span>
+```
+
+```css
+@keyframes pending-dot {
+  0%,
+  100% {
+    opacity: 0.4;
+    transform: translateY(0);
+  }
+  50% {
+    opacity: 1;
+    transform: translateY(-0.3rem);
+  }
+}
+
+.pending {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.4rem;
+}
+
+.pending__dots {
+  display: inline-flex;
+  gap: 0.2rem;
+}
+
+.pending__dots > span {
+  width: 0.35rem;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: currentColor;
+  animation: pending-dot 750ms ease-in-out infinite;
+}
+
+.pending__dots > span:nth-child(2) {
+  animation-delay: -500ms;
+}
+
+.pending__dots > span:nth-child(3) {
+  animation-delay: -250ms;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pending__dots > span {
+    animation: none;
+    opacity: 0.75;
+  }
+}
+```
+
+The negative delays place one shared animation at three timeline positions. The live status remains understandable because the word “Saving” carries the meaning rather than the motion.

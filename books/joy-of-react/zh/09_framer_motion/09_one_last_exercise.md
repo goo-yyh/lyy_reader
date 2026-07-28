@@ -1,100 +1,237 @@
-# 最后一场演习
+# 练习：为阅读清单添加动画
 
-Source: https://courses.joshwcomeau.com/joy-of-react/07-framer-motion/04.03-reading-list
+构建一个包含可选书籍网格与阅读清单的界面。选择书籍后，同一个逻辑对象会在两种布局之间移动。
 
-好吧,让我们拿我们到目前为止学到的 并利用它来建立一个更真实的世界UI:
+这个练习会组合稳定状态顺序、`layout`、`layoutId`、`LayoutGroup` 与 `AnimatePresence`。
 
-和之前的练习一样,我们从一个包括所有标准的执行开始 React 逻辑,但没有动画。 你的工作是设置布局动画.
+## 要求
 
-和所有布局动画一样,魔鬼在这里的细节中. 有一些事情需要注意。
+- 每次书籍移动都使用共享布局动画。
+- 书籍进入阅读清单时使用比返回网格更缓慢的弹簧。
+- 阅读清单剩余行及其移除按钮应滑动到位，而不是跳动。
+- 新选择的书籍追加到阅读清单末尾。
+- 移除的书籍追加到可选网格末尾。
+- 阅读清单面板进入与退出时，不拖延底层状态更新。
+- 多个 `BookPage` 实例可以共存，而且不会共享布局身份。
+- 控件拥有清晰的无障碍名称，而且没有动画时仍能工作。
 
-当一本书从网格移动到阅读列表时,应该有一个 **slower transition.** 上面的 GIF 中通知, 选中的书在网格确定后仍在移动 。
+## 数据与状态
 
-另外,阅读列表中的“关闭”按钮不应该尴尬地跳上或跳下:
+为两个目标保存有序 ID：
 
-最后,就像我们处理 `WidgetProcessor` 锻炼,我们想 **be intentional about the order of the books.** 在“接受标准”中可以找到确切的规格:
+```jsx
+const BOOKS = [
+  { isbn: '9780143127741', title: 'Sapiens', author: 'Yuval Noah Harari' },
+  { isbn: '9780062316097', title: 'The Body Keeps the Score', author: 'Bessel van der Kolk' },
+  { isbn: '9780262533058', title: 'Introduction to Algorithms', author: 'Cormen et al.' },
+  { isbn: '9781617294433', title: 'Grokking Simplicity', author: 'Eric Normand' },
+];
 
-**Acceptance Criteria:**
+const INITIAL_COLUMNS = {
+  available: BOOKS.map((book) => book.isbn),
+  reading: [],
+};
+```
 
-- 所有图书的移动,包括向阅读列表/从阅读列表过渡,都应该使用布局动画.
-- 向阅读列表移动的书籍应当使用更平稳,更松散的过渡. 当图书在网格中转动时,您可以使用默认的过渡.
-- 当书籍从阅读列表中删除时,“X”按钮也应顺利滑动,它们不应该急转直下。
-- 在阅读列表中添加新书时,应当始终添加到
-  
-  结束
-  
-  堆叠。
-- 当将一本书从阅读列表中除名时,应该总是回到
-  
-  结束
-  
-  电网。
+## 完整解答
 
-```html
-import React from 'react';
-
-import DATA from './data';
-
-import BookGrid from './BookGrid';
-import ReadingList from './ReadingList';
+```jsx
+import { useId, useState } from 'react';
+import {
+  AnimatePresence,
+  LayoutGroup,
+  motion,
+} from 'motion/react';
 import styles from './BookPage.module.css';
 
-function BookPage() {
-  const [books, setBooks] = React.useState(DATA);
+const BOOKS = [
+  { isbn: '9780143127741', title: 'Sapiens', author: 'Yuval Noah Harari' },
+  { isbn: '9780062316097', title: 'The Body Keeps the Score', author: 'Bessel van der Kolk' },
+  { isbn: '9780262533058', title: 'Introduction to Algorithms', author: 'Cormen et al.' },
+  { isbn: '9781617294433', title: 'Grokking Simplicity', author: 'Eric Normand' },
+];
 
-  function toggleBook(toggledBook) {
-    const nextBooks = books.map((book) => {
-      if (book.isbn !== toggledBook.isbn) {
-        return book;
+const BOOK_BY_ID = new Map(
+  BOOKS.map((book) => [book.isbn, book])
+);
+
+const INITIAL_COLUMNS = {
+  available: BOOKS.map((book) => book.isbn),
+  reading: [],
+};
+
+const QUICK_SPRING = {
+  type: 'spring',
+  stiffness: 420,
+  damping: 38,
+};
+
+const READING_SPRING = {
+  type: 'spring',
+  stiffness: 170,
+  damping: 26,
+};
+
+export default function BookPage() {
+  const groupId = useId();
+  const [columns, setColumns] = useState(INITIAL_COLUMNS);
+
+  function moveBook(isbn, from, to) {
+    setColumns((current) => {
+      if (!current[from].includes(isbn)) {
+        return current;
       }
 
       return {
-        ...book,
-        selected: !book.selected,
+        ...current,
+        [from]: current[from].filter((id) => id !== isbn),
+        [to]: [
+          ...current[to].filter((id) => id !== isbn),
+          isbn,
+        ],
       };
-    })
-    
-    setBooks(nextBooks);
+    });
   }
 
-  const selectedBooks = books.filter(book => book.selected);
-  const unselectedBooks = books.filter(book => !book.selected);
+  const availableBooks = columns.available.map(
+    (isbn) => BOOK_BY_ID.get(isbn)
+  );
+  const readingBooks = columns.reading.map(
+    (isbn) => BOOK_BY_ID.get(isbn)
+  );
 
   return (
-    <div className={styles.wrapper}>
-      <BookGrid
-        className={styles.grid}
-        books={unselectedBooks}
-        handleSelectBook={toggleBook}
-      />
-      {selectedBooks.length > 0 && (
-        <ReadingList
-          books={selectedBooks}
-          handleRemoveBook={toggleBook}
-        />
-      )}
-    </div>
+    <LayoutGroup id={groupId}>
+      <main className={styles.page}>
+        <section>
+          <h1>Available books</h1>
+          <motion.ul layout className={styles.grid}>
+            {availableBooks.map((book) => (
+              <BookItem
+                key={book.isbn}
+                book={book}
+                transition={QUICK_SPRING}
+                actionLabel={`Add ${book.title} to reading list`}
+                actionText="Add"
+                onAction={() =>
+                  moveBook(book.isbn, 'available', 'reading')
+                }
+              />
+            ))}
+          </motion.ul>
+        </section>
+
+        <AnimatePresence initial={false}>
+          {readingBooks.length > 0 && (
+            <motion.aside
+              key="reading-list"
+              layout
+              className={styles.readingList}
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+            >
+              <h2>Reading list</h2>
+              <motion.ul layout className={styles.stack}>
+                {readingBooks.map((book) => (
+                  <BookItem
+                    key={book.isbn}
+                    book={book}
+                    transition={READING_SPRING}
+                    actionLabel={`Remove ${book.title} from reading list`}
+                    actionText="Remove"
+                    onAction={() =>
+                      moveBook(book.isbn, 'reading', 'available')
+                    }
+                  />
+                ))}
+              </motion.ul>
+            </motion.aside>
+          )}
+        </AnimatePresence>
+      </main>
+    </LayoutGroup>
   );
 }
 
-export default BookPage;
+function BookItem({
+  book,
+  transition,
+  actionLabel,
+  actionText,
+  onAction,
+}) {
+  return (
+    <motion.li
+      layout
+      layoutId={`book-${book.isbn}`}
+      className={styles.book}
+      transition={transition}
+      style={{ borderRadius: 12 }}
+    >
+      <motion.div layout="position" transition={transition}>
+        <h3>{book.title}</h3>
+        <p>{book.author}</p>
+      </motion.div>
+      <button
+        type="button"
+        aria-label={actionLabel}
+        onClick={onAction}
+      >
+        {actionText}
+      </button>
+    </motion.li>
+  );
+}
 ```
 
-**Solution:**
+```css
+.page {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(16rem, 22rem);
+  gap: 2rem;
+  align-items: start;
+}
 
-> 视频跳过 。
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr));
+  gap: 1rem;
+  padding: 0;
+  list-style: none;
+}
 
-> 独一无二的布局 ID ?
->
-> 在早期的例子中,我们保证 `layoutId` 每个组件都独有 `useId` 钩子. 你可能想知道我为什么不做这种事!
->
-> 在这种情况下,我们需要 *share* 跨越多个组件的布局 ID, `BookGrid` 和 `ReadingList`所以,我没有 *want* 他们完全独一无二!
->
-> 我认为,“适当”的做法是提高 `useId()` 输入父目录 `BookPage` 组件。 我可以把独有的ID传递给两个孩子, 将它融入两个版式的ID。
->
-> 但老实说 这似乎比它更麻烦 它可以保护我们免受 假设的情景 使多重 `<BookPage>` 元素,但我不能想象一个案例 在那里我想这样做。
->
-> 这就是为什么它很好理解 *reasoning* “最佳做法”的背后。 我们可以通过弯曲规则来保持我们的代码简单一些,因为我们知道缺点并不真正适用于这种情况.
+.readingList {
+  position: relative;
+  padding: 1rem;
+  border: 1px solid hsl(220deg 15% 75%);
+  border-radius: 1rem;
+}
 
-> 解决方案代码
->
+.stack {
+  display: grid;
+  gap: 0.75rem;
+  padding: 0;
+  list-style: none;
+}
+
+.book {
+  display: grid;
+  gap: 0.75rem;
+  padding: 1rem;
+  background: white;
+  box-shadow: 0 8px 24px hsl(220deg 20% 20% / 0.12);
+}
+```
+
+## 为什么过渡随目标变化
+
+共享布局动画由动画**目标**元素上的过渡控制这一段移动。阅读清单项目使用 `READING_SPRING`，因此选中动作更从容。书籍返回时，网格项目使用更快速的弹簧。
+
+每个仍在阅读清单中的项目也带有 `layout`，因此兄弟元素离开时，整行及其移除按钮都会作为一个盒子移动。
+
+## 状态正确性
+
+`moveBook` 会从来源移除 ID，再把它追加到目标。因此排序要求真实存在于状态与 DOM 顺序中，而不只存在于动画里。
+
+强制启用减少动态效果后再次运行交互。书籍应按相同顺序立即到达相同目标，控件也必须继续容易理解。

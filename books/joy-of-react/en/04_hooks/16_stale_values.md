@@ -1,36 +1,12 @@
 # Stale Values
 
-Source: https://courses.joshwcomeau.com/joy-of-react/03-hooks/05.08-stale-values
-
-When I first started using computers in the late 90s, I used two different media players.
-
-For livestreaming, I had RealPlayer:
-
-![Screenshot of RealPlayer, a Windows 95 themed media player](../../images/04_hooks_16_01_screenshot_of_realplayer_a_windows_95_themed_media_player.png)
-
-RealPlayer was OK, but it didn't really have any personality. To my teenage self, there was a *much* cooler option available: *Winamp*.
-
-![Screenshot of Winamp, a cool retro-looking media player](../../images/04_hooks_16_02_screenshot_of_winamp_a_cool_retro_looking_media_player.png)
-
-Between those early days and now, there have been *countless* media players, but there's something they've all had in common. Every media player I've ever used has implemented *the exact same keyboard shortcut:*
-
-**The spacebar key will play (or pause) the currently-selected song.**
-
-[Earlier in this module](https://courses.joshwcomeau.com/joy-of-react/03-hooks/04.01-ref-exercises#media-player), we built a simple media player, and I think we should update it to include the spacebar shortcut!
-
-If you'd like, I'd encourage you to spend a couple minutes attempting this problem, **but I'll warn you now:** It's surprisingly tricky.
-
-> Focus and iframes
->
-> The playgrounds in this course platform use iframes for the "Result" pane. This presents a bit of a challenge for things like event listeners!
->
-> To test your solution, you'll need to click within the iframe so that the spacebar event triggers within the right context. You can click anywhere within the iframe.
+Most media players use the Space key to play or pause the active track. We will add that keyboard shortcut to a React media player and use the exercise to expose a stale-closure bug.
 
 > Hint
 >
 > You'll want to register a `keydown` event listener. If they've pressed the spacebar, `event.code` will be equal to the string "Space".
 
-```html
+```jsx
 import React from 'react';
 import { Play, Pause } from 'react-feather';
 
@@ -39,7 +15,7 @@ import VisuallyHidden from './VisuallyHidden';
 function MediaPlayer({ src }) {
   const [isPlaying, setIsPlaying] = React.useState(false);
 
-  const audioRef = React.useRef();
+  const audioRef = React.useRef(null);
 
   return (
     <div className="wrapper">
@@ -79,9 +55,9 @@ function MediaPlayer({ src }) {
 export default MediaPlayer;
 ```
 
-Let's talk about it.
+## Establishing the keyboard subscription
 
-Video Summary
+Let's talk about it.
 
 To start, I've implemented the standard structure we've been seeing recently:
 
@@ -121,12 +97,8 @@ How do we play or pause the song? Well, we have this chunk of code from earlier:
 
 The thing that makes this one a bit tricky is that we actually have *two* bits of state we need to manage:
 
-- The React state, under the
-  
-  isPlaying
-  
-  variable.
-- The internal DOM audio state, which controls whether or not the song is actually playing.
+- The React state, under the isPlaying variable.
+- The browser-managed state of the `<audio>` element, which controls whether the song is actually playing.
 
 One option is to create a function that manages both:
 
@@ -146,19 +118,7 @@ We'd then call this function both when the user clicks the button, as well as wi
 
 There are two issues with this approach, however:
 
-- We'd have to add this
-  
-  togglePlaying
-  
-  function to our effect's dependency array, which can introduce performance problems. We'll talk more about this when we cover
-  
-  useMemo
-  
-  and
-  
-  useCallback
-  
-  .
+- If `togglePlaying` is declared during render and added to an Effect dependency list, its identity changes on every render unless the function is stabilized. That can cause unnecessary subscription churn, although adding and removing this listener is usually inexpensive.
 - It's too easy to forget to use this function!
 
 To expand on that second point, I can easily imagine another developer or myself not realizing that there are actually *two* relevant pieces of state.
@@ -169,13 +129,20 @@ If we're not *super* careful, we can wind up in scenarios where the two state va
 
 ```js
 React.useEffect(() => {
+  const audio = audioRef.current;
+  if (!audio) return;
+
   if (isPlaying) {
-    audioRef.current.play();
+    void audio.play().catch(() => {
+      setIsPlaying(false);
+    });
   } else {
-    audioRef.current.pause();
+    audio.pause();
   }
-}, [isPlaying])
+}, [isPlaying]);
 ```
+
+`HTMLMediaElement.play()` returns a Promise and can reject, for example when playback is blocked or the media cannot load. A production player should handle that rejection and listen to media events such as `play`, `pause`, `ended`, and `error` so React state reflects the element's actual state.
 
 We can then update our button to only toggle the state variable:
 
@@ -194,6 +161,8 @@ We can then update our button to only toggle the state variable:
   }}
 >
 ```
+
+## Where the stale closure comes from
 
 And we can update the `isPlaying` state within our `keydown` callback as well:
 
@@ -221,14 +190,14 @@ The problem with our code is that our effect only runs after the 1st render. It 
 
 Every time the user hits the spacebar key, we call `setIsPlaying(!false)`. This means that the keyboard shortcut can *start* the song, but it can't *stop* it.
 
-(In the video, there are graphs that help illustrate this; I'll place them below this summary.)
-
 There are two potential solutions to this problem.
 
 1. Adding the dependency
 2. Using the callback escape hatch
 
-The first option, adding the dependency, is something we saw in the [“Effect Lint Rules” lesson](https://courses.joshwcomeau.com/joy-of-react/03-hooks/05.03-effect-lint-rules). We add the `isPlaying` state to the dependency array:
+### Option 1: add the dependency
+
+The first option, adding the dependency, is something we saw in the [“Effect Lint Rules” lesson](../04_hooks/11_effect_lint_rules.md). We add the `isPlaying` state to the dependency array:
 
 ```jsx
 React.useEffect(() => {
@@ -251,6 +220,8 @@ In this solution, we call our cleanup function and re-run the effect whenever `i
 In this particular scenario, this is no problem at all; it's very quick to add / remove event listeners.
 
 But what if the subscription/unsubscription process was slow? Is there any way to access the freshest value of `isPlaying` *without* adding it to the dependency array?
+
+### Option 2: use a state updater
 
 There is: **Using the callback escape hatch**
 
@@ -283,37 +254,33 @@ setIsPlaying(5);
 setIsPlaying(() => { return 5 });
 ```
 
-When React invokes this function for us, it provides the current value of the state as an argument. This is the *freshest* value, plucked straight from the component instance.
+When React processes this update, it passes the pending state value to the updater. React queues updater functions and applies them in order, so this form is reliable even when several updates are batched.
 
 With this workaround, we're able to keep a single event handler running for the entire component lifecycle.
 
-**Which approach is best?** They both work equally well in most situations. There's a hypothetical performance benefit to this approach, but it's negligible in most cases.
-
-It's worth becoming comfortable with both approaches. Once you understand them both, you can pick whichever you like best.
+Both dependency refresh and an updater can work. When the next state is calculated from the previous state, prefer the updater because it expresses that dependency directly and composes safely with queued updates.
 
 I recommend using `currentX` as the name for the parameter in the callback function. So if the state variable is `count`, I'd make the parameter `currentCount`. I also occasionally use `currentValue`. The goal is to make clear that we're *not* referencing the potentially-stale variable from the snapshot.
 
-> Video skipped.
-
-Here are the graphs from the video:
+Here are the graphs:
 
 **Missing dependency:**
 
-![](../../images/04_hooks_16_03_effect_stale_bugged.svg)
+![A stable listener keeps reading the value captured by the first render](../../images/04_hooks_16_03_effect_stale_bugged.svg)
 
 **Adding `isPlaying` as a dependency:**
 
-![](../../images/04_hooks_16_04_effect_stale_with_dependency.svg)
+![Adding isPlaying as a dependency refreshes the listener with each relevant render](../../images/04_hooks_16_04_effect_stale_with_dependency.svg)
 
 **Solving using a callback function:**
 
-![](../../images/04_hooks_16_05_effect_stale_with_callback.svg)
+![A state updater lets one stable listener calculate from pending state](../../images/04_hooks_16_05_effect_stale_with_callback.svg)
+
+## Two complete solutions
 
 > Solution code
 >
-
->
-> We saw two potential solutions in this video.
+> We saw two potential solutions in this section.
 >
 > **Solution 1: Adding the dependency**
 >
@@ -326,7 +293,7 @@ Here are the graphs from the video:
 > function MediaPlayer({ src }) {
 >   const [isPlaying, setIsPlaying] = React.useState(false);
 >
->   const audioRef = React.useRef();
+>   const audioRef = React.useRef(null);
 >
 >   React.useEffect(() => {
 >     function handleKeyDown(event) {
@@ -343,10 +310,15 @@ Here are the graphs from the video:
 >   }, [isPlaying]);
 >
 >   React.useEffect(() => {
+>     const audio = audioRef.current;
+>     if (!audio) return;
+>
 >     if (isPlaying) {
->       audioRef.current.play();
+>       void audio.play().catch(() => {
+>         setIsPlaying(false);
+>       });
 >     } else {
->       audioRef.current.pause();
+>       audio.pause();
 >     }
 >   }, [isPlaying]);
 >
@@ -393,7 +365,7 @@ Here are the graphs from the video:
 > function MediaPlayer({ src }) {
 >   const [isPlaying, setIsPlaying] = React.useState(false);
 >
->   const audioRef = React.useRef();
+>   const audioRef = React.useRef(null);
 >
 >   React.useEffect(() => {
 >     function handleKeyDown(event) {
@@ -412,10 +384,15 @@ Here are the graphs from the video:
 >   }, []);
 >
 >   React.useEffect(() => {
+>     const audio = audioRef.current;
+>     if (!audio) return;
+>
 >     if (isPlaying) {
->       audioRef.current.play();
+>       void audio.play().catch(() => {
+>         setIsPlaying(false);
+>       });
 >     } else {
->       audioRef.current.pause();
+>       audio.pause();
 >     }
 >   }, [isPlaying]);
 >
@@ -451,13 +428,14 @@ Here are the graphs from the video:
 > export default MediaPlayer;
 > ```
 
+## Space on a button and event bubbling
+
 > Event bubbling
 >
 > In our implementation above, there is a small but pesky bug with the user experience.
 >
-> It's not related to `useEffect` or anything we've been talking about in this module, but I wanted to share a quick video on the subject, in case you've tripped over this issue.
+> This issue is not specific to `useEffect`, but it is a useful illustration of DOM event propagation.
 >
-> Video Summary
 >
 > There's a UX bug with our implementation: if we focus the button and then press the spacebar key, the song starts and then immediately stops, only producing a fraction of a second of audio.
 >
@@ -482,16 +460,12 @@ Here are the graphs from the video:
 >
 > To understand what's going on here, we need to talk about *event bubbling.*
 >
-> When we trigger an event on a DOM node, that event "bubbles" up the tree. A keydown event is triggered on the button, but also on its parent, and its grandparent, and it's great-grandparent…
+> When we trigger an event on a DOM node, that event "bubbles" through its ancestors. A keydown event is triggered on the button and then propagates through its parent elements, the document, and finally the window.
 >
-> This is what allows us to register global event listeners! The `window` object is the top-level element in the DOM, and so all events will eventually bubble to it.
+> This is what allows a window-level listener to observe many document events. `window` is not a DOM element; it is the browser global object reached after propagation through the document.
 >
 > Normally, when we focus the button and press "space", that event triggers on the button, but it *also* triggers on the `window` object, and every element in-between. But we can *short-circuit* this process with `event.stopPropagation()`.
 >
 > This method ensures that the keydown event stops at this element, and doesn't continue on upwards. This way, the window-level `keydown` event never sees the event. It counts as a click on the button, and so everything works as if we had clicked the button.
 >
-> To be clear, **this has nothing to do with React.** `stopPropagation()` is part of the DOM, not React. But I wanted to share this method here in case you ran into this issue and mistakenly thought it was an issue with your code.
->
-> > Video skipped.
-
-Here's our final implementation:
+> This behavior is defined by the browser event system rather than React. `stopPropagation()` prevents the event from continuing to later propagation targets.

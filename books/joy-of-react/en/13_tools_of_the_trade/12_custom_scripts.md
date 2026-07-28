@@ -1,104 +1,68 @@
-# Custom Scripts
+# Custom Project Scripts
 
-Source: https://courses.joshwcomeau.com/joy-of-react/11-tools-of-the-trade/03.03-custom-scripts
-
-## (Optional lesson)
-
-NPM scripts are the perfect place to define small tasks that need to be executed from time to time.
-
-For example, maybe you've decided to use a tool like Cypress to create end-to-end tests. The command to run Cypress is `cypress run`, but we can skip having to remember this by creating a new NPM script:
+Package scripts are most useful as a thin, stable interface. When a task needs branching, file handling, or structured error reporting, move the logic into a checked-in Node.js program rather than packing it into a long shell expression.
 
 ```json
 {
   "scripts": {
-    "test": "cypress run"
+    "content:check": "node scripts/check-content.mjs",
+    "build": "npm run content:check && vite build"
   }
 }
 ```
 
-I like this convention, because it means all of my projects share the same test command (`npm run test`) even if they use different testing tools.
+```js
+// scripts/check-content.mjs
+import { access } from 'node:fs/promises';
 
-NPM scripts become *super* powerful when we take advantage of some CLI logic.
+const requiredFiles = ['content/index.json', 'public/favicon.svg'];
 
-> Optional lesson
->
-> In this lesson, we'll learn how to solve advanced problems using NPM scripts. If you're brand new to NPM scripts, I suggest bookmarking this lesson for later. We get into some pretty advanced stuff here, and none of it is strictly required to work with React.
+try {
+  await Promise.all(requiredFiles.map((file) => access(file)));
+  console.log('Content inputs are present.');
+} catch (error) {
+  console.error('A required content input is missing.');
+  console.error(error.message);
+  process.exitCode = 1;
+}
+```
 
-### Pre and post scripts
+This script uses project-relative paths, reports a clear failure, and sets a non-zero exit status so `vite build` will not run after a failed check.
 
-Sometimes, I want to perform some action *before* another script runs.
+## Sequence, parallelism, and lifecycle hooks
 
-For example, on my blog at [joshwcomeau.com](https://joshwcomeau.com), I wrote a Node script that generates the RSS feed's XML file, so that people who use RSS readers can read my new posts.
-
-In order to make sure that the RSS feed is always up-to-date, I want to re-generate the XML file whenever I build the site. I can do this with a “prebuild” script:
+Use `&&` for tasks that depend on earlier success:
 
 ```json
 {
   "scripts": {
-    "prebuild": "node ./build-helpers/generate-rss-feed.js",
-    "build": "next build",
+    "verify": "npm run format:check && npm run lint && npm run test"
   }
 }
 ```
 
-By using the `pre` prefix, I ensure that the `prebuild` script will run before the `build` script. When I run `npm run build`, NPM will first run the `prebuild` script, then the `build` script.
+Independent tasks can run in parallel through a cross-platform task runner or CI jobs. Parallel execution is not automatically better: avoid it when tasks modify the same files, compete for a port, or depend on shared state.
 
-We can do the same thing with the `post` prefix, if we want a script to run afterwards. And it works for any script name, not just `build`.
-
-For example:
+npm recognizes matching `pre` and `post` lifecycle scripts:
 
 ```json
 {
   "scripts": {
-    "party": "echo 'Party time!'",
-    "preparty": "echo '3… 2… 1…'",
-    "postparty": "echo '🥳'"
+    "prebuild": "node scripts/generate-content.mjs",
+    "build": "vite build",
+    "postbuild": "node scripts/check-output.mjs"
   }
 }
 ```
 
-When we run this script, we see the following output:
-
-```bash
-$ npm run party
-
-3… 2… 1…
-Party time!
-🥳
-```
-
-### Chaining scripts
-
-Alright, we're getting a bit in the weeds here, but I want to share one more special trick I use with NPM scripts.
-
-Sometimes, I want *multiple* things to happen before a script runs. On my blog, I need to generate the RSS feed, but I *also* want to build a sitemap for SEO, and generate social images for Twitter/Facebook.
-
-Here's how I set it up:
+Running `npm run build` invokes `prebuild`, then `build`, then `postbuild` if each previous stage succeeds. This can be convenient, but implicit hooks are easy to overlook. Prefer an explicit orchestration script when the order is important to readers:
 
 ```json
 {
   "scripts": {
-    "build:rss": "node ./build-helpers/generate-rss-feed.js",
-    "build:sitemap": "node ./build-helpers/generate-sitemap.js",
-    "build:og-images": "node ./build-helpers/generate-og-images.js",
-    "prebuild": "npm run build:og-images && npm run build:sitemap && npm run build:rss",
-    "build": "next build",
+    "build": "npm run content:generate && vite build && npm run output:check"
   }
 }
 ```
 
-I've created 3 individual scripts: `build:rss`, `build:sitemap`, and `build:og-images`. The colon (`:`) is a convention, it has no functional effect. I use it to make clear that these tasks are all related to building.
-
-In the `prebuild` script, I run each of these 3 scripts in turn, with the `&&` operator. Like in JavaScript, the `&&` operator allows us to chain multiple expressions together. Check out the [“Logical Operators” lesson 👀](https://courses.joshwcomeau.com/joy-of-react/10-javascript-primer/10-logical-operators) for more context.
-
-When I run `npm run build`, the `prebuild` script is automatically fired, which calls the 3 scripts in turn. Once all 3 have finished, the regular `build` operation runs, building my site for production.
-
-> Concurrently
->
-> One thing to note about the `&&` operator: it runs the scripts in sequence, not in parallel. The first task completes before the second command is executed.
->
-> In my particular case, this isn't a big deal, since each script only lasts a few seconds. But if you need to run multiple scripts that take a significant amount of time to complete, it might be worth using something like [Concurrently](https://www.npmjs.com/package/concurrently).
->
-> Concurrently is an NPM package designed for running NPM scripts (or really any set of terminal commands) in parallel. This can ensure that they finish more quickly. It's also useful for running multiple long-lived tasks (eg. a dev server + a test watcher).
->
-> Using Concurrently is well beyond the scope of this course, but you can learn how to use it [in their README](https://github.com/open-cli-tools/concurrently)
+Keep scripts deterministic and non-destructive by default. Validate inputs before writing, write generated artifacts to documented locations, and make errors include the failing file or command. The same script should behave consistently in an editor terminal, a fresh checkout, and CI.

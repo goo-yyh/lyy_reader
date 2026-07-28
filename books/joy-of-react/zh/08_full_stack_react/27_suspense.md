@@ -1,29 +1,66 @@
-# 暂停
+# Suspense
 
-Source: https://courses.joshwcomeau.com/joy-of-react/06-full-stack-react/09-suspense
+Suspense 让 React 组件树可以声明：当后代尚未准备好时，应该显示什么：
 
-好吧,是时候谈谈 最先进和最困惑的API了 React.
+```jsx
+import { Suspense } from 'react';
 
-老实说,很久以来,我并不知道什么是悬疑。 没关系 那个 React 团队早就说悬疑是 *low-level* 特性,是图书馆和元框架中构建的东西。 开源维护者需要学习硬的东西,但不像我们这样的应用开发者.
+export default function Dashboard() {
+  return (
+    <Suspense fallback={<DashboardSkeleton />}>
+      <DashboardContent />
+    </Suspense>
+  );
+}
+```
 
-事实上,这就是它是如何解决的。 新版"Next"采用Suspense under-the-home,达到辉煌的效果. 你根本不需要理解悬念 来利用它,下一个!
+边界有两种状态：
 
-以上所述,我想了解我的工具是如何运作的,至少是概念层面。 如果我们知道悬疑是如何运作的, 它为我们打开了一些新的门。 我们可以超越内在的基本内容, 做一些更先进的事情。
+- 兼容 Suspense 的后代暂停时，React 渲染 `fallback`。
+- 所需工作准备好后，React 展示真实子树。
 
-计划是这样的:
+Suspense 不会启动网络请求，也不会自动观察所有 Promise。它负责协调兼容 Suspense 的数据源，例如：
 
-- 首先,我给你们展示一下悬疑的实际好处. 我们看看如何结合流水使用 SSR 达到真正的壮观表现。
-- 然后,我们看看这个表演是如何实现的,看看操作的顺序,事件的顺序.
-- 最后,我们会知道什么是悬疑
-  
-  这是
-  
-  和如何运作。
+- 框架中的 Server Component 数据获取。
+- 通过 React `use` API 读取的缓存 Promise。
+- 用 `lazy` 加载的组件代码。
+- 明确集成 Suspense 的库。
 
-> 前面有风暴般的海水
->
-> 有个原因 React 团队说,像我们这样的开发者 不需要理解悬疑; *it's friggin’ complicated.* 这是我们整个课程中最狡猾的东西
->
-> 我会尽力加以简化和解释,但如果你觉得很难跟随的话,请不要感到难过.
->
-> **The good news is that this is all “nice-to-have” knowledge.** 你不需要理解悬疑来使用它。 而且,说实话,你甚至不需要使用它。 许多(可能是最受欢迎的!) React 应用完全不能利用悬疑 并且工作很好
+在 `useEffect` 中启动的 `fetch` 对 Suspense 不可见。除非某个库通过受支持的 Suspense 集成暴露该请求，否则它需要自己的加载状态。
+
+## 边界是产品决策
+
+边界位置决定内容展示顺序：
+
+```jsx
+<Suspense fallback={<PageSkeleton />}>
+  <Hero />
+  <Recommendations />
+</Suspense>
+```
+
+这样两个区域会一起出现，但缓慢的推荐查询也会延迟 Hero。
+
+```jsx
+<>
+  <Suspense fallback={<HeroSkeleton />}>
+    <Hero />
+  </Suspense>
+  <Suspense fallback={<RecommendationsSkeleton />}>
+    <Recommendations />
+  </Suspense>
+</>
+```
+
+这样两个区域可以独立展示。它可能感觉更快，但过多的小边界也会产生视觉抖动。应当把需要一起出现的内容归为一组，只拆分真正独立的区域。
+
+fallback 应当：
+
+- 大致预留最终布局所需尺寸。
+- 当骨架屏含义不明显时，说明正在进行什么。
+- 不要困住键盘焦点。
+- 不要替换已经可用的共享导航。
+
+Suspense 处理的是等待，而不是失败。Promise 被拒绝时，由最近的错误边界处理。健壮的异步界面通常两者都需要。
+
+受支持的数据源和展示行为见官方 [`Suspense` 参考](https://react.dev/reference/react/Suspense)。

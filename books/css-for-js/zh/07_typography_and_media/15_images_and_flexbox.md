@@ -1,72 +1,204 @@
-# 图像和 Flexbox
+# Flexbox 中的图像
 
-Source: https://courses.joshwcomeau.com/css-for-js/06-typography-and-media/15-flexbox-interactions
+`<img>` 可以直接成为 Flex 项目。它的自然尺寸会参与 `flex-basis: auto`，而默认的 `flex-shrink: 1` 允许项目在空间不足时缩小。这种组合很有用，但当设计要求图稿保持固定尺寸时，也可能带来意外。
 
-由于图像标记基本上是怪异的,所以它与某些布局模式相互作用时,并不总是像我们所期望的那样表现. 这是 *especially* 当它涉及到 Flexbox.
+## 先决定图像能否伸缩
 
-例如,这里我们有一个在弹性容器中的图像。 尝试调整结果窗口的大小, 看看是否发生了什么奇怪的事情:
+固定头像不应收缩：
 
-我们准备好了 `flex: 1`,设置 `flex-basis` 改为: `0`那么为什么它会用较小的窗户把容器溢出?
+```html
+<div class="profile">
+  <img
+    class="avatar"
+    src="/images/ada.jpg"
+    alt=""
+    width="256"
+    height="256"
+  />
+  <div>
+    <h2>Ada Lovelace</h2>
+    <p>Mathematician and writer</p>
+  </div>
+</div>
+```
 
-还有一个好奇心:我们有两个图像, 一个的消耗空间是其他的两倍。 看看窗子长大后会怎样
+```css
+.profile {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
 
-大多数开发者假设设置 `flex: 2` 将会使图像放大两倍, 因为这样的布局 :
+.avatar {
+  flex: none;
+  inline-size: 5rem;
+  block-size: 5rem;
+  border-radius: 50%;
+  object-fit: cover;
+}
 
-你能理解吗? *why* 影像是像现在这样吗? 花几分钟考虑一下规则 Flexbox 以及如何在此适用。
+.profile > div {
+  min-inline-size: 0;
+}
+```
 
-我们将在此视频中探索:
+`flex: none` 等价于 `0 0 auto`，头像会保持请求的尺寸。`min-inline-size: 0` 则允许文字栏收缩和换行，而不是强迫整行溢出。
 
-> 视频跳过 。
+装饰性或重复信息的头像可以使用空替代。如果头像是唯一显示人物姓名的位置，替代文本就必须能识别该人物。
 
-## 练习
+## 让流式图像填满 Flex 项目
 
-### 华丽的猫头鹰
+响应式编辑布局中，可以让包装元素参与伸缩，再让图像填满包装：
 
-你负责为新小说发行打造一个营销网页,展示一些发光的评论. 我们正在逐个模块建造,我们完成了"审查"部分.
+```html
+<section class="feature">
+  <figure class="feature__media">
+    <img
+      src="../../images/07_typography_and_media_01_cover.png"
+      alt="Abstract typography and media shapes"
+      width="1200"
+      height="675"
+    />
+  </figure>
 
-将代码样本更新到下面,这样就可以了:
+  <div class="feature__copy">
+    <h2>Media belongs to layout</h2>
+    <p>
+      The wrapper controls the column. The image follows its wrapper without
+      losing its natural proportion.
+    </p>
+  </div>
+</section>
+```
 
-主要挑战在于 Flexbox 排版,但还有一个好对有: *the book should be truncated*。注意我们无法在GIF中看到书的左上角。
+```css
+.feature {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2rem;
+  align-items: center;
+}
 
-**Solution:**
+.feature__media {
+  flex: 1 1 20rem;
+  min-inline-size: 0;
+  margin: 0;
+}
 
-> 视频跳过 。
+.feature__media img {
+  display: block;
+  inline-size: 100%;
+  block-size: auto;
+}
 
-> 解决方案代码
->
+.feature__copy {
+  flex: 1 1 24rem;
+  min-inline-size: 0;
+}
+```
 
->
-> ```css
-> main {
->   display: flex;
->   gap: 32px 0;
->   flex-wrap: wrap;
-> }
->
-> .image-wrapper, .reviews {
->   flex: 1;
-> }
->
-> .image-wrapper img {
->   width: 100%;
->   min-width: 300px;
->   object-position: -32px 0;
-> }
->
-> /* Everything else unchanged */
-> ```
->
-> ```html
-> <main>
->   <div class="image-wrapper">
->     <img
->       alt=""
->       class="book-img"
->       src="https://courses.joshwcomeau.com/cfj-mats/whispering-owl.png"
->     />
->   </div>
->   <div class="reviews">
->     <!-- Reviews unchanged -->
->   </div>
-> </main>
-> ```
+包装元素是 Flex 项目，负责弹性尺寸；图像使用 `inline-size: 100%` 与 `block-size: auto`，因此渲染尺寸会跟随所在栏，同时保持固有比例。
+
+## 统一视觉框架
+
+卡片通常需要统一图像框架，即使原图比例不同：
+
+```css
+.card-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+}
+
+.card {
+  flex: 1 1 15rem;
+  min-inline-size: 0;
+}
+
+.card img {
+  display: block;
+  inline-size: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+}
+```
+
+Flexbox 决定卡片大小，`aspect-ratio` 决定图像盒子大小，`object-fit` 决定盒内裁切。三者承担不同职责。
+
+如果 `inline-size` 与 `block-size` 都被固定，而图像仍使用默认 `object-fit: fill`，内容可能被拉伸。应有意选择 `cover` 或 `contain`。
+
+## 自动最小尺寸
+
+Flex 项目可能保留基于内容的自动最小尺寸。长 URL、不可断标题或图像自然宽度，都可能让整行比容器更宽。
+
+应把重置应用到真正需要收缩的 Flex 项目：
+
+```css
+.media-object__body {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+```
+
+不要把 `min-width: 0` 散落到所有后代。应检查究竟是哪一个直接 Flex 项目持有不需要的最小尺寸。
+
+Flex 尺寸算法定义在 [CSS Flexible Box Layout](https://www.w3.org/TR/css-flexbox-1/) 中。
+
+## 练习：响应式图书专题
+
+构建一个能自然变成单栏的双栏专题。能容纳双栏时，图像不得小于 `18rem`；视口比它更窄时，图像仍必须适应视口。
+
+```html
+<main class="book-feature">
+  <figure class="book-feature__art">
+    <img
+      src="../../images/07_typography_and_media_01_cover.png"
+      alt="Colorful abstract cover for a typography guide"
+      width="1200"
+      height="675"
+    />
+  </figure>
+
+  <section class="book-feature__reviews">
+    <h1>Typography for resilient interfaces</h1>
+    <blockquote>
+      “A clear explanation of how content, metrics, and layout work together.”
+    </blockquote>
+    <button type="button">Read a sample</button>
+  </section>
+</main>
+```
+
+```css
+.book-feature {
+  display: flex;
+  flex-wrap: wrap;
+  gap: clamp(1.5rem, 5vw, 4rem);
+  align-items: center;
+}
+
+.book-feature__art {
+  flex: 1 1 18rem;
+  min-inline-size: min(18rem, 100%);
+  margin: 0;
+}
+
+.book-feature__art img {
+  display: block;
+  inline-size: 100%;
+  aspect-ratio: 4 / 5;
+  object-fit: cover;
+}
+
+.book-feature__reviews {
+  flex: 2 1 24rem;
+  min-inline-size: 0;
+}
+
+.book-feature__reviews h1 {
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+```
+
+`min-inline-size: min(18rem, 100%)` 会在可能时保住预期图稿宽度，又不会在更窄视口中溢出。

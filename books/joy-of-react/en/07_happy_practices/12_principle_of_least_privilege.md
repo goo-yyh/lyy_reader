@@ -1,147 +1,176 @@
-# Principle of Least Privilege
+# Narrow Component Capabilities
 
-Source: https://courses.joshwcomeau.com/joy-of-react/05-happy-practices/06-principle-of-least-privilege
+The principle of least privilege says that a participant should receive only the capabilities required for its job. In component design, a more precise term is often **least authority**: pass the narrowest callback or value that lets a child fulfill its responsibility.
 
-Video Summary
+![A shopping list containing apples, bananas, and carrots](../../images/07_happy_practices_12_01_screenshot_of_the_shopping_list_app_showing_3_items_on_the_list_apple_banana_car.png)
 
-Let's talk about one more thing about the “shopping list” example from Module 2:
+## A setter exposes the storage mechanism
 
-![Screenshot of the “shopping list” app, showing 3 items on the list: apple, banana, carrot](../../images/07_happy_practices_12_01_screenshot_of_the_shopping_list_app_showing_3_items_on_the_list_apple_banana_car.png)
-
-In my solution, I created a `handleAddItem` function, and passed it down to the child component:
+Suppose a form only needs to add an item. Passing the raw state setter gives it authority to replace the entire collection:
 
 ```jsx
-function App() {
-  const [items, setItems] = React.useState([]);
-
-  function handleAddItem(label) {
-    const newItem = {
-      label,
-      id: Math.random(),
-    };
-
-    const nextItems = [...items, newItem];
-    setItems(nextItems);
-  }
+function ShoppingList() {
+  const [items, setItems] =
+    React.useState([]);
 
   return (
-    <div className="wrapper">
-      <div className="list-wrapper">
-        ...
-      </div>
-      <AddNewItemForm
-        handleAddItem={handleAddItem}
-      />
-    </div>
+    <AddNewItemForm
+      setItems={setItems}
+    />
   );
 }
 ```
 
-Many students have wondered why I've structured things this way. Wouldn't it be simpler to pass the state-setter function directly?
-
-```jsx
-function App() {
-  const [items, setItems] = React.useState([]);
-
-  return (
-    <div className="wrapper">
-      <div className="list-wrapper">
-        ...
-      </div>
-      <AddNewItemForm
-        setItems={setItems}
-      />
-    </div>
-  );
-}
-```
-
-This approach *works*, but there's a reason that I structured things the way I did. It has to do with one of the most important mental models I've learned, when it comes to working with React: the *principle of least privilege*.
-
-This term comes from the security field, and it has to do with reducing the amount of access/authorization every member of an organization has.
-
-Let's suppose I work as a bank teller. For me to do my job, I need the authorization to do things like open accounts for new customers, or handle deposits. But I probably *shouldn't* be able to issue mortgages, or buy/sell stock options. Those things fall outside the scope of my role, and so the computer system shouldn't authorize me to perform those actions.
-
-Now, **let's imagine that every component in our app is a member of our organization.**
-
-The `AddNewItemForm` component has one job: it needs to be able to push a new item to the end of the current list of items.
-
-When we give it a state-setter function, we grant it *so much more power than that*. For example, it can erase all of the current items:
+The child can now append, delete, reorder, replace, or even provide a value with the wrong shape:
 
 ```js
-// Erases all previously-saved items:
 setItems([]);
-```
-
-Or, it can break the app altogether, by setting it to something other than an array:
-
-```js
 setItems(5);
+setItems((current) => [...current].reverse());
 ```
 
-By contrast, in my original solution, the `AddNewItemForm` component can't do any of that stuff. The only thing it can do is push a new item into the array:
+TypeScript can reject some wrong shapes, but it cannot express that this form is allowed to append and nothing else.
+
+## Pass a domain action
+
+Keep collection ownership and item construction with the parent:
 
 ```jsx
-function AddNewItemForm({ handleAddItem }) {
-  const [label, setLabel] = React.useState('');
-
-  return (
-    <div className="new-list-item-form">
-      <form
-        onSubmit={(event) => {
-          event.preventDefault();
-
-          handleAddItem(label);
-
-          setLabel('')
-        }}
-      >
-        ...
-      </form>
-    </div>
-  );
-}
-```
-
-This component can still break things (eg. by calling `handleAddItem` with a random number instead of `label`), but it has far less power. It can't cause as many problems.
-
-Now, you might think this whole concept sounds a bit strange. Components aren't sentient! Either way, it's us developers who are deciding what to pass to `setItems`. We wouldn't maliciously pass it a number! Why does it matter where we call `setItems`?
-
-This is one of those things that really only makes sense at scale. This example has less than 150 lines of code in the entire application. But what if we were working on a codebase with *hundreds of thousands* of lines of code? If we were 1 of 50 developers on the project?
-
-In real-world production settings like this, we're often tossed into corners of the codebase that we aren't familiar with at all. You might be tasked with tweaking the `AddNewItemForm` component without knowing anything about how it works!
-
-In those types of situations, it's *so so easy* to introduce subtle bugs. And so, the less privilege we give to our components, the less problems we'll have down the road.
-
-> Video skipped.
-
-Here's the original solution, with the `handleAddItems` handler function:
-
-And here's the not-recommended alternative, where we pass the state-setter function directly:
-
-```html
+// ShoppingList.js
 import React from 'react';
 
 import AddNewItemForm from './AddNewItemForm';
 
-function App() {
-  const [items, setItems] = React.useState([]);
-  
+function ShoppingList() {
+  const [items, setItems] =
+    React.useState([]);
+
+  function addItem(rawLabel) {
+    const label = rawLabel.trim();
+
+    if (label.length === 0) {
+      return;
+    }
+
+    const item = {
+      id: crypto.randomUUID(),
+      label,
+    };
+
+    setItems((current) => [
+      ...current,
+      item,
+    ]);
+  }
+
   return (
-    <div className="wrapper">
-      <div className="list-wrapper">
-        <ol className="shopping-list">
-          {items.map(({ id, label }) => (
-            <li key={id}>{label}</li>
-          ))}
-        </ol>
-      </div>
+    <section>
+      <h1>Shopping list</h1>
+      <ol>
+        {items.map((item) => (
+          <li key={item.id}>
+            {item.label}
+          </li>
+        ))}
+      </ol>
       <AddNewItemForm
-        setItems={setItems}
+        onAddItem={addItem}
       />
-    </div>
+    </section>
   );
 }
 
-export default App;
+export default ShoppingList;
 ```
+
+```jsx
+// AddNewItemForm.js
+import React from 'react';
+
+function AddNewItemForm({
+  onAddItem,
+}) {
+  const [label, setLabel] =
+    React.useState('');
+  const inputId = React.useId();
+  const isBlank =
+    label.trim().length === 0;
+
+  function handleSubmit(event) {
+    event.preventDefault();
+
+    if (isBlank) {
+      return;
+    }
+
+    onAddItem(label);
+    setLabel('');
+  }
+
+  return (
+    <form onSubmit={handleSubmit}>
+      <label htmlFor={inputId}>
+        New item
+      </label>
+      <input
+        id={inputId}
+        value={label}
+        required
+        onChange={(event) => {
+          setLabel(event.target.value);
+        }}
+      />
+      <button
+        type="submit"
+        disabled={isBlank}
+      >
+        Add item
+      </button>
+    </form>
+  );
+}
+
+export default AddNewItemForm;
+```
+
+The form can request one operation: add this label. It cannot erase the list or depend on its storage shape. The parent preserves invariants by trimming the label, generating the ID during the event, and using a functional update.
+
+The callback also creates a stable boundary. The parent can later add duplicate checks, analytics, persistence, optimistic updates, or replace `useState` with a reducer without changing the form API.
+
+## This is not a security boundary
+
+Components in the same JavaScript application are not isolated security principals. A narrow callback cannot stop malicious code that can import other modules or access the same runtime. Its value is architectural:
+
+- accidental misuse becomes harder;
+- responsibilities are visible at the call site;
+- state representation stays private;
+- tests can assert domain operations rather than setter details;
+- refactors affect fewer consumers.
+
+Use actual server authorization and data validation for security.
+
+## When passing a setter is reasonable
+
+A setter is not inherently wrong. It can be appropriate when the child genuinely co-owns the whole value, the components are tightly colocated, or a custom Hook intentionally exposes the same state primitive.
+
+Compare the contracts:
+
+```jsx
+<Dialog onClose={closeDialog} />
+
+<Dialog setOpen={setOpen} />
+```
+
+If the child only needs to close the dialog, `onClose` communicates its role better and does not let it open or toggle the dialog. If the child is a complete editor for `open`, the broader setter may be accurate.
+
+Avoid turning every possible transition into a separate callback when that creates a noisy API. A coherent set of domain actions or a reducer dispatch can scale better:
+
+```jsx
+<CartEditor
+  onAddItem={addItem}
+  onRemoveItem={removeItem}
+  onChangeQuantity={changeQuantity}
+/>
+```
+
+The design test is simple: does the prop describe what the child is responsible for, or does it expose unrelated implementation power? Prefer the smallest coherent capability that answers the child's real job.

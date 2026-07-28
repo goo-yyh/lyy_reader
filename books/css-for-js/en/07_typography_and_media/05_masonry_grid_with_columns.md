@@ -1,124 +1,109 @@
-# Masonry Grid with Columns
+# Masonry-like Layout with Columns
 
-Source: https://courses.joshwcomeau.com/css-for-js/06-typography-and-media/05-masonry-layout
+A masonry or waterfall layout packs unequal-height cards into vertical lanes:
 
-## (Optional lesson)
+![Unequal-height cards packed into lanes](../../images/07_typography_and_media_05_01_a_grid_of_photos_neatly_interlaced.png)
 
-In the previous lesson, we saw how CSS column layout can be used to implement "print" layouts, like books or magazine articles. But that's not all it can do: in this lesson, we'll see how it can be used to implement a *masonry layout*.
+Ordinary Grid aligns items into shared rows, so a tall card can leave empty space beneath shorter neighbors:
 
-> A quick caveat
->
-> Masonry layouts have historically been very tricky to pull off on the web. The approach discussed in this lesson is robust, but fairly limited; it won't work in many situations. These limitations are [discussed below](https://courses.joshwcomeau.com/css-for-js/06-typography-and-media/05-masonry-layout#limitations).
+![Row-aligned cards leaving large gaps](../../images/07_typography_and_media_05_02_a_grid_of_photos_with_huge_gaps_between_each_row.png)
 
-## What is masonry layout?
+Multi-column layout can remove those visual gaps without measuring item heights.
 
-Made famous by sites like Pinterest and Unsplash, masonry layout is a way of stacking elements in an asymmetric grid, like this:
-
-![A grid of photos, neatly interlaced](../../images/07_typography_and_media_05_01_a_grid_of_photos_neatly_interlaced.png)
-
-This layout method is commonly used with images, because it allows us to create a seamless grid with elements of all different sizes. If we tried to recreate something like this with CSS Grid or Flexbox, we'd wind up with something much less appealing:
-
-![A grid of photos, with huge gaps between each row](../../images/07_typography_and_media_05_02_a_grid_of_photos_with_huge_gaps_between_each_row.png)
-
-Let's see how CSS columns allow us to create a masonry layout:
-
-> Video skipped.
-
-**Correction:** At 2:16, I say "letter-spacing", when I meant to say "line-height".
-
-Here's the code playground from the video:
+## A complete column solution
 
 ```html
-<ul>
-  <li>
-    <a href="">
-      <img src="https://courses.joshwcomeau.com/cfj-mats/night-sky.jpg" />
-    </a>
-  </li>
-  <li>
-    <a href="">
-      <img src="https://courses.joshwcomeau.com/cfj-mats/nasa-earth-shot.jpg" />
-    </a>
-  </li>
-  <li>
-    <a href="">
-      <img src="https://courses.joshwcomeau.com/cfj-mats/cat-four-300px.jpg" />
-    </a>
-  </li>
-  <li>
-    <a href="">
-      <img src="https://courses.joshwcomeau.com/cfj-mats/wall-art.jpg" />
-    </a>
-  </li>
-  <li>
-    <a href="">
-      <img src="https://courses.joshwcomeau.com/cfj-mats/article-image-balloons.jpg" />
-    </a>
-  </li>
-  <li>
-    <a href="">
-      <img src="https://courses.joshwcomeau.com/cfj-mats/article-image-standing.jpg" />
-    </a>
-  </li>
-  <li>
-    <a href="">
-      <img src="https://courses.joshwcomeau.com/cfj-mats/article-image-spot.jpg" />
-    </a>
-  </li>
-  <li>
-    <a href="">
-      <img src="https://courses.joshwcomeau.com/cfj-mats/otter.jpg" />
-    </a>
-  </li>
+<ul class="gallery" aria-label="Color studies">
+  <li class="card card--tall"><span>One</span></li>
+  <li class="card"><span>Two</span></li>
+  <li class="card card--short"><span>Three</span></li>
+  <li class="card card--tall"><span>Four</span></li>
+  <li class="card"><span>Five</span></li>
+  <li class="card card--short"><span>Six</span></li>
 </ul>
 ```
 
-## Limitations
-
-This method of creating a masonry layout is great, but it won't work in all circumstances.
-
-For one thing, items are laid out from top to bottom:
-
-![A grid of photos, with arrows showing them going from top to bottom, in columns](../../images/07_typography_and_media_05_03_a_grid_of_photos_with_arrows_showing_them_going_from_top_to_bottom_in_columns.png)
-
-This is incongruent with the path our eyes take over the elements. We generally view content on the web from side to side*, something like this:
-
-![A grid of photos, with arrows showing them going from top to bottom, in columns](../../images/07_typography_and_media_05_04_a_grid_of_photos_with_arrows_showing_them_going_from_top_to_bottom_in_columns.png)
-
-If our content is unordered, this may not seem like a big deal, but it's important to remember that tab order is also affected. If these elements are interactive, the tab sequence looks like this:
-
-It can be pretty jarring, especially when the masonry grid is tall enough not to fit in the viewport.
-
-This has one more important ramification: if we dynamically add more items to the grid (eg. infinite scroll), they don't get added onto the end, as we'd expect. Instead, the elements are added to the final column, and everything is redistributed.
-
-Here's how we expect it to process new items (new items indicated with a blue color + border):
-
-![Demonstration of new items added to the bottom in a 3-column layout](../../images/07_typography_and_media_05_05_demonstration_of_new_items_added_to_the_bottom_in_a_3_column_layout.png)
-
-…And here's how it actually processes new items:
-
-![Demonstration of new items added to the right column in a 3-column layout](../../images/07_typography_and_media_05_06_demonstration_of_new_items_added_to_the_right_column_in_a_3_column_layout.png)
-
-> Preserving order
->
-> On his blog, Tobias Ahlin shares a [rather clever way](https://tobiasahlin.com/blog/masonry-with-css/) to use `order` and `:nth-of-type` pseudoclasses to better approximate a Masonry layout with Flexbox.
->
-> It's definitely a heavier cognitive lift, but it can be a worthwhile approach if the order is important!
-
-## The future
-
-The good news is that browser vendors recognize that web developers want an easy way to implement masonry layouts, and they're working on it. Soon, we'll be able to use a special variant of CSS Grid that will let us create masonry rows:
-
 ```css
-.container {
+.gallery {
+  columns: 4 12rem;
+  column-gap: 1rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.card {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  grid-template-rows: masonry;
+  min-block-size: 12rem;
+  margin-block-end: 1rem;
+  break-inside: avoid;
+  place-items: center;
+  border-radius: 0.75rem;
+  color: white;
+  background: linear-gradient(135deg, hsl(260deg 70% 50%), hsl(320deg 80% 55%));
+}
+
+.card--short {
+  min-block-size: 8rem;
+}
+
+.card--tall {
+  min-block-size: 18rem;
 }
 ```
 
-This new variant is customizable, letting us easily control the order that elements are rendered in!
+`columns: 4 12rem` sets a maximum count of four and a target width of `12rem`. `column-gap` creates horizontal space, while each card's block-end margin creates vertical space. `break-inside: avoid` asks the browser to keep a card in one column.
 
-The bad news is that as I write this, [no browsers support this variant](https://caniuse.com/mdn-css_properties_grid-template-columns_masonry). Once it reaches mainstream support, I'll update this lesson.
+## The decisive limitation: order
 
-In the meantime, if you need a pagination-safe masonry layout, I suggest using a JavaScript library. The most popular option is aptly named [Masonry.js](https://masonry.desandro.com/) (which has been [wrapped for React](https://github.com/eiriklv/react-masonry-component) and possibly other frameworks).
+Multi-column content flows **down each column before moving sideways**:
+
+![Column-major content order](../../images/07_typography_and_media_05_03_a_grid_of_photos_with_arrows_showing_them_going_from_top_to_bottom_in_columns.png)
+
+People often interpret a gallery **across each visual row**:
+
+![Row-major visual interpretation](../../images/07_typography_and_media_05_04_a_grid_of_photos_with_arrows_showing_them_going_from_top_to_bottom_in_columns.png)
+
+The DOM, screen-reader, and keyboard focus sequence remain column-major. If cards are links or represent ranked results, focus can appear to jump vertically in a way that conflicts with the visual scan. Do not rearrange the DOM solely to imitate rows; that would trade one reading-order problem for another and would break the single-column layout.
+
+Column balancing also redistributes existing cards when a new item is appended:
+
+| Expected mental model | Multi-column result |
+| --- | --- |
+| ![New cards added after the existing layout](../../images/07_typography_and_media_05_05_demonstration_of_new_items_added_to_the_bottom_in_a_3_column_layout.png) | ![Cards redistributed between columns](../../images/07_typography_and_media_05_06_demonstration_of_new_items_added_to_the_right_column_in_a_3_column_layout.png) |
+
+Use the column technique only when:
+
+- items are non-interactive or their sequence is not meaningful;
+- rebalancing after insertion is acceptable;
+- no item needs to span multiple lanes;
+- the single-column DOM order is already correct.
+
+For search results, feeds, dashboards, and keyboard-heavy interfaces, preserve row-major order. A measured JavaScript layout or a framework component can place each item while leaving DOM order intact, but it must recalculate after images, fonts, or container sizes change.
+
+## Native CSS masonry is still evolving
+
+The CSS Working Group is developing a one-dimensional Grid variant, currently called **grid lanes** in the draft:
+
+```css
+@supports (display: grid-lanes) {
+  .gallery {
+    display: grid-lanes;
+    grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+    gap: 1rem;
+  }
+}
+```
+
+The syntax and behavior are still part of a working draft and may change. Treat this as progressive experimentation, not a production baseline, and verify the browsers in the project's support policy. The current design and its reading-order considerations are documented in [CSS Grid Layout Level 3](https://www.w3.org/TR/css-grid-3/).
+
+## Choosing the implementation
+
+| Requirement | Appropriate starting point |
+| --- | --- |
+| Decorative, unordered gallery | Multi-column layout |
+| Equal-height cards or aligned rows | CSS Grid |
+| Ordered, interactive waterfall | Measured placement or a proven masonry component |
+| Experimental environment | Grid lanes behind `@supports` |
+
+The visual shape alone should not choose the layout algorithm. Start with content order and interaction, then select the simplest implementation that preserves both.

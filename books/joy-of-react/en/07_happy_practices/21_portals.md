@@ -1,274 +1,130 @@
 # Portals
 
-Source: https://courses.joshwcomeau.com/joy-of-react/05-happy-practices/09-portals
-
-Video Summary
-
-In [the last module](https://courses.joshwcomeau.com/joy-of-react/04-component-design/10.01-leveraged-modal), we saw how unstyled component libraries like HeadlessUI provide handy primitives like `Dialog` that solve a bunch of accessibility challenges for us (eg. focus management).
-
-These libraries do one other thing, and if you're not aware of it, it can really trip us up. It seems baffling, like it's violating the rules of React.
-
-As a quick reminder, we rendered our `Modal` component in a `Header` component:
+A portal renders React children into a different location in the DOM:
 
 ```jsx
-function Header() {
-  const [isModalOpen, toggleIsModalOpen] = useToggle(false);
+import { createPortal } from 'react-dom';
 
+createPortal(children, domNode);
+```
+
+This is useful for interface layers such as dialogs, popovers, tooltips, and notifications. Those elements may need to escape an ancestor with `overflow: hidden`, a transformed containing block, or an inconvenient stacking context.
+
+## DOM placement versus React ownership
+
+A portal changes only the physical DOM placement. The portal content remains a child in the original React tree:
+
+- it receives Context from its React ancestors;
+- its lifecycle remains part of the same React root;
+- events bubble through the React tree, not through its new DOM ancestry.
+
+For example, clicking the portal button also calls the React ancestor's click handler:
+
+```jsx
+import { createPortal } from 'react-dom';
+
+function Example() {
   return (
-    <header>
-      <Modal
-        title="Log in"
-        isOpen={isModalOpen}
-        handleDismiss={() => toggleIsModalOpen(false)}
-      >
-        <LoginForm />
-      </Modal>
-      <button onClick={toggleIsModalOpen}>Log in</button>
-    </header>
+    <div
+      onClick={() => {
+        console.log('React ancestor clicked');
+      }}
+    >
+      <p>This paragraph stays here.</p>
+
+      {createPortal(
+        <button type="button">
+          This button is under document.body
+        </button>,
+        document.body
+      )}
+    </div>
   );
 }
 ```
 
-When we inspect this using the browser devtools, the Elements pane tells a very different story:
+If that propagation is unwanted, handle it deliberately with `stopPropagation`, or move the portal higher in the React tree. Do not assume DOM ancestry will stop a React event.
 
-![Screenshot of Elements pane](../../images/07_happy_practices_21_01_screenshot_of_elements_pane.png)
+## An SSR-safe portal wrapper
 
-At the [very start of the course](https://courses.joshwcomeau.com/joy-of-react/01-fundamentals/01-hello-react), we learned that React applications are injected into a `<div>` in the HTML. We saw code like this:
+`document` does not exist during server rendering. This wrapper waits until the component mounts in the browser before selecting a target:
 
 ```jsx
-import React from 'react';
-import { createRoot } from 'react-dom/client';
+// Portal.js
+import {
+  useEffect,
+  useState,
+} from 'react';
+import { createPortal } from 'react-dom';
 
-const container = document.querySelector('#root');
-const root = createRoot(container);
+function Portal({ children }) {
+  const [container, setContainer] =
+    useState(null);
 
-root.render(<App />);
+  useEffect(() => {
+    setContainer(document.body);
+  }, []);
+
+  if (container === null) {
+    return null;
+  }
+
+  return createPortal(children, container);
+}
+
+export default Portal;
 ```
 
-In the elements pane, though, the HeadlessUI component is *not* rendered in the `<div id="root">` that houses our application. Instead, it's teleported into a random other div!
+Here is a complete non-modal notice that uses the wrapper:
 
-When it comes specifically to components that are meant to float above the UI, things like modals and dropdowns and tooltips, we often use fixed or absolute positioning, to take them out of flow and position them in a precise location. But CSS has some implicit and surprising dependencies.
+```jsx
+// LayeredNotice.js
+import Portal from './Portal';
+import styles from './LayeredNotice.module.css';
 
-Suppose our app has the following CSS:
+function LayeredNotice({ children, onDismiss }) {
+  return (
+    <Portal>
+      <aside
+        aria-label="Notice"
+        className={styles.notice}
+      >
+        <div>{children}</div>
+        <button
+          type="button"
+          onClick={onDismiss}
+        >
+          Dismiss
+        </button>
+      </aside>
+    </Portal>
+  );
+}
+
+export default LayeredNotice;
+```
 
 ```css
-header {
-  will-change: transform;
+/* LayeredNotice.module.css */
+.notice {
+  position: fixed;
+  z-index: 1000;
+  right: 24px;
+  bottom: 24px;
+  width: min(360px, calc(100vw - 48px));
+  border: 1px solid;
+  border-radius: 12px;
+  background: white;
+  color: black;
+  padding: 16px;
+  box-shadow: 0 16px 48px hsl(0deg 0% 0% / 0.25);
 }
 ```
 
-This declaration seems harmless, but it *totally breaks* any descendants that try and use fixed positioning!
+Client-only applications may portal directly to `document.body`. A dedicated container such as `<div id="layers"></div>` is also valid when the application needs a predictable style or stacking boundary. The target node must already exist, and switching to a different target recreates the portal content.
 
-We want our `Modal` component to be as simple as possible to use. And having to worry that a great-great-great-grandparent element could break the modal with a single CSS declaration is not simple!
+## What a portal does not provide
 
-Fortunately, the React team built a solution for this problem: *portals*.
+A portal does not add dialog semantics, trap focus, restore focus, make the background inert, lock scrolling, or handle `Escape`. It only changes DOM placement.
 
-Libraries like HeadlessUI, Reach UI, and Radix Primitives all use portals under-the-hood to avoid this potential issue. But let's see how we could implement it ourselves, using our home-grown `Modal` component.
-
-First, we need to create a new container in the HTML
-
-```html
-<html lang="en">
-  <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Document</title>
-  </head>
-  <body>
-    <div id="root"></div>
-    <div id="modal-root"></div>
-  </body>
-</html>
-```
-
-This `modal-root` div will be the container for our modal, outside the `root` div used by the rest of the application.
-
-In the `Modal.js` file, I'll make the following tweaks:
-
-```jsx
-import React from 'react';
-import { createPortal } from 'react-dom';
-
-import { X as Close } from 'react-feather';
-import FocusLock from 'react-focus-lock';
-import { RemoveScroll } from 'react-remove-scroll';
-
-import VisuallyHidden from './VisuallyHidden'
-import styles from './Modal.module.css';
-
-function Modal({ title, handleDismiss, children }) {
-  useEscapeKey(handleDismiss);
-
-  return createPortal(
-    <FocusLock returnFocus={true}>
-      <RemoveScroll>
-        <div className={styles.wrapper}>
-          <div
-            className={styles.backdrop}
-            onClick={handleDismiss}
-          />
-          <div
-            className={styles.dialog}
-            role="dialog"
-            aria-modal="true"
-            aria-label={title}
-          >
-            <button
-              className={styles.closeBtn}
-              onClick={handleDismiss}
-            >
-              <Close />
-              <VisuallyHidden>
-                Dismiss modal
-              </VisuallyHidden>
-            </button>
-            <h2>{title}</h2>
-            {children}
-          </div>
-        </div>
-      </RemoveScroll>
-    </FocusLock>,
-    document.querySelector('#modal-root')
-  );
-}
-```
-
-We get `createPortal` from `react-dom`, not `react`, because it specifically works with DOM nodes, whereas the React library is meant to be more abstract and platform-agnostic.
-
-It takes two arguments:
-
-- A React element to be rendered
-- A container DOM node
-
-Our React app will be mounted inside the standard `<div id="root">`, but the modal will be mounted in this sibling, `<div id="modal-root">`. This fixes our problem, because the DOM nodes rendered by `Modal` are no longer contained by the DOM nodes rendered by `Header`.
-
-When I first learned about portals, I thought they were a bit of an anti-pattern. It feels weird to lose the symmetry we have between the React tree and the corresponding DOM tree. But ultimately, we *need* some way to solve for this problem, to allow our modals and tooltips and dropdowns to avoid being "trapped" by the CSS set by their ancestors in the DOM tree.
-
-Ultimately, we don't need to work with `createPortal` directly very often, but it *is* worth knowing how it works, since we'll use lots of third-party components that use this technique under-the-hood.
-
-> Video skipped.
-
-Normally, React elements are turned into DOM nodes in a symmetrical fashion, but as we saw in the video above, portals allow us to "teleport" the output DOM nodes to a target container.
-
-Here's the syntax, for easy reference:
-
-```jsx
-import { createPortal } from 'react-dom';
-
-function Modal({ children }) {
-  return createPortal(
-    // The React elements to render:
-    <div className="modal">
-      {children}
-    </div>,
-    // The target DOM container to hold the output:
-    document.querySelector('#modal-root')
-  );
-}
-```
-
-You'll also need to edit the HTML file to create that target container:
-
-```html
-<html lang="en">
-  <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Document</title>
-  </head>
-  <body>
-    <div id="root"></div>
-    <div id="modal-root"></div>
-  </body>
-</html>
-```
-
-Here's the final sandbox from the video:
-
-```html
-import React from 'react';
-
-import useToggle from './use-toggle';
-import Modal from './Modal';
-import LoginForm from './LoginForm';
-import styles from './Header.module.css';
-
-function Header() {
-  const [isModalOpen, toggleIsModalOpen] = useToggle(false);
-  
-  return (
-    <header className={styles.wrapper}>
-      {isModalOpen && (
-        <Modal
-          title="Log in"
-          handleDismiss={() => toggleIsModalOpen(false)}
-        >
-          <LoginForm />
-        </Modal>
-      )}
-      <button onClick={toggleIsModalOpen}>
-        Log in
-      </button>
-    </header>
-  );
-}
-
-export default Header;
-```
-
-> document.querySelector??
->
-> In the video above, I use `document.querySelector` to select the `#modal-root` DOM node. Isn't this a bad practice in React?
->
-> The thing that makes it a bit different in this case is that we're selecting a DOM node that exists *outside of React*. The `<div id="modal-root">` was not created by React, and so we can't do the typical thing of capturing it with a ref.
->
-> That said, there *is* a way for us to solve this problem without using `document.querySelector`. There's an exercise coming up on this very topic!
-
-## Peeking under the hood
-
-You might be wondering: what does this `createPortal` function *actually do?* And why am I returning it?
-
-I was curious as well, and so I decided to log it out:
-
-```jsx
-import React from 'react';
-import { createPortal } from 'react-dom';
-
-function Modal({ title, handleDismiss, children }) {
-  const portal = createPortal(
-    <FocusLock returnFocus={true}>
-      {/* All the same stuff inside */}
-    </FocusLock>,
-    document.querySelector('#modal-root')
-  );
-
-  console.log(portal);
-
-  return portal;
-}
-```
-
-As a result, I see an object that looks like this:
-
-```json
-{
-  "$$typeof": Symbol(react.portal),
-  "children": {
-    "$$typeof": Symbol(react.element),
-    "type": {…},
-    "key": null,
-    "ref": null,
-    "props": {…},
-  },
-  "containerInfo": div#modal-root,
-  "key": null,
-}
-```
-
-In this course, we've been talking about how [React elements are descriptions of part of the UI](https://courses.joshwcomeau.com/joy-of-react/05-happy-practices/02-elements). The JSX we write gets compiled into `React.createElement` calls, and these calls create descriptive objects (the “Virtual DOM”).
-
-It turns out, `createPortal` is very similar! It creates a description of a portal we want React to create.
-
-This portal object “wraps around” the elements; the `children` property contains all of the React elements that we want to teleport. And the `containerInfo` property holds a reference to the DOM node that will host them.
-
-In other words, the `createPortal` function doesn't *directly* do any of this work. It creates a description that React uses in the render process, to let the renderer know that this slice of the app needs to be injected into a different container.
+For a modal, use the native `<dialog>` element correctly or a maintained accessible dialog primitive. If you build one manually, follow the [WAI-ARIA modal dialog pattern](https://www.w3.org/WAI/ARIA/apg/patterns/dialog-modal/). The official [`createPortal` reference](https://react.dev/reference/react-dom/createPortal) documents the API and event behavior.

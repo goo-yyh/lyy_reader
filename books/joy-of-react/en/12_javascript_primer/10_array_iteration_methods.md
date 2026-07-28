@@ -1,242 +1,141 @@
 # Array Iteration Methods
 
-Source: https://courses.joshwcomeau.com/joy-of-react/10-javascript-primer/08-array-iteration-methods
+Array methods express common operations without managing loop counters manually. Most receive a callback with three arguments: the current value, its index, and the original array.
 
-One of the novel things about React is that JSX doesn't include any iteration helpers.
+## `forEach`: perform a side effect
 
-In most templating languages, you have custom syntax like `{{#each}}` to help you iterate through a set of data. In frameworks like Angular and Vue, you have directives like `v-for` to manage iteration.
-
-React doesn't provide any abstractions here, and so we'll rely on the built-in methods that are part of the JavaScript language, methods like `map` and `filter`.
-
-If we can become comfortable with these core methods, we'll have a much easier time doing iteration in React. In this section, we'll learn about some of the most common and useful methods.
-
-## forEach
-
-We use `forEach` when we want to perform some sort of action on every item in an array.
-
-Here's an example:
+`forEach` calls the callback once for each visited item and always returns `undefined`:
 
 ```js
-const pizzaToppings = [
-  'cheese',
-  'avocado',
-  'halibut',
-  'custard',
-];
+const names = ['Aisha', 'Bruno', 'Carlos'];
 
-pizzaToppings.forEach((topping) => {
-  console.log(topping);
+names.forEach((name, index) => {
+  console.log(`${index + 1}. ${name}`);
 });
 ```
 
-In this example, we're logging the value of each topping, one at a time. Here's what the console output would be:
+Use it when the purpose is a side effect such as logging or invoking an external API. The method itself does not replace the array, but the callback can still mutate objects or the array, so purity depends on the callback.
 
-```
-cheese
-avocado
-halibut
-custard
-```
+## `map`: transform every item
 
-The `forEach` method accepts a function as its argument. This is commonly known as a *callback function*.
-
-The term “callback function” refers to a function that we pass to another function. In this case, we write an [arrow function](https://courses.joshwcomeau.com/joy-of-react/10-javascript-primer/04-arrow-functions) that looks like this:
+`map` collects each callback result into a new array of the same length:
 
 ```js
-(topping) => {
-  console.log(topping);
+const prices = [10, 20, 30];
+const pricesWithTax = prices.map((price) => price * 1.2);
+
+console.log(pricesWithTax); // [12, 24, 36]
+console.log(prices); // [10, 20, 30]
+```
+
+Returning nothing still creates an entry containing `undefined`. Use `filter` when some items should be omitted.
+
+In React, `map` commonly turns data into elements:
+
+```jsx
+function UserList({ users }) {
+  return (
+    <ul>
+      {users.map((user) => (
+        <li key={user.id}>{user.name}</li>
+      ))}
+    </ul>
+  );
 }
 ```
 
-We don't call this function ourselves; instead, we pass it as an argument to the `forEach` method. The JavaScript engine will call this function for us, supplying the `topping` argument as it iterates over the array.
+The key should represent stable item identity rather than the current index.
 
-### Accessing the index
+## `filter`: retain matching items
 
-The callback we pass to `forEach` takes a second optional parameter:
-
-```js
-const pizzaToppings = [
-  'cheese',
-  'avocado',
-  'halibut',
-  'custard',
-];
-
-pizzaToppings.forEach((topping, index) => {
-  console.log(index, topping);
-});
-```
-
-The index is the position in the array of the current item, starting from 0. This code would log:
-
-```
-0 cheese
-1 avocado
-2 halibut
-3 custard
-```
-
-### A common format
-
-JavaScript gives us several tools for iterating over the items in an array. We could have used a `for` loop, and it's arguably much simpler. There are no complicated callback functions! So why should we learn about `.forEach`?
-
-Here's the biggest advantage: `forEach` is part of a *family* of array iteration methods. Taken as a whole, this family allows us to do all sorts of amazing things, like finding a particular item in the array, filtering a list, and much more.
-
-All of the methods in this family follow the same basic structure. For example, they all support the optional index parameter we just looked at!
-
-Let's look at another member of this family: the `filter` method.
-
-## filter
-
-Things start to get really interesting with `filter`.
-
-Here's a quick example:
+`filter` returns a new array containing items whose callback result is truthy:
 
 ```js
 const students = [
   { name: 'Aisha', grade: 89 },
   { name: 'Bruno', grade: 55 },
   { name: 'Carlos', grade: 68 },
-  { name: 'Dacian', grade: 71 },
-  { name: 'Esther', grade: 40 },
 ];
 
-const studentsWhoPassed = students.filter(student => {
-  return student.grade >= 60;
-});
-
-console.log(studentsWhoPassed);
-/*
-  [
-    { name: 'Aisha', grade: 89 },
-    { name: 'Carlos', grade: 68 },
-    { name: 'Dacian', grade: 71 },
-  ]
-*/
+const passing = students.filter((student) => student.grade >= 60);
 ```
 
-In many ways, `filter` is very similar to `forEach`. It takes a callback function, and that callback function will be called once per item in the array.
+The original array is unchanged, but both arrays contain references to the same student objects. Mutating one student is visible through both arrays.
 
-Unlike `forEach`, however, `filter` **produces a value.** Specifically, it produces a new array which contains a subset of items from the original array.
+## Search and aggregation
 
-Typically, our callback function should return a boolean value, either `true` or `false`. The `filter` method calls this function once for every item in the array. If the callback returns `true`, this item is included in the new array. Otherwise, it's excluded.
-
-**Important to note:** The `filter` method doesn't modify the original array. This is true for all of the array methods discussed in this lesson.
-
-Here's one more example:
+Several related methods answer different questions:
 
 ```js
-const nums = [5, 12, 15, 31, 40];
+const numbers = [3, 8, 12, 17];
 
-const evenNums = nums.filter(num => {
-  return num % 2 === 0;
-});
-
-console.log(nums); // Hasn't changed: [5, 12, 15, 31, 40]
-console.log(evenNums); // [12, 40]
+numbers.find((number) => number > 10); // 12
+numbers.findIndex((number) => number > 10); // 2
+numbers.some((number) => number % 2 === 0); // true
+numbers.every((number) => number > 0); // true
+numbers.reduce((total, number) => total + number, 0); // 40
 ```
 
-## map
+- `find` returns the first matching value or `undefined`.
+- `findIndex` returns its index or `-1`.
+- `some` stops at the first truthy match.
+- `every` stops at the first falsy result.
+- `reduce` carries an accumulator through the array. Supply an explicit initial value unless omission is intentional and the empty-array behavior is handled.
 
-Finally, we have the `map` method. This is the most commonly-used array method, when working with React.
+## Mutation and modern copying methods
 
-Let's start with an example:
+`map`, `filter`, and `slice` create new arrays. `sort`, `reverse`, and `splice` mutate the original:
 
 ```js
-const people = [
-  { name: 'Aisha', grade: 89 },
-  { name: 'Bruno', grade: 55 },
-  { name: 'Carlos', grade: 68 },
-  { name: 'Dacian', grade: 71 },
-  { name: 'Esther', grade: 40 },
+const values = [3, 1, 2];
+const sorted = values.toSorted((a, b) => a - b);
+
+console.log(values); // [3, 1, 2]
+console.log(sorted); // [1, 2, 3]
+```
+
+Modern `toSorted`, `toReversed`, and `toSpliced` provide copying counterparts. `[...values].sort(...)` remains useful when older runtimes must be supported.
+
+Callbacks passed to `forEach` are not awaited as a group. For concurrent asynchronous transformation, use `Promise.all` with `map`:
+
+```js
+const results = await Promise.all(
+  urls.map((url) => fetch(url))
+);
+```
+
+## Practice
+
+From the orders below, create an array of totals for paid orders, then calculate their grand total.
+
+```js
+const orders = [
+  { id: 'a', paid: true, quantity: 2, unitPrice: 10 },
+  { id: 'b', paid: false, quantity: 5, unitPrice: 8 },
+  { id: 'c', paid: true, quantity: 3, unitPrice: 7 },
+];
+```
+
+## Solution
+
+```js
+const orders = [
+  { id: 'a', paid: true, quantity: 2, unitPrice: 10 },
+  { id: 'b', paid: false, quantity: 5, unitPrice: 8 },
+  { id: 'c', paid: true, quantity: 3, unitPrice: 7 },
 ];
 
-const screamedNames = people.map(person => {
-  return person.name.toUpperCase();
-});
+const paidTotals = orders
+  .filter((order) => order.paid)
+  .map((order) => order.quantity * order.unitPrice);
 
-console.log(screamedNames);
-/*
-  ['AISHA', 'BRUNO', 'CARLOS', 'DACIAN', 'ESTHER']
-*/
+const grandTotal = paidTotals.reduce(
+  (total, orderTotal) => total + orderTotal,
+  0
+);
+
+console.log(paidTotals); // [20, 21]
+console.log(grandTotal); // 41
 ```
 
-In many ways, `map` is quite a lot like `forEach`. We give it a callback function, and it iterates over the array, calling the function once for each item in the array.
-
-**Here's the big difference, though:** `map` produces a brand new array, full of transformed values.
-
-The `forEach` function will always return `undefined`:
-
-```js
-const nums = [1, 2, 3];
-
-const result = nums.forEach(num => num + 1);
-
-console.log(result); // undefined
-```
-
-By contrast, `map` will "collect" all the values we return from our callback, and put them into a new array:
-
-```js
-const nums = [1, 2, 3];
-
-const result = nums.map(num => num + 1);
-
-console.log(result); // [2, 3, 4]
-```
-
-Like `filter`, `map` doesn't mutate the original array; it produces a brand-new array.
-
-Also, the new array will always have the exact same length as the original array. We can't "skip" certain items by returning `false` or not returning anything at all:
-
-```js
-const people = [
-  { id: 'a', name: 'Aisha' },
-  { id: 'b' },
-  { id: 'c' },
-  { id: 'd', name: 'Dacian' },
-  { id: 'e' },
-];
-
-const screamedNames = people.map(person => {
-  if (person.name) {
-    return person.name.toUpperCase();
-  }
-});
-
-console.log(screamedNames);
-/*
-  ['AISHA', undefined, undefined, 'DACIAN', undefined]
-*/
-```
-
-Here's a helpful way to think about `map`: it's exactly like `forEach`, except it "saves" whatever we return from the callback into a new array.
-
-### Accessing the index
-
-Like the other methods we've seen, we can pass a second parameter to access the current item's index:
-
-```js
-const people = [
-  { name: 'Aisha', grade: 89 },
-  { name: 'Bruno', grade: 55 },
-  { name: 'Carlos', grade: 68 },
-  { name: 'Dacian', grade: 71 },
-  { name: 'Esther', grade: 40 },
-];
-
-const numberedNames = people.map((person, index) => {
-  return `${index}-${person.name}`;
-});
-
-console.log(numberedNames);
-/*
-  ['0-Aisha', '1-Bruno', '2-Carlos', '3-Dacian', '4-Esther']
-*/
-```
-
-## Additional methods
-
-We've seen 3 of the most common methods here, but there are actually several more that follow this same format, including `find` (selecting a single item from the array), `every` (checking if *all* items in an array fulfill some condition), and `reduce` (combine all items in the array into a single final value).
-
-You can learn more about these methods [on MDN](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Array).
+Each stage has one responsibility: choose paid orders, transform them into totals, and aggregate those totals.

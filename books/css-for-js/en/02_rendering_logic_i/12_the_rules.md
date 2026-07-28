@@ -1,395 +1,294 @@
-# The Rules
+# The Rules of Margin Collapse
 
-Source: https://courses.joshwcomeau.com/css-for-js/01-rendering-logic-1/12-rules-of-margin-collapse
+Margin collapse is not a general rule that “nearby margins merge”. It is a specific part of block layout. The reliable way to reason about it is to identify:
 
-To really understand margin collapse, we need to consider a lot of different circumstances. Let's go through them one by one, looking at how different situations lead to different results.
+1. Which block-axis margin edges are adjoining
+2. Whether the boxes participate in the same block formatting context
+3. Whether a border, padding, line box, clearance, or definite size separates those edges
 
-**This can be a lot to take in.** The very next lesson is a game testing you on these concepts; you may wish to bounce between the two. Go over a couple rules, try the game, rinse and repeat.
+## Collapse follows the block axis
 
-## Only vertical margins collapse
-
-Here's the "canonical" margin-collapse example — multiple paragraphs in a row:
-
-```html
-<style>
-  p {
-    margin-top: 24px;
-    margin-bottom: 24px;
-  }
-</style>
-
-<p>Paragraph One</p>
-<p>Paragraph Two</p>
-```
-
-Each paragraph has `24px` of vertical margin (`margin-top` and `margin-bottom`), and that margin collapses. The paragraphs will be 24px apart, not 48px apart.
-
-*Hover over (or focus) this visualization.* This page is full of these *interactive illustrations* that show how margins do (or don't) overlap.
-
-Paragraph Onemargin-bottom: 24px![](../../images/02_rendering_logic_i_12_01_stem.png)Paragraph Twomargin-top: 24px![](../../images/02_rendering_logic_i_12_02_stem.png)
-
-When margin-collapse was added to the CSS specification, the language designers made a curious choice: horizontal margins (`margin-left` and `margin-right`) shouldn't collapse.
-
-In the early days, CSS wasn't intended to be used for layouts. The people writing the spec were imagining headings and paragraphs, not columns and sidebars.
-
-So that's our first rule: *only vertical margins collapse.*
-
-FirstSecond
-
-Here's a live-editable example. **Pop open the developer tools** and inspect the margins for yourself:
+In the common `horizontal-tb` writing mode, block-axis margins are the physical top and bottom margins:
 
 ```html
 <style>
   p {
-    display: inline-block;
-    margin-left: 24px;
-    margin-right: 24px;
+    margin-block: 24px;
   }
 </style>
 
-<p>Paragraph 1</p>
-<p>Paragraph 2</p>
+<p>Paragraph one</p>
+<p>Paragraph two</p>
 ```
 
-> Writing modes
->
-> CSS gives us the power to switch our writing modes, so that block-level elements stack horizontally instead of vertically. What effect do you think this would have on margin collapse?
->
+The gap is 24px, because the first paragraph's block-end margin collapses with the second paragraph's block-start margin.
 
->
-> When block elements are stacked horizontally, this rule flips: now, horizontal margins collapse, but vertical margins don't.
->
-> ```html
-> <style>
->   html {
->     writing-mode: vertical-lr;
->   }
->
->   p {
->     display: block;
->     margin-inline-start: 24px;
->     margin-block-start: 24px;
->     margin-block-end: 24px;
->   }
-> </style>
->
-> <p>Paragraph 1</p>
-> <p>Paragraph 2</p>
-> ```
->
-> So our first rule is a bit of a misnomer; it would be more accurate to say that only *block-direction margins collapse*.
->
-> Vertical text on the web is relatively rare, even among websites written in Han-based languages that are historically written top-down.
->
-> It's important to recognize that English is not the universal language of the web, but almost all web languages are written either from left-to-right, or right-to-left.
+Inline-axis margins do not collapse. In horizontal writing, left and right margins therefore add normally.
 
-## Margins only collapse in Flow layout
-
-The web has multiple layout modes, like positioned layout, flexbox layout, and grid layout.
-
-Margin collapse is *unique to [Flow layout](https://courses.joshwcomeau.com/css-for-js/01-rendering-logic-1/09-flow-layout)*. If you have children inside a `display: flex` parent, those children's margins will never collapse.
-
-## Only adjacent elements collapse
-
-It is somewhat common to use the `<br />` tag (a line-break) to increase space between block elements.
+The precise rule is about the block axis, not a permanently vertical direction. In `writing-mode: vertical-rl`, blocks progress horizontally from right to left, so the corresponding physical right/left block margins can collapse:
 
 ```html
 <style>
-  p {
-    margin-top: 32px;
-    margin-bottom: 32px;
+  .vertical {
+    writing-mode: vertical-rl;
+  }
+
+  .vertical p {
+    margin-block: 24px;
   }
 </style>
 
-<p>Paragraph One</p>
-<br />
-<p>Paragraph Two</p>
-```
-
-Regrettably, this has an adverse effect on our margins:
-
-Paragraph One<br>Paragraph Two
-
-The `<br />` tag is invisible and empty, but *any* element between two others will block margins from collapsing. Elements generally need to be adjacent in the DOM for their margins to collapse.
-
-## The bigger margin wins
-
-What about when the margins are asymmetrical? Say, the top element wants 72px of space below, while the bottom element only needs 24px?
-
-Paragraph Onemargin-bottom: 72px![](../../images/02_rendering_logic_i_12_03_stem.png)Paragraph Twomargin-top: 24px![](../../images/02_rendering_logic_i_12_04_stem.png)
-
-The bigger number wins.
-
-This one feels intuitive if you think of margin as "personal space". If one person needs 6 feet of personal space, and another requires 8 feet of personal space, the two people will keep 8 feet apart.
-
-## Nesting doesn't prevent collapsing
-
-Alright, here's where it starts to get weird. Consider the following code:
-
-```html
-<style>
-  p {
-    margin-top: 48px;
-    margin-bottom: 48px;
-  }
-</style>
-
-<div>
-  <p>Paragraph One</p>
-</div>
-<p>Paragraph Two</p>
-```
-
-We're dropping our first paragraph into a containing `<div>`, but the margins will still collapse!
-
-Paragraph One<div>Paragraph Two
-
-It turns out that many of us have **a misconception about how margins work.**
-
-Margin is meant to increase the distance between siblings. It is *not* meant to add some space between the top of an element and its parent; that's what padding is for.
-
-Margin will always try and increase distance between siblings, **even if it means *transferring* margin to the parent element!** In this case, the effect is the same as if we had applied the margin to the parent `<div>`, not the child `<p>`.
-
-“But that can't be!”, I can hear you saying. “I've used margin before to increase the distance between the parent and the first child!”
-
-Margins only collapse when they're *touching*. Here are some examples of nested margins that don't collapse.
-
-### Blocked by padding or border
-
-You can think of padding/border as a sort of wall; if it sits between two margins, they can't collapse, because there's an obstruction in the way.
-
-Paragraph Onepadding-bottom: 24px![](../../images/02_rendering_logic_i_12_05_stem.png)Paragraph Two
-
-This visualization shows padding, but the same thing happens with border.
-
-Even 1px of padding or border will cause margins not to collapse.
-
-### Blocked by a gap
-
-As we saw in [Height Algorithms](https://courses.joshwcomeau.com/css-for-js/01-rendering-logic-1/11-height), a parent will "vacuum-seal" around a child. A 150px-tall single child will have a 150px-tall parent, with no pixels to spare on either side.
-
-But what if we explicitly give our parent element a height? Well, that would create a gap underneath the child:
-
-height: 300px![](../../images/02_rendering_logic_i_12_06_stem.png)
-
-The empty space between the two margins stops them from collapsing, like a moat filled with hungry piranhas.
-
-Note that this is on a *per-side basis*. In this example, the child's *top* margin could still collapse. But because there's some empty space below the child, its bottom margin will never collapse.
-
-### Blocked by a scroll container
-
-Later in this course, we'll learn how the `overflow` property can [create a scroll container](https://courses.joshwcomeau.com/css-for-js/02-rendering-logic-2/14-overflow). If the parent element creates a scroll container, with a declaration like `overflow: auto` or `overflow: hidden`, it will disable margin collapse if the margins are on either side of the scroll container.
-
-Here's the takeaway from these three scenarios: **Margins must be touching in order for them to collapse.**
-
-## Margins can collapse in the same direction
-
-So far, all the examples we've seen involve adjacent opposite margins: the bottom of one element overlaps with the top of the next element.
-
-Surprisingly, margins can collapse even in the same direction.
-
-Parentmargin-top: 72px![](../../images/02_rendering_logic_i_12_07_stem.png)Childmargin-top: 24px![](../../images/02_rendering_logic_i_12_08_stem.png)
-
-Here's what this looks like in code:
-
-```html
-<style>
-  .parent {
-    margin-top: 72px;
-  }
-
-  .child {
-    margin-top: 24px;
-  }
-</style>
-
-<div class="parent">
-  <p class="child">Paragraph One</p>
+<div class="vertical">
+  <p>第一段</p>
+  <p>第二段</p>
 </div>
 ```
 
-This is an extension of the previous rule. The child margin is getting “absorbed” into the parent margin. The two are combining, and are subject to the same rules of margin-collapse we've seen so far (eg. the biggest one wins).
+Using logical properties keeps the rule aligned with the writing mode.
 
-This can lead to big surprises. For example, check out this common frustration:
+## Only block-layout participants collapse
+
+Collapsing occurs between adjoining margins of in-flow block-level boxes in a block formatting context. Several categories are excluded:
+
+- Margins of floated and absolutely positioned boxes do not collapse.
+- Margins between flex items do not collapse.
+- Margins between grid items do not collapse.
+- Margins of inline-level and inline-block boxes do not collapse.
+
+For example:
 
 ```html
 <style>
-  .blue {
-    background-color: lightblue;
-  }
-  .pink {
-    background-color: lightpink;
+  .stack {
+    display: flex;
+    flex-direction: column;
   }
 
-  p {
-    margin-top: 32px;
+  .stack > p {
+    margin-block: 24px;
   }
 </style>
 
-<section class="blue">
-  <p>Paragraph One</p>
-</section>
-<section class="pink">
-  <p>Paragraph Two</p>
+<div class="stack">
+  <p>Paragraph one</p>
+  <p>Paragraph two</p>
+</div>
+```
+
+The two flex items contribute 24px each, so the space between their border boxes is 48px.
+
+A subtle distinction: a block-level flex or grid **container** still has an outer role in its parent's layout. Its own outer margin can collapse with a normal-flow block sibling. What flex/grid suppresses is collapsing between the container and its items, and between the items themselves.
+
+## Case 1: adjacent siblings
+
+The most common collapse occurs between an in-flow block's block-end margin and the next in-flow block sibling's block-start margin:
+
+```css
+.first {
+  margin-block-end: 32px;
+}
+
+.second {
+  margin-block-start: 20px;
+}
+```
+
+If the edges are adjoining, the collapsed result is 32px.
+
+“Adjacent” is about the generated boxes and formatting context, not merely two neighboring element nodes. Clearance used to move a later block past a float can prevent its block-start margin from collapsing with the preceding sibling. An intervening line box also separates margins. Conversely, an empty block between two siblings can have its own start and end margins collapse and join the same collapsed set.
+
+Use semantic elements for content and CSS for spacing. A `<br>` represents a line break inside text; it is not a spacing component.
+
+## Case 2: a parent and its first or last child
+
+Nesting alone does not create a barrier. A parent's block-start margin can collapse with the block-start margin of its first in-flow block child when there is no block-start border, padding, inline content, or clearance between them:
+
+```html
+<style>
+  .card {
+    background: lavender;
+  }
+
+  .card h2 {
+    margin-block-start: 32px;
+  }
+</style>
+
+<section class="card">
+  <h2>Card title</h2>
 </section>
 ```
 
-In this scenario, you might expect the two sections to be touching, with the margin applied inside each container:
+The heading margin can collapse through the section. Instead of creating purple background space above the heading, the collapsed margin appears outside the section and moves the section as a whole.
 
-Paragraph One
+The same idea applies at block end. A parent's block-end margin can collapse with its last in-flow block child's block-end margin when:
 
-Paragraph Two
+- no block-end border or padding separates them
+- the parent has an automatic height and no effective minimum height
+- no other content or clearance separates the edges
 
-This seems like a reasonable assumption, since the `<section>`s have no margin at all! The intention seems to be to increase the space within the top of each box, to give the paragraphs a bit of breathing room.
+This behavior does not mean that margin “belongs to siblings only” or that the declaration moves to the parent. The child's computed margin stays on the child; the layout algorithm places adjoining margin edges into one collapsed set.
 
-The trouble is that **0px margin is still a collapsible margin.** Each section has 0px top margin, and it gets combined with the 32px top margin on the paragraph. Since 32px is the larger of the two, it wins.
+### Barriers that stop parent–child collapse
 
-## More than two margins can collapse
+Adding material between the edges prevents them from adjoining:
 
-Margin collapse isn't limited to just two margins! In this example, 4 separate margins occupy the same space:
+```css
+.card {
+  padding-block-start: 1px;
+}
+```
 
-It's hard to see what's going on, but this is essentially a combination of the previous rules:
+A block-start border works too:
 
-- Siblings can combine adjacent margins (if the first element has margin-bottom, and the second one has margin-top)
-- A parent and child can combine margins in the same direction
+```css
+.card {
+  border-block-start: 1px solid transparent;
+}
+```
 
-Each sibling has a child that contributes a same-direction margin.
+Both techniques add real box-model material. Use them only if that padding or border belongs in the design.
 
-Here it is, in code. Use the devtools to view each margin in isolation:
+Inline content before the first block child creates a line box and also separates the start margins. At block end, a definite `height` or non-zero `min-height` can leave content-box space between the child and parent edge, preventing the last-child collapse.
+
+## Case 3: an empty block
+
+An empty block's own block-start and block-end margins can collapse with each other when nothing separates them:
+
+```html
+<style>
+  .spacer {
+    margin-block-start: 20px;
+    margin-block-end: 40px;
+  }
+</style>
+
+<p>Before</p>
+<div class="spacer"></div>
+<p>After</p>
+```
+
+If `.spacer` has no border, padding, inline content, height, or effective minimum height, its two margins collapse. They can also join the adjoining paragraph margins, creating one multi-margin set.
+
+An empty element used only for visual spacing is usually a design smell; place spacing rules on the actual layout relationship. Understanding this case is still important because an element can become empty conditionally.
+
+## Block formatting contexts form a boundary
+
+A box that establishes a new **block formatting context** prevents its margins from collapsing with its in-flow children.
+
+The most explicit tool is `display: flow-root`:
+
+```css
+.card {
+  display: flow-root;
+}
+
+.card h2 {
+  margin-block-start: 32px;
+}
+```
+
+The heading's margin now remains inside the card.
+
+Several other features also establish a block formatting context, including floats, absolute positioning, inline-block, `contain: layout`, and a block with `overflow` set to a value such as `auto`, `scroll`, or `hidden`.
+
+Do not use `overflow: hidden` solely as a margin-collapse fix unless clipping is also intended. It can hide focus rings, shadows, and other overflow. `overflow: clip` alone does not establish a block formatting context; combine it with `display: flow-root` if both clipping and a formatting boundary are required.
+
+The [block formatting context guide](https://developer.mozilla.org/en-US/docs/Web/CSS/Guides/Display/Block_formatting_context) lists the complete set of triggers and their other effects.
+
+## More than two margins can join
+
+Parent–child and sibling rules can combine:
 
 ```html
 <style>
   header {
-    margin-bottom: 10px;
+    margin-block-end: 10px;
   }
 
   header h1 {
-    margin-bottom: 20px;
+    margin-block-end: 20px;
   }
 
   section {
-    margin-top: 30px;
+    margin-block-start: 30px;
   }
 
   section p {
-    margin-top: 40px;
+    margin-block-start: 40px;
   }
 </style>
 
 <header>
-  <h1>My Project</h1>
+  <h1>My project</h1>
 </header>
 <section>
-  <p>Hello World</p>
+  <p>Hello world</p>
 </section>
 ```
 
-The space between our `<header>` and `<section>` has 4 separate margins competing to occupy that space!
+If no border, padding, content, or formatting-context boundary separates these edges, all four margins can belong to one collapsed set. With only positive values, the largest wins, so the realized gap is 40px—not 100px.
 
-- The
-  
-  header
-  
-  wants space below itself
-- The
-  
-  h1
-  
-  in the
-  
-  header
-  
-  has bottom margin, which collapses with its parent
-- The
-  
-  section
-  
-  below the
-  
-  header
-  
-  wants space above itself
-- The
-  
-  p
-  
-  in the
-  
-  section
-  
-  has top margin, which collapses with its parent
+Zero is still a margin value and can participate in the set. This is why a first child's positive margin can appear outside a parent whose own margin is zero.
 
-Ultimately, the paragraph has the largest cumulative margin, so it wins, and 40px separates the `header` and `section`.
+## Positive and negative values
 
-## Negative margins
+For any collapsed set, calculate the result as:
 
-Finally, we have one more factor to consider: negative margins.
+```text
+largest positive margin (or 0)
++ most negative margin (or 0)
+```
 
-As we saw when we [looked at Margins](https://courses.joshwcomeau.com/css-for-js/01-rendering-logic-1/07-margin), a negative margin will pull an element in the opposite direction. A sibling with a negative `margin-top` might overlap its neighbor:
+Examples:
 
-margin-top: -40px![](../../images/02_rendering_logic_i_12_09_stem.png)
+- `24px` and `40px` collapse to `40px`.
+- `-12px` and `-30px` collapse to `-30px`.
+- `40px` and `-12px` collapse to `28px`.
+- `10px`, `50px`, `-20px`, and `-30px` collapse to `20px`.
 
-How do negative margins collapse? Well, it's actually quite similar to positive ones! The negative margins will share a space, and the size of that space is determined by the most significant negative margin. In this example, the elements overlap by 75px, since the more-negative margin (-75px) was more significant than the other (-25px).
-
-margin-bottom: -75px![](../../images/02_rendering_logic_i_12_10_stem.png)margin-top: -25px![](../../images/02_rendering_logic_i_12_11_stem.png)
-
-What about when negative and positive margins are mixed? In this case, the numbers are *added together*. In this example, the -25px negative margin and the 25px positive margin cancel each other out and have no effect, since -25px + 25px is 0.
-
-margin-bottom: -25px![](../../images/02_rendering_logic_i_12_12_stem.png)margin-top: 25px![](../../images/02_rendering_logic_i_12_13_stem.png)
-
-No Margins
-
-Margins
-
-Why would we want to apply margins that have no effect?! Well, sometimes you don't control one of the two margins. Maybe it comes from a legacy style, or it's tightly ensconced in a component. By applying an inverse negative margin to the parent, you can "cancel out" a margin.
-
-Of course, this is not ideal. Better to remove unwanted margins than to add even more margins! But this hacky fix can be a lifesaver in certain situations.
-
-## Multiple positive and negative margins
-
-We've gotten pretty deep into the weeds here, and we have one more thing to look at. It's the "final boss" of this topic, the culmination of all the rules we've seen so far.
-
-What if we have multiple margins competing for the same space, and some are negative?
-
-If there are more than 2 margins involved, the algorithm looks like this:
-
-- All of the positive margins collapse together (eg. 10px and 50px collapse into a single 50px margin).
-- All of the negative margins collapse together (eg. -20px and -30px collapse into a single -30px margin).
-- Add those two numbers together (50px + -30px = 20px).
-
-Here's an example in code. Poke around in the devtools to see how it all works out:
+Only the most positive and most negative values matter. The other margins remain members of the collapsed set, but they do not add to its used size.
 
 ```html
 <style>
   header {
-    margin-bottom: -20px;
+    margin-block-end: -20px;
   }
 
   header h1 {
-    margin-bottom: 10px;
+    margin-block-end: 10px;
   }
 
   section {
-    margin-top: -10px;
+    margin-block-start: -10px;
   }
 
   section p {
-    margin-top: 30px;
+    margin-block-start: 30px;
   }
 </style>
 
 <header>
-  <h1>My Project</h1>
+  <h1>My project</h1>
 </header>
 <section>
-  <p>Hello World</p>
+  <p>Hello world</p>
 </section>
 ```
 
-In this example, our most significant positive margin is 30px. Our most significant negative margin is -20px. Therefore, we wind up with 10px of realized margin, since we add the positive and negative values together.
+The largest positive value is 30px and the most negative is -20px, so the collapsed result is 10px.
 
-(No 3D illustration for this one — honestly, it was too busy and chaotic-looking to offer much clarity 😅)
+## A debugging checklist
 
-You can probably understand now why margin collapse has such a dastardly reputation! This stuff is tricky, and that's no joke.
+When a gap is surprising:
 
-As mentioned, the next lesson features a game that will let you test your collapse knowledge. Don't be afraid to pop back to this lesson for a refresher after you play; it might take a few tries before everything clicks.
+1. Confirm that the boxes are in normal block layout.
+2. Translate physical sides into the current block and inline axes.
+3. Identify every adjoining margin, including parent and empty-block margins.
+4. Look for a separating border, padding, line box, clearance, height, or formatting context.
+5. Reduce the collapsed set using the positive/negative formula.
+6. Add `display: flow-root` temporarily to a suspected parent. If the result changes, parent–child collapse was involved.
+
+Browser developer tools show each declared margin, not a simplified “collapsed margin” declaration. Use the box highlights together with this layout model.
+
+For a compact normative-oriented summary, see [MDN's margin-collapsing guide](https://developer.mozilla.org/en-US/docs/Web/CSS/Guides/Box_model/Margin_collapsing).

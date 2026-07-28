@@ -1,141 +1,134 @@
-# 下一个禁用动议
+# 在 Next.js App Router 中使用 Motion
 
-Source: https://courses.joshwcomeau.com/joy-of-react/07-framer-motion/05.01-disabling-in-next-js
+Next.js App Router 默认使用服务器组件。Motion 组件可以参与服务器 HTML 渲染，但有状态动画、Hook、`AnimatePresence` 与 `MotionConfig` 需要客户端边界。
 
-我在上一节课中提到, 包装这个 `<MotionConfig>` 环绕 *entirety* 我们的 React ,以确保所有 `motion` 要素尊重“降温动议”的偏好:
+应让边界保持较小，使根布局继续作为服务器组件，并保留导出元数据的能力。
 
-```jsx
-import React from 'react';
-import { MotionConfig } from 'motion/react';
+## 安装 Motion
 
-function App() {
-  return (
-    <MotionConfig reducedMotion="user">
-      {/* The entire application here */}
-    </MotionConfig>
-  );
-}
-
-export default App;
+```bash
+npm install motion
 ```
 
-这适用于像Parcel这样的客户端构建工具,但如何在Parcel的环境下工作。 Next.js我们没有 `App.js` 下一个。
+## 创建客户端 Provider
 
-我们最接近的东西 `App` 组件是根布局, 以 `/src/app/layout.js`。这是我最初的尝试 一个解决方案:
+`MotionConfig` 使用客户端 Context 与偏好检测。把它包进专用客户端组件：
 
-```jsx
-// /src/app/layout.js
-import React from 'react';
-import { MotionConfig } from 'motion/react';
-
-function RootLayout({ children }) {
-  return (
-    <MotionConfig reducedMotion="user">
-      <html lang="en">
-        <body>
-          {children}
-        </body>
-      </html>
-    </MotionConfig>
-  );
-}
-
-export default RootLayout;
-```
-
-如果我们这样做,我们会得到一个错误:
-
-你在输入一个需要使用效果的组件. 它只在客户端组件中工作,但是其父母都没有被标记为"使用客户端",因此默认它们是服务器组件.
-
-我们没有用 `useEffect` 任何地方,不过 `MotionConfig` 当然 可惜的是,"运动"的维护者们没有加上 `"use client"` 指示。
-
-这很常见;许多第三方图书馆尚未更新,无法与 React 服务器组件.
-
-> 2026年最新情况
->
-> 自从我第一次创造这个教训以来,运动 *has* 添加 `"use client"` 指令! 不幸的是,这还没有解决我们的问题。 我们现在遇到了一个新的相关问题:
->
-> 错误:目前不支持在客户端边界中使用"export *". 请使用命名导出 。
->
-> 这一问题与下文所述的同一根源以及同样的解决办法相同。
-
-**So, how should we fix this?** 花点时间考虑一下问题 我们将探索以下可能的解决方案.
-
-最简单的是添加 `"use client"` 给我们的指示 `layout.js` 文件 :
-
-```jsx
-// /src/app/layout.js
-"use client";
-
-import React from 'react';
-import { MotionConfig } from 'motion/react';
-
-function RootLayout({ children }) {
-  return (
-    <MotionConfig reducedMotion="user">
-      <html lang="en">
-        <body>
-          {children}
-        </body>
-      </html>
-    </MotionConfig>
-  );
-}
-
-export default RootLayout;
-```
-
-这样做是因为将一个组件标为客户端组件会影响 *all components imported* 根据那个文件。 它的作用是治疗 `MotionConfig` 作为客户组成部分,无论是否包括 `"use client"` 不管有没有指示
-
-但这不是一个 *great* 解决方案。 在真正的应用中,我们的根布局可能有很多我们不需要包含的东西 JS 捆绑! 此外, 我们通常想要使用此文件中的元数据 API来设置元标记, 而我们不能使用客户端组件中的元数据 API 。
-
-相反,如果我们创建一个 *client wrapper component*举例来说:
-
-```jsx
-// src/components/RespectMotionPreferences.js
+```tsx
+// src/components/MotionProvider.tsx
 'use client';
 
-import React from 'react';
+import type { ReactNode } from 'react';
 import { MotionConfig } from 'motion/react';
 
-function RespectMotionPreferences({ children }) {
+export default function MotionProvider({
+  children,
+}: {
+  children: ReactNode;
+}) {
   return (
     <MotionConfig reducedMotion="user">
       {children}
     </MotionConfig>
   );
 }
-
-export default RespectMotionPreferences;
 ```
 
-我创建了一个小部分,有1个工作: `MotionConfig` 组件,锁定在 `reducedMotion` 道具和设置 `"use client"` 指令。
+在根文档内部渲染 Provider：
 
-然后我们用这个部件代替 `MotionConfig`:
+```tsx
+// src/app/layout.tsx
+import type { Metadata } from 'next';
+import type { ReactNode } from 'react';
+import MotionProvider from '@/components/MotionProvider';
 
-```jsx
-// /src/app/layout.js
-import React from 'react';
+export const metadata: Metadata = {
+  title: 'Motion Notes',
+  description: 'Accessible interface animation examples.',
+};
 
-import RespectMotionPreferences from '@/components/RespectMotionPreferences';
-
-function RootLayout({ children }) {
+export default function RootLayout({
+  children,
+}: {
+  children: ReactNode;
+}) {
   return (
-    <RespectMotionPreferences>
-      <html lang="en">
-        <body>
-          {children}
-        </body>
-      </html>
-    </RespectMotionPreferences>
+    <html lang="en">
+      <body>
+        <MotionProvider>{children}</MotionProvider>
+      </body>
+    </html>
   );
 }
-
-export default RootLayout;
 ```
 
-有了这个办法, `layout.js` 仍然是服务器组件。 我们进口 `RespectMotionPreferences`,客户端组件,并通过所有用户界面 `children` 螺旋桨。
+布局继续留在服务器。通过客户端组件传递 `children`，不会把产生这些子元素的服务器组件变成客户端模块。
 
-基本上,我们做的 与我们在 [“Server Components and styled-components” exercise](https://courses.joshwcomeau.com/joy-of-react/06-full-stack-react/03.04-client-components-exercises)。我们创建一个新的客户端组件,将需要客户端的代码块包起来 React那样我们就能减少 客户端必须运行的东西数量
+不要只为了导入 Motion，就把根布局标成 `'use client'`。那样会失去元数据 API 等仅限服务器的布局能力，并扩大客户端模块图。
 
-正如我在模块6中所提到的,要习惯“......React 服务器组件(Server Consults)范式, 直觉随习而来. ❤️
+## 在服务器组件中使用 Motion 元素
+
+如果组件只需要声明式 Motion 属性，不需要客户端 Hook 或事件驱动状态，App Router 可以使用专门为服务器导入设计的客户端入口：
+
+```tsx
+// src/app/page.tsx — a Server Component
+import * as motion from 'motion/react-client';
+
+export default function HomePage() {
+  return (
+    <main>
+      <motion.h1
+        initial={{ opacity: 0 }}
+        animate={{ opacity: 1 }}
+      >
+        Motion Notes
+      </motion.h1>
+    </main>
+  );
+}
+```
+
+Motion 元素仍需要客户端 JavaScript 执行动画。这个特殊入口只是让导入它的文件可以继续作为服务器组件。
+
+如果组件需要 `useState`、`useReducedMotion`、手势驱动的应用逻辑或 `AnimatePresence`，应创建普通客户端组件，并从 `motion/react` 导入：
+
+```tsx
+// src/components/ExpandableCard.tsx
+'use client';
+
+import { useState } from 'react';
+import { motion } from 'motion/react';
+
+export default function ExpandableCard() {
+  const [open, setOpen] = useState(false);
+
+  return (
+    <motion.button
+      layout
+      type="button"
+      aria-expanded={open}
+      onClick={() => setOpen((current) => !current)}
+    >
+      {open ? 'Collapse details' : 'Expand details'}
+    </motion.button>
+  );
+}
+```
+
+## 水合与减少动态效果
+
+不要在服务器渲染期间读取 `window.matchMedia`，再选择不同的初始标记。这样可能造成水合不匹配。
+
+`MotionConfig reducedMotion="user"` 会在 Motion 客户端行为中应用偏好。如果自己的组件使用 `useReducedMotion`，两条偏好路径应尽量渲染兼容的初始结构，只改变呈现方式。
+
+测试生产构建：
+
+```bash
+npx eslint .
+npm run build
+npm run start
+```
+
+在直接访问与客户端导航两种情况下，分别验证普通路径与减少动态效果路径。开发模式可能掩盖包体、时序与水合差异。
+
+当前框架入口见 [Motion 安装指南](https://motion.dev/docs/react-installation)。

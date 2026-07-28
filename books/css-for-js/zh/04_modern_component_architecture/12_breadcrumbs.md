@@ -1,31 +1,24 @@
-# 面包屑
+# 面包屑导航
 
-Source: https://courses.joshwcomeau.com/css-for-js/03-components/11-breadcrumbs
+面包屑用于展示当前页面在内容层级中的位置，并提供返回上级分类的链接。它常见于商店、文档站点以及其他层级较深的信息架构。
 
-好了,足够理论了,我们造一些组件!
+![Amazon 商品列表页中高亮显示的面包屑导航](../../images/04_modern_component_architecture_12_01_a_screenshot_of_an_amazon_listing_page_with_the_breadcrumbs_highlighted.png)
 
-我们从一个开始 `Breadcrumbs` 组件。 面包屑(Breadcrumbs)是您经常在电子商务上市页面的顶端找到的有用的导航链接. 它们显示了内容结构的层次,并让你快速跳到父类或祖父母类页面.
+![悠悠球商店列表页中高亮显示的面包屑导航](../../images/04_modern_component_architecture_12_02_a_screenshot_of_a_yoyo_store_listing_page_with_the_breadcrumbs_highlighted.png)
 
-![A screenshot of an Amazon listing page with the breadcrumbs highlighted](../../images/04_modern_component_architecture_12_01_a_screenshot_of_an_amazon_listing_page_with_the_breadcrumbs_highlighted.png)
+## 结构与可访问性
 
-![A screenshot of a yoyo store listing page, with the breadcrumbs highlighted](../../images/04_modern_component_architecture_12_02_a_screenshot_of_a_yoyo_store_listing_page_with_the_breadcrumbs_highlighted.png)
+[WAI-ARIA 面包屑模式](https://www.w3.org/WAI/ARIA/apg/patterns/breadcrumb/)建议：
 
-我们将会建造一个能制造面包屑的部件。 以下是我们将创建的UI:
+- 使用带可访问名称的导航 landmark；
+- 用有序列表表达层级关系；
+- 之前的层级使用链接；
+- 代表当前页面的项目设置 `aria-current="page"`；
+- 装饰性分隔符不能暴露成导航内容。
 
-**For this lesson, you have a choice:**
+DOM 顺序应从最宽泛的层级排列到最具体的层级。仅在视觉上改变顺序，会让键盘用户和屏幕阅读器用户更难理解结构。
 
-- 你可以把这当作一个练习, 并尝试执行在那个剪辑中显示的UI。
-- 或者,你可以把这当作一个典型的视频课, 看看我如何实施这个UI。
-
-下面是空白画布:
-
-这是视频,我走过 如何构建这个组件:
-
-> 视频跳过 。
-
-检查一下 [WAI-ARIA guidelines for Breadcrumbs](https://www.w3.org/WAI/ARIA/apg/patterns/breadcrumb/),并附有 [specific implementation](https://www.w3.org/TR/wai-aria-practices/examples/breadcrumb/index.html).
-
-在以上视频中,我忽略了添加 `aria-current="page"`,以表示最终面包屑是当前页面的参考. 我在下面的代码中加入了它:
+## 实现
 
 ```jsx
 import styled from 'styled-components';
@@ -38,12 +31,18 @@ const Breadcrumbs = ({ children }) => {
   );
 };
 
-const Crumb = ({ href, isCurrentPage, children }) => {
+const Crumb = ({
+  href,
+  isCurrentPage = false,
+  children,
+}) => {
   return (
     <CrumbWrapper>
       <CrumbLink
         href={href}
-        aria-current={isCurrentPage ? 'page' : undefined}
+        aria-current={
+          isCurrentPage ? 'page' : undefined
+        }
       >
         {children}
       </CrumbLink>
@@ -55,58 +54,74 @@ const App = () => (
   <Breadcrumbs>
     <Crumb href="/">Home</Crumb>
     <Crumb href="/living">Living Room</Crumb>
-    <Crumb href="/living/couch">Couches</Crumb>
-    <Crumb href="/living/couch/sectional">
+    <Crumb href="/living/couches">
+      Couches
+    </Crumb>
+    <Crumb
+      href="/living/couches/sectionals"
+      isCurrentPage
+    >
       Sectionals
     </Crumb>
   </Breadcrumbs>
 );
 
 const BreadcrumbList = styled.ol`
-  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
   margin: 0;
-  list-style-type: none;
+  padding: 0;
+  list-style: none;
 `;
 
 const CrumbWrapper = styled.li`
-  display: inline;
-  --spacing: 12px;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
 
-  &:not(:first-of-type) {
-    margin-left: var(--spacing);
-
-    &::before {
-      content: '/';
-      opacity: 0.25;
-      margin-right: var(--spacing);
-
-      /*
-        Note: The ideal version of this solution
-        would instead use a transformed border,
-        to avoid using a real character which
-        could be announced by screen readers.
-
-        For example, something like this:
-
-          content: '';
-          display: inline-block;
-          transform: rotate(15deg);
-          border-right: 1px solid;
-          margin-right: var(--spacing);
-          height: 0.8em;
-       */
-    }
+  & + &::before {
+    content: '';
+    width: 0.45em;
+    height: 0.45em;
+    border-top: 1px solid;
+    border-right: 1px solid;
+    opacity: 0.45;
+    transform: rotate(45deg);
   }
 `;
 
 const CrumbLink = styled.a`
   color: inherit;
-  text-decoration: none;
+  text-underline-offset: 0.2em;
+
+  &[aria-current='page'] {
+    font-weight: 700;
+    text-decoration: none;
+  }
 
   &:hover {
-    text-decoration: revert;
+    text-decoration-thickness: 0.15em;
+  }
+
+  &:focus-visible {
+    outline: 3px solid royalblue;
+    outline-offset: 3px;
+    border-radius: 2px;
   }
 `;
 
 export default App;
 ```
+
+分隔符由空伪元素的边框绘制，因此不会引入可能被读成内容的斜杠字符。相邻兄弟选择器 `& + &::before` 只会在前面已有面包屑时添加分隔符。
+
+## 练习
+
+在不削弱语义的前提下扩展组件：
+
+1. 添加 `maxItems` 选项，在窄布局中把中间层级折叠到省略号菜单中。
+2. 使用真正的按钮和菜单实现，确保隐藏层级仍能通过键盘访问。
+3. 测试较长的翻译标签以及换行情况。
+4. 确认当前页面不依赖颜色也能被识别。

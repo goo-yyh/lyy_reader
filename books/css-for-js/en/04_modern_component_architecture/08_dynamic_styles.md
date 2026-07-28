@@ -1,49 +1,50 @@
 # Dynamic Styles
 
-Source: https://courses.joshwcomeau.com/css-for-js/03-components/08-dynamic-styles
+Application state often changes a component's appearance. With styled-components, there are three common ways to pass dynamic values into CSS:
 
-One of the great things about using a tool like styled-components is that it allows us to dynamically alter our styles based on our application state. In this lesson, we'll look at some options for how to manage dynamic styles with styled-components.
+1. React's `style` prop;
+2. styled-components interpolation functions;
+3. CSS custom properties.
 
-> Video skipped.
-
-**Correction:** In the video, I use the term “back ticks” when I meant “dashes”, to describe the characters at the start of CSS variables (`--hover-color`). Sorry for the confusion!
-
-In this video, we saw 3 different approaches for managing dynamic styles. They're summarized below:
+Choose the narrowest tool that expresses the requirement clearly.
 
 ## Inline styles
 
+React's `style` prop accepts a JavaScript object:
+
 ```jsx
-const Button = ({ color, onClick, children }) => {
+function Button({ color, onClick, children }) {
   return (
-    <Wrapper onClick={onClick} style={{ color }}>
+    <Wrapper
+      onClick={onClick}
+      style={{ color }}
+    >
       {children}
     </Wrapper>
   );
 }
 
 const Wrapper = styled.button`
-  color: black;
   padding: 16px 24px;
 `;
 ```
 
-Inline styles are quick and easy to add, but they carry two significant disadvantages:
+Inline styles are useful for values that are naturally computed per element, such as coordinates, dimensions, or a single user-selected color. They have important limits:
 
-1. They make it harder to understand what's going on by "splitting up" where the CSS definitions live
-2. They aren't compatible with media queries, pseudo-classes, and any CSS that isn't straight-up property/value.
+- they express declarations only, not selectors or `@media` rules;
+- they cannot define `:hover`, `:focus-visible`, or pseudo-elements;
+- a large style object separates related rules between JSX and the styled definition;
+- inline declarations have high cascade priority and can be awkward to override.
 
-### Camel-case properties
+### camelCase property names
 
-When setting properties in JavaScript, we use “camelCase” versions of property names:
+JavaScript style objects use camelCase property names:
 
 ```jsx
 <a
   style={{
-    // Instead of `border-radius`:
     borderRadius: '8px',
-    // Instead of `text-decoration`:
     textDecoration: 'none',
-    // Instead of '-webkit-font-smoothing':
     WebkitFontSmoothing: 'antialiased',
   }}
 >
@@ -51,68 +52,93 @@ When setting properties in JavaScript, we use “camelCase” versions of proper
 </a>
 ```
 
-**This isn't React-specific!** This is how styles are written and read in vanilla JavaScript as well:
+This convention belongs to the DOM style API, not only to React:
 
 ```js
 const anchor = document.querySelector('a');
 
-console.log(anchor.style.borderRadius); // 8px;
-
+console.log(anchor.style.borderRadius);
 anchor.style.borderRadius = '16px';
-console.log(anchor.style.borderRadius); // 16px;
 ```
 
 ## Interpolation functions
 
-The official styled-components way of managing dynamic styles is to use [interpolation functions](https://styled-components.com/docs/basics#adapting-based-on-props):
+styled-components can calculate part of a rule from component props:
 
 ```jsx
-const Button = ({ color, onClick, children }) => {
+function Button({ color, onClick, children }) {
   return (
-    <Wrapper onClick={onClick} color={color}>
+    <Wrapper
+      onClick={onClick}
+      $color={color}
+    >
       {children}
     </Wrapper>
   );
 }
 
 const Wrapper = styled.button`
-  color: ${props => props.color};
+  color: ${props => props.$color};
   padding: 16px 24px;
 `;
 ```
 
-This API leverages tagged template literals. If you're curious about how this all works, MDN has some [great documentation](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Template_literals#tagged_templates) on the subject.
+The `$color` name is a **transient prop**. styled-components uses it while calculating styles but does not forward it to the underlying `<button>`, avoiding an invalid DOM attribute.
 
-## CSS Variables
-
-Finally, we can solve this problem using CSS Variables (AKA CSS Custom Properties):
+Interpolation functions can select entire blocks as well as individual values:
 
 ```jsx
-const Button = ({ color, onClick, children }) => {
+import styled, { css } from 'styled-components';
+
+const Button = styled.button`
+  ${props => props.$compact && css`
+    padding: 4px 8px;
+    font-size: 0.875rem;
+  `}
+`;
+```
+
+Use interpolation for a small number of semantic variants or when the selected CSS structure really changes. Avoid feeding unbounded values into interpolations for large lists, because each distinct result can create a distinct generated rule.
+
+## CSS custom properties
+
+CSS custom properties provide a clean bridge between JavaScript values and static CSS:
+
+```jsx
+function Button({ color, onClick, children }) {
   return (
-    <Wrapper onClick={onClick} style={{ '--color': color }}>
+    <Wrapper
+      onClick={onClick}
+      style={{ '--button-color': color }}
+    >
       {children}
     </Wrapper>
   );
 }
 
 const Wrapper = styled.button`
-  color: var(--color);
+  color: var(--button-color);
   padding: 16px 24px;
+
+  &:hover {
+    color: color-mix(
+      in oklab,
+      var(--button-color),
+      black 20%
+    );
+  }
 `;
 ```
 
-CSS Variables are really pretty neat, and we'll learn more about them later on in the course.
+The custom property name begins with two hyphens. It must be quoted as an object key because `--button-color` is not a valid bare JavaScript identifier.
 
-This method offers a great developer experience — it's quick and easy to add new styles, it feels lower-friction than using styled-components interpolations.
+Custom properties inherit, participate in the cascade, and can be read from selectors and media-query blocks. They can supply values inside a media query, but they cannot replace the query condition itself—for example, `@media (min-width: var(--breakpoint))` is not valid.
 
-That said, they're a bit less flexible; they can only be used to provide property values, which can be limiting when it comes to media queries.
-
-One important note I neglected to mention in the video: [CSS Variables aren't supported in Internet Explorer](https://caniuse.com/css-variables). If you need to support IE, you should use styled-components interpolations instead.
+Use custom properties for high-cardinality or frequently changing values when the surrounding CSS structure stays static.
 
 ## Media queries
 
-We haven't touched on media queries in styled-components yet! We'll learn much more about them in future modules, but here's a quick example for those curious:
+Media queries can be written directly inside a styled component:
 
 ```jsx
 const Wrapper = styled.button`
@@ -121,7 +147,16 @@ const Wrapper = styled.button`
   @media (min-width: 1200px) {
     color: red;
   }
-`
+`;
 ```
 
-Note that you *don't* need to nest the selector within the `@media` tag, the way you do with vanilla CSS. This is done to make life easier for us.
+The declarations inside the `@media` block apply to the generated `Wrapper` class. Nested child selectors can be added when the responsive rule targets a descendant.
+
+## A practical decision rule
+
+- Use static CSS or data-attribute selectors for fixed variants.
+- Use interpolation when props select meaningfully different rule blocks.
+- Use a custom property when JavaScript supplies a value to otherwise static CSS.
+- Use the `style` prop for one-off element values that do not need selectors, responsive rules, or reuse.
+
+Whichever approach you choose, keep visual state derived from the same source of truth as behavioral state. A disabled button, for example, should use the real `disabled` attribute and style `&:disabled`, rather than maintaining an unrelated styling-only prop.

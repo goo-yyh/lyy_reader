@@ -1,176 +1,138 @@
-# 无障碍
+# 无障碍颜色
 
-Source: https://courses.joshwcomeau.com/css-for-js/09-little-big-details/04.01-color-accessibility
+无障碍颜色需要分别检查两个问题：
 
-在我们的用户界面中使用颜色时,我们需要问自己两个问题:
+1. 关键文字、控件和图形能否与背景区分？
+2. 不依赖颜色时，所有含义是否仍然可获得？
 
-1. 文本/UI与背景之间是否有足够的对比?
-2. 色盲的人能理解这个UI吗?
+通过其中一项，并不代表另一项也自动通过。
 
-依次各观.
+## 对比度要求
 
-## 颜色对比
+WCAG 对比度范围从相同颜色的 `1:1` 到黑白之间的 `21:1`。对于 WCAG 2.2 AA 级，常见最低要求如下：
 
-为了使文本可以辨别,它需要在其与背景之间有相当的对比.
+| 内容 | 最低对比度 |
+| --- | ---: |
+| 普通文字 | 4.5:1 |
+| 符合“大文本”条件的文字 | 3:1 |
+| 关键控件边界、状态与图形对象 | 3:1 |
 
-例如,我们当中很少有人能够轻松阅读这一案文:
+AAA 级把普通文字目标提高到 `7:1`，把符合条件的大文本提高到 `4.5:1`。这些数字是最低阈值，而不是设计目标；细字重、屏幕反光、低质量显示器和复杂背景都可能要求更高对比度。
 
-密文! 密文! 密文! 密文! 密文! 密文! 密文!
+应测量最终合成出来的真实颜色。透明度、渐变、图片、滤镜和混合模式都可能让结果不同于源令牌。
 
-这是一个文本的明显例子 对比不够, 但如何这个呢?
+## 图片上的文字
 
-不是秘密短信吗?
+一张图片没有唯一的代表性背景色：
 
-根据你的视力和颜色感知,你可能或无法清楚地阅读. 但有足够的人为此而挣扎,认为这是对无障碍环境的侵犯。
+![明暗区域交错的鲜红草莓篮](../../images/10_little_big_details_16_01_vibrant_red_strawberries_in_baskets.jpg)
 
-有标准化的检查对比水平的方法: **WCAG contrast ratios.**
+取色工具可以检查文字后方的具体像素：
 
-这个数学公式接受两种颜色,吐出一个数字. 数字越大,对比越大:
+![在草莓图片上定位像素的取色器](../../images/10_little_big_details_16_02_strawberry_photo_with_a_color_picker_overlay.png)
 
-报告a
+应检查可能出现的最亮与最暗区域，而不只是平均颜色：
 
-1.21
+![正在检查草莓明亮高光区域的取色器](../../images/10_little_big_details_16_03_strawberry_photo_with_a_color_picker_overlay.png)
 
-报告a
+如果无法控制每一张图片，应在文字后方加入可预测的表面：
 
-2.21
+```html
+<figure class="hero">
+  <div class="hero__art" role="img" aria-label="Baskets of fresh strawberries"></div>
+  <figcaption>Fresh strawberries available today</figcaption>
+</figure>
 
-报告a
+<style>
+  .hero {
+    position: relative;
+    max-inline-size: 36rem;
+    min-block-size: 18rem;
+    margin: 0;
+    overflow: hidden;
+    border-radius: 1rem;
+    color: white;
+    background: hsl(355deg 70% 35%);
+  }
 
-2.99
+  .hero__art {
+    position: absolute;
+    inset: 0;
+    background:
+      radial-gradient(circle at 30% 35%, hsl(350deg 90% 65%), transparent 18%),
+      radial-gradient(circle at 65% 45%, hsl(350deg 80% 50%), transparent 24%),
+      hsl(350deg 65% 32%);
+  }
 
-报告a
+  .hero figcaption {
+    position: absolute;
+    inset: auto 0 0;
+    padding: 4rem 1.25rem 1.25rem;
+    font: 700 1.5rem/1.2 system-ui;
+    background: linear-gradient(
+      to bottom,
+      transparent,
+      hsl(0deg 0% 0% / 0.82)
+    );
+  }
+</style>
+```
 
-5.89
+![通过深色遮罩支撑白色文字可读性的草莓横幅](../../images/10_little_big_details_16_04_vibrant_red_strawberries_in_baskets.jpg)
 
-报告a
+文字阴影可以改善局部边缘分隔，但不能可靠地替代具有足够对比度的背景。
 
-14.87
+## 不要只用颜色编码含义
 
-报告a
+不同人对颜色的感知不同，显示设备或用户设置也可能消除颜色差异。模拟色环展示了多种视觉条件如何压缩或合并色相：
 
-21.00
+![典型视觉与多种色觉模拟下的色环对比](../../images/10_little_big_details_16_05_color_wheel_with_simulated_colors.png)
 
-比例尺从1(零对比)到21(最大对比)不等.
+错误字段不能只依赖红色边框。还应增加程序化状态、图标或文字线索，以及与控件关联的说明：
 
-最低可接受数字是多少? 有两个因素需要考虑:
-
-1. 短信有多少钱? 允许大文本(如标题)的对比率低于正常文本(如段落)。
-2. 你的目标是什么程度的支持? 有AA和AAA准则. AAA比较严格. 公司一般都以AA结算,尽管这应被视为一个最低限度。
-
-以下是可接受的最低对比比率:
-
-|  | 普通文本 | 大文本 |
-| --- | --- | --- |
-| AA 对 | 4.5 | 3 |
-| AAA 亚军 | 7 | 4.5 |
-
-您可以使用此工具检查任意两种颜色的颜色对比 : [Color Review](https://color.review/):
-
-如果选中的颜色对比度不足, 此工具通过在色标上绘制线条来显示阈值的位置, 这样您就可以选择一个具有更高对比度的新值 。
-
-Chrome在使用元素选择器徘徊时也会暴露这个数字 :
-
-根据我的经验,这个工具提示 大约75%的时间。 有时,它无法解析背景颜色是什么. 当它失败,你可以使用 [Contrast Checker](https://webaim.org/resources/contrastchecker/) 工具替换为工具。
-
-### 选择颜色
-
-一旦有了文字和背景颜色,就可以插入一个计算器. 但如果不清楚颜色呢?
-
-例如,如果文本位于图像前:
-
-![vibrant red strawberries in baskets](../../images/10_little_big_details_16_01_vibrant_red_strawberries_in_baskets.jpg)
-
-新鲜的草莓现在可用!
-
-什么螺旋码代表草莓的照片?
-
-我们需要采样一些颜色 看看对比是什么样子的 你们可以找到 [color picker browser extensions](https://chrome.google.com/webstore/detail/colorpick-eyedropper/ohcpnigalekghcmgcdcenkpelffpdolg?hl=en) 可以推断页面上任何像素的颜色:
-
-![Strawberry photo with a color picker overlay](../../images/10_little_big_details_16_02_strawberry_photo_with_a_color_picker_overlay.png)
-
-尝试找到照片中的“ 低孔径” 部分来检查 。 我最关心的就是草莓上的光亮 就像这样
-
-![Strawberry photo with a color picker overlay](../../images/10_little_big_details_16_03_strawberry_photo_with_a_color_picker_overlay.png)
-
-把它插进计算器,我看到 `#78717C` 与白文本的对比率为4.71。 这相当接近4.5的极限,考虑到背景的"繁忙"程度,我可能会尝试至少拍摄6或7. 像这样:
-
-![vibrant red strawberries in baskets](../../images/10_little_big_details_16_04_vibrant_red_strawberries_in_baskets.jpg)
-
-新鲜的草莓现在可用!
-
-> 一个不完美的公式
+```html
+<label for="email">Email address</label>
+<input
+  id="email"
+  type="email"
+  aria-invalid="true"
+  aria-describedby="email-error"
 >
-> WCAG对比-ratio公式相当精密;它不仅看的是原始的数学数据,还考虑人类的视觉.
->
-> 每一种颜色都是红,绿,蓝的结合. 每个渠道都有相对的“发光”。 例如,我们往往认为纯绿色比纯蓝色更亮,因此这种区分被用在计算中.
->
-> 不幸的是,人类的愿景还有另一个奇怪的方面,那就是公式 *doesn't* 考虑:色彩感知是非线性。
->
-> 我们倾向于看到更亮的颜色之间的对比比更暗的颜色之间的对比。 根据WCAG公式,这两个例子各有相同的颜色对比比:
->
-> 报告a
->
-> 4.5
->
-> 报告a
->
-> 4.5
->
-> 我们认为右侧的那一个是高调的,因为 *both colors are brighter*.
->
-> 好消息是,WCAG Org意识到这一点,正在研究更新的公式。 新标准称为APCA(高级概念对比算法).
->
-> 你可以多了解这个新标准 [fantastic Twitter thread](https://twitter.com/danhollick/status/1468958644364402702) 从丹霍利克。
+<p id="email-error" class="error">
+  <span aria-hidden="true">⚠</span>
+  Enter an address in the form name@example.com.
+</p>
 
-## 颜色盲
+<style>
+  input[aria-invalid="true"] {
+    border: 2px solid hsl(5deg 72% 42%);
+    background:
+      linear-gradient(hsl(5deg 80% 96%), hsl(5deg 80% 96%));
+  }
 
-色彩盲是无法看到某些颜色. 据估计,5-10%左右的人有一定量的色盲.
+  .error {
+    color: hsl(5deg 72% 35%);
+    font-weight: 650;
+  }
 
-颜色盲有几类
+  @media (forced-colors: active) {
+    input[aria-invalid="true"] {
+      border-color: Mark;
+    }
+  }
+</style>
+```
 
-- 红色/绿色色盲(protanopia, deuteranopia)
-- 蓝色/黄色色盲(三角形)
-- 完全色盲( 单色)
+即使无法分辨红色，消息仍会明确指出问题。`aria-invalid` 以程序化方式暴露状态，`aria-describedby` 则把说明与字段关联起来。
 
-最常见的色盲形式是红色/绿色. 我的搭档有红绿盲 对他来说,红色和绿色都看起来棕褐色。
+## 测试完整系统
 
-除非你是色盲,否则不可能真正知道这种经历是什么样子,但我们可以通过数字化的改变图像来得到一个提示来模拟:
+对于每个组件：
 
-![Color wheel with simulated colors](../../images/10_little_big_details_16_05_color_wheel_with_simulated_colors.png)
+- 计算所有文字与控件状态的对比度；
+- 在渐变和真实图片对比最低的位置测试；
+- 模拟多种色觉差异，但不要把模拟当成用户测试的替代品；
+- 启用强制颜色，检查边界、焦点和状态是否仍然可见；
+- 缩放文字，确认重排不会让线索与对应控件分离。
 
-模拟
-
-典型视觉
-
-红色/ 绿色色盲
-
-蓝色/黄色色盲
-
-单色
-
-典型视觉
-
-在我们的工作中,我们需要注意不要依赖颜色来交流意义. 鉴于某些肤色协会是如何文化化的,这是一个令人惊讶的容易犯的错误。 例如,大多数人把绿色与成功联系起来,把红色与失败联系起来,但这两种颜色对大多数色盲人士来说是相同的!
-
-(我们仍然可以使用颜色作为某种渐进增强!) 但它需要是一个次要指标,而不是唯一的指标。 )
-
-浏览器devtools允许我们模拟色盲. 以下是Chrome的快速预览:
-
-我们将在下文的解决方案视频中深入探讨这一特点。 你也可以在 [Chrome documentation](https://developer.chrome.com/blog/new-in-devtools-83/#vision-deficiencies),并学习如何模拟视觉缺陷 [in Firefox instead](https://developer.mozilla.org/en-US/docs/Tools/Accessibility_inspector/Simulation).
-
-> 普罗塔诺皮亚诉德乌塔诺皮亚
->
-> 早些时候,我提到红绿色的色盲有两种味道:蛋白质色盲(protanopia)和狄氏色盲(deuteranopia). 有什么区别?
->
-
->
-> 我们的眼睛有三种不同的颜色受体(“锥”):一种是红光,一种是绿光,一种是蓝光。 就像电脑监视器一样!
->
-> 据我所知, 蛋白质素是由一个问题 感知到红光产生的; 也许这个人没有任何红光锥, 或者他们在某种程度上有缺陷。 同时,Deuteranopia也会影响绿灯锥.
->
-> 也有原发性与脱氧核糖核酸——基本上,这些是同物的较温和的版本,人们可以感觉到. *some* 红灯或绿灯。
->
-> Deuteranopia是最常见的,但两种形式的红绿色盲都相对常见,相比于Tritanopia(蓝色/黄色盲)或单色(完全没有颜色).
->
-> 由于红色和绿色在波长频谱中相距如此近,对视觉的功能效果非常相似. 尽管如此,在使用突出/重要颜色(如数据可视化)的界面工作时,还是值得同时检查,以确保在两种情况下一切都可以区分.
+自动检查可以发现许多简单色彩组合的问题，却未必能判断文字后方的最终像素，也无法总是判断颜色是否是含义的唯一载体。应把自动检查与视觉、键盘检查结合起来。

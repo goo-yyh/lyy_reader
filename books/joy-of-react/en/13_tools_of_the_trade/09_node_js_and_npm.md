@@ -1,61 +1,50 @@
-# Node.js and NPM
+# Node.js and npm
 
-Source: https://courses.joshwcomeau.com/joy-of-react/11-tools-of-the-trade/03-node
+Node.js is a JavaScript runtime outside the browser. React code ultimately runs in a browser or another renderer, but much of the development toolchain—framework CLIs, test runners, compilers, and bundlers—runs on Node.js.
 
-The most foundational tool you need, in order to start working on local React projects, is [Node.js](https://nodejs.org/en/).
+The two environments overlap without being identical:
 
-This surprises some people. Node.js is a *server* runtime, typically used to build back-end web servers / APIs. React is a front-end framework. Why on earth would we need Node??
+- Node provides APIs for files, processes, and servers.
+- Browsers provide APIs for documents, windows, and user interaction.
+- Modern versions of both support many web standards, but an API must still exist in the environment where the code executes.
 
-Well, as we talked about [in Module 1](https://courses.joshwcomeau.com/joy-of-react/01-fundamentals/02-jsx#compiling-jsx-into-javascript), React apps need to go through a compilation step, which transforms JSX into plain JavaScript. That process typically runs using Node.js.
+This distinction explains errors such as `document is not defined` in a server process or `process is not defined` in unbundled browser code.
 
-As we'll learn, React developers rely on Node to help us out with all sorts of tasks. And so it's the very first thing we need to tackle.
+## Install the project's supported version
 
-## Installing Node
+For a new project, use an actively supported Node.js release. For an existing project, first check constraints in `package.json`, version files such as `.nvmrc`, the README, and CI configuration. A version manager makes it practical to switch between projects without replacing a system-wide installation.
 
-Node.js offers installers for Windows, macOS, and Linux. Head on over to the [Node.js Downloads page](https://nodejs.org/en/download/) and pick your platform.
+Verify the executables selected by the current shell:
 
-In terms of version, I recommend using the “LTS” version. LTS stands for “Long-Term Support”. You'll be getting the newest version that the team is committed to maintaining. You'll run into fewer issues this way, compared to getting the very latest “bleeding edge” version.
+```sh
+node --version
+npm --version
+```
 
-> Node Version Manager
->
-> Sometimes, projects will depend on specific versions of Node.js. Maybe you want to work on a 5-year-old abandoned project which only works on Node 10 and below.
->
-> There are several tools which will let you install multiple versions of Node.js, and switch between them with a terminal command. I've personally used [nvm](https://github.com/nvm-sh/nvm) (abbreviation for Node Version Manager) for many years, and have no complaints.
->
-> With NVM, you can switch between Node versions by running:
->
-> ```bash
-> # Switch to Node 16
-> $ nvm use 16
-> ```
->
-> You can change which Node version is used by default, when starting a new terminal session, by running:
->
-> ```bash
-> # Use Node 16 by default
-> $ nvm alias default 16
-> ```
+When these report an unexpected version, open a fresh terminal after changing the version manager, then inspect `PATH` and the project instructions.
 
-## Checking Node version
+## Run JavaScript with Node
 
-You can check which version of Node you're currently using by running `node --version` (or `node -v` for short).
+Running `node` without a filename opens a read-evaluate-print loop (REPL), useful for small experiments:
 
-This is useful in a few cases:
-
-- You're wondering if you have Node installed or not (if you don't, you'll get an error)
-- You installed it a while ago, and you want to know if it's up-to-date
-- You use a version manager and aren't sure which one is “active”.
-
-## Running Node locally
-
-Once you've installed Node, you can open a Node interpreter in the terminal by running:
-
-```js
+```sh
 node
 ```
 
-This is similar to opening the “Console” in the developer tools. It's a place for you to quickly write and run some JavaScript.
+Press Ctrl+D on an empty POSIX input line or enter `.exit` to leave the REPL.
 
-This is useful for quickly testing out little ideas. I run `node` whenever I have some math to do; it's faster and easier than using a calculator application!
+For repeatable work, put code in a file and run it explicitly:
 
-You can exit out of Node by pressing `ctrl` + `D`.
+```js
+// scripts/check-environment.mjs
+console.log({
+  node: process.version,
+  directory: process.cwd(),
+});
+```
+
+```sh
+node scripts/check-environment.mjs
+```
+
+The `.mjs` extension selects ECMAScript modules. A project can also make `.js` files use that module system with `"type": "module"` in `package.json`. Follow the existing project's module convention rather than mixing CommonJS and ESM accidentally.

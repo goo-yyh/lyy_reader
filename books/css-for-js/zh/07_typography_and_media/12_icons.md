@@ -1,208 +1,222 @@
 # 图标
 
-Source: https://courses.joshwcomeau.com/css-for-js/06-typography-and-media/12-icons
+SVG 是界面图标的默认格式。它保存形状而不是固定像素网格，可以清晰缩放，并能继承 CSS 颜色，也不需要下载一整套映射到无关字符的字体。
 
-图标是每个现代应用中 一个超重要部分
+```svg
+<svg viewBox="0 0 24 24" aria-hidden="true">
+  <path
+    d="M5 12h14M13 6l6 6-6 6"
+    fill="none"
+    stroke="currentColor"
+    stroke-width="2"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+  />
+</svg>
+```
 
-在网络上,执行它们有两种常见的方法: 我们可以使用一个"icon字体",每个字符会解决一个图标而不是一个字母,或者我们可以使用 SVG,每个图标都是内线 SVG DOM 节点。
+`viewBox` 定义内部坐标系，CSS 控制显示尺寸。`currentColor` 会让图标跟随元素计算后的 `color`，包括悬停、禁用和高对比度状态。
 
-两者中,我 *much* 选择 SVG 由于许多原因,
+## 交付方式
 
-- SVG往往看起来更脆,更锋利.
-- 它们较易定位和使用(
-  
-  宽度
-  
-  改为
-  
-  字体大小
-  
-  更有意义!
-- 它们可以更容易获得。
-- 它们可以是多色的.
-- 它们可以被调整和动画化.
+### 内联 SVG 或组件
 
-在这个课上,我们会学会如何使用现代 SVG 图标包 JavaScript 框架。
+内联会让 CSS 可以访问 SVG 属性和子形状：
 
-> 何谓 SVG?
+```html
+<a class="action" href="/next">
+  <span>Next chapter</span>
+  <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+    <path d="M5 12h14M13 6l6 6-6 6" />
+  </svg>
+</a>
+```
+
+需要 `currentColor`、动画或组件属性的小型界面图标很适合这种方式。大量重复一个大型内联图形会增加 HTML 体积，此时共享文件或精灵图可能更合适。
+
+### 外部 SVG 图像
+
+```html
+<img src="/icons/diagram.svg" alt="Checkout has three steps" />
+```
+
+外部图像可以独立缓存，其内部结构也与页面隔离。页面通常无法用 `currentColor` 修改其中的路径。它的 `alt` 遵循普通图像的同一套规则。
+
+### SVG 精灵图
+
+```html
+<svg class="icon" aria-hidden="true">
+  <use href="/icons/sprite.svg#arrow-right"></use>
+</svg>
+```
+
+精灵图可以集中保存重复符号。应在所有受支持浏览器中测试外部 `<use>`、CSS 继承和构建流程。每个被引用的符号仍需要稳定的 `viewBox`。
+
+### 为什么不优先使用图标字体
+
+图标字体会把图片映射到文本字符，可能带来以下问题：
+
+- 加载期间暴露无意义的回退字母；
+- 如果没有正确隐藏，会被当作文字朗读；
+- 继承文字抗锯齿和字体加载行为；
+- 难以制作多色图形和逐路径样式；
+- 一次字体请求失败会让许多控件同时失去图标。
+
+只有迁移成本足以证明合理时，才保留既有图标字体。新界面通常应从 SVG 开始。
+
+## 无障碍名称
+
+真正的问题不是“这个形状像什么”，而是“必须传达什么信息或操作”。
+
+### 图标旁已有可见文字
+
+文字已经为控件命名，因此应对辅助技术隐藏图标：
+
+```html
+<button class="button">
+  <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+    <path d="M12 3v12M7 10l5 5 5-5M5 20h14" />
+  </svg>
+  <span>Download report</span>
+</button>
+```
+
+### 纯图标按钮
+
+为按钮命名，并让图形保持装饰性：
+
+```html
+<button class="icon-button" type="button" aria-label="Close dialog">
+  <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+    <path d="M6 6l12 12M18 6L6 18" />
+  </svg>
+</button>
+```
+
+名称应描述操作，例如“关闭对话框”，而不是描述形状，例如“X”。工具提示可以帮助指针用户，但不能代替无障碍名称。
+
+### 独立的信息图形
+
+```html
+<svg
+  viewBox="0 0 24 24"
+  role="img"
+  aria-labelledby="status-title status-description"
 >
-> SVG 代表“可伸缩矢量图形”。 与JPEG和PNG等其他图像格式不同,后者存储关于特定像素颜色的二进制信息, SVG 存储如何绘制图像中形状的数学指示。
->
-> 写在XML, 意思是它看起来非常像 HTML这里是"你好世界" SVG 绘制一个粉红色圆:
->
+  <title id="status-title">Deployment succeeded</title>
+  <desc id="status-description">
+    A check mark indicates that the production release completed.
+  </desc>
+  <path d="M4 12l5 5L20 6" />
+</svg>
+```
 
->
-> ```svg
-> <svg
->   viewBox="0 0 100 100"
->   fill="none"
->   xmlns="http://www.w3.org/2000/svg"
-> >
->   <circle cx="50" cy="50" r="40" stroke="black" fill="pink" />
-> </svg>
-> ```
->
-> 您可以保存到名为的文件 `circle.svg` 和任何其他图像格式一样使用(例如, `<img src="/circle.svg" />`). 但你也可以直接将代码复制/复制到您的 HTML。这被称为“内在 SVG":
->
-> ```html
-> <html>
-> <body>
->   <h1>Hello World</h1>
->   <div class="icon-wrapper">
->     <svg
->       viewBox="0 0 100 100"
->       fill="none"
->       xmlns="http://www.w3.org/2000/svg"
->     >
->       <circle cx="50" cy="50" r="40" stroke="black" fill="pink" />
->     </svg>
->   </div>
-> </body>
-> </html>
-> ```
->
-> 当我们加入我们的SVG, 我们可以瞄准 单个子元素与 CSS 和 JS!
->
-> ```css
-> /* This will change the circle from pink to green! */
-> .icon-wrapper circle {
->   fill: green;
-> }
-> ```
->
-> SVG 这是一个不可思议的技术, 它在网络上的存在 打开各种迷人的门。 不幸的是,我们在这个课程里不会多探索它们, 虽然我绝对计划 制作教育材料 SVG 未来!
+重复图形时，ID 必须唯一。复杂图表还需要在相邻 HTML 中提供等价说明；仅靠很长的 SVG 描述很难导航。
 
-## 流行图标集
+控件命名原则记录在 [WAI 的无障碍名称指南](https://www.w3.org/WAI/ARIA/apg/practices/names-and-descriptions/) 中。
 
-除非你手头有设计团队,否则你很可能想要使用之前存在的图标集,而不是从零开始创建.
+## 尺寸与间距
 
-这里有一些我最喜欢的:
+SVG 默认是行内元素，所以会像字母一样留下基线空隙。组件图标应获得明确几何尺寸：
 
-- 羽毛图标
-- 磷酸盐图标
-- 双月
-- 材料设计图标
+```css
+.icon {
+  display: block;
+  inline-size: 1em;
+  block-size: 1em;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
 
-> 关于 Feather 图标的更多信息
->
-> 我分享更多关于我如何在宝藏之旅里使用羽毛图标的信息:
->
-> - 羽毛图标
+.button {
+  display: inline-flex;
+  min-block-size: 2.75rem;
+  align-items: center;
+  gap: 0.5rem;
+}
+```
 
-## 使用图标
+图标需要跟随相邻文字缩放时，应使用 `em`。间距应由布局的 `gap` 控制，不要把外边距写进可复用图标组件。
 
-当您访问主页获取图标包时, 可以选择下载个人 SVG 每个图标的文件。
+描边图标在很小尺寸下可能显得太细。应使用针对该光学尺寸设计的图标，而不是用随意的 CSS 变换补偿。
 
-如果使用的话 React您还需要转换每个 SVG 文件到 JSX,以便用作 React 组件。 还有 [online tools that can help with this](https://svg2jsx.com/)但是如果你有几十个或数百个圣像, 最终会很辛苦。
-
-幸运的是,有些包裹可以帮助我们!
-
-内 React例如,费瑟的创造者创造了一个 NPM 软件包, `react-feather`。费瑟图标可以导入并渲染:
+## 可复用 React 组件
 
 ```jsx
-import React from 'react';
-import { HelpCircle } from 'react-feather';
+function ArrowRightIcon({ size = "1em", title }) {
+  const labelled = Boolean(title);
 
-function Something() {
   return (
-    <div>
-      <HelpCircle />
-    </div>
+    <svg
+      viewBox="0 0 24 24"
+      width={size}
+      height={size}
+      role={labelled ? "img" : undefined}
+      aria-hidden={labelled ? undefined : true}
+      focusable="false"
+    >
+      {labelled ? <title>{title}</title> : null}
+      <path
+        d="M5 12h14M13 6l6 6-6 6"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
   );
 }
 ```
 
-存在类似的软件包 [Vue](https://www.npmjs.com/package/vue-feather), [Angular](https://www.npmjs.com/package/angular-feather),甚至 [Svelte](https://www.npmjs.com/package/svelte-feather-icons).
+如果周围控件已经有文字或 `aria-label`，就不要传入 `title`，让组件保持装饰性。不要给图标与控件设置同一个名称，否则部分屏幕阅读器可能重复朗读。
 
-> 图标和无障碍
->
-> 必须记住,我们的一些用户会使用我们的产品配有屏幕阅读器而不是典型的显示器. 屏幕阅读器可以精确地支配我们页面上的文字,但他们不知道如何应对我们 SVG 图标。
->
-> 使用屏幕阅读器为人们添加额外文本信息的方法有很多. 这是我最喜欢的:
->
-> ```jsx
-> <button>
->   <HelpCircle />
->   <span class="visually-hidden">
->     Visit the help center
->   </span>
-> </button>
-> ```
->
-> 欲了解更多关于 `.visually-hidden` 同学们,看看 [“Hidden Content” lesson](https://courses.joshwcomeau.com/css-for-js/02-rendering-logic-2/18-hidden-content#hiding-from-screens).
->
-> 如果选择使用图标字体,则会面临额外的挑战:图标被映射成随机字符,可以产生加带的输出来屏幕阅读器. 你需要添加一个 `aria-hidden` 至图标元素(以及提供倒置文本,使用视窗隐藏)。
-
-## 间隔问题
-
-为了所有的利益 SVG 图标带来,有一个超常见的, 超令人沮丧的问题。
-
-举个例子:
+## 练习：图标操作栏
 
 ```html
-import styled from 'styled-components';
+<nav class="actions" aria-label="Document actions">
+  <button type="button">
+    <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M12 3v12M7 10l5 5 5-5M5 20h14" />
+    </svg>
+    <span>Download</span>
+  </button>
 
-import { Home } from 'react-feather';
-
-function Header() {
-  return (
-    <Button>
-      <Home />
-    </Button>
-  );
-}
-
-const Button = styled.button`
-  padding: 0;
-  border: 2px solid black;
-`
-
-export default Header;
+  <button class="icon-button" type="button" aria-label="More document actions">
+    <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+      <circle cx="5" cy="12" r="1" />
+      <circle cx="12" cy="12" r="1" />
+      <circle cx="19" cy="12" r="1" />
+    </svg>
+  </button>
+</nav>
 ```
 
-我们的按钮没有垫子, 但是有一个明显的,不对称的底间距。
-
-慢慢考虑一下 你能知道这个空间是从哪里来的吗?
-
-(保持滚动的答案)
-
-罪魁祸首是我们早些时候在非常不同的背景下看到的。 问题是 SVG 元素的默认值为 `display: inline`,以及 [inline elements have "magic space"](https://courses.joshwcomeau.com/css-for-js/01-rendering-logic-1/09-flow-layout#inline-elements-have-magic-space).
-
-使用一个图标包可以使这变得有点棘手,因为我们可能或可能无法访问下面的 SVG 键。 我喜欢解决这个 CSS,使用后代选择器:
-
-```html
-import styled from 'styled-components';
-
-import { Home } from 'react-feather';
-
-function Header() {
-  return (
-    <Button>
-      <Home />
-    </Button>
-  );
+```css
+.actions,
+.actions button {
+  display: inline-flex;
+  align-items: center;
 }
 
-const Button = styled.button`
+.actions {
+  gap: 0.75rem;
+}
+
+.actions button {
+  min-block-size: 2.75rem;
+  gap: 0.5rem;
+  padding-inline: 0.9rem;
+  color: hsl(220deg 70% 35%);
+}
+
+.actions .icon-button {
+  inline-size: 2.75rem;
+  justify-content: center;
   padding: 0;
-  border: 2px solid black;
-
-  & > svg {
-    display: block;
-  }
-`
-
-export default Header;
+}
 ```
-
-> 这难道不是一种坏做法吗?
->
-> *In general*我并不喜欢用组件驱动的方式筑巢 JavaScript 框架。
->
-> 尼斯廷使得人们更难理解风格从何而来;关于解决方案的辉煌之处如: styled-components 是一个元素的所有样式都位于一个位置*。 我们可以巧妙地边步解决这么多问题 把我们的风格和元素联系起来 当我们开始和后代选择者作乱时,我们打开各种麻烦的大门(如特殊战争).
->
-> 但在这种情况下, SVG 是由第三方组件创建的元素。 我为第三方部件破例
->
-> 这就是为什么它不同: 我没有能力写作风格 在内部 `Home` 部件,因为它被套在了一个 NPM 软件包。 所以说,我的 `Header` “采用”部分。 它成为风格的单一来源.
->
-> 最重要的是,我们不以自己的风格"胜任". 当我写一个声明, 我不应该担心 其它的风格 在应用程序中 可能覆盖它。 用这个办法,我所有的风格都是为了这个 `<svg>` HTML 元素位于一个位置。 这才是重要的

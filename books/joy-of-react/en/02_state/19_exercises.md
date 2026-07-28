@@ -1,7 +1,5 @@
 # Exercises
 
-Source: https://courses.joshwcomeau.com/joy-of-react/02-state/06.02-state-exercises
-
 ## Gradient generator
 
 Let's keep working on our gradient generator tool! Instead of limiting the user to 2 colors, we'll let them add up to 5 colors.
@@ -11,16 +9,10 @@ Let's keep working on our gradient generator tool! Instead of limiting the user 
 - The color inputs should work; picking a new color should update the gradient accordingly.
 - Clicking “Add color” should add a new color, at the end of the array.
 - Clicking "Remove color" should remove the last color in the array.
-- When adding new colors, they should default to
-  
-  #FF0000
-  
-  (bright red).
+- When adding new colors, they should default to `#FF0000` (bright red).
 - There should always be between 2 and 5 colors. No more, no less.
 
 **Solution:**
-
-> Video skipped.
 
 > Solution code
 >
@@ -119,7 +111,7 @@ Let's keep working on our gradient generator tool! Instead of limiting the user 
 >
 > This is a quick and dirty way to give the user some feedback, but it’s not recommended for real applications. Instead, we should come up with some sort of error UI (a tooltip, a banner, etc), and we should conditionally show/hide this UI using an extra bit of React state.
 >
-> It’s beyond the scope of this lesson, but we’ll see several examples of how to do this later in the course, in both the [word game project](https://courses.joshwcomeau.com/joy-of-react/project-wordle) and [Toast component project](https://courses.joshwcomeau.com/joy-of-react/project-toast).
+> It’s beyond the scope of this lesson, but we’ll see several examples of how to do this later in the course, in both the [word game project](../03_project_wordle/01_about_this_project.md) and [Toast component project](../06_project_toast/01_about_this_project.md).
 
 ## Stretch Goal
 
@@ -129,11 +121,9 @@ Here's an example. Notice how the blue and green colors are "remembered", instea
 
 If your solution already works this way, you're done! But I suspect most students will need to make some pretty substantial tweaks to implement this new requirement.
 
-You can continue working **in the sandbox above.** Also, we cover some *very interesting* ground in the “stretch” solution video below, so be sure to check it out!
+Continue from the preceding implementation. The written stretch solution below shows one way to preserve removed colors without coupling them to the current visible order.
 
 **Stretch goal solution:**
-
-> Video skipped.
 
 > Solution code
 >

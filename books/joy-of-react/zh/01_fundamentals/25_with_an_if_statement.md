@@ -1,10 +1,8 @@
-# 如果声明
+# 使用 if 语句
 
-Source: https://courses.joshwcomeau.com/joy-of-react/01-fundamentals/07.01-if-else
+借助花括号，我们可以在 JSX 中嵌入 JavaScript **表达式**，但不能嵌入 JavaScript **语句**。
 
-用卷曲的括号,我们可以添加 JavaScript *expressions* 在我们内部 JSX不幸的是,虽然,我们不能添加 JavaScript *statements*.
-
-因此,这种事情是非法的:
+因此，下面这种写法是无效的：
 
 ```jsx
 function Friend({ name, isOnline }) {
@@ -20,7 +18,7 @@ function Friend({ name, isOnline }) {
 }
 ```
 
-为什么这样不行? 好吧,让我们来考虑 如何汇编下来 JavaScript:
+为什么它不能工作？看看它编译成 JavaScript 后的样子：
 
 ```jsx
 function Friend({ name, isOnline }) {
@@ -35,7 +33,7 @@ function Friend({ name, isOnline }) {
 }
 ```
 
-问题是,我们不能放 `if` 语句在这样的函数调用中间——看一个简单的示例,就等于尝试这样做:
+问题在于，不能把 `if` 语句直接放在函数调用的参数中。用一个更简单的例子来说明，这相当于尝试编写下面的代码：
 
 ```js
 console.log(
@@ -47,11 +45,11 @@ console.log(
 )
 ```
 
-(用于更新关于 *expressions* 和 *statements* 输入 JavaScript,查看初级课程 [“Statements vs. Expressions” 👀](https://courses.joshwcomeau.com/joy-of-react/10-javascript-primer/02-statements-vs-expressions).)
+如果你想复习 JavaScript 中**表达式**与**语句**的区别，可以参阅基础课程 [“Statements vs. Expressions” 👀](../12_javascript_primer/03_statements_vs_expressions.md)。
 
-好消息是 我们还可以用 `if` 声明! 但是我们必须把它拉起来 这样它就不会在中间 `React.createElement` 电话 :
+不过，好消息是我们依然可以使用 `if` 语句，只需把它移到上方，不要让它出现在 `React.createElement` 调用内部：
 
-```html
+```jsx
 function Friend({ name, isOnline }) {
   let prefix;
 
@@ -70,9 +68,9 @@ function Friend({ name, isOnline }) {
 export default Friend;
 ```
 
-**There's no rule that says that our JSX has to be part of the `return` statement.** 我们绝对可以分配一些 JSX 到一个变量, 在我们组件定义的任何地方!
+**JSX 并不一定要写在 `return` 语句中。** 在组件定义内部的任何位置，我们都可以把一段 JSX 赋给变量。
 
-那个 JSX 编译到此 :
+上面的 JSX 会编译成：
 
 ```jsx
 function Friend({ name, isOnline }) {
@@ -94,11 +92,11 @@ function Friend({ name, isOnline }) {
 }
 ```
 
-上面的代码, `prefix` 将指定给 React 元素,或者它不会被定义。 **This works because React ignores undefined values.**
+在这段代码中，`prefix` 要么被赋值为一个 React 元素，要么保持未定义。**这种写法能够正常工作，是因为 React 会忽略 `undefined` 值。**
 
-> 未定义属性
+> 值为 undefined 的属性
 >
-> 考虑以下代码:
+> 看看下面这段代码：
 >
 > ```jsx
 > function Greeting() {
@@ -112,13 +110,11 @@ function Friend({ name, isOnline }) {
 > }
 > ```
 >
-> 你期待的标记是什么样子?
+> 你认为它会生成怎样的标记？
 >
-> 猜测一下,然后扩展本节,看看答案:
+> 先猜一猜，再查看答案。
 >
-
->
-> 以下是: HTML 将制作:
+> 最终会生成下面的 HTML：
 >
 > ```html
 > <div>
@@ -126,8 +122,8 @@ function Friend({ name, isOnline }) {
 > </div>
 > ```
 >
-> 在上面的代码中,一个名为 `someClass` 被创建,但它没有给出一个值。 这意味着它决心 `undefined`.
+> 上面的代码创建了变量 `someClass`，却没有为它赋值，因此它的值是 `undefined`。
 >
-> 何时 React 将属性设定为 `undefined`,它完全省略了该属性。 DOM 节点。 而不是给它一个空值 像 `className=""`似乎我们还没试着设定一个值
+> 当 React 发现某个属性被设为 `undefined` 时，会从 DOM 节点中完全省略这个属性。它不会生成 `className=""` 这样的空属性，而会表现得像我们从未尝试设置该属性一样。
 >
-> 对于其他的病态值也是如此,比如 `null` 和 `false`.
+> `null` 和 `false` 等其他假值也会得到类似处理。

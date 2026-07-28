@@ -1,44 +1,101 @@
 # Starting a New Project
 
-Source: https://courses.joshwcomeau.com/joy-of-react/06-full-stack-react/06.01-creating
+The official project generator for Next.js is `create-next-app`. It creates the directory structure, installs dependencies, and adds scripts that match the selected Next.js version.
 
-Video Summary
+Before creating a project, check the requirements for the version you plan to install. For example, Next.js 16 requires Node.js 20.9 or newer. These requirements change, so treat the [installation guide](https://nextjs.org/docs/app/getting-started/installation) and the project's `package.json` as the source of truth.
 
-My go-to utility for starting new Next projects is [create-next-app](https://www.npmjs.com/package/create-next-app).
+## Create the application
 
-This tool is an NPM package produced and maintained by the Next team. This is the official way to bootstrap new Next projects.
-
-You can install it as a global dependency, but I prefer to use the npx utility:
+Choose one package manager and keep its lockfile:
 
 ```bash
-$ npx create-next-app
+npx create-next-app@latest my-app
+cd my-app
+npm run dev
 ```
 
-This utility is built right into NPM. It will automatically download any missing dependencies, and will execute the package.
+For a non-interactive setup using the current defaults:
 
-When you run this code, you might be prompted to install the `create-next-app` package. Press "Enter" to acknowledge this.
+```bash
+npx create-next-app@latest my-app --yes
+```
 
-create-next-app will then ask you a bunch of questions, to figure out the configuration for your project. Depending on when you're watching this, the questions might be slightly different.
+For the Next.js 16 CLI used in this chapter, those defaults include TypeScript, ESLint, Tailwind CSS, the App Router, Turbopack, and the `@/*` import alias. Defaults and prompts are versioned behavior, so inspect the generated files instead of assuming that another release uses the same template.
 
-Here are my answers:
+The interactive generator can ask about:
 
-![my answers for the npx utility: No to TypeScript, yes to ESLint, No to Tailwind, Yes to “src” directory, Yes to App Router, and No to customized import aliases](../../images/08_full_stack_react_20_01_my_answers_for_the_npx_utility_no_to_typescript_yes_to_eslint_no_to_tailwind_yes.png)
+- TypeScript.
+- A linter.
+- React Compiler.
+- Tailwind CSS.
+- A `src/` directory.
+- The App Router.
+- A custom import alias.
 
-Check out the video for my commentary around why I chose these specific answers.
+None of these choices is irreversible. Pick options that match the team and codebase rather than copying a universal preset.
 
-After answering the final question, create-next-app will create all of the files and install the NPM dependencies. You should be all set!
+## Understand the generated project
 
-The structure should feel familiar: I've been using this exact tool to create all of the Next projects we've seen so far!
+A typical App Router project contains:
 
-That said, it can be a little overwhelming: there are lots of configuration files, things like `.eslintrc`, `jsconfig.json`, and `next.config.js`. My recommendation is to not worry about them too much. I learned about the configuration options organically, often from having a specific problem and learning on StackOverflow that the solution is to tweak the config file.
+```text
+my-app/
+├── app/
+│   ├── layout.tsx
+│   └── page.tsx
+├── public/
+├── eslint.config.mjs
+├── next.config.ts
+├── package.json
+├── tsconfig.json
+└── package-lock.json
+```
 
-> Video skipped.
+If the `src/` option is enabled, `app/` lives at `src/app/`.
 
-You can learn more about create-next-app [on NPM](https://www.npmjs.com/package/create-next-app).
+The important package scripts are usually:
 
-> Pre-requisites
->
-> This video assumes that you already have Node/NPM installed, and that you're comfortable using the command line. If you're feeling confused by this video, check out these resources from the “Tools of the Trade” reference module:
->
-> - The Terminal
-> - Node.js and NPM
+```json
+{
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "lint": "eslint"
+  }
+}
+```
+
+- `dev` starts the development server.
+- `build` creates an optimized production build.
+- `start` serves a build that already exists.
+- `lint` runs the configured linter. In Next.js 16, `next lint` no longer exists and `next build` does not run linting for you.
+
+## Record the actual versions
+
+`latest` means “latest when the command ran”, not a permanent behavior contract. Before following version-sensitive instructions, check what was installed:
+
+```bash
+npx next --version
+npm ls next react react-dom
+node --version
+```
+
+Commit the package manifest and lockfile together. A clean install in continuous integration can then reproduce the dependency graph:
+
+```bash
+npm ci
+```
+
+Upgrade deliberately rather than rerunning the generator over an existing project. Read the [upgrade guide](https://nextjs.org/docs/app/getting-started/upgrading), review breaking changes, update dependencies, and run the complete validation suite.
+
+## First verification
+
+Before adding features:
+
+1. Start the development server and open the home page.
+2. Run the linter and tests configured by the project.
+3. Create a production build.
+4. Start that build locally and test the important routes.
+
+This small baseline makes later failures easier to attribute to an application change rather than to the initial environment.

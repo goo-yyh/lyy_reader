@@ -1,129 +1,112 @@
 # HTTP 方法
 
-Source: https://courses.joshwcomeau.com/joy-of-react/10-javascript-primer/16-http-methods
+HTTP 请求把目标 URI 与表达请求语义的方法组合在一起。服务器定义资源行为，但标准方法含义可以让浏览器、缓存、代理和客户端做出安全决策。
 
-HTTP协议执行了一些"方法",在提出请求时可以使用:
+## 常用方法
 
-- 快点
-- 职位
-- 点点
-- 卡塔尔
-- 迪莱特
+### `GET` 与 `HEAD`
 
-当我们提出网络请求时,我们指定它应该使用哪种方法. 您可以把它想成几乎像 URL 的一部分; a `GET` 请求 `https://hello.com` 是一种不同的“目的地”而不是“目的地”。 `POST` 请求 `https://hello.com`.
+`GET` 请求资源的一份表示：
 
-这些方法向API表明,我们的请求应该以某种方式处理. **For the most part, these are about following conventions.** 但是它们之间有一些技术差异.
-
-> API 术语
->
-> 在此课中,我将使用“API”一词来指代接收和处理我们网络请求的后端服务器。
->
-> API代表“应用程序编程接口”,它指我们可以用来与更大的系统通信的接口。
->
-> 例如,我们的后端服务器可能会提供少数路线,例如:
->
-> - /api/联系
-> - / api/ 搜索
-> - /api/登录
->
-> 你可以想象这些路线 像大大楼的门。 该建筑只能通过这些门进入.
->
-> 同样, React “API”可以通过它提供的方法获取,例如:
->
-> - React使用状态
-> - React使用效果
-> - reactDOM.create Root.
->
-> 这可能令人困惑,因为“API”一词经常被广泛使用,但它总是指一个较大系统的暴露部分。
-
-## 公约
-
-按惯例,我们应使用下列方法:
-
-### 快点
-
-当 *retrieving information* 从API。 例如,此请求将获取搜索结果列表:
-
-```
-GET /api/search?query=cats
+```http
+GET /api/articles?tag=javascript
 ```
 
-传统上,“GET”是默认方法,如果没有具体说明方法,将使用。
+`HEAD` 请求与 `GET` 相同的响应元数据，但不包含响应体。两者都是**安全方法**：客户端没有请求改变状态。它们也都是幂等的。
 
-### 职位
+GET 请求内容没有普遍定义的语义，浏览器 Fetch API 也会拒绝为 `GET` 或 `HEAD` 设置 body。普通搜索输入应放在经过编码的查询字符串中。
 
-那个 `POST` 当 *creating something new*。例如,登记新账户或提交联系表(创建电子邮件)。
+### `POST`
 
-```
-POST /api/register
-```
+`POST` 要求资源处理随请求携带的内容。它通常用来创建下级资源或执行某项动作：
 
-### 点/点
+```http
+POST /api/articles
+Content-Type: application/json
 
-那个 `PUT` 使用方法时 *modifying an existing thing*。例如,重置密码或编辑社交媒体帖子。
-
-```
-PUT /api/message/a1b2c3
+{"title":"Module semantics"}
 ```
 
-那个 `PATCH` 方法是一种稍新的方法,它服务于相同的语义目的:修改一个已有的东西. 区别在于我们发送的信息较少 `PATCH`.
+POST 既不安全，也不天然幂等。除非 API 提供幂等保证，否则重复创建请求可能创建重复记录。
 
-假设我们在编辑一个用户:
+### `PUT`
 
-- 与
-  
-  点点
-  
-  ,我们发送一个完整的用户对象,包含所有属性。 我们在数据库中“推”这个新用户,取代旧用户。
-- 与
-  
-  卡塔尔
-  
-  我们只发送正在改变的属性。 我们正在补补现有的用户, 就像补补一双牛仔裤。
+`PUT` 使用随请求提供的表示创建或替换目标资源状态：
 
-我们以后会更多地了解如何将数据附到我们的请求中。
+```http
+PUT /api/articles/a1
+Content-Type: application/json
 
-### 迪莱特
-
-毫不奇怪, `DELETE` 用于 *deleting an existing thing*。例如,删除一个社交媒体文章。
-
-```
-DELETE /api/message/a1b2c3
+{"title":"Updated title","body":"Complete body"}
 ```
 
-## 技术差异
+PUT 是幂等的：重复发送相同请求，其预期效果与只发送一次相同。
 
-单靠HTTP方法并不能真正“做什么”。 由后端开发商决定如何响应PUT请求或DELETE请求. 一个混乱的邪恶的后端开发者可以很容易地将其连接起来,以便 `DELETE` 用于创建新的实体,以及 `POST` 删除它们。
+### `PATCH`
 
-之所以存在这些方法,主要是因为使我们能够区分对同一路线的不同要求。 例如, `/api/user` 路由可以用来处理所有 CRUD 吗 ? 操作 :
+`PATCH` 会根据 API 定义的格式应用部分修改：
 
-- 获取: 获取特定用户
-- POST: 创建一个新用户
-- PUT/ PATCH: 修改特定用户
-- DELETE: 删除特定用户
+```http
+PATCH /api/articles/a1
+Content-Type: application/json
 
-说到这里 *is* 需要认识到的重要技术差异: **GET methods don't support body parameters.***
-
-在提出POST/PUT/PATCH/DELETE请求时,我们可以将补充数据指定为请求“机构”:
-
-```
-POST /api/user
-  body: {
-    email: 'hello@there.com',
-    name: 'coolperson1234'
-  }
+{"title":"Updated title"}
 ```
 
-如果我们把网络请求当作邮件发送的信件,则正文就是信本身的内容,就是被发送的东西. 这有时被称为“负载”。
+PATCH 不保证幂等。某种 patch 格式或端点可以定义幂等行为，但客户端不应擅自假设。
 
-我们发送请求时不能包括尸体 请求总是空信封
+### `DELETE`
 
-与 GET 请求一起发送数据的唯一方式是将其以查询参数的形式纳入URL:
+`DELETE` 要求服务器删除目标资源的关联：
 
+```http
+DELETE /api/articles/a1
 ```
-GET /api/user?email=hello@there.com&name=coolperson1234
+
+按照规范，DELETE 是幂等的，即使第一次和之后的响应可能不同。重复请求不应产生更多预期副作用。
+
+## 安全性与幂等性
+
+- **安全方法**请求只读语义。`GET`、`HEAD` 和 `OPTIONS` 都是安全方法。
+- **幂等方法**重复执行时，对服务器的预期效果与执行一次相同。安全方法、`PUT` 和 `DELETE` 都是幂等的。
+
+这些性质描述的是请求语义，而不是所有附带效果。服务器仍然可以记录安全请求的日志。
+
+幂等操作通常更适合自动重试。对于结果不确定的网络失败，不要重试非幂等请求，除非 API 提供幂等键或其他去重机制。
+
+## 带内容的查询请求
+
+HTTP 可以扩展。2026 年标准化的 [QUERY 方法](https://www.rfc-editor.org/rfc/rfc10008.html)定义了一种安全且幂等、把查询输入放在请求内容中的查询。生态和服务器支持可能滞后，跨域浏览器请求也可能触发 CORS 预检。应遵循 API 契约，不要假设所有服务器都支持它。
+
+## 面向资源的路由
+
+方法让同一条资源路径可以暴露相关操作：
+
+```text
+GET    /api/articles/a1
+PUT    /api/articles/a1
+PATCH  /api/articles/a1
+DELETE /api/articles/a1
 ```
 
-据我所知,这是GET和所有其他方法(POST/PUT/PATCH/DELETE)的主要技术区别.
+方法本身不会强制实现某种行为。授权、验证、并发控制和响应状态仍然是服务器职责。
 
-要清楚的是,构建API的后端开发者负责选择每个路由使用的方法. 他们配置了API,我们按照他们的规格使用. *
+## 练习
+
+选择符合惯例的方法，并说明它是否幂等：
+
+1. 读取文章 `a1`。
+2. 在 `/api/articles` 下创建一篇新文章。
+3. 用完整表示替换文章 `a1`。
+4. 只修改它的标题。
+5. 删除文章 `a1`。
+
+## 解答
+
+1. `GET /api/articles/a1`——安全且幂等。
+2. `POST /api/articles`——通常不幂等。
+3. `PUT /api/articles/a1`——幂等。
+4. `PATCH /api/articles/a1`——不保证幂等。
+5. `DELETE /api/articles/a1`——幂等。
+
+API 契约仍然具有最高权威。服务器可以暴露不同方法，但违反标准语义会降低互操作性，让缓存或重试更难推理。

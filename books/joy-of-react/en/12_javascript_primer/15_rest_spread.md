@@ -1,283 +1,209 @@
-# Rest / Spread
+# Rest and Spread Syntax
 
-Source: https://courses.joshwcomeau.com/joy-of-react/10-javascript-primer/12-rest-spread
+Rest and spread both use `...`, but their roles depend on context:
 
-In this lesson, we're going to cover two of my favourite bits of modern JS syntax: *rest* and *spread*.
+- **rest** collects remaining values into one binding;
+- **spread** expands values into another call or literal.
 
-Philosophically, rest and spread do opposite things. “Rest” will gather up a bunch of individual values, while “spread” will unpack a set of gathered values.
+They are syntax forms rather than one universal `...` operator.
 
-Both operations use the same syntax, a triple dot (`...`). Bewilderingly, it's technically *not* an operator, though it really feels like it should be! To keep consistent with the formal literature, I'll refer to it as *syntax* rather than an *operator*.
+## Rest parameters
 
-> Browser support
->
-> Both rest parameters and the spread syntax have very good browser support: they're supported across all modern browsers.
->
-> What if you need to support legacy browsers, like Internet Explorer? Well, as long as you're using a compiler like Babel, you don't have to worry; your code will be compiled into a friendlier syntax that works on all browsers.
-
-## Rest Parameters
-
-Let's suppose we're writing a function that takes a *variable number* of parameters.
-
-For example, maybe we want to create a function that will add **all** of the numbers provided, no matter how many there are:
+A rest parameter gathers remaining arguments into a real array:
 
 ```js
-addNums(1, 1); // 2
-addNums(1, 2, 3, 4); // 10
-addNums(1, 10, 100, 1000, 10000); // 11111
-```
-
-We can do this by using **rest parameters:**
-
-```js
-function addNums(...nums) {
-  let sum = 0;
-
-  nums.forEach(num => {
-    sum += num;
-  });
-
-  return sum;
-}
-```
-
-`nums` is a single parameter that will gather all other parameters into an array:
-
-```js
-function logArgs(...args) {
-  console.log(args);
+function sum(...numbers) {
+  return numbers.reduce(
+    (total, number) => total + number,
+    0
+  );
 }
 
-logArgs(1, 2, 'hi!');
-// logs: [1, 2, 'hi']
+sum(1, 2, 3); // 6
 ```
 
-Like any other function parameter, we can name it whatever we want. It's common to use `...rest`, but it could just as easily be `...allTheThings`.
-
-Sometimes, we'll have one or more known/fixed parameters, and several variable ones. We can use a rest parameter in tandem with other parameters, like this:
+Fixed parameters can come first:
 
 ```js
-function removeFirstArg(first, ...rest) {
-  return rest;
+function logMessage(level, ...parts) {
+  console.log(level, parts.join(' '));
 }
 
-removeFirstArg(1, 2, 3, 4); // Produces [2, 3, 4]
+logMessage('info', 'Server', 'started');
+// info Server started
 ```
 
-That said, **there are some rules.** You're only allowed to have a single rest parameter, and it has to come last.
+A function can have only one rest parameter, and it must be last:
 
-**Neither of these functions are valid:**
-
-```js
-function nope(...firstRest, ...rest) {}
-
-function notAllowed(...rest, second, third) {}
+```text
+function invalid(...first, ...second) {}
+function alsoInvalid(...rest, finalValue) {}
 ```
 
-## Spread syntax
+Unlike the older array-like `arguments` object, a rest parameter is an array and works naturally in arrow functions.
 
-Spread syntax is the opposite of rest parameters. Instead of collecting a bunch of parameters into an array, it spreads an array of data into individual arguments.
+## Rest in destructuring
 
-For example:
+Array rest gathers remaining positions:
 
 ```js
-function createDate(year, month, day) {
-  return new Date(year, month, day);
-}
+const [first, ...remaining] = [10, 20, 30];
 
-const myDateInfo = [2020, 01, 01];
-
-createDate(...myDateInfo);
+console.log(first); // 10
+console.log(remaining); // [20, 30]
 ```
 
-We “unpack” `myDateInfo` so that it provides 3 individual arguments, rather than a single array argument. It's equivalent to doing this:
+Object rest gathers remaining own enumerable properties:
 
 ```js
-const myDateInfo = [2020, 01, 01];
-
-createDate(
-  myDateInfo[0],
-  myDateInfo[1],
-  myDateInfo[2]
-);
-```
-
-There are *a bunch* of handy usecases for this.
-
-For example, we can use it to copy the children from one array to another:
-
-```js
-const myArray = [1, 2, 3, 4];
-
-const arrayCopy = [...myArray];
-
-console.log(arrayCopy); // [1, 2, 3, 4];
-console.log(myArray === arrayCopy); // false. Different arrays.
-```
-
-The `...myArray` syntax will expand out into individual values. Because we've wrapped it in square brackets (`[ ]`), it will create a brand-new array that holds these expanded values.
-
-Similarly, we can use it to merge two arrays:
-
-```js
-const myNumbers = [1, 2, 3];
-const yourNumbers = [4, 5, 6];
-
-const ourNumbers = [...myNumbers, ...yourNumbers];
-
-console.log(ourNumbers); // [1, 2, 3, 4, 5, 6]
-```
-
-### Usage with objects
-
-The earliest version of this syntax only worked with arrays, but nowadays we can use it with objects as well!
-
-For example, we can create a new copy of an existing object:
-
-```js
-const originalObject = {
-  latitude: 1.234,
-  longitude: 4.321,
+const user = {
+  id: 'u1',
+  name: 'Ada',
+  passwordHash: 'secret-value',
 };
 
-const clonedObj = { ...originalObject };
+const { passwordHash, ...publicUser } = user;
+
+console.log(publicUser);
+// { id: 'u1', name: 'Ada' }
 ```
 
-We can extend existing objects into new objects with additional properties:
+This is convenient for shaping data, but it is not a complete security boundary. Only explicitly approved fields should leave a trusted server.
+
+## Spread in calls and arrays
+
+An iterable can be spread into function arguments:
 
 ```js
-const sharedCharacteristics = {
-  species: 'human',
-  location: 'earth',
+const values = [4, 9, 2];
+const maximum = Math.max(...values);
+
+console.log(maximum); // 9
+```
+
+Array spread can copy, combine, or insert values:
+
+```js
+const first = [1, 2];
+const second = [3, 4];
+
+const combined = [0, ...first, ...second, 5];
+// [0, 1, 2, 3, 4, 5]
+```
+
+Strings and other iterables can also be spread into arrays:
+
+```js
+const letters = [...'cat'];
+// ['c', 'a', 't']
+```
+
+## Object spread and overwrite order
+
+Object spread copies own enumerable properties into a new object:
+
+```js
+const defaults = {
+  theme: 'system',
+  pageSize: 20,
 };
 
-const human1 = {
-  ...sharedCharacteristics,
-  name: 'Tina',
-  eyeColor: 'green',
+const saved = {
+  pageSize: 50,
 };
 
-const human2 = {
-  ...sharedCharacteristics,
-  name: 'James',
-  eyeColor: 'brown',
+const settings = {
+  ...defaults,
+  ...saved,
+};
+
+console.log(settings);
+// { theme: 'system', pageSize: 50 }
+```
+
+Properties are applied from left to right. A later property with the same key overwrites an earlier one:
+
+```js
+const settings = {
+  ...saved,
+  pageSize: 10,
 };
 ```
 
-And we can merge two or more objects like this:
+Here the explicit `pageSize` always wins.
+
+## Copies are shallow
+
+Array and object spread create a new outer container, but nested objects retain their identity:
 
 ```js
-const myObj = { hi: 5 };
-const yourObj = { bye: 10 };
+const original = {
+  profile: { name: 'Ada' },
+};
 
-const ourObj = { ...myObj, ...yourObj };
-console.log(ourObj); // { hi: 5, bye: 10 }
+const copy = { ...original };
+
+console.log(copy !== original); // true
+console.log(copy.profile === original.profile); // true
 ```
 
-### Conflicts
-
-When we spread arrays, we don't have to worry about conflicts. We'll always get a new array which includes every item from every spread array:
+Copy every changed level during an immutable update:
 
 ```js
-const arr1 = [1, 2, 3];
-const arr2 = [3, 4, 5];
-
-const merged = [...arr1, ...arr2];
-
-console.log(merged);
-// [1, 2, 3, 3, 4, 5] <- 6 items
+const updated = {
+  ...original,
+  profile: {
+    ...original.profile,
+    name: 'Grace',
+  },
+};
 ```
 
-Objects are a bit different, though. What happens when multiple objects define the same key?
+Spread does not preserve special internal slots from class instances, dates, maps, or sets. Use APIs appropriate to those types.
+
+## Practice
+
+Merge `defaults` and `saved` so saved scalar settings win, but tags from both objects are retained in order. Do not mutate either source.
 
 ```js
-const obj1 = {
-  color: 'red',
-  border: '2px solid',
-  zIndex: 5,
-};
-const obj2 = {
-  fontSize: '2rem',
-  fontWeight: 500,
-  zIndex: 10,
+const defaults = {
+  theme: 'system',
+  pageSize: 20,
+  tags: ['new'],
 };
 
-const merged = { ...obj1, ...obj2 };
-
-console.log(merged);
-/*
-  {
-    color: 'red',
-    border: '2px solid',
-    fontSize: '2rem',
-    fontWeight: 500,
-    zIndex: ???,
-  }
-*/
+const saved = {
+  theme: 'dark',
+  tags: ['returning'],
+};
 ```
 
-Will `zIndex` be set to 5 or 10? How does it resolve conflicts?
-
-It resolves them by prioritizing later items over earlier ones. And so in this case, `zIndex` will be set to **10**.
-
-Here's how I think about it: the spread syntax works *sequentially*. We spread the first object, and *then* the second object.
-
-Knowing this logic, it allows us to create "defaults" that can be overwritten:
+## Solution
 
 ```js
-const defaultValues = {
-  type: 'user',
-  password: '12345',
+const defaults = {
+  theme: 'system',
+  pageSize: 20,
+  tags: ['new'],
 };
 
-const firstUser = {
-  ...defaultValues,
-  username: 'helloWorld',
+const saved = {
+  theme: 'dark',
+  tags: ['returning'],
 };
 
-const secondUser = {
-  ...defaultValues,
-  username: 'cheeseCrackers',
-  password: 'salty-5%-heroic-cheesy-adventure'
+const settings = {
+  ...defaults,
+  ...saved,
+  tags: [...defaults.tags, ...saved.tags],
 };
 
-console.log(firstUser);
-/*
-  {
-    type: 'user',
-    password: '12345',
-    username: 'helloWorld',
-  }
-*/
-
-console.log(secondUser);
-/*
-  {
-    type: 'user',
-    username: 'cheeseCrackers',
-    password: 'salty-5%-heroic-cheesy-adventure',
-  }
-*/
+console.log(settings);
+// {
+//   theme: 'dark',
+//   pageSize: 20,
+//   tags: ['new', 'returning']
+// }
 ```
 
-`firstUser` doesn't define a password, and so it'll use the default password, `12345`. `secondUser` *does* provide a password, and so it will overwrite the default value.
-
-It's important that we spread the default values *first*. Otherwise, the logic will be flipped, and all users will use the default password!
-
-```js
-const whoops = {
-  username: 'misterSkydive',
-  password: '10,000-free-falling-watermelons :O'
-  ...defaultValues,
-};
-
-console.log(whoops);
-/*
-  {
-    username: 'misterSkydive',
-    type: 'user',
-    password: '12345',
-  }
-*/
-```
-
-Rest/spread syntax is incredibly powerful. We'll see plenty of examples of how to use it effectively throughout this course.
+The explicit `tags` property appears last so it replaces the array copied from `saved` with a newly combined array.

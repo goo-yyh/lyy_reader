@@ -1,23 +1,20 @@
 # 练习
 
-Source: https://courses.joshwcomeau.com/joy-of-react/03-hooks/06.01-custom-hook-exercises
+## useMousePosition
 
-## 使用 MousePotions 软件
+前面的 `MouseCoords` 组件在 Effect 中订阅 `window.mousemove`，并把最新坐标保存在状态中。现在把这项职责提取成可复用的 `useMousePosition`。
 
-在之前的另一项练习中,我们跟踪了用户的鼠标位置,以显示在一个 `MouseCoords` 组件。
+**验收条件：**
 
-让我们把这个逻辑拉进 一个通用的,可重复使用的钩子,叫做 `useMousePosition`.
+- UI 组件不再负责注册或移除全局监听器。
+- `useMousePosition` 返回包含 `x`、`y` 的当前坐标对象。
+- 自定义 Hook 在设置阶段添加监听器，在清理阶段移除同一个监听器。
+- Hook 与调用方都遵守顶层调用规则。
 
-**Solution:**
+## 解法
 
-> 视频跳过 。
+`App` 只调用 Hook 并渲染返回值：
 
-(如果你好奇"磁线"的效果如何 从我的博客, 我做了一个走过 一些基本的概念 [Frontend Horse Holiday Snowtacular](https://youtu.be/_tbgg8-q5pY?t=12026) 2021. 它使用这个精确的定制钩!)
-
-> 解决方案代码
->
-
->
 > ```jsx
 > // App.js
 > import React from 'react';
@@ -38,7 +35,9 @@ Source: https://courses.joshwcomeau.com/joy-of-react/03-hooks/06.01-custom-hook-
 >
 > export default App;
 > ```
->
+
+自定义 Hook 拥有状态与订阅：
+
 > ```jsx
 > // hooks/use-mouse-position.js
 > import React from 'react';
@@ -69,3 +68,7 @@ Source: https://courses.joshwcomeau.com/joy-of-react/03-hooks/06.01-custom-hook-
 >
 > export default useMousePosition;
 > ```
+
+组件不需要知道坐标来自哪个浏览器事件，也不需要管理清理。任何其他组件都可以调用同一 Hook。
+
+每次调用仍会创建独立状态和独立订阅。如果很多组件同时需要鼠标位置，更高效的架构可能是在一个共同所有者中建立单一订阅，再通过 props、context 或外部 store 分发结果；自定义 Hook 复用的是逻辑，不会自动合并资源。

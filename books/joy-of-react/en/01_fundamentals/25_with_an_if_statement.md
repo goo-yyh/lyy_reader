@@ -1,7 +1,5 @@
 # With an If Statement
 
-Source: https://courses.joshwcomeau.com/joy-of-react/01-fundamentals/07.01-if-else
-
 With the curly brackets, we can add JavaScript *expressions* within our JSX. Unfortunately, though, we can't add JavaScript *statements*.
 
 As a result, this sort of thing is illegal:
@@ -47,11 +45,11 @@ console.log(
 )
 ```
 
-(For a refresher on the difference between *expressions* and *statements* in JavaScript, check out the primer lesson on [“Statements vs. Expressions” 👀](https://courses.joshwcomeau.com/joy-of-react/10-javascript-primer/02-statements-vs-expressions).)
+(For a refresher on the difference between *expressions* and *statements* in JavaScript, check out the primer lesson on [“Statements vs. Expressions” 👀](../12_javascript_primer/03_statements_vs_expressions.md).)
 
 Here's the good news, though: we can still use an `if` statement! But we have to pull it up so that it's not in the middle of a `React.createElement` call:
 
-```html
+```jsx
 function Friend({ name, isOnline }) {
   let prefix;
 

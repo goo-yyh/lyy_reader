@@ -1,95 +1,140 @@
-# Grid 基尔克
+# Grid 的易错行为
 
-Source: https://courses.joshwcomeau.com/css-for-js/07-css-grid/17-grid-quirks
+只要看清格式化与尺寸规则，Grid 的行为其实很一致。下面这些现象之所以容易让人意外，是因为它们不同于块布局。
 
-这个课收集了一些好奇/反直觉的东西 我偶然碰到了 CSS Grid
+## 外边距不会折叠
 
-## 行限制
+相邻网格项目的外边距会分别保留：
 
-在Chrome,网格限制为1000行. 如果给1002名儿童一个隐形网格,最后3名儿童将占用同一个牢房。 你当然可以 [see an example of this behaviour](https://codepen.io/joshwcomeau/pen/VwbvNOr).
+```css
+.stack {
+  display: grid;
+}
 
-> 更新:限制已经增加!
->
-> 从2021年11月发布的Chrome 96开始,网格排行限制已经达到10万列!
->
-> 这么说,我们不应该 *actually* 尝试并渲染许多物品; 谷歌建议不超过1500 DOM 节点,整个页面! 如果您有您想要渲染的大量数据集, 您可以使用 **virtualization.**
->
-> 虚拟化是一种使用 JS 要删除 DOM 目前未在屏幕上显示节点 。 超出本课程范围. 对于 React 德夫斯,我建议 [react-window](https://github.com/bvaughn/react-window) 布莱恩・沃恩。
+.stack > * {
+  margin-block: 1rem;
+}
+```
 
-## 边际崩溃
+项目之间会出现 `2rem` 空间，而不是 `1rem`。网格项目之间应优先用 `gap`：
 
-如是说 Flexbox电网儿童的空间不会崩溃 无论是哪一个方向:
+```css
+.stack {
+  display: grid;
+  gap: 1rem;
+}
 
-边际崩溃是流程布局的一个特征,这些段落是按照 Grid 设置。
+.stack > * {
+  margin: 0;
+}
+```
 
-## Z指数与电网儿童合作
-
-内 [Module 2](https://courses.joshwcomeau.com/css-for-js/02-rendering-logic-2/07-stacking-contexts#z-index)我们学会了如何 `z-index` 可用于在同一堆叠上下文中控制元素的堆叠顺序。
-
-通常情况下 `z-index` 仅工作在 *positioned layout*: 需要设置元素 `position` 改为: `relative`/`absolute`/`fixed`/`sticky`但有一个例外被设计出来 CSS Grid: 网格子可以使用 `z-index` 即使它没有改变 `position` 属性。
+## 裸文本会成为匿名项目
 
 ```html
+<div class="grid">
+  Unwrapped text
+  <span>A selectable item</span>
+</div>
+```
+
+这段文本会被包进匿名网格项目。它会参与自动放置，但没有可以设置 `grid-column` 的元素。应该显式包裹有意义的文本。
+
+只包含空白的文本节点不会被渲染成网格项目。
+
+## z-index 可用于静态定位的网格项目
+
+网格项目可以重叠。即使项目没有定位，只要 `z-index` 不是 `auto`，也会为它创建堆叠上下文：
+
+```html
+<div class="cover">
+  <img src="landscape.jpg" alt="" />
+  <h1>Field Notes</h1>
+</div>
+
 <style>
-  .wrapper {
+  .cover {
     display: grid;
   }
-  
-  .box.grid {
-    /*
-      Change me to '1' to see
-      the difference!
-    */
+
+  .cover > * {
+    grid-area: 1 / 1;
+  }
+
+  .cover h1 {
+    place-self: end start;
     z-index: 1;
   }
-  
-  .box.absolute {
-    position: absolute;
-    z-index: 2;
-    top: 20px;
-    left: 20px;
-  }
 </style>
-
-<div class="wrapper">
-  <div class="box grid"></div>
-  <div class="box absolute"></div>
-</div>
 ```
 
-通过设置 `z-index` 在网格子上,它会创建堆叠上下文。
+应有意识地使用 `z-index`；每个非 `auto` 值都会为该项目建立新的堆叠上下文。
 
-## 排着“ fr” 的怪异性
-
-那个 `fr` 单位允许我们在网格容器中腾出更多空间。
-
-当我们在柱子上使用它的时候,这是有道理的, 当我们在指定高度的容器内排行使用它的时候,它也是有道理的, 但是在其它情况下,事情变得有点奇怪:
+## fr 行需要确定的可分配空间
 
 ```html
-<style>
-  .grid {
-    display: grid;
-    grid-template-rows: 1fr 1fr 2fr;
-    gap: 16px;
+<section class="panel">
+  <header>Header</header>
+  <main>Content</main>
+</section>
 
-    height: 300px;
+<style>
+  .panel {
+    display: grid;
+    grid-template-rows: 1fr 1fr;
   }
-  
-  .box {
-    border: 2px solid;
-  }
-  /* .box.one {
-    height: 100px;
-  } */
 </style>
-<div class="grid">
-  <div class="box one"></div>
-  <div class="box two"></div>
-  <div class="box three"></div>
-</div>
 ```
 
-我们给一个电网孩子一个特定的高度... 和某些原因, 影响所有行的高度?
+当容器高度为自动值时，并没有预先确定的剩余块空间可以分配。弹性行因此会受内容影响，看起来不一定是两个相等的半区。
 
-这怪怪的学术性比实际的要强 因为我不记得曾经想用过 `fr` 单位以这种方式... 但是它可以教我们很多 关于电网算法如何工作!
+如果等高行必须划分已知高度，应给容器确定尺寸：
 
-录像档案馆的录像深入探讨了这个问题。 [“Grid Row ‘fr’ Weirdness”](https://courses.joshwcomeau.com/css-for-js/video-archive/010-fr-in-depth).
+```css
+.panel {
+  display: grid;
+  grid-template-rows: repeat(2, minmax(0, 1fr));
+  height: 24rem;
+}
+```
+
+如果真实需求只是让内容行等高，也可以谨慎使用 `grid-auto-rows: 1fr`：最大的内容贡献可能决定弹性行尺寸，所有生成行都可能变得同样高。
+
+## 百分比同样需要确定参照
+
+百分比行尺寸需要根据确定的网格容器块尺寸解析。如果该尺寸不确定，百分比轨道在尺寸计算期间可能表现为 `auto`，并在百分比最终解析后溢出。
+
+文档内容应优先使用由内容决定的行。只有容器确实拥有已知块尺寸时，例如应用面板中，才使用百分比行或弹性行。
+
+## 隐式轨道模式会循环
+
+```css
+.grid {
+  grid-auto-rows: 2rem 4rem 6rem;
+}
+```
+
+第四条隐式行会重新使用 `2rem`。如果定位在显式网格起点一侧创建隐式轨道，模式也会向前扩展；模式方向很重要时，应使用网格叠加层检查。
+
+## 负数网格线止于显式网格
+
+`grid-column: 1 / -1` 跨越的是显式网格。如果外部还存在隐式列，`-1` 不会移动到最外侧隐式边缘。
+
+应该显式定义所需边界，或在了解隐式结构后定位项目。不要把 `-1` 理解为“网格碰巧拥有的最后一条线”。
+
+## 替换元素保留内在行为
+
+图片不一定像普通 `div` 那样拉伸。应该明确设置媒体规则：
+
+```css
+.card img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+```
+
+只有网格区域确实有预期高度时才使用 `height: 100%`。否则应优先用 `height: auto`，在不裁剪的情况下保留图片纵横比。
+
+这些并非浏览器怪招，而是 Grid 的项目、对齐和轨道尺寸规则的直接结果。

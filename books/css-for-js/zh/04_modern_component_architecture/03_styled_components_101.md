@@ -1,10 +1,6 @@
-# styled-components 101
+# styled-components 入门
 
-Source: https://courses.joshwcomeau.com/css-for-js/03-components/03-styled-components-101
-
-不久,我们将经历一些练习 帮助我们获得舒适的写作 CSS 这边 首先,我想研究一下我们在导言中谈到的一些想法, 并探索几个更多的概念。
-
-以下是“你好世界”的例子:
+styled-components 会把一段样式定义转换成 React 组件：
 
 ```jsx
 const Button = styled.button`
@@ -12,9 +8,11 @@ const Button = styled.button`
 `;
 ```
 
-这个图书馆用一个模糊的 JavaScript 名为特性 [tagged template literals](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Template_literals#tagged_templates). `styled.button` 是函数,它通过模板字符串作为参数。 这是合成糖吗?
+这套语法基于[带标签的模板字面量](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Template_literals#tagged_templates)。`styled.button` 相当于一个标签函数：JavaScript 会把模板中的静态文本和插值分别传给它。库再将这些信息转换成 CSS，并返回一个会挂载生成类名的组件。
 
-styled-components *also* 使用a Sass-就像幕后预处理器 [stylis](https://stylis.js.org/)。它自动添加供应商前缀,用于最大浏览器兼容性。 它也允许我们使用 Ampers 和 字符 (`&`)参考即将创建的类,如:
+## 嵌套选择器
+
+styled-components 使用 [Stylis](https://stylis.js.org/) 处理 CSS，因此支持嵌套。在样式定义内部，`&` 代表最终生成的类：
 
 ```jsx
 const Button = styled.button`
@@ -26,68 +24,77 @@ const Button = styled.button`
 `;
 ```
 
-这是 CSS 将产生:
+生成结果在概念上等价于：
 
 ```css
 .abc123 {
   display: flex;
 }
 
-/* Plucks out the `hover` pseudo-class:  */
 .abc123:hover {
   color: red;
 }
 ```
 
-请注意: *component names don't have to be globally unique* - 几乎每个 React 我写一个 `Wrapper` styled component 进去吧 何时 styled-components 生成类,它每次选择一个独特的散列,甚至对同名的组件也是如此.
+`&` 是当前选择器的占位符，因此同样可以写成 `&:first-of-type`、`&[aria-pressed='true']` 或 `&::before`。
 
-那个 `&` 字符可以被视为占位符:一旦该类生成,它将被类名所取代。 这允许我们使用额外的选择器,比如 `&:hover` 或 `&:first-of-type`它允许我们充分利用 CSS 虽然我们不是 *typically* 指定选择器。
+原生 CSS 现在已经支持 [CSS 嵌套](https://www.w3.org/TR/css-nesting-1/)，其中也包括 `&` 嵌套选择器。styled-components 仍需要自行处理样式，因为它还要生成并挂载组件类名。在 styled-components v6 中，自动添加浏览器前缀默认关闭；只有项目的浏览器兼容策略确实需要旧前缀时，才应通过 `StyleSheetManager` 启用。
 
-> 来香草 CSS!
->
-> 这个便捷的运算符在 CSS 预处理器数年,但最终被列入 CSS 规格 [CSS Nesting](https://www.w3.org/TR/css-nesting-1/).
->
-> 截至2024年12月,浏览器支持开始到达. 这是 [currently around 91%, according to caniuse](https://caniuse.com/css-nesting)多数 CSS 工具内置支持这个操作员, 因此除非我们使用香草, CSS.
+## 命名与语义
 
-最后一点: `styled` 对象有方法 **every HTML tag**实例将经常使用 `styled.div`但重要的是要指出还有 `styled.a`, `styled.cite`, `styled.canvas`, `styled.marquee`,还有其他的 语义 HTML 这很重要,我们需要在使用 styled-components!
+JavaScript 组件名不必在整个应用中唯一。许多文件都可以各自定义一个名为 `Wrapper` 的局部组件，styled-components 会为每个定义生成不同的类名。
 
-## 实例
+`styled` 对象为 HTML 和 SVG 元素提供了对应入口，例如 `styled.div`、`styled.a`、`styled.cite` 和 `styled.canvas`。选择正确的底层元素依然很重要：添加样式不会改变元素的语义、键盘行为或可访问性约定。
 
-让我们从零开始构建一个组件 使用 styled-components!
+## 完整示例
 
-> 视频跳过 。
+下面的组件使用符合语义的引用标记，同时把样式限制在组件内部：
 
-在视频中,我提到 [CSS Tricks article](https://css-tricks.com/quoting-in-html-quotations-citations-and-blockquotes/) 关于引用的语义结构。 如果你对修饰你的语义感兴趣的话...HTML 砍伤!
+```jsx
+import styled from 'styled-components';
 
-以下是这段视频中我们最终使用的源代码:
+export function Quote({ children, author }) {
+  return (
+    <Wrapper>
+      <blockquote>{children}</blockquote>
+      <cite>{author}</cite>
+    </Wrapper>
+  );
+}
 
-> 与视频的差异
->
-> 这个模块中的视频是用老版的游乐场拍摄的. 在较旧的版本中,依赖性如: `styled` 自动注入了帮助器, 并且有一个神奇的 `render()` 函数用于渲染我们的组件。
->
-> 现代版的游乐场并没有起到任何神奇的作用. 相反,这个代码的结构是以一种更真实的方式构建的. 我们输入我们使用的依赖, 并结束我们的 JSX 在一个 `App` 组件。
->
-> 我还没有找到一个方法支持语法强调 CSS 使用 styled-components现在,你 CSS 将全部黄色。 对不起! 好消息是,这一限制是课程平台特有的;您的本地代码编辑器应该有完整的语法,强调支持 styled-components.
->
-> 如果您想要查看整个应用程序的结构, 您可以点击按钮查看全部代码 。 CodeSandbox.
+const Wrapper = styled.figure`
+  margin: 2rem 0;
+  padding-left: 1.25rem;
+  border-left: 4px solid hsl(250deg 60% 60%);
 
-> 一两个结肠?
->
-> 在视频中,我提到我使用一个带有伪元素的单结肠,比如: `&:before`,即使“适当”语法是使用两种(`&::before`).
->
-> 老实说,不管怎样都没什么大不了的,但我 *have* 开始对所有伪元素使用两个结肠. 以上代码已经更新以反映这一点.
->
+  blockquote {
+    margin: 0;
+    font-size: 1.25rem;
+  }
 
->
-> 这就是为什么,我意识到, *all* 伪元素支持单号变体;例如, `::placeholder` ([seen in Module 0](https://courses.joshwcomeau.com/css-for-js/00-recap/04-selectors))要求两个结肠有效.
->
-> 如果所有伪选者都支持一个结肠, 我很乐意用它,让事情简单一些。 但由于情况并非如此,所以最好保持一致性,并始终使用两个结肠作为伪元素.
->
-> 说到这里,还有许多比这更大的鱼要煎! 所以请不要太担心 无论是哪种方式。
+  cite {
+    display: block;
+    margin-top: 0.75rem;
+    color: hsl(0deg 0% 35%);
+  }
 
-## CSS 道具
+  &::before {
+    content: '“';
+    font-size: 3rem;
+    line-height: 0;
+  }
+`;
+```
 
-styled-components 带有替代写法: `css` 道具 :
+嵌套的 `blockquote` 和 `cite` 选择器只会作用于 `Wrapper` 内部；`&::before` 则选中生成类名自身的伪元素。
+
+伪元素应统一使用双冒号，例如 `::before` 和 `::placeholder`。少数早期伪元素仍接受单冒号写法，但双冒号符合当前规范，也适用于较新的伪元素。
+
+关于引用内容的语义结构，可以继续阅读 [CSS-Tricks 的 quotation、citation 与 blockquote 指南](https://css-tricks.com/quoting-in-html-quotations-citations-and-blockquotes/)。
+
+## `css` prop
+
+配置好所需的编译转换后，styled-components 也支持 `css` prop：
 
 ```jsx
 const Title = ({ id, children }) => {
@@ -97,24 +104,16 @@ const Title = ({ id, children }) => {
       css={`
         font-size: 2rem;
         font-weight: bold;
-    `}
+      `}
     >
       {children}
     </h1>
-  )
+  );
 };
 ```
 
-这种方法在外观上与内在风格相似,但是是全脂的 CSS ——同样包的诡计也可用,包括使用伪类和媒体查询,用内线样式是不可能做到的. 更接近公用第一框架 比如 Tailwind.
+它与 React 的 `style` prop 不同：`css` prop 会生成 CSS 规则，因此可以表达选择器、伪类和媒体查询，而不仅是内联样式属性。
 
-我个人不喜欢这种写作风格 CSS 它会膨胀 JSX 感觉很乱 但归根结底,这是一个主观的,审美的选择. 我们仍然在具体性和范围界定方面获得同样的益处。 所以,如果你喜欢这种风格,去它的!
+代价主要在可读性。与 JSX 共置一小段规则可能很方便，但大段样式会让组件结构难以浏览。如果样式拥有独立变体、语义或复用价值，应提取成具名的样式组件。
 
-[Read more about the `css` prop](https://styled-components.com/docs/api#css-prop) 编辑 styled-components 医生
-
-*Note that the `css` prop requires a Babel plugin, and as such, it won't work in the playgrounds on this course platform.*
-
-## 继续学习
-
-如果你有兴趣学习更多如何 styled-components 我写了一篇博客文章, [“Demystifying styled-components”](https://www.joshwcomeau.com/react/demystifying-styled-components/).
-
-如果你已经使用 styled-components 这篇文章会帮助你理解魔法,
+可以参考 styled-components 文档中的 [`css` prop](https://styled-components.com/docs/api#css-prop)，了解编译器要求和当前 API 细节。

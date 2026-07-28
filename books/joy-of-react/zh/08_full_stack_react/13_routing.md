@@ -1,29 +1,87 @@
-# 运行
+# 路由
 
-Source: https://courses.joshwcomeau.com/joy-of-react/06-full-stack-react/04-routing
+路由把 URL 映射到应用行为。一条良好的路由应当可以直接打开、收藏、分享、刷新，并能通过浏览器的前进与后退再次访问。
 
-在20世纪80年代后期,在CERN工作的计算机科学家Tim Berners-Lee有一个新想法:Hypertext,但是在互联网上.
+App Router 根据文件系统建立这种映射。`app` 中的每个文件夹代表一个 URL 片段，特殊文件则定义该片段发生什么。
 
-“ Hypertext” 是一个包含“ 超链接” 的文档格式, 您可以用来从一个文档跳转到另一个文档的快捷键 。 执行和变化很多,但核心思想是每个单个文档可以包含与其他文档的链接,允许用户随意跳跃.
+## 页面与布局
 
-![Screenshot of very old software, showing a document with several links, and a web-like structure](../../images/08_full_stack_react_13_01_screenshot_of_very_old_software_showing_a_document_with_several_links_and_a_web.gif)
+观察下面的路由树：
 
-超文本已经围绕着一个 *long* 时间。 它可以追溯到1940年代发表的一篇学术论文,并将成为道格·恩格尔巴特1968年谈话的核心部分,俗称"The". [“Mother of All Demos”](https://www.youtube.com/watch?v=UhpTiWyVa6k)!
+```text
+src/app/
+├── layout.tsx
+├── page.tsx
+├── about/
+│   └── page.tsx
+└── dashboard/
+    ├── layout.tsx
+    ├── loading.tsx
+    ├── page.tsx
+    └── settings/
+        └── page.tsx
+```
 
-当互联网在80年代早期出现时, 并非立即很明显, 相反,人们利用:
+它会创建这些页面：
 
-- FTP(File Transfer Protocol),从特定机器上传/下载文件.
-- SMTP(简易邮件传输协议),发送/接收电子邮件。
-- NNTP(新闻网络传输协议),用于新闻组和在线讨论.
+- `src/app/page.tsx` → `/`
+- `src/app/about/page.tsx` → `/about`
+- `src/app/dashboard/page.tsx` → `/dashboard`
+- `src/app/dashboard/settings/page.tsx` → `/dashboard/settings`
 
-Tim Berners-Lee是第一个认识到在互联网上使用Hypertext的潜力的人。 而不是连接 *dozens* 我们本地机器上的文件 我们可以链接 *billions* 全世界各种文件。 他提出了一个新的协议HTTP(HyperText Transfer Protocol),其余的都是历史.
+根布局包裹全部页面。控制台布局还会包裹两条控制台路由。发生客户端导航时，共享布局会保持挂载，并保留其中的客户端状态。
 
-**All of this to say, links are the “killer feature” of the web.** 如果你正在构建任何一类的重要项目,你需要能够构建多个页面,并在它们之间链接.
+只有文件夹并不会创建公开路由。放在附近的组件、数据函数、测试与样式都不会公开，除非片段包含 `page.tsx` 或 `route.ts`。
 
-在这些课程中,我们将深入挖掘下一步的路线原理. 我们将学习Next用来提高性能的巧妙技巧, 看看如何在程序上将人们从一个页面移到另一个页面, 甚至看看如何根据URL动态生成网页。
+## 默认使用链接导航
 
-> 超文本和网络的历史
->
-> 我知道所有这些东西 因为我一直在看蒂姆的书 [Weaving the Web](https://www.goodreads.com/book/show/821987.Weaving_the_Web)环球网是如何创建的
->
-> 我也建议你看看Jakob Nielsen的 [“The History of Hypertext”](https://www.nngroup.com/articles/hypertext-history/).
+在同一个 Next.js 应用内导航到另一个位置时，使用 `Link`：
+
+```tsx
+import Link from 'next/link';
+
+export default function Navigation() {
+  return (
+    <nav aria-label="Primary">
+      <Link href="/">Home</Link>
+      <Link href="/about">About</Link>
+      <Link href="/dashboard">Dashboard</Link>
+    </nav>
+  );
+}
+```
+
+`Link` 会渲染为链接，因此保留在新标签页打开、复制地址，以及 JavaScript 水合前仍可跳转等原生行为。水合之后，Next.js 可以预取并执行客户端过渡。
+
+外部网站、文件下载，或任何应当离开当前应用的目标，应使用普通 `<a>`。不改变当前位置的操作，应使用 `<button>`。
+
+## 路由专属界面
+
+特殊文件让路由行为与路由放在一起：
+
+- `loading.tsx` 为片段提供立即可见的 Suspense 后备界面。
+- `error.tsx` 捕获该片段以下未处理的渲染错误。
+- `not-found.tsx` 展示 `notFound()` 或资源不匹配的结果。
+- `template.tsx` 与布局相似，但每次导航都会创建新实例。
+
+共享界面与客户端状态需要保留时，应选择布局。只有明确需要重新挂载后代时，才使用模板。
+
+## 在不改变 URL 的情况下组织代码
+
+带圆括号的路由组可以组织路由，却不会增加 URL 片段。例如，`app/(marketing)/about/page.tsx` 与 `app/about/page.tsx` 都会映射到 `/about`，因此同一项目里只能存在其中一个。
+
+以下划线开头的文件夹是私有实现文件夹，不参加路由。这些工具可以让路由树表达代码归属，而不必把每个组织细节都暴露进 URL。
+
+## 路由设计原则
+
+优先设计满足以下条件的路由：
+
+- 使用稳定的资源标识符或可读 Slug。
+- 需要在刷新与分享后保留的导航状态放在 URL 中。
+- 资源缺失时返回真实的不存在状态。
+- 在服务器强制执行授权，而不只是隐藏链接。
+- 不在 URL 中编码密钥或敏感值。
+
+排序、筛选等可选视图状态适合放在查询参数中；资源身份或层级则更适合使用路径片段。
+
+全部约定见 [Next.js 项目结构](https://nextjs.org/docs/app/getting-started/project-structure)。

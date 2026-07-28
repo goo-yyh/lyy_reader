@@ -1,95 +1,102 @@
-# SSR 火焰
+# 渲染与缓存策略
 
-Source: https://courses.joshwcomeau.com/joy-of-react/06-full-stack-react/01.02-taste-the-rainbow
+“服务器渲染”说明 React 在哪里创建 HTML，却没有说明工作**何时**发生，以及结果会被复用**多久**。这些是彼此独立的决策。
 
-以我的课程平台为例,我们看到一个如何实施服务器侧面渲染的例子:
+## 预渲染
 
-1. 用户访问课页.
-2. 服务器接收请求, 并执行第一个 React 生成初始 HTML.
-3. 用户收到一个全形 HTML 文档,这样他们就可以开始学习,即使 JavaScript 捆绑正在下载。
+预渲染路由会在某个具体请求到来之前完成渲染，常见时机是生产构建期间。生成的 HTML 可以保存起来，再从缓存或 CDN 提供。
 
-这叫做 *on demand* 服务器侧渲染 。 那个 HTML 当服务器收到请求时生成“及时”。
+当许多用户都能共享相同内容时，预渲染是很好的默认方案：
 
-**It's not the only strategy we can use, though!** SSR 来了很多不同的味道。 另一种流行的执行叫做 *Static Site Generation*(原始内容存档于2018-09-21). SSG.
+- 文档与营销页面。
+- 数据不常变化的商品页面。
+- 博客文章与公开资料页。
 
-这是我在博客上使用的策略, [joshwcomeau.com](https://www.joshwcomeau.com).
+主要取舍是新鲜度。底层数据变化后，需要通过部署或重新验证产生新结果。
 
-![Screenshot of joshwcomeau.com, a blog index page](../../images/08_full_stack_react_04_01_screenshot_of_joshwcomeau_com_a_blog_index_page.png)
+## 动态渲染
 
-SSG公司最大的创新就是 *the HTML is generated ahead of time.* 而不是让我们 React 应用程序 *on demand* (在收到请求时) *at compile-time*.
+动态路由会响应具体请求进行渲染。输出依赖仅在请求时存在的信息时，应使用这种方式：
 
-我们聊了一下如何 React 应用程序需要编译 。 这个过程做了很多事情:
+- 身份验证或授权。
+- 请求 Cookie 或请求头。
+- 每次请求都必须保持最新的数据。
+- 无法提前枚举参数的路由。
 
-- 转弯 JSX 输入方便浏览器 JavaScript.
-- 像ESLint一样进行任何检查。
-- 把我们所有的人都包起来 JavaScript 将文件输入几个脚本。
+在 Next.js App Router 中，读取 `cookies()` 等请求 API 会显式建立这种依赖：
 
-与SSG,我们在这个管道中再增加一个步骤: **Generate the initial HTML for each page by doing the first React render.**
+```tsx
+import { cookies } from 'next/headers';
 
-然后,我们上传所有 HTML 向服务器提供文件,当用户要求时,这些文件会被“即时”提供。
+export default async function AccountPage() {
+  const cookieStore = await cookies();
+  const sessionId = cookieStore.get('session-id')?.value;
+  const account = await getAccount(sessionId);
 
-从表现的角度来思考这意味着什么. 当用户访问joshwcomeau.com/动画/css-过渡/时,服务器 *immediately* 沿着完整的形制发送 HTML 文档。 服务器完全不需要进行任何处理, 因为这项工作已经在编译步骤中完成 !
-
-0
-
-10
-
-20
-
-30
-
-服务器
-
-客户端
-
-水合剂
-
-下载 JavaScript
-
-> 有用的类比
->
-> 如果你不明白“按需”的区别 SSR 和SSG,我有一个类比 可以帮助! **Content Warning: This is a food-related analogy.**
->
-> “按需” SSR 就像点披萨一样 你给当地的披萨店打个电话 他们开始给你做披萨了 从一团钱开始, 他们把它变成一个比萨饼, 然后滑进烤箱。 披萨30分钟后出现在你家
->
-> 另一方面,静态景点生成就像加热冰冻的披萨。
->
-> 冷冻披萨提前数周/数月生产. 它们是通用的;当你在杂货店购买冷冻披萨时,是不可能定制的.
->
-> 不管怎样,你最后会吃披萨, 但它是在完全不同的时间生产。
-
-## 关于术语的说明
-
-让我们来澄清一些 在网上讨论这些东西时 经常会感到困惑的东西。
-
-“服务员侧面渲染”一词非常具体地指一件事: `react-dom/server` 生成此选项的 API HTML 输入 Node.js (英语:
-
-```jsx
-import { renderToString } from 'react-dom/server';
-
-import App from './components/App';
-
-const html = renderToString(<App />);
+  return <h1>Welcome, {account.name}</h1>;
+}
 ```
 
-无论我们运行这个代码 *on-demand*就像我们用我的课程平台,或者在 *compile-time*因为他们都使用相同的API。 **The only difference between them is the timing!**
+动态渲染不等于客户端渲染。服务器仍然可以发送完整 HTML 与 RSC 载荷；区别在于它们是针对当前请求计算的。
 
-与SSG,我们叫 `renderToString` 方法,当我们编译我们的网站,并保存 HTML 文件到磁盘,在用户访问页面时提供给用户。 加上“按需” SSR,我们叫 `renderToString` 应用户请求生成 HTML 随你便 归根结底,这两个不同的“爱好者”是: SSR.
+## 重新验证
 
-第三个味道,由 Next.js,称为 *Incremental Static Regeneration* (爱尔兰)*。
+许多路由的内容可以缓存，却不能永久不变。重新验证允许框架复用先前结果，并在某个时间间隔后或应用事件发生时替换、失效这些结果。
 
-因此我创造了一个互动性的解释,希望它能清晰明了。 **Unfortunately, this demo doesn't fit on mobile screens.** 我建议用更大的屏幕检查一下这门课
+Next.js 扩展了 `fetch`，提供显式的数据缓存控制：
 
-这是一段录像, 同时:
+```tsx
+export default async function ProductPage() {
+  const response = await fetch('https://example.com/api/product/42', {
+    next: { revalidate: 3600, tags: ['product-42'] },
+  });
+  const product = await response.json();
 
-ISR流有点难以用文字来解释,所以这里的相互作用应该(希望)使它清楚. **Try clicking "Request page" for a couple of the people here:**
+  return <h1>{product.name}</h1>;
+}
+```
 
-用户第一次请求特定页面时,服务器将生成 HTML 并将其发送给用户,与“按需”服务器侧渲染相同。 不同之处在于它挂在产生 HTML。下一次有人要求同一页时,下一个会自动服务于预生成的 HTML和SSG一样
+这个请求可以复用至多一小时；某次修改知道商品已经变化时，也可以按标签使它失效。不同托管环境可能把缓存实现在本机或共享服务中，因此必须在实际部署环境验证行为。
 
-为了防止生成的文件生长过慢,我们可以配置下一个来重生 HTML 在一定时间过后提交文件。 这叫做 *revalidation*.
+不要继续依赖“服务器里的每个 `fetch` 默认都会缓存”这条旧结论。在当前 App Router 中，缓存是请求选项或框架配置明确决定的属性。`cache: 'no-store'` 请求新数据，`cache: 'force-cache'` 则明确启用持久缓存。
 
-例如,假设我们设定了60分钟的重新验证时间. 当61分钟后有人访问这个页面时,下一个服务器将服务于该用户 Stale HTML 文件,但将在背景中启动全新的服务器侧面渲染器。 下一个用户会得到新生成的文件.
+## 流式渲染
 
-你可以学习所有渐进式静态再生 [in the Next docs](https://nextjs.org/docs/app/building-your-application/data-fetching/revalidating)老实说,我并不认为你现在需要调查
+流式渲染改变的是发送顺序，而不是数据新鲜度。React 可以先发送已经完成的外壳，把较慢子树留在 Suspense 边界之后。预渲染与动态渲染路由都能使用这种能力：
 
-**Here's the important takeaway:** “服务员侧面渲染”是一个总括术语,可以指许多不同的潜在战略! 它们各自都有自己的利弊,但从根本上来说,它们都服务于相同的目的:提高性能.
+```tsx
+import { Suspense } from 'react';
+
+export default function DashboardPage() {
+  return (
+    <main>
+      <h1>Dashboard</h1>
+      <Suspense fallback={<p>Loading activity…</p>}>
+        <RecentActivity />
+      </Suspense>
+    </main>
+  );
+}
+```
+
+有意义的后备界面能让用户知道导航已经成功，同时等待服务器完成缓慢区域。
+
+## Next.js 16 的 Cache Components
+
+Next.js 16 还通过 `cacheComponents: true` 提供了**可选启用**的 Cache Components 模型。在这个模型中，运行时数据位于 Suspense 边界之后，可复用工作可以使用 `use cache` 指令标记。
+
+它不只是默认缓存模型的新名称。启用后，路由分析以及动态工作参与预渲染的方式都会改变。一个项目内应保持一种清晰的心智模型；启用该选项时，应遵循 [Cache Components 文档](https://nextjs.org/docs/app/getting-started/cache-components)。
+
+## 实用决策顺序
+
+对每条路由依次询问：
+
+1. 所有用户能否共享相同输出？
+2. 输出最多允许陈旧多久？
+3. 哪些值只存在于当前请求？
+4. 哪些缓慢子树可以独立流式发送？
+5. 每层缓存存在哪里，又如何失效？
+
+同一个页面可以组合多种策略。共享布局可以预渲染，商品数据可以定期重新验证，账户控件可以按请求渲染，缓慢的推荐面板则可以稍后流式送达。
+
+默认模型的当前行为见 [Next.js 缓存指南](https://nextjs.org/docs/app/guides/caching-without-cache-components)。

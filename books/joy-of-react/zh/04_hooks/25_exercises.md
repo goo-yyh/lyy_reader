@@ -1,16 +1,14 @@
 # 练习
 
-Source: https://courses.joshwcomeau.com/joy-of-react/03-hooks/07.03-fetch-exercises
+## 图书搜索
 
-## 书本搜索
+假设我们正在开发一个类似 Goodreads 的图书发现网站，现在要实现搜索功能。
 
-假设我们正在建立一个Goodreads类型的网站,一个用户发现新书的地方. 我们的工作是执行搜索功能:
+项目已经提供了用于展示单条结果的 `<SearchResult>` 组件。请把搜索表单接入后端 API，取得结果并渲染出来。
 
-在下面的沙盒里 你会发现你有一个 `<SearchResult>` 准备用于显示结果的组件。 你的任务是把搜索表连接起来 以便从后端API中获取结果 已经提供了一个终点。
+下面是一组请求与响应示例：
 
-以下是请求/答复的例子:
-
-```js
+```text
 // REQUEST:
 GET '/api/book-search?searchTerm=winter'
 
@@ -29,62 +27,32 @@ GET '/api/book-search?searchTerm=winter'
 }
 ```
 
-**Acceptance Criteria:**
+**验收标准：**
 
-这里面有很多事情要做!
+- 提交表单时，向给定 API 发起 GET 请求，并通过 `searchTerm` 查询参数传递关键词。
+- 如果存在搜索结果，遍历结果，为每本书渲染一个 `<SearchResult>`。
+- 搜索进行期间显示文本 “Searching…”。
+- 用户尚未搜索时，显示包含 “Welcome to Book Search!” 的段落。
+- 没有匹配结果时，显示包含 “No Results” 的段落。
+- API 返回错误时，显示包含 “Something went wrong!” 的段落。
 
-- 提交表格应当向所供应的 API 端点提交请求,并经过
-  
-  搜索时间
-  
-  作为
-  
-  查询参数
-  
-  .
-- 如果有搜索结果,我们应该在地图上画出
-  
-  <SearchResult>
-  
-  每个元素。
-- 我们应该在搜索过程中展示"搜索"的文字.
-- 在用户搜索之前,我们应该显示一个包含"欢迎到书搜索!"文本的段落.
-- 如果有的话
-  
-  无
-  
-  匹配结果,我们应该显示一个包含“无结果”文本的段落。
-- 如果 API 返回错误, 我们应该显示一个包含“ 出错! ” 文本的段落 。
-  
-  - 您可以通过路过模拟一个错误
-    
-    模拟错误=真
-    
-    作为查询参数。
-- 控制台中不应有关键警告.
+  - 可以添加 `simulatedError=true` 查询参数来模拟错误。
+- 控制台中不应出现缺少 key 的警告。
 
-**You don't have to use SWR for this.** 在挂载上获取数据时, SWR 主要是有用的 。 在这种情况下,当用户进行搜索时,更容易使请求成为"按需".
+这个场景不必使用 SWR。SWR 更适合管理挂载取数，而这里的请求由用户提交搜索这一事件触发，直接在事件处理函数中按需请求会更清楚。
 
-> 如何测试
+> 测试数据
 >
-> 后端API有一个很小的样本库,大约有20本书. 大多数常见的搜索查询可能会返回0个结果.
+> 后端只有大约 20 本书，大多数常见关键词可能找不到结果。可以用下面几组数据验证各分支：
 >
-> 以下是您可以使用的一些名词, 其中包含预期成果 #:
->
-> - 第五届
->
->   - 1个结果
-> - (单位:千美元)
->
->   - 18项成果
-> - 贝基
->
->   - 4项成果
-> - 哈啰
->
->   - 0个结果
+> - `fifth` — 1 条结果
+> - `a` — 18 条结果
+> - `becky` — 4 条结果
+> - `hello` — 0 条结果
 
-```html
+起始代码如下：
+
+```jsx
 import React from 'react';
 
 import TextInput from './TextInput.js';
@@ -92,17 +60,17 @@ import SearchResult from './SearchResult.js';
 
 /*
   API INSTRUCTIONS
-  
+
   This endpoint expects a GET request,
   with a query parameter of `searchTerm`.
   Eg. `/api/book-search?searchTerm=winter`
-  
+
   To simulate an error, attach the following
   query parameter: `simulatedError=true`
-  
+
   To test the results, here are some suggested
   search terms:
-  
+
     • `fifth` — 1 result
     • `a` — 18 results
     • `becky` — 4 results
@@ -165,37 +133,33 @@ const EXAMPLE = {
 export default App;
 ```
 
-> 获取失败 ?
+> 出现 “Failed to fetch” 时
 >
-> 在向您提出请求时, 请避免在查询参数之前添加一条线索斜线 :
+> 拼接请求地址时，不要在查询参数前多加一个尾部斜杠：
 >
-> ```js
+> ```text
 > GET '/api/book-search/?searchTerm=winter'
 > //                   ^ This little fella causes problems
 > ```
 >
-> 问题是后端 API 将自动从 `/book-search/` 改为: `/book-search`,但CORS中间软件在重定向期间不会运行,因此请求会被拒绝.
->
-> 未来我希望更新后端,以允许任一URL结构. 抱歉弄错了!
+> 该后端会把 `/book-search/` 重定向到 `/book-search`，但重定向响应没有经过 CORS 中间件，因此浏览器会拒绝请求。应直接使用无尾部斜杠的接口地址。
 
-**Solution:**
+**参考答案：**
 
-> 视频跳过 。
-
-> 编码 URL 参数
+> 对 URL 参数编码
 >
-> 构建 URL 时 `fetch`越狱越好 `&` 和 `?`。否则,它们可能会改变URL的结构。
+> 为 `fetch` 构造 URL 时，应正确编码 `&`、`?` 等特殊字符，否则用户输入可能被解析成 URL 结构的一部分。
 >
-> 例如,如果用户搜索“红色、白色和皇家蓝色”,则该书的标题包括一个Ampersand(`&`),用于分离多个查询参数(例如. `searchTerm=hello&sort=publishedDate`). 为了保证搜索词不会打破我们的URL结构,我们要改变 `&` 进入它的UTF-8编码, `%26`.
+> 例如，书名 “Red, White & Royal Blue” 中包含 `&`。这个字符通常用于分隔查询参数，例如 `searchTerm=hello&sort=publishedDate`。为了让它继续属于搜索词，应把它编码为 `%26`。
 >
-> 我们可以利用内置功能来做到这一点, `encodeURIComponent`:
+> 单个值可以使用内置的 `encodeURIComponent`：
 >
 > ```js
 > const searchTerm = encodeURIComponent('Red, White & Royal Blue');
 > // → Red%2C%20White%20%26%20Royal%20Blue
 > ```
 >
-> 当使用多个查询参数时,我们可以使用 `URLSearchParams` 构造器,它将处理编码,并同时以逻辑方式结合参数:
+> 查询参数较多时，可以使用 `URLSearchParams`。它会负责编码，并按正确格式组合多个参数：
 >
 > ```js
 > const params = new URLSearchParams({
@@ -204,15 +168,11 @@ export default App;
 > });
 > ```
 >
-> 下面的解决方案代码已经更新,以包含这个编码.
+> 下面的两种答案都对搜索词进行了编码。
 
-> 解决方案代码
->
+两种实现采用了不同方式表示“没有结果”。
 
->
-> 在以上视频中,我探讨了两种可能的解决办法。 他们都在这里列出。
->
-> **Option 1 — An “empty” status:**
+> **方案一：单独使用 `empty` 状态**
 >
 > ```jsx
 > import React from 'react';
@@ -239,15 +199,20 @@ export default App;
 >     const url = `${ENDPOINT}?searchTerm=${encodeURIComponent(
 >       searchTerm
 >     )}`;
->     const response = await fetch(url);
->     const json = await response.json();
+>     try {
+>       const response = await fetch(url);
+>       const json = await response.json();
 >
->     if (json.ok) {
+>       if (!response.ok || !json.ok) {
+>         setStatus('error');
+>         return;
+>       }
+>
 >       setSearchResults(json.results);
 >       setStatus(
 >         json.results.length > 0 ? 'success' : 'empty'
 >       );
->     } else {
+>     } catch (error) {
 >       setStatus('error');
 >     }
 >   }
@@ -265,17 +230,19 @@ export default App;
 >               setSearchTerm(event.target.value);
 >             }}
 >           />
->           <button>Go!</button>
+>           <button disabled={status === 'loading'}>
+>             Go!
+>           </button>
 >         </form>
 >       </header>
 >
 >       <main>
 >         {status === 'idle' && (
->           <p>Welcome to book search!</p>
+>           <p>Welcome to Book Search!</p>
 >         )}
->         {status === 'loading' && <p>Searching...</p>}
+>         {status === 'loading' && <p>Searching…</p>}
 >         {status === 'error' && <p>Something went wrong!</p>}
->         {status === 'empty' && <p>No results</p>}
+>         {status === 'empty' && <p>No Results</p>}
 >         {status === 'success' && (
 >           <div className="search-results">
 >             <h2>Search Results:</h2>
@@ -294,8 +261,10 @@ export default App;
 >
 > export default App;
 > ```
->
-> **Option 2 — A “SearchResultList” component:**
+
+这里把无结果建模为独立的 `empty` 状态，因此渲染分支一目了然。
+
+> **方案二：提取 `SearchResultList` 组件**
 >
 > ```jsx
 > import React from 'react';
@@ -324,13 +293,18 @@ export default App;
 >     const url = `${ENDPOINT}?searchTerm=${encodeURIComponent(
 >       searchTerm
 >     )}`;
->     const response = await fetch(url);
->     const json = await response.json();
+>     try {
+>       const response = await fetch(url);
+>       const json = await response.json();
 >
->     if (json.ok) {
+>       if (!response.ok || !json.ok) {
+>         setStatus('error');
+>         return;
+>       }
+>
 >       setSearchResults(json.results);
 >       setStatus('success');
->     } else {
+>     } catch (error) {
 >       setStatus('error');
 >     }
 >   }
@@ -350,16 +324,18 @@ export default App;
 >               );
 >             }}
 >           />
->           <button>Go!</button>
+>           <button disabled={status === 'loading'}>
+>             Go!
+>           </button>
 >         </form>
 >       </header>
 >
 >       <main>
 >         {status === 'idle' && (
->           <p>Welcome to book search!</p>
+>           <p>Welcome to Book Search!</p>
 >         )}
 >         {status === 'loading' && (
->           <p>Searching...</p>
+>           <p>Searching…</p>
 >         )}
 >         {status === 'error' && (
 >           <p>Something went wrong!</p>
@@ -376,7 +352,7 @@ export default App;
 >
 > function SearchResultList({ searchResults }) {
 >   if (searchResults.length === 0) {
->     return <p>No results</p>;
+>     return <p>No Results</p>;
 >   }
 >
 >   return (
@@ -394,3 +370,5 @@ export default App;
 >
 > export default App;
 > ```
+
+第二种方案不增加 `empty` 状态，而是让 `SearchResultList` 根据数组长度决定显示空状态还是结果列表。两种建模都有效：前者把所有请求状态集中在 `status` 中，后者把与结果列表有关的分支封装进专用组件。

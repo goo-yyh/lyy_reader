@@ -1,30 +1,26 @@
 # Application Structure
 
-Source: https://courses.joshwcomeau.com/joy-of-react/01-fundamentals/04-app-structure
+Client-rendered React applications often share a simple structure: an entry module creates the React root, while application components live in separate modules. Framework-based projects may provide the entry point and organize the tree around routes or layouts instead.
 
-No matter how big or small, most React applications will share a common structure.
-
-Here's an example of this structure. Take a few moments to poke around and see how everything works:
-
-Let's break down these files.
+Let's break down the main responsibilities.
 
 ## Index
 
-The root `index.js` file is typically the first bit of code which will be executed. It's responsible for rendering our React application, turning the React elements we write into live DOM nodes.
+An entry file such as `main.jsx` or `index.js` is typically the first application module executed in a client-rendered project. It creates a root and tells React which component tree to render into a DOM container.
 
-In general, **there will only be 1 spot** in the entire codebase that calls the `createRoot` and `render` methods from react-dom. While it's possible to have multiple application roots, this is generally only done when progressively migrating to React, from another framework or technology stack.
+Most single-page applications call `createRoot(...).render(...)` in one place. Multiple roots are possible, especially when React is added incrementally to an existing page. Frameworks that server-render React may call `hydrateRoot` internally instead.
 
 It's common to do "setup" tasks in this file as well. For example, this file is a good place to import global CSS files, or set up any error-logging services.
 
 Because `index.js` is more of a setup file than an active part of the application, we don't typically want to render a bunch of JSX here. It would be weird to include headers and buttons and footers here; that stuff happens *in* the app, and we're still *setting up* the app here.
 
-Aside from some provider components (discussed [later in the course](https://courses.joshwcomeau.com/joy-of-react/04-component-design/08.04-provider-component)), this file generally only renders a single element: `<App />`.
+Aside from top-level providers, this file generally renders a single root component such as `<App />`.
 
 ## App
 
 It's common for our projects to have a component called `App`, short for “Application”.
 
-This is the “home base” React component in our project, the component that is an ancestor to every other component. Pick a random component in a React app, and you should be able to trace its lineage to `App`.
+In a small single-page application, this is the “home base” component and an ancestor of the rest of the UI. Route-based frameworks may use a root layout or route component for the same role.
 
 This component will sometimes manage "core" layout stuff, like headers and footers. In smaller applications, like the "hello world" one shown here, we're rendering additional UI in this component, though we tend not to see as much of that as the application grows in size.
 
@@ -36,15 +32,13 @@ Every project is different, and there are no hard rules for how to structure thi
 
 We generally use the ES module system to split our application into multiple files.
 
-If you're not familiar with this `import`/`export` syntax, you can learn more about it in the [“JavaScript Modules” lesson 👀](https://courses.joshwcomeau.com/joy-of-react/10-javascript-primer/07-javascript-modules) from the JavaScript Primer reference module.
+If you're not familiar with this `import`/`export` syntax, you can learn more about it in the [“JavaScript Modules” lesson 👀](../12_javascript_primer/09_javascript_modules.md) from the JavaScript Primer reference module.
 
-## Going forward
+## Omitted setup in examples
 
-I wanted to share this quick lesson on application structure because we'll be using it in many of the sandboxes in this course, going forward!
+Short examples often show only the component being discussed:
 
-For example, you might see something like this:
-
-```html
+```jsx
 import FancyButton from './FancyButton';
 
 function App() {
@@ -58,6 +52,4 @@ function App() {
 export default App;
 ```
 
-To keep things focused and minimal, we aren't showing the `index.js`, with the `createRoot` and `render()` calls. Whenever it's not shown, you can assume it's rendering the `App` component.
-
-There will also be some minimal styles included "covertly" in some of the sandboxes. If you're curious about how certain styles work, you can always inspect them in the browser developer tools!
+When the entry file is omitted, assume that it creates a root and renders the shown `App` component. Examples may also rely on a small stylesheet that is not repeated in every listing.

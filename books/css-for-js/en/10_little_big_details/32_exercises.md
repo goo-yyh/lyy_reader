@@ -1,118 +1,97 @@
-# Exercises
+# Clipping Exercises
 
-Source: https://courses.joshwcomeau.com/css-for-js/09-little-big-details/08.04-exercises
+Try each task independently before comparing the complete solution.
 
-## Drop-in text
+## 1. Drop-in text
 
-Using clip-path and a keyframe animation, recreate the following effect:
+Reveal a highlighted label from its top edge while it moves downward a short distance. The final state must remain readable when animation is disabled.
 
-For bonus points, use a transform to accentuate the effect!
+### Solution
 
-**Solution:**
+```html
+<p class="highlighted">A carefully clipped entrance</p>
 
-> Video skipped.
+<style>
+  @keyframes unfurl {
+    from {
+      clip-path: inset(0 0 100% 0);
+      transform: translateY(-0.75rem);
+    }
 
-> Solution code
->
+    to {
+      clip-path: inset(0);
+      transform: translateY(0);
+    }
+  }
 
->
-> ```css
-> @keyframes unfurl {
->   from {
->     transform: translateY(-10px);
->     clip-path: polygon(
->       0% 0%,
->       100% 0%,
->       100% 0%,
->       0% 0%
->     );
->   }
->   to {
->     transform: translateY(0px);
->     clip-path: polygon(
->       0% 0%,
->       100% 0%,
->       100% 100%,
->       0% 100%
->     );
->   }
-> }
->
-> .highlighted {
->   background: hsl(50deg 100% 70%);
->   padding: 12px 24px;
->   font-size: 1.25rem;
->   font-weight: bold;
->   width: -moz-fit-content;
->   width: fit-content;
->   border-radius: 4px;
->   animation: unfurl 1000ms;
-> }
-> ```
+  .highlighted {
+    inline-size: fit-content;
+    padding: 0.75rem 1.25rem;
+    border-radius: 0.35rem;
+    background: hsl(50deg 100% 70%);
+    font: 700 1.25rem/1.2 system-ui;
+    animation: unfurl 700ms ease-out both;
+  }
 
-## Rising nav link
+  @media (prefers-reduced-motion: reduce) {
+    .highlighted {
+      animation: none;
+    }
+  }
+</style>
+```
 
-In this exercise, our goal is to recreate this effect:
+`clip-path: inset(0 0 100% 0)` collapses the visible region toward the top without changing layout. `transform` adds movement, while `both` applies the first and last keyframe styles outside the active interval. With animation removed, the base rule remains fully visible.
 
-As we saw in the last module's workshop, we'll need to edit the markup in order to achieve this effect. Be sure to think about the accessibility implications as well.
+## 2. Rising navigation label
 
-For the pink color, you can use `hsl(333deg 100% 50%)` (or any color you like!).
+Create a link whose accent-colored copy rises from the bottom on hover and keyboard focus. The duplicate must not be announced twice by assistive technology.
 
-**Solution:**
+### Solution
 
-> Video skipped.
+```html
+<nav aria-label="Primary">
+  <a class="nav-link" href="#work">
+    <span>Selected work</span>
+    <span class="nav-link__reveal" aria-hidden="true">Selected work</span>
+  </a>
+</nav>
 
-> Solution code
->
+<style>
+  .nav-link {
+    position: relative;
+    display: inline-block;
+    color: hsl(225deg 18% 20%);
+    font: 650 1.25rem/1.2 system-ui;
+    text-decoration-thickness: 0.12em;
+    text-underline-offset: 0.2em;
+  }
 
->
-> ```jsx
-> function NavLink({ href, children }) {
->   return (
->     <NavLinkAnchor href={href}>
->       {children}
->       <Revealed aria-hidden={true}>
->         {children}
->       </Revealed>
->     </NavLinkAnchor>
->   );
-> }
->
-> const NavLinkAnchor = styled.a`
->   display: block;
->   position: relative;
->   text-decoration: none;
->   color: inherit;
->   font-weight: 500;
->   font-size: 1.25rem;
-> `;
->
-> const Revealed = styled.span`
->   color: hsl(333deg 100% 50%);
->   position: absolute;
->   top: 0;
->   left: 0;
->   filter: drop-shadow(0px 0px 4px white);
->   clip-path: polygon(
->     0% 100%,
->     100% 100%,
->     100% 100%,
->     0% 100%
->   );
->   transition: clip-path 1000ms;
->
->   ${NavLinkAnchor}:hover & {
->     clip-path: polygon(
->       0% 0%,
->       100% 0%,
->       100% 100%,
->       0% 100%
->     );
->     transition: clip-path 300ms;
->   }
-> `;
-> ```
->
-> **Note:** You might think it's preferable to use a pseudo-element like `::after` to include the duplicate text, but this can introduce accessibility issues. Some screen-readers will read out the content within `::before` / `::after` ([Source](https://accessibleweb.com/question-answer/how-is-css-pseudo-content-treated-by-screen-readers/)).
->
-> It's better to use a secondary element and use `aria-hidden` to make sure screen-readers don't voice both instances.
+  .nav-link__reveal {
+    position: absolute;
+    inset: 0;
+    color: hsl(333deg 100% 42%);
+    clip-path: inset(100% 0 0);
+    filter: drop-shadow(0 0 0.2rem white);
+    pointer-events: none;
+    transition: clip-path 300ms ease-out;
+  }
+
+  .nav-link:is(:hover, :focus-visible) .nav-link__reveal {
+    clip-path: inset(0);
+  }
+
+  .nav-link:focus-visible {
+    outline: 0.2rem solid currentColor;
+    outline-offset: 0.25rem;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .nav-link__reveal {
+      transition: none;
+    }
+  }
+</style>
+```
+
+The first span supplies the link's accessible name. The absolutely positioned copy is presentational, so `aria-hidden="true"` prevents duplicate announcement and `pointer-events: none` keeps hit testing on the link. `:focus-visible` gives keyboard users both the reveal and an unambiguous outline.

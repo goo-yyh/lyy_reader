@@ -1,10 +1,8 @@
 # The useState Hook
 
-Source: https://courses.joshwcomeau.com/joy-of-react/02-state/03-use-state
-
 Let's start by looking at a common example, a minimal “counter” demo.
 
-Click the button, and watch the count increase:
+The button increments the displayed count:
 
 There's *a lot* going on here, so let's break it down.
 
@@ -16,16 +14,8 @@ To create a state variable, we use the `useState` function. This function takes 
 
 The `useState` hook returns an array containing two items:
 
-1. The current value of the state variable. We've decided to call it
-  
-  count
-  
-  .
-2. A function we can use to update the state variable. We named it
-  
-  setCount
-  
-  .
+1. The current value of the state variable. We've decided to call it `count`.
+2. A function we can use to update the state variable. We named it `setCount`.
 
 > Destructuring Assignment
 >
@@ -40,7 +30,7 @@ The `useState` hook returns an array containing two items:
 > const setCount = countArray[1];
 > ```
 >
-> You can learn more in the [“Array Destructuring” lesson 👀](https://courses.joshwcomeau.com/joy-of-react/10-javascript-primer/06-array-destructuring) from the JavaScript Primer reference module.
+> You can learn more in the [“Array Destructuring” lesson 👀](../12_javascript_primer/08_array_destructuring.md) from the JavaScript Primer reference module.
 
 ## Naming conventions
 
@@ -64,7 +54,7 @@ The first destructured variable is the name of the thing we're tracking. The sec
 >
 > Some React tutorials write this sort of code in a slightly different way:
 >
-> ```js
+> ```jsx
 > import React, { useState } from 'react';
 >
 > function App() {
@@ -105,15 +95,20 @@ This is sometimes called an *initializer function*. It can occasionally be usefu
 
 ```js
 const [count, setCount] = React.useState(() => {
-  return window.localStorage.getItem('saved-count');
+  const saved = window.localStorage.getItem('saved-count');
+  return saved === null ? 0 : Number(saved);
 });
 ```
 
-If you're not familiar with the Local Storage API, it's a way for us to save values on the user's device, so that it persists even after the browser tab is closed, and can be accessed on their next visit.
+Local Storage saves strings on the user's device so they can be read on a later visit. The conversion is explicit because `getItem` returns a string or `null`, while this state value is a number.
 
-The benefit here is that we're only doing the expensive work (reading from Local Storage) once, on the initial render, rather than doing it on every single render.
+The benefit is that the read happens during state initialization rather than on every re-render.
 
-We'll see a full example of how to persist React state to Local Storage [later in the course](https://courses.joshwcomeau.com/joy-of-react/03-hooks/05.02-initial-effect-exercises#locally-persisted-state).
+> Initializers must be pure
+>
+> In production, React uses the initializer when this component identity mounts and ignores it on later re-renders. In development Strict Mode, React may call the initializer twice to expose accidental side effects and ignore one result. The function must return the value without mutating external data.
+>
+> `window.localStorage` exists only in the browser. Code that can render on a server needs a server-safe initial path and must synchronize browser storage after hydration, or render this component only on the client.
 
 > Hang on a sec… what?
 >
@@ -191,7 +186,7 @@ We'll see a full example of how to persist React state to Local Storage [later i
 >
 > This *function* is being passed into `React.useState()`. And so it's up to React to decide what to do with it.
 >
-> On the very first render, React will call this function to calculate the initial value. On *subsequent* renders, however, React ignores the function. The initial value has already been calculated, and so there's no reason to call the function again.
+> React uses this function while initializing the mounted state. On subsequent re-renders, React ignores it because the state already exists. Development Strict Mode may call a pure initializer twice during that initialization check, but it still does not run on every re-render.
 >
 > ---
 >

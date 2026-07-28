@@ -1,366 +1,213 @@
-# Text Overflow
+# Text Wrapping and Overflow
 
-Source: https://courses.joshwcomeau.com/css-for-js/06-typography-and-media/03-text-overflow
-
-Have you ever thought about how the browser's text placement algorithm works? How does it decide when to line-break?
-
-It turns out, the algorithm is (relatively) straightforward and intuitive. If you've ever had to manually edit a Markdown file to keep each line under 80 characters, you've likely followed a very similar process.
-
-It goes something like this:
-
-(Text source: [The Underground Railroad by William Still](https://www.gutenberg.org/files/15263/15263-h/15263-h.htm))
-
-The browser groups characters into "words". A word, in this case, is a collection of characters that can't be broken up. “https://www.google.com” is a word. So is “kool_kat_99”.
-
-Words are separated by "breaking characters". The CSS specification refers to them as [soft wrap opportunities](https://www.w3.org/TR/css-text-3/#line-breaking). Each whitespace character is a soft wrap opportunity. So is the dash character (`-`).
-
-When content would spill outside the containing block, the browser looks for the closest soft wrap opportunity, and splits everything afterwards to the next line. This process repeats for all of the text.
-
-> Non-breaking spaces
->
-> Suppose we want to add a space to our paragraph, but in a way that *doesn't* create a soft wrap opportunity. In other words, a space that can't be used to line-break.
->
-> There is a special HTML entity that can be used in this case: `&nbsp;`.
->
-
->
-> If you've never seen HTML entities before, they're ways to embed "special" characters in HTML. For example, `&gt;` will produce the Greater Than symbol (`>`).
->
-> `&nbsp;` is the code for “Non Breaking Space”. A whitespace character that connects the words on either side into a single unbreakable mega-word.
->
-> Here's an example:
->
-> Try resizing the result pane, and notice that “$10 USD” will never be split up.
->
-> Note that `&nbsp;` is a tool designed for this very-specific situation. It shouldn't be used for other purposes (eg. creating indentation). We'll learn proper CSS-driven ways to do that in the lessons ahead!
-
-> Balanced text
->
-> Many designers are unhappy with the default text-placement algorithm. It can lead to "widows", a single word left on its own at the bottom of a paragraph:
->
-> ![An example of a widow, showing a single word on its own line at the bottom of a paragraph](../../images/07_typography_and_media_03_01_an_example_of_a_widow_showing_a_single_word_on_its_own_line_at_the_bottom_of_a_paragraph.png)
->
-> A more sophisticated algorithm would try and "balance" the text, to avoid lopsided text elements like this.
->
-> A few years ago, Adobe made a CSS proposal to support an alternative text-placement algorithm. This has recently started landing in browsers under the [text-wrap property](https://developer.mozilla.org/en-US/docs/Web/CSS/text-wrap):
->
-> ![Two paragraphs side-by-side that show the difference between the two algorithms](../../images/07_typography_and_media_03_02_two_paragraphs_side_by_side_that_show_the_difference_between_the_two_algorithms.png)
->
-> As I write this in early 2024, browser support is so-so, with around [70% support](https://caniuse.com/mdn-css_properties_text-wrap). This may be sufficient for a “nice-to-have” enhancement like this, but if you'd prefer to have a consistent experience for everyone, there are polyfills / libraries you can use:
->
-> - Adobe's original JavaScript polyfill
-> - React Wrap Balancer
->
->   , a React component that balances the text. Created by Vercel developer Shu Ding
-
-Here's a question: what happens if a single word is too long to fit in the container? What if there are no "soft wrap opportunities" present, to keep a word from overflowing?
-
-You've probably been in this frustrating situation before:
+Text normally wraps at **soft wrap opportunities** determined by Unicode, the language, and CSS. Spaces create common opportunities in English, while other writing systems have different rules. A line only breaks when its contents no longer fit.
 
 ```html
-<div class="wrapper">
-  <p>
-    This is a narrow column of text, with a very long word: antidisestablishmentarianism.
-  </p>
-  <p>
-    The same problem happens with URLs: https://www.somewebsite.com/articles/a1b2c3
-  </p>
-</div>
+<p>
+  The annual plan costs <span class="nowrap">$10 USD</span> per month.
+</p>
 ```
 
-When we think about the algorithm, it makes sense why this is happening: the browser can only split based on "soft wrap opportunities". The line containing `antidisestablishmentarianism` has no such opportunities.
-
-By now, overflow is a familiar antagonist, and we have some tools we can use to deal with it. We can add a scrollbar with `overflow: auto`, or we can opt for the nuclear option and truncate everything with `overflow: hidden`.
-
-When dealing with text, though, we have some additional tools.
-
-## Wrapping onto multiple lines
-
-With the `overflow-wrap` property, we can linewrap longer words/strings:
-
-```html
-<style>
-  p {
-    overflow-wrap: break-word;
-  }
-</style>
-
-<div class="wrapper">
-  <p>
-    This is a narrow column of text, with a very long word: antidisestablishmentarianism.
-  </p>
-  <p>
-    The same problem happens with URLs: https://www.somewebsite.com/articles/a1b2c3
-  </p>
-</div>
-```
-
-`overflow-wrap: break-word` tweaks the text-placing algorithm. If the browser realizes that it can't fit the current word, *and* it doesn't have any spare soft wrap opportunities, this declaration gives the browser permission to break after any character.
-
-This property is supported across all browsers. In Internet Explorer, the property is called `word-wrap` instead of `overflow-wrap`, so you'll need to supply both properties if targeting IE.
-
-### Hyphenation
-
-`overflow-wrap: break-word` splits long words across multiple lines without any visual indication that a word has been split.
-
-In print media, where splitting words is much more common, a convention has been created for it: the hyphen.
-
-A hyphen is a dash character (`-`) used to join two segments of the same word, like this:
-
-```
-This sentence is truncated prema-
-turely with a hyphen, to indi-
-cate that the word continues
-on the next line.
-```
-
-Adding hyphens is not part of the text-placement algorithm, but we can add it in with the `hyphens` property:
-
-```html
-<style>
-  p {
-    overflow-wrap: break-word;
-    hyphens: auto;
-    
-    /* Prefix for Safari */
-    -webkit-hyphens: auto;
-  }
-</style>
-
-<div class="wrapper">
-  <p>
-    This is a narrow column of text, with a very long word: antidisestablishmentarianism.
-  </p>
-</div>
-```
-
-`hyphens: auto` is more aggressive than `overflow-wrap: break-word`. `overflow-wrap` only kicks in when there are no soft wrap opportunities (spaces or dashes) earlier in the line, whereas `hyphens: auto` will prefer to hyphenate rather than push long words onto the next line.
-
-*In theory,* we shouldn’t need `overflow-wrap: break-word` when we have `hyphens: auto`, but in practice, I've found I get the best results when I combine them. `overflow-wrap: break-word` does a better job ensuring that text *never* overflows or causes layout issues. It's tricky since there's quite a bit of variation here, between browsers and operating systems.
-
-In terms of text selection, the hyphens will not be selectable. This is good, since it means line-broken URLs can be copy/pasted properly.
-
-In terms of browser support, this property is supported across all browsers, including IE.
-
-> Gotchas
->
-> `hyphens: auto` only works if the `lang` attribute is set on the `<html>` tag (and it mainly only works in English, though some browsers have added hyphen support for other languages; [see a complete list](https://developer.mozilla.org/en-US/docs/Web/CSS/hyphens#browser_compatibility) on MDN).
->
-> Also, `hyphens: auto` varies quite a bit between browsers and devices. Chrome will add hyphens to a long URL on macOS, but not on Windows. Firefox doesn't support [hyphenated words on proper nouns](https://bugzilla.mozilla.org/show_bug.cgi?id=1550532).
-
-## Ellipsis
-
-Another option is that we can trail off, leaving the sentence unfinis…
-
-```html
-<style>
-  p {
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-</style>
-
-<div class="wrapper">
-  <p>
-    This is a narrow column of text, with a very long word: antidisestablishmentarianism.
-  </p>
-  <p>
-    The same problem happens with URLs: https://www.somewebsite.com/articles/a1b2c3
-  </p>
-</div>
-```
-
-Weirdly, we need `overflow: hidden` in order for `text-overflow` to work. A bit odd, but it is what it is.
-
-### Single-line ellipsis
-
-In other cases, we may wish to prevent line-wrapping altogether, and add an ellipsis if the string can't fit on a single line.
-
-**Sometimes, this appears not to work.** For example, in this playground, we want to add an ellipsis for student names that are too large to fit. Instead, they're line-wrapping:
-
-```html
-<style>
-  /*
-    This selector matches the table
-    cells containing student names:
-  */
-  tbody th {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    max-width: 250px;
-  }
-</style>
-
-<table>
-  <thead>
-    <tr>
-      <th></th>
-      <th>Trigonometric Functions</th>
-      <th>The Unit Circle</th>
-      <th>Non-Right Triangles</th>
-    </tr>
-  </thead>
-  <tbody>
-    <tr>
-      <th scope="col">Eli Aquina</th>
-      <td>89</td>
-      <td>61</td>
-      <td>74</td>
-    </tr>
-    <tr>
-      <th scope="col">Zhivko Germano</th>
-      <td>78</td>
-      <td>96</td>
-      <td>77</td>
-    </tr>
-    <tr>
-      <th scope="col">George Julius Edward Bradley-Coulson</th>
-      <td>84</td>
-      <td>89</td>
-      <td>92</td>
-    </tr>
-    <tr>
-      <th scope="col">Nessa Wilfrith</th>
-      <td>97</td>
-      <td>83</td>
-      <td>91</td>
-    </tr>
-    <tr>
-      <th scope="col">Shafaqat Kohinoor Sadi Vsevolod</th>
-      <td>93</td>
-      <td>88</td>
-      <td>79</td>
-    </tr>
-  </tbody>
-</table>
-```
-
-Notice that certain student names, like George and Shafaqat, are line-wrapping instead of being truncated.
-
-There's a subtle but important thing here: overflow management kicks in *after* the line-breaking algorithm. First, the browser figures out where to put the line-breaks. Then, it figures out what to do about the overflow.
-
-In order to truncate the content, we need to disable line-wrapping altogether. We can do that with `white-space: nowrap`:
-
-```diff
-tbody th {
-+ white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  max-width: 250px;
+```css
+.nowrap {
+  white-space: nowrap;
 }
 ```
 
-Try copying this into the playground above!
+Use a non-breaking group only when the pieces genuinely belong together. `&nbsp;` can join a small phrase, but CSS is clearer for reusable components and must not be used to create indentation.
 
-> Use with caution
->
-> Before we add these properties, we should stop and think about the usability implications. Will the user still be able to use our product if they can't see the rest of the text?
->
-> In the example above, we can conceal part of the student's name because, presumably, the teacher is familiar enough with their students' names that they don't need the complete value.*
->
-> Ellipses are also useful when showing previews/abstracts.
->
-> If the user isn't already familiar with the values, or the text can't be expanded to view the full thing, we should pick an alternative solution that doesn't conceal the text.
+## Long words and identifiers
 
-### Multi-line ellipsis
+URLs, hashes, filenames, and user-generated identifiers may have no useful wrap opportunity. Let normal prose wrap naturally, then add emergency breaks:
 
-What if we want to show a few lines, and add the ellipsis afterwards?
-
-For a long time, this was a very hard problem that required some very complicated JavaScript. Fortunately, there is a modern way to solve this problem: the `-webkit-line-clamp` property.
-
-Despite the vendor prefix, this property works in [all major browsers](https://caniuse.com/css-line-clamp), though it does require a couple of companion declarations:
-
-```html
-<style>
-  main {
-    border: solid;
-    margin: 0 auto;
-    padding: 16px;
-  }
-  p {
-    display: -webkit-box;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 3;
-    overflow: hidden;
-    margin-bottom: 1em;
-  }
-</style>
-
-<main>
-  <p>
-    No matter how long this paragraph is, only 3 lines will be shown, the rest concealed, and an ellipsis character will be added to demonstrate that there is more text that is not shown here.
-  </p>
-  <p>
-    Short paragraphs don't get an ellipsis.
-  </p>
-</main>
+```css
+.prose {
+  overflow-wrap: anywhere;
+}
 ```
 
-We need `overflow: hidden` to hide the lines that will be clamped off.
+`overflow-wrap: anywhere` permits a break inside an otherwise unbreakable sequence when needed. Those extra opportunities also participate in the element's min-content size, so the element can shrink inside Grid or Flexbox.
 
-If you're thinking that this is an awful lot of ceremony, with `-webkit-box-orient` and `display: -webkit-box`, you're not alone: browsers are working on a new version of this property, called `line-clamp`. Unfortunately, at the time of writing, it's still early days.
+The older value `break-word` creates similar visible breaks, but its emergency opportunities do not affect min-content sizing. This distinction matters in narrow layout tracks:
 
-> Watch out for Flexbox/Grid!
->
-> Every now and then, I’ll run into a situation where `-webkit-line-clamp` appears not to work. Here’s a basic reproduction of the issue:
->
-> ```html
-> <style>
->   main {
->     display: flex;
->     height: 10rem;
->     padding: 16px;
->     border: solid;
->   }
->
->   p {
->     display: -webkit-box;
->     -webkit-box-orient: vertical;
->     -webkit-line-clamp: 3;
->     overflow: hidden;
->   }
-> </style>
->
-> <main>
->   <p>
->     Lorem Ipsum is simply dummy text of the printing and typesetting industry. Lorem Ipsum has been the industry's standard dummy text ever since the 1500s, when an unknown printer took a galley of type and scrambled it to make a type specimen book.
->   </p>
-> </main>
-> ```
->
-> In this playground, I’m trying to limit the text to three lines. At the end of the third line, I do see the ellipsis (`...`), but curiously, the rest of the text remains visible. 🤔
->
-> **Here’s the issue:** `-webkit-line-clamp` doesn’t *actually* delete the extra characters. Instead, it reduces the height of the element so that only three lines are visible. We then hide the overflow with `overflow: hidden`.
->
-> **But with Flexbox, elements are stretched to fill their container.** In this case, the container has a `height` of `10rem`, and by default, the paragraph will be stretched to fill its container. This causes the excess lines to become visible, since they’re no longer overflowing.
->
-> We can solve this problem by changing the alignment of the paragraph, within Flexbox:
->
-> ```html
-> <style>
->   main {
->     display: flex;
->     height: 10rem;
->     padding: 16px;
->     border: solid;
->   }
->
->   p {
->     /*
->       👇 This is the important change:
->     */
->     align-self: flex-start;
->
->     display: -webkit-box;
->     -webkit-box-orient: vertical;
->     -webkit-line-clamp: 3;
->     overflow: hidden;
->   }
-> </style>
->
-> <main>
->   <p>
->     Lorem Ipsum is simply dummy text of the printing and typesetting industry. Lorem Ipsum has been the industry's standard dummy text ever since the 1500s, when an unknown printer took a galley of type and scrambled it to make a type specimen book.
->   </p>
-> </main>
-> ```
+```css
+.legacy-behavior {
+  overflow-wrap: break-word;
+}
+
+.flex-child {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+```
+
+`word-break: break-all` is more aggressive and can split ordinary words even when a better line break exists. Reserve it for data-like strings, not paragraphs. `word-break: keep-all` can prevent breaks within CJK text; use it only when the language and design require that behavior.
+
+These rules are defined in [CSS Text](https://www.w3.org/TR/css-text-4/).
+
+## Hyphenation
+
+Automatic hyphenation inserts a visual hyphen at a language-appropriate boundary. The inserted mark is not part of copied text:
+
+```html
+<html lang="en">
+  <body>
+    <p class="article-copy">
+      Antidisestablishmentarianism is deliberately long.
+    </p>
+  </body>
+</html>
+```
+
+```css
+.article-copy {
+  hyphens: auto;
+  overflow-wrap: anywhere;
+}
+```
+
+The language declaration is essential because dictionaries and hyphenation rules differ. Results can still vary by browser and installed language data, so `overflow-wrap` remains a useful safety net.
+
+For an intentional break opportunity, insert a soft hyphen as `&shy;`. It is usually invisible and appears only when the word breaks. Do not manually insert visible `-` characters into ordinary prose; they become part of copying and searching.
+
+## Balanced headings and comfortable paragraphs
+
+Short headings often look better when their lines are balanced. Longer prose benefits from minimizing awkward final lines without constantly rebalancing the entire paragraph:
+
+```css
+h1,
+h2 {
+  text-wrap: balance;
+}
+
+p {
+  text-wrap: pretty;
+}
+```
+
+These values are presentation enhancements. Keep the layout readable when a browser falls back to normal wrapping, and avoid `balance` on long blocks because balancing has a finite search range and can produce unnecessary work.
+
+## Single-line ellipsis
+
+An ellipsis needs four conditions:
+
+1. the box has a constrained inline size;
+2. wrapping is disabled;
+3. overflowing content is clipped;
+4. `text-overflow: ellipsis` is requested.
+
+```css
+.one-line {
+  max-inline-size: 18rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+```
+
+Inside Flexbox or Grid, the item may refuse to become narrower than its content. Reset its automatic minimum:
+
+```css
+.row {
+  display: flex;
+  gap: 0.75rem;
+}
+
+.row__label {
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+```
+
+`text-overflow` changes painting, not the DOM string. The concealed text still exists, but sighted keyboard, touch, and magnification users need a reliable way to reveal it. Do not rely only on the `title` attribute. Let the text wrap on focus, provide an explicit expand control, or place the full value in a nearby details view.
+
+## Multi-line clamping
+
+The established cross-browser pattern uses the prefixed compatibility syntax:
+
+```css
+.three-lines {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+}
+```
+
+The standardized `line-clamp` shorthand is defined in [CSS Overflow](https://www.w3.org/TR/css-overflow-4/#propdef-line-clamp), but the prefixed form remains the practical baseline while implementations converge. It can be progressively upgraded:
+
+```css
+@supports (line-clamp: 3) {
+  .three-lines {
+    display: block;
+    line-clamp: 3;
+  }
+}
+```
+
+A clamped flex item should not be stretched to an artificial height:
+
+```css
+.flex-card {
+  display: flex;
+}
+
+.flex-card__summary {
+  align-self: flex-start;
+  min-block-size: 0;
+}
+```
+
+Clamping is suitable for previews, not for instructions, errors, legal text, or data required to make a decision.
+
+## Practice: resilient article cards
+
+Create a card whose title stays on one line and whose excerpt uses at most three lines. The card must be allowed to shrink inside a grid, and the complete text must remain available through a native disclosure.
+
+```html
+<article class="card">
+  <h2 class="card__title">
+    A deliberately long title that may not fit in a narrow card
+  </h2>
+
+  <p class="card__excerpt">
+    Good truncation preserves the layout without pretending that hidden
+    information has disappeared. A reader must still have a clear route to the
+    complete content.
+  </p>
+
+  <details>
+    <summary>Read the complete excerpt</summary>
+    <p>
+      Good truncation preserves the layout without pretending that hidden
+      information has disappeared. A reader must still have a clear route to
+      the complete content.
+    </p>
+  </details>
+</article>
+```
+
+```css
+.card {
+  min-inline-size: 0;
+  max-inline-size: 22rem;
+  padding: 1rem;
+  border: 1px solid;
+  border-radius: 0.75rem;
+}
+
+.card__title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-wrap: nowrap;
+}
+
+.card__excerpt {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+}
+```

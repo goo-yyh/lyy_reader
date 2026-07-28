@@ -1,20 +1,14 @@
 # Why React Re-Renders
 
-Source: https://courses.joshwcomeau.com/joy-of-react/03-hooks/08.01-why-react-renders
-
-So, before we can talk about `useMemo` and `useCallback`, we need to get really comfortable with the React render cycle.
+Before learning `useMemo` and `useCallback`, we need a precise model of React's render cycle.
 
 Throughout this course, we've seen how we can call a state setter function (eg. `setCount`, `setUser`) to trigger a re-render. React needs to capture a snapshot of what the UI should look like given this new value for a state variable.
 
-In fact, **we've already learned a lot about re-renders.** In this lesson, we're going to refine what we've learned, to poke at it a bit and see if we can make things even clearer.
-
 ## The basic rule
 
-So, let's start with a fundamental truth: **Every re-render in React starts with a state change.** It's the only “trigger” in React for a component to re-render.*
+React renders a component when it first mounts. After that, a component may render because its own state was updated, because an ancestor rendered it again, or because a context it reads changed. By default, when a component renders, React also renders its descendants.
 
-Now, that probably doesn't sound right... after all, don't components re-render when their props change?
-
-Here's the thing: when a component re-renders, **it also re-renders all of its descendants.**
+Props are inputs to a render. A changed prop does not independently schedule a child render; the parent renders and produces a new child element with new props. Later, we'll see that `React.memo` can use prop identity to skip some of these parent-driven renders.
 
 Let's look at an example:
 
@@ -24,21 +18,7 @@ In React, every state variable is attached to a particular component instance. I
 
 Whenever this state changes, `Counter` re-renders. And because `BigCountNumber` is being rendered by `Counter`, it will re-render as well.
 
-Here's an *interactive graph* that shows this mechanic in action. Click the “Increment” button to trigger a state change:
-
-App
-
-Counter
-
-count: 0
-
-Increment
-
-BigCountNumber
-
-Props: { count }
-
-(The green flash signifies that a component is *re-rendering.*)
+When the user increments the count, `Counter` and its child `BigCountNumber` re-render. Their parent, `App`, does not.
 
 Alright, let's clear away *Big Misconception #1*: **The entire app re-renders whenever a state variable changes.**
 
@@ -80,21 +60,7 @@ React re-runs the code for the `Counter` and `BigCountNumber` components, and we
 
 As we've learned, each render is like a snapshot, a photo that tells us what the UI *should* look like, based on the current application state.
 
-React then plays a “find the differences” game to figure out what's changed between snapshots. In this case, it sees that our paragraph has a text node that changed from `0` to `1`, and so it edits the text node to match the snapshot. Satisfied that its work is done, React settles back and waits for the next state change. This is what we've called the **core React loop.**
-
-With this framing in mind, let's look again at our render graph:
-
-App
-
-Counter
-
-count: 0
-
-Increment
-
-BigCountNumber
-
-Props: { count }
+React then compares the snapshots. In this case, it sees that a text node changed from `0` to `1`, so it updates that node during the commit. It then waits for the next update. This is the **core React loop.**
 
 Our `count` state is associated with the `Counter` component. Because data can't flow "up" in a React application, we know that this state change can't possibly affect `<App />`. And so we don't need to re-render that component.
 
@@ -102,7 +68,7 @@ But we *do* need to re-render `Counter`'s child, `BigCountNumber`. This is the c
 
 The point of a re-render is to figure out how a state change should affect the user interface. And so we need to re-render all potentially-affected components, to get an accurate snapshot.
 
-## It's not about the props
+## Props and parent renders
 
 Alright, let's talk about *Big Misconception #2*: **A component will re-render because its props change.**
 
@@ -110,7 +76,7 @@ Let's explore with an updated example.
 
 In the code below, our “Counter” app has been given a brand new component, `Decoration`:
 
-```html
+```jsx
 import React from 'react';
 
 import Decoration from './Decoration';
@@ -118,14 +84,14 @@ import BigCountNumber from './BigCountNumber';
 
 function Counter() {
   const [count, setCount] = React.useState(0);
-  
+
   return (
     <main>
       <BigCountNumber count={count} />
       <button onClick={() => setCount(count + 1)}>
         Increment
       </button>
-      
+
       {/* 👇 This fella is new 👇 */}
       <Decoration />
     </main>
@@ -139,21 +105,7 @@ export default Counter;
 
 Our counter now has a cute lil’ sailboat in the corner, rendered by the `Decoration` component. It doesn't depend on `count`, so it probably won't re-render when `count` changes, right?
 
-Well, er, not quite.
-
-App
-
-Counter
-
-count: 0
-
-Increment
-
-BigCountNumber
-
-Props: { count }
-
-Decoration
+Well, er, not quite. Updating `count` causes `Counter`, `BigCountNumber`, and `Decoration` to render again; only `App` is outside the affected subtree.
 
 When a component re-renders, it tries to re-render *all* descendants, regardless of whether they're being passed a particular state variable through props or not.
 
@@ -161,11 +113,11 @@ Now, this seems counter-intuitive... If we aren't passing `count` as a prop to `
 
 Here's the answer: it's hard for React to know, with 100% certainty, whether `<Decoration>` depends, directly or indirectly, on the `count` state variable.
 
-In an ideal world, React components would always be “pure”. A pure component is one that **always** produces the same UI when given the same props.
+React components should be pure: given the same props, state, and context, they should produce the same output.
 
 In the real world, many of our components are impure. It's surprisingly easy to create an impure component. For example:
 
-```js
+```jsx
 function CurrentTime() {
   const now = new Date();
 
@@ -181,14 +133,14 @@ A sneakier version of this problem has to do with refs. If we pass a ref as a pr
 
 React's #1 goal is to make sure that the UI that the user sees is kept “in sync” with the application state. And so, React will err on the side of *too many* renders. It doesn't want to risk showing the user a stale UI.
 
-So, to go back to our misconception: **props have nothing to do with re-renders.** Our `<BigCountNumber>` component isn't re-rendering because the `count` prop changed.
+So, to refine the misconception: a changed prop is not a separate scheduler for the child. In this example, `<BigCountNumber>` renders because its parent rendered it again. The new `count` prop determines the result of that render, and it becomes important if we add memoization.
 
-When a component re-renders, because one of its state variables has been updated, that re-render will cascade all the way down the tree, in order for React to figure out what the new snapshot should look like.
+An update normally renders the affected component and continues through its descendants so React can compute a complete new snapshot. A descendant can also render independently when its own state or a context it reads changes.
 
 That said, there are some things we can do to optimize this process. We'll learn about our options in the next few lessons.
 
 > Rendering vs. Painting
 >
-> When discussing this stuff, it’s important to remember that [“rendering” isn’t the same thing as “painting”](https://courses.joshwcomeau.com/joy-of-react/02-state/03.02-rendering-vs-painting). A re-render won’t touch the DOM unless something needs to be updated.
+> When discussing this stuff, it’s important to remember that [rendering isn’t the same thing as painting](../02_state/07_rendering_vs_painting.md). A re-render won’t touch the DOM unless something needs to be updated.
 >
 > Unnecessary re-renders *can* be a performance liability, if the reconciliation process has to compare a large number of React elements. In the lessons that follow, we’ll learn how to solve for this. But I think it’s also important to keep in mind that *most* re-renders are negligible. React is designed to be fast and efficient, and we don’t need to micro-manage it that much!

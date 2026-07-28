@@ -1,12 +1,10 @@
 # Exercises
 
-Source: https://courses.joshwcomeau.com/joy-of-react/02-state/02.02-event-exercises
-
 ## Click the ball
 
 Let's build a simple game!
 
-In the playground below, a ball moves around randomly. The goal of the game is to click the ball. We want to show an alert when the ball is successfully clicked:
+In the following exercise, a ball moves randomly and the goal is to click it. Show an alert when the click succeeds:
 
 We can use `window.alert()` to show the message.
 
@@ -14,7 +12,7 @@ We can use `window.alert()` to show the message.
 
 - When the user clicks the ball, a winning message should be shown.
 - You should handle “click” events specifically, as this event is triggered on click, on tap, and even when the user focuses the element with the keyboard and hits the “Enter” key.
-  
+
   - If you don't use a pointer device, you can use the keyboard method to test your code.
 
 **NOTE: If you find the ball movement distracting, you can disable it.** Pop over to the *CSS* tab and comment out the first chunk of CSS.
@@ -25,11 +23,9 @@ We can use `window.alert()` to show the message.
 >
 > Fortunately, the motion isn't actually required for you to solve this exercise. Feel free to leave motion disabled!
 >
-> We'll learn more about motion accessibility [towards the end of the course](https://courses.joshwcomeau.com/joy-of-react/07-framer-motion/05-accessibility).
+> We'll learn more about motion accessibility [towards the end of the course](../09_framer_motion/10_motion_accessibility.md).
 
 **Solution:**
-
-> Video skipped.
 
 > Solution code
 >

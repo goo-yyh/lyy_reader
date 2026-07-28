@@ -1,188 +1,125 @@
-# Fluid Design
+# Fluid Layouts
 
-Source: https://courses.joshwcomeau.com/css-for-js/05-responsive-css/17-fluid-design
+A responsive layout can change in two broad ways:
 
-In the last lesson, we saw how we have two choices when it comes to scaling text based on the viewport:
+- **Conditional:** a media or container query selects a different composition at a threshold.
+- **Intrinsic:** Grid, Flexbox, wrapping, and constraints continuously negotiate the available space.
 
-1. We can define specific sizes at specific breakpoints using media queries (“responsive”).
-2. We can proportionally grow/shrink text based on the viewport width using the
-  
-  vw
-  
-  unit (“fluid”).
+Neither is inherently better. Use an intrinsic rule when the browser can infer the desired result from content constraints; use an explicit query when several elements must change together or the composition has distinct states.
 
-Here are the two strategies side-by-side:
+## A wrapping two-part card
 
-This *responsive vs. fluid* dynamic isn't just a typography thing; it's becoming increasingly common to use Flexbox/Grid to build “fluid layouts” instead of defining concrete breakpoints.
-
-That said, fluid isn't inherently *better* than responsive. They are different approaches with different tradeoffs. Generally, they solve separate problems, though there is some overlap. They're two different tools, and I use them in different situations.
-
-Let's look at an example.
-
-> Video skipped.
-
-Here's the playground from the video:
+This layout needs two columns only when each region can retain a useful minimum:
 
 ```html
-<style>
-  /* RESPONSIVE APPROACH */
-  .wrapper {
-    display: flex;
-  }
-  .description {
-    flex: 1;
-  }
-  .bibliography {
-    flex: 1;
-  }
-  
-  @media (max-width: 32rem) {
-    .wrapper {
-      flex-direction: column;
-    }
-    .bibliography {
-      border-radius: 0 0 4px 4px;
-    }
-  }
-  
-  /* FLUID APPROACH */
-  /*
-  .wrapper {
-    display: flex;
-    flex-wrap: wrap;
-  }
-  .description {
-    flex: 1;
-    min-width: 15rem;
-  }
-  .bibliography {
-    flex: 1;
-    min-width: 20rem;
-  }
-  */
-</style>
-
-<div class="wrapper">
-  <div class="description">
+<article class="author-card">
+  <section>
     <h2>Becky Chambers</h2>
-    <p>
-      Becky Chambers is an American science fiction writer, and the author of the Hugo-award winning Wayfarers series. She is known for her imaginative world-building and character-driven stories.
-    </p>
-  </div>
-  <nav class="bibliography">
-    <ul>
-      <li>
-        <a href="/">
-          A Psalm For The Wild-Built
-        </a>
-      </li>
-      <li>
-        <a href="/">
-          The Galaxy, And The Ground Within
-        </a>
-      </li>
-      <li>
-        <a href="/">
-          To Be Taught, If Fortunate
-        </a>
-      </li>
-    </ul>
+    <p>Science-fiction author known for character-driven stories.</p>
+  </section>
+
+  <nav aria-label="Selected bibliography">
+    <a href="/book/psalm">A Psalm for the Wild-Built</a>
+    <a href="/book/galaxy">The Galaxy, and the Ground Within</a>
   </nav>
-</div>
-<div class="wrapper">
-  <div class="description">
-    <h2>John Scalzi</h2>
-    <p>
-      John Michael Scalzi II is an American science fiction author and former president of the Science Fiction and Fantasy Writers of America. He is best known for his Old Man's War series, three novels of which have been nominated for the Hugo Award.
-    </p>
-  </div>
-  <nav class="bibliography">
-    <ul>
-      <li>
-        <a href="/">
-          Old Man's War
-        </a>
-      </li>
-      <li>
-        <a href="/">
-          Questions For A Soldier
-        </a>
-      </li>
-      <li>
-        <a href="/">
-          The Ghost Brigades
-        </a>
-      </li>
-    </ul>
-  </nav>
-</div>
+</article>
 ```
 
-## Advanced Flex techniques
+```css
+.author-card {
+  display: flex;
+  flex-wrap: wrap;
+}
 
-The fluid approach, using Flexbox, can pull off some pretty impressive tricks.
+.author-card > section {
+  flex: 2 1 18rem;
+  min-inline-size: 0;
+  padding: 1.5rem;
+}
 
-Here's the most extreme version I've found. This snippet is by Adam Argyle. Try resizing the *Result* pane: there are **4 different layouts supported:**
+.author-card > nav {
+  flex: 1 1 15rem;
+  min-inline-size: min(100%, 15rem);
+  padding: 1.5rem;
+}
+```
+
+When the two flex bases and padding no longer fit, the navigation wraps. The break is caused by the component's contents, not by a device category. If both sections must switch border radii, source order, or interaction behavior at exactly the same point, a container query will be clearer.
+
+Grid offers a similar intrinsic pattern for repeated cards:
+
+```css
+.card-grid {
+  display: grid;
+  grid-template-columns:
+    repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+  gap: 1.5rem;
+}
+```
+
+`min(100%, 16rem)` prevents the track's minimum from overflowing containers narrower than `16rem`.
+
+## A fluid form
+
+Flex wrapping can support several form arrangements without a viewport query, but the constraints should be explicit:
 
 ```html
-<!-- CREDIT: Adam Argyle -->
-<style>
-  form {
-    display: flex;
-    flex-wrap: wrap;
-  }
-  form > input {
-    flex: 1 1 10ch;
-    margin: .5rem;
-  }
-  form > input[type="email"] {
-    flex: 3 1 30ch;
-  }
-</style>
+<form class="signup-form">
+  <label class="field">
+    <span>Name</span>
+    <input name="name" autocomplete="name">
+  </label>
 
-<form>
-  <input type="text" placeholder="Name">
-  <input type="email" placeholder="Email Address">
-  <input type="submit" value="Subscribe">
+  <label class="field field--email">
+    <span>Email address</span>
+    <input name="email" type="email" autocomplete="email">
+  </label>
+
+  <button type="submit">Subscribe</button>
 </form>
 ```
 
-This demo works by taking advantage of the fact that text inputs and submit buttons have different default minimum widths. It leverages the flex wrapping algorithm to create these 4 different layouts.
+```css
+.signup-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 1rem;
+}
 
-This is an undeniably impressive demo. Adam is incredibly talented, and it's clear he possesses a deep intuition of Flexbox mechanics. But honestly, **I'm not a fan of this approach in real-world contexts.** I think it's a bit too clever for its own good.
+.field {
+  flex: 1 1 12rem;
+  min-inline-size: min(100%, 12rem);
+}
 
-Have you ever solved problems on sites like Codewars or Project Euler? These sites let you practice your programming skills by answering tough questions. A question might be something like “Write a function that returns all the prime numbers that are also part of the fibonacci sequence under 1 million”.
+.field--email {
+  flex-grow: 2;
+  flex-basis: 20rem;
+}
 
-When you submit a solution, you're able to see the solutions that other folks have submitted. The most popular solutions are terse and clever and *impossible to understand*.
+.field > span,
+.field > input {
+  display: block;
+  inline-size: 100%;
+}
 
-The types of clever impress-your-friends "code golf"* code that does well on these sites is in many ways *the opposite* of real-world code that we write for our day jobs.
+.signup-form button {
+  flex: 0 1 auto;
+  min-block-size: 2.75rem;
+}
+```
 
-When I write code, I want my code to be as easy-to-understand as possible. Next week, when the junior dev on my team has to update this code, I want it to be as accessible for them as possible. It's not about "dumbing down" our solutions, it's about optimizing for clarity. The clearer the code is, the quicker we'll be able to fix bugs and ship new features.
+![A form annotation showing that placeholder text is not a persistent label](../../images/06_responsive_css_17_01_screenshot_of_the_form_above_with_an_annotation_showing_that_name_is_a_placeholder.png)
 
-I wrote more about this idea in a blog post a few years back, [“Clever Code Considered Harmful”](https://medium.com/@joshuawcomeau/clever-code-considered-harmful-a1fb1054e8a1).
+A placeholder is an input hint, not a label: it disappears after entry and may not provide a reliable accessible name. Keep a visible `<label>` even when the layout is compact.
 
-Adam's constraint-driven Flexbox form is an incredibly elegant piece of CSS, but it takes *a while* to figure out. I suspect Adam himself would agree: this is a fancy demo, but it's probably not the clearest way to create a responsive form.
+## Choosing the simpler model
 
-Sometimes, responsive solutions are simpler. Other times, fluid solutions are simpler. Sometimes, the fluid solution is *slightly* more complex, but it offers better user experience, so we pick it anyway. There are lots of factors to consider. “Understandability” isn't the only thing that matters, but it's a significant variable in the equation for me.
+Intrinsic design works well for card grids, tag lists, toolbars, and small groups that can wrap independently. Explicit queries work better when:
 
-> Form best practices
->
-> In the form demo above, the “placeholder” field is used to label the form field:
->
-> ![Screenshot of the form above, with an annotation showing that “name” is a placeholder](../../images/06_responsive_css_17_01_screenshot_of_the_form_above_with_an_annotation_showing_that_name_is_a_placeholder.png)
->
-> This isn't a very good practice.
->
-> Placeholders and labels are two different things, with two different purposes. Labels explain what the field is, and placeholders provide an example input, to give users a hint about what's expected and show how to format the data. For example:
->
+- multiple descendants must flip as one system;
+- the narrow and wide states have different hierarchy;
+- wrapping would create a confusing intermediate state;
+- a component needs to expose a deliberate compact or spacious mode.
 
->
-> The trouble with using a placeholder as a label is that the placeholder disappears when something is entered into the input. We've all had the frustrating experience of our browser auto-filling a form, and then not being able to tell which fields are which, and having to empty out the fields to make sure the browser put the right data in the right fields.
->
-> For folks who use screen-readers, this process is even more painful.
->
-> Certain designs call for "floating" labels that are overlaid over the text input, and shift up above when the field is selected. Famously, Google's Material Design does this:
->
-> Personally, I don't love this pattern, since it deprives us of the ability to use a *real* placeholder, and confuses the convention of "label above, placeholder within".
->
-> That said, it's fine to build inputs this way so long as the right markup is used. You can check out how Google does it by inspecting the [example text input](https://material.io/components/text-fields) in the Material Design docs.
+The best responsive CSS makes its constraints visible. A short media or container query is preferable to a clever flex interaction that future maintainers cannot predict.

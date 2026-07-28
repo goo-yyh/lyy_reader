@@ -1,27 +1,22 @@
-# Introduction
-
-Source: https://courses.joshwcomeau.com/joy-of-react/bonus-job-hunting-kit/00-introduction
+# A Practical Job-Search Handbook
 
 ![Bonus Job Hunting Kit cover](../../images/11_bonus_job_hunting_kit_01_cover.png)
 
-So, I think it's fair to say that most of us aren't learning React just for fun, as a hobby. We're studying it for our careers. Maybe you're looking to break into the tech industry, or maybe you're already working as a developer, but looking to modernize your skills so that you can land a *better* job.
+Finding a development role is a separate skill from writing software. A hiring process asks you to make relevant work easy to evaluate, communicate under uncertainty, and decide whether a role is right for you. None of those tasks can be reduced to a single résumé trick or interview algorithm.
 
-It's been said that looking for a job is a job in itself, and this is frustratingly true in tech. Before making an offer, companies have you run through a gauntlet of challenges. It can feel like a never-ending quest in an RPG. Tackle the phone screen, then build the take-home project, then do the “culture fit” interview, then ace the technical interview…
+This handbook follows four durable ideas:
 
-In this special bonus section of the course, I'm going to share some of the tips and tricks I've learned about getting through this process. I'll be drawing from my own experience, as someone who has worked for half a dozen tech companies, *but also* from my experience as a career coach.
+1. **Treat the search as a pipeline.** Record what you applied for, what evidence you submitted, and where each process stopped.
+2. **Make claims verifiable.** Link to working projects, explain your contribution, and describe outcomes without inflating them.
+3. **Practice the work, not a script.** Technical interviews reward clear assumptions, incremental implementation, and testing even when the final answer is incomplete.
+4. **Evaluate the employer too.** Ask about the role, team, expectations, interview format, compensation process, and working conditions before making a decision.
 
-I used to teach web development fundamentals at a local coding bootcamp, and part of my role there was as a career coach. I'd work with recent graduates to help them land their first role, reviewing their portfolio, helping them write cover letters, running mock technical interviews, stuff like that.
+Hiring conventions vary by country, company, seniority, and market conditions. Adapt the guidance to the actual job description and confirm local requirements with current, local sources. Avoid promises such as “this guarantees an interview”; use evidence from your own pipeline instead.
 
-I've also spent quite a bit of time on the other side of the table, reviewing applications, interviewing candidates and seeing how decisions get made.
+## Safety and privacy
 
-And so, my goal in this section is to compile what I've learned across these experiences, to hopefully improve your chances of making it through the job-hunting process, coming out the other end with a job offer.
+Publish only the personal information needed for professional contact. Remove API keys, customer data, private company code, home addresses, and document metadata from portfolio artifacts.
 
-> Take this section with a grain of salt
->
-> Before we get started, I want to make something clear: you may not want to follow all of my advice when it comes to this stuff. 😅
->
-> All of my career-coaching experience has been in Canada, and I've only ever worked for North American companies. I have no idea how relevant these suggestions will be for folks who live in other parts of the world.
->
-> It's also been a few years since I've worked for a tech company or done any career coaching. I've been a full-time educator since mid-2020.
->
-> Now, I do think I've learned quite a bit about how to succeed in the job-hunting process, and I also believe that a lot of these insights are timeless. I wouldn't be publishing this section if I didn't think I could help! But I wouldn't rely *solely* on what you learn here. If something doesn't seem quite right to you, do some additional research, and see what others are saying.
+Verify that a recruiter and vacancy exist through the employer's official channels before sharing sensitive identity or financial information. Requests for payment, equipment purchases through an unknown vendor, or bank details before a legitimate hiring process are warning signs. The [FTC's current job-scam guidance](https://consumer.ftc.gov/articles/job-scams) is US-specific, but its verification checklist is useful anywhere.
+
+The goal is not to perform a perfect version of “a candidate.” It is to give another person enough trustworthy evidence to decide whether a deeper conversation is worthwhile.

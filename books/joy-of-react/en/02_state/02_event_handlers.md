@@ -1,14 +1,8 @@
 # Event Handlers
 
-Source: https://courses.joshwcomeau.com/joy-of-react/02-state/02-event-handlers
+Before working with React state, we need to understand **events**. Browsers emit events for interactions such as clicks, input, key presses, focus changes, and form submission.
 
-Before we look at the nuts and bolts of working with state in React, we need to speak a little bit about *events*.
-
-As the user interacts with the page, hundreds of events are fired off in response. The browser is like an invasive private investigator, tracking every little thing you do.
-
-The following demo logs a bunch of different common events. **Try interacting with this widget,** and notice the stream of events that are subsequently logged:
-
-When we're building dynamic web applications, these events become super important. We'll listen for these events, and use them to trigger state changes. When the user clicks the "X" button, we dismiss the prompt. When the user submits the form, we show a loading spinner.
+Dynamic applications respond to those events by requesting state changes: clicking an “X” dismisses a notice, while submitting a form may begin a pending state.
 
 In order to respond to an event, we need to listen for it. JavaScript provides a built-in way to do this, with the `addEventListener` method:
 
@@ -22,7 +16,7 @@ function doSomething() {
 button.addEventListener('click', doSomething);
 ```
 
-In this code, we're listening for a specific event (clicks) targeting a specific element (`.btn`). We have a function which is meant to handle this event, `doSomething`. When the user clicks this particular button, our handler function will be invoked, allowing us to do something in response.
+This listens for a `click` on the selected `.btn` element. The browser invokes `doSomething` when that event occurs.
 
 The web platform offers another way to do this as well. We can embed our handler right in the HTML:
 
@@ -32,7 +26,7 @@ The web platform offers another way to do this as well. We can embed our handler
 </button>
 ```
 
-React piggybacks on this pattern, allowing us to pass an event handler right in the JSX:
+React keeps the declarative “handler belongs to this element” shape, but JSX receives a JavaScript function rather than a string of code:
 
 ```jsx
 function App() {
@@ -48,55 +42,21 @@ function App() {
 }
 ```
 
-As with `addEventListener`, this code will perform the same duty: when the user clicks the button, the `doSomething` function will be called.
+When the button is clicked, React calls `doSomething`.
 
-**This is the recommended way to handle events in React.** While we do sometimes have to use `addEventListener` for window-level events (covered in Module 3), we should try and use the “on X” props like `onClick` and `onChange` whenever possible.
+**Event props are the normal choice for events on rendered elements.** Global targets such as `window` may still require `addEventListener`, but a button's click and an input's change should generally use `onClick`, `onChange`, and related props.
 
-There are a few good reasons why:
+The event-prop approach has three useful properties:
 
-1. Automatic cleanup.
-  
-  Whenever we add an event listener, we're also supposed to remove it when we're done, with
-  
-  removeEventListener
-  
-  . If we forget to do this, we'll introduce a
-  
-  memory leak?
-  
-  . React automatically removes listeners for us when we use “on X” handler functions.
-2. Improved performance.
-  
-  By giving React control over the event listeners, it can optimize things for us, like batching multiple event listeners together to reduce memory consumption.
-3. No DOM interaction.
-  
-  React likes for us to stay within its abstraction. We generally try and avoid interacting with the DOM directly. In order to use
-  
-  addEventListener
-  
-  , we have to look up the element with
-  
-  querySelector
-  
-  .
-  
-  This is something we should avoid.
-  
-  The “happy path” in React involves letting React do the DOM manipulation for us.
+1. **Lifecycle ownership.** React updates or removes the handler with the element. A manually registered listener requires explicit `removeEventListener` cleanup.
+2. **Central management.** React can coordinate dispatch and update batching through its event system.
+3. **Declarative DOM ownership.** Application code does not need `querySelector` merely to attach a handler to an element it already renders.
 
 > Staying within the abstraction
 >
-> I want to expand on that last bullet point a bit, because it gets at something really important.
+> React normally owns the DOM subtree it renders. If another tool directly rewrites the same nodes, the DOM can diverge from React's state and the next render may overwrite that work.
 >
-> One of the core ideas behind React is that it does the DOM manipulation for you. When using React, **you shouldn't really be using `querySelector` at all**. We want to stay within React's abstraction, rather than trying to compete with it to manage the DOM.
->
-> When I first started learning React in 2015, my tool of choice was jQuery. If you're not familiar, jQuery is a tool that makes it easy to select and modify the DOM. It's a DOM manipulation tool.
->
-> I remember being frustrated that my “tried and true” conventions were suddenly considered bad practices in React. Sometimes, it seems *much simpler* to manage the DOM with jQuery, rather than trying to figure out how to do it with React.
->
-> Honestly, though, I set myself back with this mindset. I tried to bend React into a shape that was familiar to me, but React just isn't that flexible. Once I finally learned how to do things *properly*, everything became so much simpler and easier.
->
-> When learning a new technology, it's natural to try and squeeze it into a familiar shape. But I promise you, you'll have a **much better time** learning to swim with the current, rather than trying to fight against it.
+> Direct DOM access is still valid for imperative browser capabilities such as focus, measurement, media playback, or third-party widgets. In those cases, use a ref to identify the node and keep the imperative work synchronized with the component lifecycle.
 
 ## Differences from HTML
 
@@ -104,7 +64,7 @@ When we look at the `onChange` prop, it looks very similar to the “in HTML” 
 
 ### Camel Casing
 
-As we saw in the last module, we need to write [“camelCased” attribute names in JSX](https://courses.joshwcomeau.com/joy-of-react/01-fundamentals/02.02-differences-from-HTML#case-sensitive-attributes). Be careful to write `onClick`, with a capital “C”, instead of `onclick`. Same thing with `onChange`, `onKeyDown`, `onTransitionEnd`, etc.
+JSX event prop names use camel case. Write `onClick`, with a capital `C`, rather than `onclick`; `onChange`, `onKeyDown`, and `onTransitionEnd` follow the same rule.
 
 Here's the good news: if you forget, you'll get a helpful console warning letting you know about your mistake:
 

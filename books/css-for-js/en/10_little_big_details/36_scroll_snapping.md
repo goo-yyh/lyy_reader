@@ -1,110 +1,114 @@
 # Scroll Snapping
 
-Source: https://courses.joshwcomeau.com/css-for-js/09-little-big-details/10.02-scroll-snapping
+CSS Scroll Snap lets a scroll container settle at meaningful child positions after a user scrolls. It is useful for image galleries, paged panels, timelines, and other sequences where partially aligned content is hard to read.
 
-Let's suppose that we're implementing a mobile design based around the idea of swiping side-to-side with your thumb:
-
-We start by creating a container element with `overflow: auto`, and stuffing it with full-width elements:
-
-This works, but it's loosey-goosey. With the standard momentum-based scrolling, we're flying all over the place:
-
-We want to implement *scroll snapping*, so that when the user stops scrolling, the scroll automatically shifts so that the nearest element is fitted to the screen.
-
-Fortunately, these days, we can do this in a couple lines of CSS!
-
-> Browser support
->
-> CSS scroll-snapping is [surprisingly well-supported](https://caniuse.com/css-snappoints) — it exists in all modern browsers, and is even partially supported in IE!
->
-> Similar to CSS Grid, Internet Explorer implements an older version of the scroll-snapping spec. We won't be covering the old way in this lesson. In most cases, scroll-snapping is a progressive enhancement, and not something we *need* universal support for.
-
-## Implementation
-
-There are two primary scroll-snap properties:
-
-- scroll-snap-type
-  
-  — this controls the direction and precision of the scroll snapping.
-- scroll-snap-align
-  
-  — this controls which part of the child we want to snap.
-
-Here's how these properties get used:
+## Define the container and destinations
 
 ```html
-<style>
-  .wrapper {
-    scroll-snap-type: x mandatory;
-  }
-  .box {
-    scroll-snap-align: start;
-  }
-</style>
-<div class="wrapper">
-  <div class="box one">
-    First Box
-  </div>
-  <div class="box two">
-    Second Box
-  </div>
-  <div class="box three">
-    Third Box
-  </div>
-  <div class="box four">
-    Fourth Box
-  </div>
-</div>
+<section class="gallery" aria-label="Featured photographs">
+  <figure class="gallery__item">…</figure>
+  <figure class="gallery__item">…</figure>
+  <figure class="gallery__item">…</figure>
+</section>
 ```
 
-> Not working for you?
->
-> If you aren't experiencing scroll-snapping in this playground, it's likely that the playground's iframe is interfering with it!
->
-> You might need to click inside the "Result" pane to focus the inner document, within the iframe.
->
-> If that still doesn't work, you can try it out [in a real document](https://2kvzj2.csb.app/), outside of an iframe.
+```css
+.gallery {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: min(85%, 30rem);
+  gap: 1rem;
+  overflow-x: auto;
+  overscroll-behavior-inline: contain;
+  scroll-snap-type: x proximity;
+  scroll-padding-inline: 1rem;
+  padding-inline: 1rem;
+}
 
-`scroll-snap-type` goes on the parent, and we control which axis we want to snap to. We also need to give it a "precision", either `mandatory` or `proximity`.
-
-`mandatory` means that the element will *always* snap, no matter what. If the element has been scrolled by 49%, it will snap back to the beginning. If it's 51%, it'll jump to the next one:
-
-`proximity` is more subtle, and it only triggers a snap when the user is near a snap point:
-
-What exactly does "near" mean, in this case? The specific heuristics are controlled by the browser. We can't control where the threshold is.
-
-The second property is `scroll-snap-align`. This property lets us set the snap point for the children. In this case, we chose `start`, since we want the left edge of the element to snap to the left edge of the container.
-
-In other situations, we may wish to snap to the center of the element. Center snap alignment helps when we want to see "previews" of sibling elements on either side:
-
-```html
-<style>
-  .wrapper {
-    scroll-snap-type: x mandatory;
-    padding: 32px;
-  }
-  .box {
-    margin-left: 16px;
-    margin-right: 16px;
-    min-width: calc(100% - 32px);
-    scroll-snap-align: center;
-  }
-</style>
-<div class="wrapper">
-  <div class="box one">
-    First Box
-  </div>
-  <div class="box two">
-    Second Box
-  </div>
-  <div class="box three">
-    Third Box
-  </div>
-  <div class="box four">
-    Fourth Box
-  </div>
-</div>
+.gallery__item {
+  scroll-snap-align: start;
+}
 ```
 
-In the playground above, with `scroll-snap-align: center`, each element has an anchor in the very middle, and that anchor snaps to the center of the parent container:
+`scroll-snap-type` establishes the snap axis and strictness:
 
-Compare this to `scroll-snap-align: start`, where the anchor is on the left edge of the element, snapping to the left edge of the container:
+- `x`, `y`, or `both` selects an axis.
+- `proximity` snaps when a destination is reasonably close.
+- `mandatory` requires the container to settle at a snap position.
+
+`scroll-snap-align` chooses which child edge or center aligns with the container's snapport. `scroll-padding` reserves space inside that snapport, which is useful for container padding or an overlaid control.
+
+## Choose strictness carefully
+
+`mandatory` can feel precise for one-screen slides:
+
+```css
+.story-pages {
+  block-size: 100dvh;
+  overflow-y: auto;
+  scroll-snap-type: y mandatory;
+}
+
+.story-pages > section {
+  min-block-size: 100dvh;
+  scroll-snap-align: start;
+}
+```
+
+But a mandatory snap point can make the middle of a child difficult to reach when that child is taller than the scrollport. Use it only when every item and content state has been tested. `proximity` is a safer default for variable content because the user can stop between destinations.
+
+Do not use snapping to prevent ordinary scrolling or force someone through a sequence. Native scrolling should remain reversible and predictable.
+
+## Offsets and nested content
+
+Individual items can add a destination margin:
+
+```css
+.gallery__item {
+  scroll-snap-align: start;
+  scroll-margin-inline: 0.5rem;
+}
+```
+
+For a horizontal sequence, prevent items from shrinking and make overflow explicit. For nested vertical content, confirm that wheel and touch gestures reach the intended scroller; `overscroll-behavior` can contain boundary propagation, but excessive containment may make navigation feel trapped.
+
+## Interaction and accessibility
+
+Scroll snap supplies alignment, not carousel semantics or controls.
+
+- Keep DOM order equal to visual and reading order.
+- Provide descriptive content and an accessible name for the region.
+- Ensure keyboard users can reach interactive items.
+- Add previous/next buttons when discovering or traversing off-screen items would otherwise be difficult.
+- Keep focus visible; focusing an off-screen child should bring it into view.
+- Do not auto-advance essential content.
+- Test zoom, long translations, large text, touch, trackpad, wheel, and keyboard input.
+
+If controls call `scrollIntoView()`, avoid forcing smooth motion for users who request reduced motion:
+
+```js
+const reduceMotion = window.matchMedia(
+  '(prefers-reduced-motion: reduce)',
+).matches;
+
+target.scrollIntoView({
+  inline: 'start',
+  block: 'nearest',
+  behavior: reduceMotion ? 'instant' : 'smooth',
+});
+```
+
+Scroll snapping still applies when the programmatic scroll settles. The control should also expose the current item through text, state, or position—not through motion alone.
+
+## Debugging
+
+If snapping does not occur, verify:
+
+1. The intended element actually scrolls and has overflow.
+2. `scroll-snap-type` is on that scroll container.
+3. Children define `scroll-snap-align`.
+4. Items are large and separated enough to create distinct positions.
+5. An ancestor or nested scroller is not receiving the gesture instead.
+6. Dynamic content did not change sizes after the snap position was chosen.
+
+The browser controls the exact physics. CSS defines eligible destinations and strictness; it does not provide a custom momentum curve.

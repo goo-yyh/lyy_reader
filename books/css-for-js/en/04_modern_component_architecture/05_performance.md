@@ -1,143 +1,115 @@
 # Performance
 
-Source: https://courses.joshwcomeau.com/css-for-js/03-components/05-tooling-performance
+Performance discussions about CSS-in-JS often collapse several different costs into one vague question: “Is it fast?” A useful evaluation separates at least five concerns:
 
-## (Optional lesson)
+1. JavaScript transferred, parsed, and executed for the styling runtime.
+2. Work required to generate class names and insert CSS rules.
+3. Recalculation when dynamic style inputs change.
+4. CSS and HTML emitted during server rendering.
+5. The effect on real user metrics such as rendering, responsiveness, and memory use.
 
-When it comes to CSS-in-JS tools like styled-components, a lot of focus has been placed on the performance of these tools, and whether they can be detrimental to the user experience.
+Measure these costs in the actual application. Library versions, build configuration, rendering strategy, device speed, and the number of dynamic variants can all change the result.
 
-This article looks at the current-day performance of styled-components, compared to other solutions. **This is an optional lesson.** Feel free to skip this one if you aren't inherently interested in performance — it's an academic lesson for folks who like this stuff.
+## Bundle cost
 
----
+A runtime CSS-in-JS library adds JavaScript to the client bundle. The exact size changes between versions and depends on tree shaking, minification, compression, and which APIs are imported. Check the production artifact with a bundle analyzer instead of copying a number from an old comparison.
 
-When we speak about performance, there are two main things we're talking about
+Transfer size is only part of the cost. JavaScript must also be parsed and executed, while a static stylesheet can be parsed directly by the CSS engine. This distinction matters most on low-end devices and during startup.
 
-1. There is the bundle bloat — the amount of KBs the library adds to your JS bundle.
-2. There is the "mount and update speed" — this refers to how long it takes to transform the
-  
-  styled.whatever
-  
-  elements into CSS classes, and mount them into the stylesheet. Either on initial mount, or when a dynamic style changes.
+The right question is not whether the library is “small” in isolation, but whether its architectural benefits justify its measured share of the application's loading and execution budget.
 
-Let's look at them in turn.
+## Rule generation and insertion
 
-## Bundle size
-
-styled-components is a pretty tiny module; [it weighs 8.4KB gzipped](https://bundlephobia.com/package/styled-components), as of version 6.3.11 in early 2026. Happily, the bundle size has been getting *smaller*, not bigger, as the tool has evolved!
-
-In my opinion, 8KB is a *very* reasonable price to pay for a library as fully-featured as styled-components.
-
-For context: a large hero image on a news site might be 200KB, or larger. The comparison isn't apples-to-apples, since the browser has to do more work with JS than with binary data like images, but when it comes down to it, I don't think we need to sweat a bundle bump of under 20KB for a core component of our application (after all, React on its own is over 40KB, and Angular 2 weighs in at over 100KB!).
-
-## Mount and update speed
-
-Consider the following code:
+Consider a static styled component:
 
 ```jsx
 const Button = styled.button`
   color: red;
 `;
 
-ReactDOM.render(
-  <Button>Hello World</Button>,
-  document.querySelector('#root')
-);
+function App() {
+  return <Button>Hello World</Button>;
+}
 ```
 
-When this code runs, React will render that `styled.button`, and the styled-components library will have to do a few things:
+The library needs to:
 
-1. Generate a class name,
-  
-  .button-abc123
-  
-  , that holds the associated CSS declarations (in this case,
-  
-  color: red;
-  
-  ).
-2. Insert that class into the
-  
-  <head>
-  
-  of the document, in a
-  
-  <style>
-  
-  tag
-3. Render a
-  
-  button
-  
-  element with the associated class,
-  
-  <button className="button-abc123">
+1. associate the style definition with a generated class;
+2. insert a rule such as `.button-abc123 { color: red; }` into a stylesheet;
+3. render a `<button>` carrying that class.
 
-It repeats this process for every styled component in your application 😱
+Static definitions can be cached and reused by every instance. The cost becomes less predictable when interpolations produce many unique values:
 
-It sounds like it might take a while, but styled-components has gotten *ridiculously* optimized over the last couple years.
+```jsx
+const Box = styled.div`
+  width: ${props => props.$width}px;
+`;
+```
 
-A couple of years ago, I used a benchmarking tool to compare the performance of different CSS solutions. In the main test, “Mount deep tree”, it mounts a tree with over 600 styled components, in a deeply-nested structure:
+If hundreds of instances receive different widths, the library may need to create many distinct rules. For unconstrained values, a CSS custom property keeps the rule static:
 
-![Screenshot of a benchmarking tool, showing a very deep tree of styled-components](../../images/04_modern_component_architecture_05_01_screenshot_of_a_benchmarking_tool_showing_a_very_deep_tree_of_styled_components.png)
+```jsx
+function Box({ width, children }) {
+  return (
+    <StyledBox style={{ '--box-width': `${width}px` }}>
+      {children}
+    </StyledBox>
+  );
+}
 
-On my desktop computer, here are the results:
+const StyledBox = styled.div`
+  width: var(--box-width);
+`;
+```
 
-- styled-components: 16.5ms
-- Emotion: 17.5ms
-- Straight-up inline styles: 28.3ms
+For a small set of semantic variants, use static selectors:
 
-Keep in mind, this benchmark renders *600* styled-components on the page at once. That’s a lot! I use styled-components on this course platform, and the page you’re looking at right now only has ~200 styled-component instances. But even with a relatively large number of elements, this work would be done in 16.5ms (roughly 1/20th the time it takes to blink).
+```jsx
+const Button = styled.button`
+  &[data-variant='primary'] {
+    background: royalblue;
+    color: white;
+  }
+`;
+```
 
-The benchmark tool also shows the speed to update dynamic styles, and this speed tends to be even quicker (which makes sense, since updating is usually less work than mounting).
+These patterns reduce rule churn and make the generated CSS easier to cache.
 
-Granted, these numbers will look worse on lower-end hardware and mobile devices. But even if we assume it takes 10 times longer, 165ms. This is still an imperceptibly small amount of time.
+## Benchmarking responsibly
 
-> Running your own benchmarks
->
-> Unfortunately, the benchmarking tool I used appears to no longer be online, as of September 2025. If you’re reading it in the future, it’s possible that the bug has been fixed.
->
-> - Try the benchmark
-> - View the benchmark on Github
+Synthetic tests can isolate one operation, such as mounting a deeply nested tree of hundreds of styled components:
 
-## Server-side rendering
+![A benchmarking tool rendering a very deep tree of styled-components](../../images/04_modern_component_architecture_05_01_screenshot_of_a_benchmarking_tool_showing_a_very_deep_tree_of_styled_components.png)
 
-There's one other *huge* thing we have to talk about: **server-side rendering (SSR).**
+Such a test is useful for detecting regressions, but it does not predict the experience of a complete product. A realistic benchmark should:
 
-If you use a meta-framework like Next.js, Gatsby, Nuxt, or SvelteKit, you're good to go: these tools are server-side-rendered. 👍
+- use a production build;
+- run on representative low-end hardware, not only a development workstation;
+- include initial navigation, hydration, updates, and route changes;
+- compare equivalent visual output and behavior;
+- collect browser performance traces and user-centric metrics;
+- repeat enough times to account for noise.
 
-In a standard non-SSR app, the user receives a mostly-empty `index.html` file. They'll stare at a blank white screen until the JS bundle has been downloaded, parsed, and executed.
+Do not infer that one library is universally faster from a single microbenchmark. The slowest part of a real page may instead be data fetching, JavaScript hydration, image decoding, layout, or an unrelated third-party script.
 
-With SSR, all of that work is done ahead of time, either when the user requests the page, or well ahead of time, when the app is compiled. The HTML file they received is fully-formed and styled.
+## Server rendering and hydration
 
-**This means that users will see all of the styles immediately.** Before the JS bundle is downloaded. Before the styled-components runtime is executed. Before all of the mount/update work happens.
+With server-side rendering, the server can emit the initial HTML and the CSS required by the rendered styled components. This avoids a flash of unstyled content and lets the browser paint before the full client bundle has executed.
 
-Now, there is a downside I should acknowledge. The initial HTML document the user receives, with all of the markup and styles, won't be *interactive*. This means that any custom JS (eg. an `onClick` handler) won't be available until the JS bundle has been parsed and executed.
+SSR does not remove all client cost. If the page hydrates into an interactive React application, the browser still downloads and executes the relevant JavaScript. The client and server must also agree on class identifiers and style order.
 
-By using styled-components, we're adding more weight to our bundle, and creating more work to do on mount. At least in theory, styled-components can increase the “time to interactive”, the amount of time the user is looking at a fully-formed HTML document that isn't actually ready-to-go.
+Static generation can provide similar initial-output benefits for pages that do not need per-request rendering. Conversely, a client-rendered application can still be appropriate for an authenticated tool where initial HTML indexing and immediate content display are less important. Choose the rendering architecture based on product requirements rather than treating SSR as a universal performance switch.
 
-**But how much time are we actually talking about?** Well, on a typical 3G connection, we can download 8KB in [about 30 milliseconds](https://www.calculator.net/bandwidth-calculator.html?downloadsize2=8&downloadsize2unit=KB&bandwidth2=2&bandwidth2unit=mb&ctype=2&x=Calculate#download-time). There will be some additional time spent parsing the JavaScript, and then around 16ms to create and apply all of the styles.
+Progressive enhancement remains valuable. Use semantic links, buttons, and forms so basic actions work whenever possible before optional client enhancements initialize.
 
-Let's be very conservative and say that it takes 100ms to do all this work, delaying the “Time to Interactive” by a tenth of a second. **Is this noticeable by the user?** Will they try to interact with something that requires JS within this 100ms window?
+## Practical guidance
 
-**Here's something else to consider:** if we follow semantic HTML best practices, *most* things on the page should work even without JS. We should be able to click links to visit a new page, or submit a form to search or log in. On this course platform, you can disable JS altogether and things still work! Only the videos, code playgrounds, and interactive widgets require JS.
+- Define styled components at module scope, not during each component render.
+- Prefer static rules for discrete variants.
+- Use CSS custom properties for frequently changing or high-cardinality values.
+- Avoid generating a unique styled-component definition for every list item.
+- Profile production builds on representative devices.
+- Inspect both JavaScript and generated CSS growth.
+- Test server output and hydration together when SSR or RSC is involved.
 
-## In conclusion
-
-When we talk about performance, we should always focus on the actual user experience. Specifically, what is the real-world impact when using a tool?
-
-When it comes to CSS-in-JS libraries like styled-components, I've become increasingly convinced that they don't have a *noticeable* impact on the user experience, *especially* in a server-side-rendering context (and if you care about performance, you should *absolutely* be using SSR).
-
-And yet, so many folks in our community are convinced that tools like styled-components have a large negative impact on performance. How come?
-
-I think there are two reasons:
-
-1. When styled-components first launched, many years ago, it was far less optimized than it is today. It's possible that folks are relying on stale news for their information.
-2. It really
-  
-  seems
-  
-  like styled-components should be slow, since it has to do all this extra work on mount.
-
-It's an unfortunate truth that *most* of our opinions around performance come from assumptions or synthetic benchmarks, not real-world experiences. Certain "performance tips" get passed around and applied without ever running tests to see if they help or not.
-
-Fortunately, the smart folks working on these libraries have done all the optimizations for us, so we can use these tools without guilt!
+Runtime CSS-in-JS has a real cost, but the magnitude depends on usage. Treat performance as an engineering budget: measure the application, identify the dominant bottleneck, and optimize the patterns that materially affect users.

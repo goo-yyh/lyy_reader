@@ -1,140 +1,127 @@
-# 练习
+# 练习：拆分商品详情页
 
-Source: https://courses.joshwcomeau.com/joy-of-react/04-component-design/01.01-spectrum-exercises
+一个电商商品页目前全部写在大型 `ProductDetails` 组件中。请提取至少一个低层组件，同时避免把商品专用职责塞进通用基础组件。
 
-## 产品细节页面
+适合提取的候选包括：
 
-假设我们在建设电子商务网站. 我们收到了一个模型,我们把它作为一个大的组成部分加以实施。
+- 自己管理选中图片状态的图片画廊；
+- 同时负责视觉与无障碍表达的星级组件。
 
-在我们抽象的谱面上,我们创造了一个非常高层次的组件,但是有两个低层次的组件隐藏在内部,乞求被提取到自己的组件中.
+练习沿用现有全局 CSS 类，让重构重点保持在组件边界。
 
-你的任务是找出一个与频谱有关的问题, 并提取至少一个低级组件。
+## 验收条件
 
-**Acceptance Criteria:**
+- 至少提取一个职责完整、可能复用的组件。
+- 状态放在拥有这项交互的最小组件中。
+- 保留原生按钮和图片语义。
+- 图片控制项具有可访问名称与选中状态。
+- 星级评分具有程序可读的文字等价信息。
 
-- 提取至少一个低级、可重复使用的组件
-- 提取的组件可以在内部定义
-  
-  /生产
-  
-  ,位于主要构成部分以下。
-- 如果你不确定从哪里开始 哪些组件应该提取, 我提供下面的建议:
+## 一种解法
 
-> 回来 CSS 上课?
->
-> 在下面的练习中,我们使用标准 CSS 类而不是 CSS 模块。 这样做有两个原因:
->
-> 1. 要让组件重构速度更快/ 容易一些, 不需要触摸样式/ 在模块间移动
-> 2. 我用的沙盒软件
->
->   沙子包装
->
->   ,但无法让用户创建自己的文件,因此无法创建新的文件 CSS 新提取组件模块
->
-> 在现实世界中,我 **absolutely recommend** 使用工具 CSS Modules 或 styled-components但是,在这个过程中,我们偶尔会使用“平面” CSS 当我想要我们集中精力 React 没有绊倒的逻辑 CSS 抽象主义。
+```jsx
+import React from 'react';
+import { Star } from 'react-feather';
 
-> 建议
->
-> 不确定要提取哪些组件? 以下是一些建议:
->
+import { range } from './utils';
+import VisuallyHidden from './VisuallyHidden';
 
->
-> - 4个缩略图的“取影器”可以制作一个很好的独立部件。
-> - 有某种逻辑来生成一组恒星, 对于产品评级... 也许一个
->
->   星际关系
->
->   组件?
+function ProductDetails({ product }) {
+  return (
+    <article className="product-details">
+      <div className="photos-wrapper">
+        <PhotoGallery
+          photos={product.photos}
+          productName={product.title}
+        />
+      </div>
+      <div className="product-info">
+        <h1>{product.title}</h1>
+        <StarRating rating={product.rating} />
+        <p className="product-description">
+          {product.description}
+        </p>
+      </div>
+    </article>
+  );
+}
 
-**Solution:**
+function PhotoGallery({ photos, productName }) {
+  const [
+    selectedPhotoIndex,
+    setSelectedPhotoIndex,
+  ] = React.useState(0);
 
-> 视频跳过 。
+  return (
+    <div>
+      <img
+        className="primary-photo"
+        alt={`${productName}, view ${selectedPhotoIndex + 1}`}
+        src={photos[selectedPhotoIndex]}
+      />
+      <div className="buttons">
+        {photos.map((photoSrc, index) => {
+          const isSelected =
+            selectedPhotoIndex === index;
 
-> 解决方案代码
->
+          return (
+            <button
+              key={photoSrc}
+              type="button"
+              className="thumbnail-button"
+              aria-pressed={isSelected}
+              onClick={() =>
+                setSelectedPhotoIndex(index)
+              }
+            >
+              <VisuallyHidden>
+                Show {productName}, view {index + 1}
+              </VisuallyHidden>
+              <img alt="" src={photoSrc} />
+              <span
+                aria-hidden="true"
+                className="selected-ring"
+                style={{
+                  opacity: isSelected ? 1 : 0,
+                }}
+              />
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
 
->
-> ```jsx
-> import React from 'react';
-> import { Star } from 'react-feather';
->
-> import { range } from './utils';
-> import VisuallyHidden from './VisuallyHidden';
->
-> function ProductDetails({ product }) {
->   return (
->     <article className="product-details">
->       <div className="photos-wrapper">
->         <PhotoToggle photos={product.photos} />
->       </div>
->       <div className="product-info">
->         <h1>{product.title}</h1>
->         <StarRating rating={product.rating} />
->         <p className="product-description">
->           {product.description}
->         </p>
->       </div>
->     </article>
->   );
-> }
->
-> function PhotoToggle({ photos }) {
->   const [
->     selectedPhotoIndex,
->     setSelectedPhotoIndex,
->   ] = React.useState(0);
->
->   return (
->     <div>
->       <img
->         className="primary-photo"
->         alt=""
->         src={photos[selectedPhotoIndex]}
->       />
->       <div className="buttons">
->         {photos.map((photoSrc, index) => {
->           const isSelected =
->             selectedPhotoIndex === index;
->
->           return (
->             <button
->               key={index}
->               className="thumbnail-button"
->               onClick={() =>
->                 setSelectedPhotoIndex(index)
->               }
->             >
->               <VisuallyHidden>
->                 Toggle image #{index + 1}
->               </VisuallyHidden>
->               <img alt="" src={photoSrc} />
->               <span
->                 className="selected-ring"
->                 style={{
->                   opacity: isSelected ? 1 : 0,
->                 }}
->               />
->             </button>
->           );
->         })}
->       </div>
->     </div>
->   );
-> }
->
-> function StarRating({ rating }) {
->   return (
->     <div className="star-rating">
->       {range(5).map((num) => {
->         const className = rating > num
->           ? 'star filled'
->           : 'star hollow';
->
->         return <Star key={num} className={className} />;
->       })}
->     </div>
->   );
-> }
->
-> export default ProductDetails;
-> ```
+function StarRating({ rating }) {
+  const filledStars = Math.round(rating);
+
+  return (
+    <div
+      className="star-rating"
+      role="img"
+      aria-label={`${rating} out of 5 stars`}
+    >
+      {range(5).map((num) => {
+        const className = num < filledStars
+          ? 'star filled'
+          : 'star hollow';
+
+        return (
+          <Star
+            key={num}
+            aria-hidden="true"
+            className={className}
+          />
+        );
+      })}
+    </div>
+  );
+}
+
+export default ProductDetails;
+```
+
+`PhotoGallery` 管理图片交互唯一需要的状态；`ProductDetails` 仍负责商品布局与数据选择；`StarRating` 则把数值同时转换成视觉表示和可访问名称。
+
+这只是一种合理拆法，不是强制文件结构。只有当提取能形成有意义的边界时才有价值，不能仅因为一段 JSX 较长就机械拆分。

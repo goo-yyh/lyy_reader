@@ -1,301 +1,163 @@
-# Designing Shadows
+# Designing a Shadow System
 
-Source: https://courses.joshwcomeau.com/css-for-js/09-little-big-details/03.05-shadow-design
+Shadows are most useful when they explain an interface: they can separate overlapping surfaces, suggest elevation, or draw attention to a temporary layer. A coherent system uses a small set of reusable shadows instead of inventing a new effect for every component.
 
-It's one thing to know how to use the shadow CSS properties, and another to create realistic, lush-looking shadows!
+## Start with hierarchy
 
-In this lesson, we'll look at some strategies for creating beautiful, life-like shadows. We'll also learn how to implement some advanced shadow tricks.
+Decide which surfaces need to appear above others before choosing blur or opacity values. A card resting on the page needs less separation than a menu, while a modal normally needs the strongest shadow.
 
-## Why even use shadows?
+![Interface mockup comparing low and high elevation shadows](../../images/10_little_big_details_14_01_fake_logo.svg)
 
-Shadows imply elevation, and bigger shadows imply more elevation. If we use shadows strategically, we can create the illusion of depth, as if different elements on the page are floating above the background at different levels.
+Do not use a shadow when spacing, a border, or a background-color change already communicates the relationship. More shadows do not create more hierarchy; they often create noise.
 
-Here's a simulation that shows what the shadows imply:
+## Choose one light direction
 
-![](../../images/10_little_big_details_14_01_fake_logo.svg)
+An interface feels more coherent when its shadows point in a consistent direction. A common convention is an imagined light above the page, which creates a positive vertical offset and a much smaller horizontal offset:
 
-Log in
+![Illustration of a light source above and to the left of several surfaces](../../images/10_little_big_details_14_02_illustration_showing_the_light_source_above_and_to_the_left.svg)
 
-Sign up
+This is a design convention, not a physics simulation. Preserve the direction across elevation levels, then tune each level by eye. Components that represent direct light—such as an illuminated button—may intentionally use a different treatment.
 
-## Are you sure?
+## Define elevation tokens
 
-This action cannot be undone.
+Store the small set of approved shadows in custom properties. Higher levels generally use a larger offset and blur radius, but their alpha should be tuned so the result does not become a dark halo.
 
-Cancel
+```css
+:root {
+  --shadow-color: 220deg 25% 12%;
 
-Confirm
+  --shadow-1:
+    0 1px 2px hsl(var(--shadow-color) / 0.18),
+    0 2px 4px hsl(var(--shadow-color) / 0.08);
+  --shadow-2:
+    0 3px 6px hsl(var(--shadow-color) / 0.14),
+    0 8px 16px hsl(var(--shadow-color) / 0.12);
+  --shadow-3:
+    0 8px 16px hsl(var(--shadow-color) / 0.12),
+    0 24px 48px hsl(var(--shadow-color) / 0.18);
+}
 
-Include Elevation
+.card {
+  box-shadow: var(--shadow-1);
+}
 
-Yes
+.menu {
+  box-shadow: var(--shadow-2);
+}
 
-No
-
-The best websites and web applications feel tactile and genuine, as if the browser is a window into a different world. Shadows help sell that illusion.
-
-There's also a tactical benefit here as well. By using different shadows on the header and dialog box, we create the impression that the dialog box is closer to us than the header is. Our attention tends to be drawn to the elements closest to us, and so by elevating the dialog box, we make it more likely that the user focuses on it first. We can use elevation as a tool to direct attention.
-
-When I use shadows, I do it with one of these purposes in mind. Either I want to increase the prominence of a specific element, or I want to make my application feel more tactile and life-like.
-
-In order to achieve these goals, though, we need to take a holistic view of the shadows in our application.
-
-## Creating a consistent environment
-
-For a long time, I didn't really use shadows correctly 😬.
-
-When I wanted an element to have a shadow, I'd add the `box-shadow` property and tinker with the numbers until I liked the look of the result.
-
-Here's the problem: by creating each shadow in isolation like this, you'll wind up with a mess of incongruous shadows. If our goal is to create the illusion of depth, we need each and every shadow to match. Otherwise, it just looks like a bunch of blurry borders:
-
-In the natural world, shadows are cast from a light source. The direction of the shadows depends on the position of the light.
-
-**Move your cursor around the box** (or, focus and use the arrow keys) to see what I mean:
-
-Hover, focus, or tap to interact
-
-In general, we should decide on a single light source for all elements on the page. It's common for that light source to be above and slightly to the left:
-
-![Illustration showing the light source above and to the left](../../images/10_little_big_details_14_02_illustration_showing_the_light_source_above_and_to_the_left.svg)
-
-If CSS had a real lighting system, we would specify a position for one or more lights. Sadly, CSS has no such thing.
-
-Instead, we shift the shadow around by specifying a horizontal offset and a vertical offset. In the image above, for example, the resulting shadow has a 4px vertical offset and a 2px horizontal offset.
-
-Here's the first trick for cohesive shadows: **every shadow on the page should share the same ratio**. This will make it seem like every element is lit from the same very-far-away light source, like the sun.
-
-Next, let's talk more about elevation. How can we create the illusion that an element is lifting up towards the user?
-
-We'll need to tweak all 4 variables in tandem to create a cohesive experience.
-
-Experiment with this demo, and notice how the values change:
-
-box-shadow:
-
-4.0px 8.0px 8.0px hsl(0deg 0% 0% / 0.38)
-
-;
-
-Elevation
-
-With this strategy, the first two numbers—horizontal and vertical offset—scale together in tandem. In this particular case, the vertical offset is always 2x the horizontal one.
-
-Two other things happen as the card rises higher:
-
-- The blur radius gets
-  
-  larger
-  
-  .
-- The shadow becomes
-  
-  less opaque
-  
-  .
-
-(I'm also increasing the size of the card, for even more realism. In practice, it can be easier to skip this step.)
-
-There are probably complex mathematical reasons for why these things happen, but we can leverage our intuition as humans that exist in a lit world.
-
-If you're in a well-lit room, press your hand against your desk (or any nearby surface) and slowly lift up. Notice how the shadow changes: it moves further away from your hand (larger offset), it becomes fuzzier (larger blur radius), and it starts to fade away (lower opacity). If you're not able to move your hands, you can use reference objects in the room instead. Compare the different shadows around you.
-
-Because we have so much experience existing in environments with shadows, we don't really have to memorize a bunch of new rules. We just need to *apply our intuition* when it comes to designing shadows. Though this does require a mindset shift; we need to start thinking of our HTML elements as physical objects.
-
-So, to summarize:
-
-1. Each element on the page should be lit from the same global light source.
-2. The
-  
-  box-shadow
-  
-  property represents the light source's position using horizontal and vertical offsets. To ensure consistency, each shadow should use the same ratio between these two numbers.
-3. As an element gets closer to the user, the offset should increase, the blur radius should increase, and the shadow's opacity should decrease.
-4. You can skip some of these calculations by using our intuition.
-
-### Layering
-
-Modern 3D illustration tools like Blender can produce realistic shadows and lighting by using a technique known as *raytracing*.
-
-![3D render of a scared-looking ghost](../../images/10_little_big_details_14_03_3d_render_of_a_scared_looking_ghost.png)
-
-In raytracing, hundreds of beams of lights are shot out from the camera, bouncing off of the surfaces in the scene hundreds of times. This is a computationally-expensive technique; it can take minutes to hours to produce a single image!
-
-Web users don't have that kind of patience, and so the `box-shadow` algorithm is much more rudimentary. It creates a box in the shape of our element, and applies a basic blurring algorithm to it.
-
-As a result, our shadows will never look photo-realistic, but we can improve things quite a bit with a nifty technique: *layering*.
-
-Instead of using a single box-shadow, we'll stack a handful on top of each other, with slightly-different offsets and radiuses:
-
-```html
-<style>
-  .traditional.box {
-    box-shadow:
-      0 6px 6px hsl(0deg 0% 0% / 0.3);
-  }
-  .layered.box {
-    box-shadow:
-      0 1px 1px hsl(0deg 0% 0% / 0.075),
-      0 2px 2px hsl(0deg 0% 0% / 0.075),
-      0 4px 4px hsl(0deg 0% 0% / 0.075),
-      0 8px 8px hsl(0deg 0% 0% / 0.075),
-      0 16px 16px hsl(0deg 0% 0% / 0.075)
-    ;
-  }
-</style>
-
-<section class="wrapper">
-  <div class="traditional box"></div>
-  <div class="layered box"></div>
-</section>
+.dialog {
+  box-shadow: var(--shadow-3);
+}
 ```
 
-By layering multiple shadows, we create a bit of the subtlety present in real-life shadows.
+The names describe relationships rather than specific components. That makes it possible for a menu and a popover at the same elevation to share one token.
 
-This technique is described in detail in Tobias Ahlin's wonderful blog post, “[Smoother and Sharper Shadows with Layered box-shadow](https://tobiasahlin.com/blog/layered-smooth-box-shadows/)”.
+## Build depth with layers
 
-How do we figure out the settings for each shadow layer? I've created a tool to help. You can check it out here: [joshwcomeau.com/shadow-palette](https://www.joshwcomeau.com/shadow-palette/)
+A real shadow has a sharper, darker region near the object and a softer region farther away. Multiple comma-separated `box-shadow` layers approximate that shape more naturally than one very large blur:
 
-![Shadows are tweaked in a tool](../../images/10_little_big_details_14_04_shadows_are_tweaked_in_a_tool.png)
-
-You can learn how to get the most out of this tool in the [associated blog post](https://www.joshwcomeau.com/css/introducing-shadow-palette-generator/).
-
-You can also check out my write-up for how I use another tool [over in the Treasure Trove](https://courses.joshwcomeau.com/css-for-js/treasure-trove/004-shadow-generator).
-
-> Performance tradeoff
->
-> Layered shadows are undeniably beautiful, but they do come with a cost. If we layer 5 shadows, our device has to do 5x more work!
->
-> This isn't as much of an issue on modern hardware, but it *can* slow rendering down on older inexpensive mobile devices.
->
-> As always, be sure to do your own testing! In my experience, layered shadows don't affect performance in a significant way, but I've also never tried to use dozens or hundreds at the same time.
->
-> Also, it's probably a bad idea to try animating a layered shadow.
-
-### Color-matched shadows
-
-So far, all of our shadows have used a semi-transparent black color, like `hsl(0deg 0% 0% / 0.4)`. This isn't actually ideal.
-
-When we layer black over our background color, it doesn't just make it darker; it also desaturates it quite a bit.
-
-Compare these two boxes:
-
-```html
-<style>
-  body {
-    background-color:
-      hsl(220deg 100% 80%);
-  }
-  .black.box {
-    background-color:
-      hsl(0deg 0% 0% / 0.25);
-  }
-  .darker.box {
-    background-color:
-      hsl(220deg 100% 72%);
-  }
-</style>
-
-<section class="wrapper">
-  <div class="black box"></div>
-  <div class="darker box"></div>
-</section>
+```css
+.floating-panel {
+  box-shadow:
+    0 1px 2px hsl(220deg 25% 12% / 0.24),
+    0 6px 12px hsl(220deg 25% 12% / 0.14),
+    0 18px 36px hsl(220deg 25% 12% / 0.1);
+}
 ```
 
-The box on the left uses a transparent black. The box on the right matches the color's hue and saturation, but lowers the lightness. We wind up with a much more vibrant box!
+Each extra layer has a painting cost. Use only enough layers to make the hierarchy clear, and test scrolling and animation on a representative low-powered device. Avoid continuously animating large blurred shadows; animate `opacity` or `transform` on a prepared layer when possible.
 
-A similar effect happens when we use a darker color for our shadows:
+## Tint shadows for their surroundings
 
-To my eye, neither of these shadows is quite right. The one on the left is too desaturated, but the one on the right is *not desaturated enough*; it feels more like a glow than a shadow!
+Pure black often looks harsh on a colorful light surface. A dark, low-saturation version of the surrounding hue usually blends better. Keep the hue and saturation in a token so themes can replace the entire shadow system.
 
-It can take some experimentation to find the Goldilocks color:
+On dark surfaces, shadows alone may be almost invisible. Combine a restrained shadow with a subtle border or inner highlight:
 
-By matching the hue and lowering the saturation/lightness, we can create an authentic shadow that doesn't have that “washed out” grey quality.
+```css
+[data-theme="dark"] {
+  --shadow-color: 230deg 60% 2%;
+  --surface-border: hsl(0deg 0% 100% / 0.12);
+}
 
-> The relationship between saturation and lightness
->
-> When we tweak an HSL color's lightness, it appears to affect its saturation as well. Check out this example: both boxes are fully saturated, but the right-side box is *so* much more vivid:
->
+.surface {
+  border: 1px solid var(--surface-border, transparent);
+  box-shadow: var(--shadow-2);
+}
 
->
-> This happens because there just isn't as much "pigment" in the colors at high/low lightness values. The saturation can't affect the overall color as much.
->
-> This is most obvious at the extremes:
->
-> - hsl(0deg 0% 100%)
->
->   is pure white, with 0% saturation.
-> - hsl(0deg 100% 100%)
->
->   is
->
->   also
->
->   pure white, even with full saturation.
->
-> If we set lightness to 95%, there *is* a difference, but it's subtle:
->
-> hsl(0deg 0% 95%)
->
-> hsl(0deg 100% 95%)
->
-> The same thing is true for very-dark colors:
->
-> hsl(0deg 0% 10%)
->
-> hsl(0deg 100% 10%)
->
-> When we're right in the middle of the lightness spectrum, however, the full range of saturation is available:
->
-> hsl(0deg 0% 50%)
->
-> hsl(0deg 100% 50%)
->
-> Here's how I think about it: 50% lightness is the "default" version for all hues. Lightness has no effect when it's at 50%.
->
-> When we increase or decrease lightness from that 50% sweet spot, we reduce the amount of pigment in the color. It's impossible for a color to be fully saturated *and* light or dark.
->
-> The saturation % is a relative measure, based on how much pigment is available at a given lightness.
->
-> This is why we had to lower the saturation in our shadow example earlier! The lightness shifted closer to the 50% sweet spot, and so a wider range of saturation was available. To keep the perceived vividness the same, we had to reduce the saturation percentage.
+@media (forced-colors: active) {
+  .surface {
+    border: 1px solid CanvasText;
+    box-shadow: none;
+  }
+}
+```
 
-## Putting it all together
+The forced-colors rule preserves the boundary when custom shadow colors are ignored.
 
-We've covered 3 distinct ideas in this tutorial:
+## Practice: create a three-level system
 
-1. Creating a cohesive environment by coordinating our shadows.
-2. Using layering to create more-realistic shadows.
-3. Tweaking the colors to prevent “washed-out” gray shadows.
+Create tokens for a resting card, an open menu, and a modal dialog. Use the same light direction at every level, add more separation as elevation increases, and provide a visible boundary in forced-colors mode.
 
-Here's an example that applies all of these ideas:
+### Solution
 
-> Shadows on dark
->
-> If your application has a dark-colored background (either by default or as part of a dark-mode theme), you might be wondering: can you still use shadows to create a sense of elevation?
->
-> It's definitely a bit trickier, and it isn't possible if your app uses a *very* dark, near-black background color. But in some cases, we can still make use of shadows to an extent.
->
-> The trick is to go much heavier on the opacity.
->
+```html
+<main class="demo">
+  <article class="surface card">Resting card</article>
+  <nav class="surface menu" aria-label="Account">Open menu</nav>
+  <section class="surface dialog" role="dialog" aria-labelledby="dialog-title">
+    <h2 id="dialog-title">Confirm changes</h2>
+    <button type="button">Save</button>
+  </section>
+</main>
 
->
-> Here's a quick example:
->
-> Even with much-higher opacity values, the effect is still fairly subdued.
->
-> What if your application uses an even-darker background color? You probably won't be able to get much use out of shadows, but that's alright! Shadows are just one tool out of many that can be used to create emphasis or separation.
+<style>
+  :root {
+    --shadow-color: 220deg 25% 12%;
+    --shadow-card:
+      0 1px 2px hsl(var(--shadow-color) / 0.16),
+      0 2px 4px hsl(var(--shadow-color) / 0.08);
+    --shadow-menu:
+      0 3px 6px hsl(var(--shadow-color) / 0.14),
+      0 10px 20px hsl(var(--shadow-color) / 0.12);
+    --shadow-dialog:
+      0 8px 16px hsl(var(--shadow-color) / 0.12),
+      0 28px 56px hsl(var(--shadow-color) / 0.2);
+  }
 
-### Fitting into a design system
+  .demo {
+    display: grid;
+    gap: 2rem;
+    max-inline-size: 32rem;
+    padding: 2rem;
+    background: hsl(220deg 30% 96%);
+  }
 
-As we [discussed in Module 3](https://courses.joshwcomeau.com/css-for-js/03-components/10-component-libraries#design-systems-and-design-tokens), the design world has been moving towards a "design system" mentality. Rather than picking one-off color values, we should have a standardized palette, and all colors should come from that collection.
+  .surface {
+    padding: 1.25rem;
+    border: 1px solid hsl(220deg 20% 30% / 0.12);
+    border-radius: 0.75rem;
+    background: white;
+  }
 
-The shadows we've seen need to be customized depending on their elevation and environment. This might seem counter-productive, in a world with design systems and finite design tokens. Can we really “tokenize” these sorts of shadows?
+  .card {
+    box-shadow: var(--shadow-card);
+  }
 
-We definitely can! Though it will require the assistance of some modern tooling.
+  .menu {
+    box-shadow: var(--shadow-menu);
+  }
 
-For example, here's how I'd solve this problem using React, styled-components, and CSS variables:
+  .dialog {
+    box-shadow: var(--shadow-dialog);
+  }
 
-I have a static `ELEVATIONS` object, which defines 3 elevations. The color data for each shadow uses a CSS variable, `--shadow-color`.
+  @media (forced-colors: active) {
+    .surface {
+      border-color: CanvasText;
+      box-shadow: none;
+    }
+  }
+</style>
+```
 
-Every time I change the background color (in `Wrapper` and `BlueWrapper`), I also change the `--shadow-color`. That way, any child that uses a shadow will automatically have this property inherited.
-
-I do fully recognize that many of us work on codebases with established design systems, and squeezing this in isn't so simple. It's up to you to decide whether it's worth the trouble or not!
+The three tokens share a downward direction. Blur, offset, and separation increase with elevation, while the explicit border keeps every surface distinguishable when shadows are unavailable.

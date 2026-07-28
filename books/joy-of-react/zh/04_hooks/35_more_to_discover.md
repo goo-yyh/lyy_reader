@@ -1,35 +1,42 @@
-# 更多要发现
+# 继续探索
 
-Source: https://courses.joshwcomeau.com/joy-of-react/03-hooks/09-additional-hooks
+本章介绍了 `useId`、`useRef`、`useEffect`、记忆化 Hook 和自定义 Hook。其余官方 API 更适合按“解决什么问题”来学习，而不是当成一张需要背诵的清单。
 
-在整个模块中,我们学会了如何使用一些内置的钩子,包括: `useId`, `useRef`,以及 `useEffect`我们也学会了如何把这些钩子结合起来,来创造我们自己的抽象与定制钩子.
+## 按职责选择 Hook
 
-至钩子时,兔洞深. 我们有更多的正式的钩子可以发现,我们在整个课程中将继续了解它们. 我们掩护 `useContext` 模块4和 `useReducer` 模块5
+- `useContext` 读取最近匹配 Provider 提供的数据。
+- `useReducer` 在状态包含多个相关分支时集中描述转换规则。
+- `useTransition` 与 `useDeferredValue` 标记非紧急渲染工作，让紧急输入保持响应。
+- `useActionState` 与 `useOptimistic` 协调异步变更和临时反馈。
+- `useSyncExternalStore` 安全订阅由 React 外部拥有的 store。
+- `useEffectEvent` 把非响应式事件逻辑从 Effect 中分离出来，同时仍能读取最新 props 与 state。
+- `useInsertionEffect` 主要服务于必须在布局 Effect 前插入样式的 CSS-in-JS 库作者。
 
-## 利用生态系统
+应从需求出发。如果没有对应的生命周期、状态、订阅或调度问题，额外加入 Hook 往往只会让组件更难推理。
 
-当 React 团队释放了钩子,他们解锁了一个新的抽象——自定义钩子,可以用来捆绑和重用一块 React 逻辑 之后的几年里 社区已经建成了 *a ton* 利用自定义钩的神奇图书馆和资源
+## 自定义 Hook 共享逻辑，不共享状态
 
-我们已经看到了一个例子,在 [“Fetching on Mount” lesson](https://courses.joshwcomeau.com/joy-of-react/03-hooks/07.02-fetching-on-mount)我们看到了SWR图书馆如何曝光一个定制的钩子, `useSWR`在数据比对中,它总结了所有令人惊讶的尖端挑战。 React 应用。
+自定义 Hook 会把一段感知 React 生命周期的流程封装成聚焦的接口。两个组件调用同一个自定义 Hook 时，通常会获得彼此独立的 state 与 Effect；复用的是实现逻辑，而不是同一个共享实例。共享数据仍然需要外部 store、共同 Provider 或共同所有者。
 
-还有一些第三方收藏的“实用钩”。 比如说, [react-hookz](https://github.com/react-hookz/web) 是一个 NPM 包含数十个钩子的软件包:
+一个可靠的自定义 Hook 通常具备这些特征：
 
-![Screenshot of the react-hookz github readme](../../images/04_hooks_35_01_screenshot_of_the_react_hookz_github_readme.png)
+- 名称以 `use` 开头；
+- 只在顶层无条件调用 Hook；
+- 通过参数接收控制行为的值；
+- 只返回最小且有用的契约；
+- 对称地管理建立与清理；
+- 说明浏览器、服务端渲染和并发方面的假设。
 
-有些钩子看起来很眼熟; [useIntersectionObserver hook](https://react-hookz.github.io/web/?path=/docs/sensor-useintersectionobserver--example)比如说 有点像 [useIsOnscreen hook](https://courses.joshwcomeau.com/joy-of-react/03-hooks/06.01-custom-hook-exercises#useisonscreen) 我们之前在这个模块里建造的
+## 自建还是采用现有方案
 
-**Why did we build our own IntersectionObserver hook, when libraries like this exist??** 在建立和维持我们自己的习惯钩子方面有着巨大的价值。 每个应用程序都是独一无二的,无论图书馆有多宽广,总会有我们必须从零开始建造的东西的情况.
+规模小、与产品强相关的行为，通常适合写成本地 Hook。数据缓存、复杂手势识别或外部 store 同步等横切基础设施，则可能更适合成熟库或框架原语。
 
-例如,我建了一个 [custom hook called useBoop](https://www.joshwcomeau.com/react/boop/)它可以让我在元素上 触发一种非常具体的动画 在任何公用图书馆都找不到这个钩子!
+引入 Hook 库前应检查：
 
-但是,如果我们需要一个通用的效用, 比如 [useWindowSize](https://react-hookz.github.io/web/?path=/docs/dom-usewindowsize--example)我们应该从零开始建造,还是用图书馆?
+1. 平台或 React 是否已经提供相应原语；
+2. 包是否仍在维护，并兼容项目安装的 React 版本；
+3. 是否正确处理清理、Strict Mode、服务端渲染和 hydration；
+4. bundle 与依赖成本是否与收益匹配；
+5. 应用能否围绕公开边界测试其行为。
 
-**Here's my suggestion:** 如果你觉得自己能从这个过程中学到一些东西,你应该自己来建造. 那是你时间和精力的可靠投入
-
-随着你获得更多的经验,你可能会发现自己在不同的项目中反复创建同样的公用事业。 在这种情况下,你再做一次就学不到多少了,所以一个图书馆是一个微小的时间保护器.
-
-如果你尝试自己建造它, 你可能会发现某些钩子 你无法到达。 这个兔子洞深入人心,一些钩子需要专家一级的技能来创造. 在这种情况下,使用一个库也是有道理的. 虽然我建议先给它一个坚实的尝试! 你可能会很惊讶你能做多少
-
-**I do think there's a danger in becoming *还有* dependent on these libraries.** If you automatically reach for a library whenever you encounter a new problem, *你的技能会萎缩* Sooner or later, you'll run into a problem that *{\fn黑体\fs22\bord1\shad0\3aHBE\4aH00\fscx67\fscy66\2cHFFFFFF\3cH808080}你连自己都解决不了!
-
-当我们通过这个课程时,我们将采用综合方法,在大部分时间里建立我们自己的定制钩子,在特殊的情况下使用图书馆.
+为了学习而实现一个小版本很有价值，但生产代码应根据正确性和维护成本选择，而不是只看它来自本地还是第三方包。

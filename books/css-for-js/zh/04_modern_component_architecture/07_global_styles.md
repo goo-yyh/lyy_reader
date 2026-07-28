@@ -1,12 +1,8 @@
 # 全局样式
 
-Source: https://courses.joshwcomeau.com/css-for-js/03-components/07-global-styles
+大多数 styled-components 规则都属于某个生成的组件类，但有些样式本来就应作用于整个文档，例如 reset、根级设计令牌、字体声明，以及原生元素的基础规则。
 
-与 styled-components,我们所写的样式与创建的元素有着不可磨灭的联系. 在一个由组件驱动的框架内, React这是你想要的,大部分时间。
-
-但全球风格呢? 喜欢 CSS 重排, 以及本地的一些基线样式 HTML 元素吗?
-
-styled-components 用于创建全局样式的特定 API :
+styled-components 为此提供了 `createGlobalStyle`：
 
 ```jsx
 // GlobalStyles.js
@@ -18,18 +14,27 @@ const GlobalStyles = createGlobalStyle`
   }
 
   html {
-    font-size: 1.125rem;
+    color-scheme: light;
+    font-family: system-ui, sans-serif;
   }
 
   body {
+    margin: 0;
     background-color: hsl(0deg 0% 95%);
+  }
+
+  button,
+  input,
+  textarea,
+  select {
+    font: inherit;
   }
 `;
 
 export default GlobalStyles;
 ```
 
-这个API和 `styled` 目前为止我们所见到的帮助者:它被称为使用标记模板文字,它返回了一个我们能在我们的应用中渲染的组件:
+`createGlobalStyle` 使用与 `styled` 相同的 tagged-template 语法，但它返回的组件不会把规则限制在某个生成类名下。应在应用根部附近渲染一次：
 
 ```jsx
 // App.js
@@ -37,31 +42,39 @@ import GlobalStyles from '../GlobalStyles';
 
 function App() {
   return (
-    <Wrapper>
-      <Router>
-        {/* An entire app here! */}
-      </Router>
-
+    <>
       <GlobalStyles />
-    </Wrapper>
-  )
+      <Router>
+        {/* The application */}
+      </Router>
+    </>
+  );
 }
 
 export default App;
 ```
 
-当 `GlobalStyles` 将输入全部 CSS 输入 `<head>` 使用这些样式。
+组件挂载后，规则会插入 styled-components 管理的样式表。把它放在稳定的顶层位置，既方便查找全局层，也能避免路由级代码反复添加和移除基础样式。
 
-你在哪里制造这个组件并不重要; 将它置于你的应用的其余内容之上或之下没有重大优势。 我通常会把它列入我的顶级 `App` 组件,让我知道这是 *always* 我把它放在其余部分 JSX 在那个组件中,这样它就可以离开。
+## 哪些样式适合全局定义
 
-## 全球样式图案
+常见的合理内容包括：
 
-让我们谈谈何时以及如何利用全球风格!
+- 统一 `box-sizing`；
+- 设置 body 的默认外边距、背景、文字颜色和字体；
+- `@font-face` 声明；
+- 作为设计令牌使用的根级自定义属性；
+- 让表单控件继承字体；
+- 为媒体和排版元素设置经过审慎选择的默认值。
 
-> 视频跳过 。
+组件专用的布局、间距、颜色和交互状态仍应留在组件内部。像 `.card h2` 这样的全局选择器会悄悄把无关标记耦合起来，而局部样式组件能明确表达所有权。
 
-> 更新: 我的全球风格
->
-> 我个人在新项目中使用的一套全球风格基线,
->
-> - 现代 CSS 重设
+## 保持基础规则克制
+
+reset 应消除浏览器之间不一致的默认值，但不应抹掉有用行为。尤其要注意：
+
+- 保留清晰可见的键盘 focus；
+- 除非组件提供等价提示，否则不要移除列表标记；
+- 确保语义化元素在 JavaScript 运行前仍可使用；
+- 在不同浏览器和操作系统上测试表单控件；
+- 对任何有意改变原生行为的全局规则进行说明。

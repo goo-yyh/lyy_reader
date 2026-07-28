@@ -1,18 +1,8 @@
 # Differences from HTML
 
-Source: https://courses.joshwcomeau.com/joy-of-react/01-fundamentals/02.02-differences-from-HTML
-
 JSX looks like HTML, but there are some fundamental differences. In this lesson, we'll dig into those differences.
 
 **Note: Please don't feel like you have to memorize all these rules right now!** Fortunately, React is pretty good about guiding us in the right direction when we make these mistakes. If you keep an eye on the developer console, you don't need to memorize these rules.
-
-> Test your knowledge!
->
-> Think you've already got a pretty good understanding on the differences between HTML and JSX?
->
-> You can [jump to the next lesson](https://courses.joshwcomeau.com/joy-of-react/01-fundamentals/02.03-fix-the-converter), which is a mini-game that tests your knowledge on this subject. If you ace the game, you can skip this lesson!
->
-> - Fix the Converter
 
 ## Reserved words
 
@@ -76,16 +66,8 @@ const element = (
 
 Specifically:
 
-- for
-  
-  is changed to
-  
-  htmlFor
-- class
-  
-  is changed to
-  
-  className
+- for is changed to htmlFor
+- class is changed to `className`
 
 It's a bummer that we need to do this mental conversion, but it doesn't take too long to adjust!
 
@@ -99,9 +81,7 @@ It's a bummer that we need to do this mental conversion, but it doesn't take too
 >
 > To be a bit more specific: `for` and `class` work fine when we use them on *native* HTML elements, but we run into problems if we try and use them on custom components.
 >
-> You can see an example of the resulting syntax error [in this CodeSandbox](https://codesandbox.io/s/class-and-for-9ul99?file=/src/App.js).
->
-> We haven't talked about custom components or props yet, so please don't worry if you don't understand what's happening here. If you're really curious about why `for` and `class` can cause problems, bookmark this lesson and come back once you've finished the module. It should hopefully make much more sense by then!
+> For example, a custom component might try to destructure its props in a function parameter. `{ class }` cannot bind a variable named `class`, because `class` is a JavaScript keyword. Using React's `className` and `htmlFor` names consistently also avoids invalid-DOM-property warnings and keeps native elements and wrappers aligned.
 
 ## Self-closing tags
 
@@ -179,7 +159,7 @@ const element = (
 );
 ```
 
-This restriction might seem arbitrary, but there's a very good reason for it: the JSX compiler uses the tag's case to tell whether it's a "primitive" (part of the DOM) or a custom component. We'll learn more about this when we [learn about components](https://courses.joshwcomeau.com/joy-of-react/01-fundamentals/03-components).
+This restriction might seem arbitrary, but there's a very good reason for it: the JSX compiler uses the tag's case to tell whether it's a "primitive" (part of the DOM) or a custom component. We'll learn more about this when we [learn about components](../01_fundamentals/12_components.md).
 
 ## Case-sensitive attributes
 
@@ -189,7 +169,6 @@ For example, this is valid HTML:
 
 ```html
 <video
-  src="[video omitted]"
   autoplay="true"
 >
 ```
@@ -199,7 +178,6 @@ In JSX, we need to capitalize the “p” in “autoplay”, since “auto” an
 ```jsx
 const element = (
   <video
-    src="[video omitted]"
     autoPlay={true}
     //  ^ Capital “P”
   />
@@ -210,13 +188,12 @@ const element = (
 
 It can be hard to tell whether an attribute contains multiple words or not, especially if English isn't your first language! Fortunately, you'll get a helpful warning in the developer tools if you make a mistake.
 
-```html
+```jsx
 import React from 'react';
 import { createRoot } from 'react-dom/client';
 
 const element = (
   <video
-    src="[video omitted]"
     autoplay={true}
   />
 );
@@ -228,23 +205,9 @@ root.render(element);
 
 Other properties that need to be "camelCased" include:
 
-- onclick
-  
-  →
-  
-  onClick
-- tabindex
-  
-  →
-  
-  tabIndex
-- stroke-dasharray
-  
-  →
-  
-  strokeDasharray
-  
-  (this one is specific for SVGs)
+- onclick → `onClick`
+- tabindex → tabIndex
+- stroke-dasharray → strokeDasharray (this one is specific for SVGs)
 
 > Data and ARIA attributes keep their dashes
 >
@@ -299,7 +262,7 @@ const element = (
 >
 
 >
-> You'll recall from [the last lesson](https://courses.joshwcomeau.com/joy-of-react/01-fundamentals/02.01-expression-slots) that we use squiggly brackets to inject JavaScript expressions into our JSX. For example, we can use squiggly brackets like this:
+> You'll recall from [the last lesson](../01_fundamentals/06_expression_slots.md) that we use squiggly brackets to inject JavaScript expressions into our JSX. For example, we can use squiggly brackets like this:
 >
 > ```jsx
 > const avatarSrc = '/images/avatar.png';
@@ -345,20 +308,16 @@ const element = (
 > 1. The outer set creates an "expression slot" in the JSX, to hold a JavaScript expression
 > 2. The inner set creates a JavaScript object, which holds our CSS declarations
 
-All CSS properties are written in “camelCase”. Every dash is replaced by capitalizing the subsequent word:
+Standard CSS property names are written in camel case. Replace each dash and capitalize the following word:
 
-- background-position
-  
-  becomes
-  
-  backgroundPosition
-- border-bottom-color
-  
-  becomes
-  
-  borderBottomColor
+- background-position becomes backgroundPosition
+- border-bottom-color becomes borderBottomColor
 
-For vendor prefixes like `-webkit-font-smoothing`, we capitalize the first letter as well: `**W**ebkitFontSmoothing`.
+Most vendor-prefixed names also capitalize the prefix, such as `WebkitFontSmoothing`; `ms` is the lowercase exception. CSS custom properties keep their dashed spelling as quoted keys:
+
+```jsx
+<div style={{ '--accent-hue': 280 }} />
+```
 
 Also, React will automatically apply the `px` suffix for certain CSS properties. For example:
 
@@ -368,7 +327,7 @@ Also, React will automatically apply the `px` suffix for certain CSS properties.
     width: 200, // Equivalent to `width: 200px`
     paddingTop: 8, // Equivalent to `padding-top: 8px`
   }}
->
+/>
 ```
 
 Watch out for properties that take a unitless value by default, like `flex` or `lineHeight`.
@@ -380,7 +339,7 @@ For example, this code will produce lines that are *twenty times taller* than de
   style={{
     lineHeight: 20, // Equivalent to `line-height: 20`
   }}
->
+/>
 ```
 
 While it's a common convention in React to use unitless values where possible, you can absolutely use full units if you prefer!
@@ -391,13 +350,11 @@ While it's a common convention in React to use unitless values where possible, y
     width: '200px',
     paddingTop: '8px',
   }}
->
+/>
 ```
 
 > Are inline styles bad?
 >
-> You might have heard that inline styles shouldn't be used. They're an escape hatch, like `!important`, and should only be used as a last resort in specialized circumstances.
+> Inline styles are not a complete styling system: they cannot directly express pseudo-classes, media queries, keyframes, or shared selectors. Stylesheets or a styling library are usually clearer for those responsibilities.
 >
-> Personally, I agree that we shouldn't use inline styles as our *primary* method of styling, but I think there are lots of cases where inline styles are the way to go. This is *especially* true with modern CSS and CSS variables.
->
-> While it's not really a focus of this course, we'll see some examples that showcase how CSS variables can be used with React, to tremendous effect.
+> They remain useful for values calculated at runtime, especially when passing a CSS custom property into stylesheet rules. Choose the tool according to where the style's source of truth belongs rather than treating inline styles as universally good or bad.

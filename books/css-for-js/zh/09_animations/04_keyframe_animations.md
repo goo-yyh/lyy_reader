@@ -1,353 +1,209 @@
-# 关键框架动画
+# CSS 关键帧动画
 
-Source: https://courses.joshwcomeau.com/css-for-js/08-animations/03-keyframe-animations
-
-CSS 键框动画使用 `@keyframes` 规则。 我们可以指定从一组 CSS 向另一个声明:
+Transition 连接两个计算状态。关键帧动画可以描述多个停靠点、重复、反向和暂停，也可以在没有前一次样式变化的情况下开始。
 
 ```css
-@keyframes slide-in {
+@keyframes rise-and-settle {
   from {
-    transform: translateX(-100%);
+    opacity: 0;
+    transform: translateY(0.75rem);
+  }
+  70% {
+    opacity: 1;
+    transform: translateY(-0.1rem);
   }
   to {
-    transform: translateX(0%);
+    opacity: 1;
+    transform: translateY(0);
   }
+}
+
+.notice {
+  animation: rise-and-settle 320ms ease-out;
 }
 ```
 
-每个 `@keyframes` 语句需要名字 ! 这样的话,我们定了名字 `slide-in`。你可以把这当成一个全球变量。*
+`from` 和 `to` 分别是 `0%` 与 `100%` 的别名。
 
-键框动画的本意是泛泛而可重复使用. 我们可以把它们应用到特定的选择者身上 `animation` 属性 :
+## 关键帧的组装
 
-(要重新运行动画,请点击图标刷新“Result”面板。 )
-
-就像现在 `transition` 财产, `animation` 需要一段时间。 我们在这里说过,动画应该持续1秒(1000ms).
-
-浏览器将 *interpolate* 我们内部的声明 `from` 和 `to` 块,在指定期限内。 一旦地产设定,这种情况立即发生.
-
-在同一动画宣言中,我们可以将多个属性动画化. 以下是一个改变多个属性的更狂热的例子:
-
-```html
-<style>
-  @keyframes drop-in {
-    from {
-      transform:
-        rotate(-30deg) translateY(-100%);
-      opacity: 0;
-    }
-    to {
-      transform:
-        rotate(0deg) translateY(0%);
-      opacity: 1;
-    }
-  }
-
-  .box {
-    animation: drop-in 1000ms;
-  }
-</style>
-
-<div class="box">
-  Hello World
-</div>
-```
-
-## 时间安排职能
-
-一样 `transition`,键框动画默认为 `ease` 时间曲线,但可以被推翻。
-
-我们能用这个 `animation-timing-function` 属性 :
-
-```html
-<style>
-  @keyframes drop-in {
-    from {
-      transform: translateY(-100%);
-    }
-    to {
-      transform: translateY(0%);
-    }
-  }
-
-  .box {
-    animation: drop-in 1000ms;
-    animation-timing-function: linear;
-  }
-</style>
-
-<div class="box">
-  Hello World
-</div>
-```
-
-## 循环动画
-
-默认情况下,键框动画只能运行一次,但我们可以用 `animation-iteration-count` 属性 :
-
-```html
-<style>
-  @keyframes slide-in {
-    from {
-      transform: translateX(-100%);
-      opacity: 0.25;
-    }
-    to {
-      transform: translateX(0%);
-      opacity: 1;
-    }
-  }
-
-  .box {
-    animation: slide-in 1000ms;
-    animation-iteration-count: 3;
-  }
-</style>
-
-<div class="box">
-  Hello World
-</div>
-```
-
-如此指定整数是少见的,但有一个特殊值是有用的: `infinite`.
-
-例如,我们可以用它来创建加载旋转器:
-
-```html
-<style>
-  @keyframes spin {
-    from {
-      transform: rotate(0turn);
-    }
-    to {
-      transform: rotate(1turn);
-    }
-  }
-  
-  .spinner {
-    animation: spin 1000ms;
-    animation-timing-function: linear;
-    animation-iteration-count: infinite;
-  }
-</style>
-
-<img
-  class="spinner"
-  alt="Loading…"
-  src="https://courses.joshwcomeau.com/cfj-mats/loader.svg"
-/>
-```
-
-注意,对于旋转器,我们一般想使用 `linear` 时间的功能使运动是恒定的(虽然这有点主观——尝试改变它,看你的想法!).
-
-## 多步动画
-
-除此以外, `from` 和 `to` 关键词,我们也可以使用百分比。 这使得我们可以增加两个以上的步骤:
-
-```html
-<style>
-  @keyframes fancy-spin {
-    0% {
-      transform: rotate(0turn) scale(1);
-    }
-    25% {
-      transform: rotate(1turn) scale(1);
-    }
-    50% {
-      transform: rotate(1turn) scale(1.5);
-    }
-    75% {
-      transform: rotate(0turn) scale(1.5);
-    }
-    100% {
-      transform: rotate(0turn) scale(1);
-    }
-  }
-  
-  .spinner {
-    animation: fancy-spin 2000ms;
-    animation-iteration-count: infinite;
-  }
-</style>
-
-<img
-  class="spinner"
-  alt="Loading…"
-  src="https://courses.joshwcomeau.com/cfj-mats/loader.svg"
-/>
-```
-
-百分比是指通过动画取得的进展。 `from` 真的只是合成糖吗? (单位:千美元) `0%`. `to` 这是糖 `100%`.
-
-重要的是, *the timing function applies to each step*。我们没有得到一个简单的 整个动画:
-
-```html
-<style>
-  @keyframes spin {
-    0% {
-      transform: rotate(0turn);
-    }
-    100% {
-      transform: rotate(1turn)
-    }
-  }
-  @keyframes multi-step-spin {
-    0% {
-      transform: rotate(0turn);
-    }
-    25% {
-      transform: rotate(0.25turn);
-    }
-    50% {
-      transform: rotate(0.5turn);
-    }
-    75% {
-      transform: rotate(0.75turn);
-    }
-    100% {
-      transform: rotate(1turn);
-    }
-  }
-  
-  .spinner {
-    animation: spin 2000ms;
-    animation-iteration-count: infinite;
-  }
-  .multi-step-spinner {
-    animation: multi-step-spin 2000ms;
-    animation-iteration-count: infinite;
-  }
-</style>
-
-<img
-  class="spinner"
-  alt="Loading…"
-  src="https://courses.joshwcomeau.com/cfj-mats/loader.svg"
-/>
-<img
-  class="multi-step-spinner"
-  alt="Loading…"
-  src="https://courses.joshwcomeau.com/cfj-mats/loader.svg"
-/>
-```
-
-在这个游乐场,两个旋转者在2秒内完成1个全旋转. 不过 `multi-step-spin` 将它分为四个不同的步骤,每个步骤都应用了计时函数。
-
-没有办法绕过它 CSS 键框动画,虽然 *is* 可以在网络动画 API 中配置此行为。 我们看看这个 [at the end of the module](https://courses.joshwcomeau.com/css-for-js/08-animations/16-ecosystem-world-tour#the-web-animations-api)
-
-## 替换动画
-
-假设我们想要一个元素来"呼吸",充气和减气.
-
-我们可以把它设定为三步动画:
-
-```html
-<style>
-  @keyframes grow-and-shrink {
-    0% {
-      transform: scale(1);
-    }
-    50% {
-      transform: scale(1.5);
-    }
-    100% {
-      transform: scale(1);
-    }
-  }
-
-  .box {
-    animation: grow-and-shrink 4000ms;
-    animation-iteration-count: infinite;
-    animation-timing-function: ease-in-out;
-  }
-</style>
-
-<div class="box"></div>
-```
-
-其使用期的前半部分增长为1.5x其默认大小. 一旦它达到这个峰值,它的下半部分会缩回1x.
-
-这样做是可行的,但有一个更方便的方法来达到同样的效果. 我们可以使用 `animation-direction` 属性 :
-
-```html
-<style>
-  @keyframes grow-and-shrink {
-    0% {
-      transform: scale(1);
-    }
-    100% {
-      transform: scale(1.5);
-    }
-  }
-
-  .box {
-    animation: grow-and-shrink 2000ms;
-    animation-timing-function: ease-in-out;
-    animation-iteration-count: infinite;
-    animation-direction: alternate;
-  }
-</style>
-
-<div class="box"></div>
-```
-
-`animation-direction` 控制键框的顺序。 默认值是 `normal`在规定期限内从0%到100%。
-
-我们也可以定下来 `reverse`。这个会向后播放动画,从100%到0%。
-
-但有趣的是,我们可以把它设定为 `alternate`,这乒乓之间 `normal` 和 `reverse` 之后的重复。
-
-与其有1个大动画增长和收缩,不如设定动画增长,然后在下一个迭代上倒置,导致其收缩.
-
-> 半个期限
->
-> 最初,我们的"呼吸"动画持续了4秒. 然而,当我们转向替代策略时,我们把持续时间缩短了一半,缩短到2秒。
->
-> 这是因为 *each iteration only performs half the work*生长总需要2秒 收缩总需要2秒 之前,我们有单曲4秒长的动画. 现在,我们有一个2秒长的动画, 需要两个迭代来完成一个完整的周期。
-
-## 直接值
-
-我们从这个课中捡到了许多动画属性,打字也不少!
-
-幸运的是 `transition`,我们可以使用 `animation` 将所有这些属性合并起来。
-
-上述动画可以重写:
+每个动画属性都会独立组装。如果某个属性在一个偏移位置没有声明，浏览器会使用定义它的相邻值穿过该位置进行插值。缺失的端点会使用底层计算值：
 
 ```css
-.box {
-  /*
-  From this:
-    animation: grow-and-shrink 2000ms;
-    animation-timing-function: ease-in-out;
-    animation-iteration-count: infinite;
-    animation-direction: alternate;
-
-  ...to this:
-  */
-  animation: grow-and-shrink 2000ms ease-in-out infinite alternate;
+@keyframes highlight {
+  50% {
+    background-color: gold;
+    transform: scale(1.04);
+  }
 }
 ```
 
-这也是个好消息: **the order doesn't matter.** 大部分情况下,你可以随意抛掷这些属性.
+这段动画会从元素原有的背景和 transform 开始，并最终回到这些值。如果底层样式可能改变，明确写出端点更容易推理。
 
-这样做是有效的,因为不同的属性接受不同的价值; `alternate`例如,这不是一个有效的计时功能或迭代计数,所以浏览器可以推断你的意思是指定它给 `animation-direction`.
+位于同一偏移位置的多个关键帧块会参与级联，而不是创建多个独立时刻：
 
 ```css
-.box {
-  /* This works: */
-  animation: grow-and-shrink 2000ms ease-in-out infinite alternate;
-
-  /* This also works! */
-  animation: grow-and-shrink alternate infinite 2000ms ease-in-out;
+@keyframes pulse {
+  50% { opacity: 0.6; }
+  50% { transform: scale(1.08); }
 }
 ```
 
-有一个例外: `animation-delay`,一个我们很快会讨论的地产,需要在持续时间之后出现,因为两个地产都采用相同的值类型(毫秒/秒).
+## 停靠点之间的时间
 
-为此原因,我倾向于将拖延排除在简表之外:
+动画元素上的 `animation-timing-function` 会应用于每段关键帧区间。关键帧内部声明的缓动函数控制从该关键帧开始的区间：
 
 ```css
-.box {
-  animation: grow-and-shrink 2000ms ease-in-out infinite alternate;
-  animation-delay: 500ms;
+@keyframes bounce-once {
+  0% {
+    transform: translateY(0);
+    animation-timing-function: ease-out;
+  }
+  45% {
+    transform: translateY(-1rem);
+    animation-timing-function: ease-in;
+  }
+  100% {
+    transform: translateY(0);
+  }
 }
 ```
+
+最后一个关键帧之后没有区间，因此写在其中的缓动函数不会产生作用。
+
+## 迭代与方向
+
+各个长属性完整暴露了动画时间线：
+
+```css
+@keyframes orbit {
+  to {
+    transform: rotate(1turn);
+  }
+}
+
+.loader {
+  animation-name: orbit;
+  animation-duration: 900ms;
+  animation-timing-function: linear;
+  animation-delay: 0ms;
+  animation-iteration-count: infinite;
+  animation-direction: normal;
+  animation-fill-mode: none;
+  animation-play-state: running;
+}
+```
+
+`animation-direction` 可以是 `normal`、`reverse`、`alternate` 或 `alternate-reverse`。当结束状态需要自然回到起点时，交替方向可以避免跳变。迭代次数也可以是小数，此时最后一轮可以停在中途。
+
+负延迟会让动画从时间线已经经过一段时间的位置开始。这可以分散多个相同循环，而不必编写多套关键帧：
+
+```css
+.dot:nth-child(2) {
+  animation-delay: -200ms;
+}
+
+.dot:nth-child(3) {
+  animation-delay: -400ms;
+}
+```
+
+## 多段动画与组合
+
+用逗号分隔的动画列表可以作用于同一个元素：
+
+```css
+@keyframes enter {
+  from {
+    opacity: 0;
+    transform: translateY(0.5rem);
+  }
+}
+
+@keyframes glow {
+  to {
+    box-shadow: 0 0 1rem gold;
+  }
+}
+
+.badge {
+  animation:
+    enter 240ms ease-out both,
+    glow 1.2s 240ms ease-in-out infinite alternate;
+}
+```
+
+默认情况下，影响同一属性的动画使用替换组合，后面的效果可能覆盖前面的效果。`animation-composition` 为可组合值提供了 `add` 和 `accumulate` 行为，但不同引擎和不同值类型获得这项能力的时间并不一致。依赖加法结果前，应使用特性检测并验证实际属性。
+
+把不同职责放在嵌套包装层上通常更可预测：外层负责位移，子元素负责缩放。
+
+## 生命周期与事件
+
+当一个非 `none` 的动画名称开始应用时，浏览器会创建动画。移除后立即重新添加相同类名，并不能保证形成独立样式变化或重新启动。
+
+`animationstart`、`animationiteration`、`animationend` 和 `animationcancel` 事件可以观察播放过程。它们不应成为应用正确性的唯一来源：元素移除、动画取消、减弱动态效果样式或零时长都可能改变事件是否发生。
+
+## 练习
+
+创建一个包含三个圆点的等待指示器。三个圆点应依次上升并淡入，但不能定义三套不同关键帧。组件必须包含稳定的文字标签，并在用户请求减弱动态效果时变为静止状态。
+
+## 解答
+
+```html
+<span class="pending" role="status">
+  <span class="pending__label">Saving</span>
+  <span class="pending__dots" aria-hidden="true">
+    <span></span><span></span><span></span>
+  </span>
+</span>
+```
+
+```css
+@keyframes pending-dot {
+  0%,
+  100% {
+    opacity: 0.4;
+    transform: translateY(0);
+  }
+  50% {
+    opacity: 1;
+    transform: translateY(-0.3rem);
+  }
+}
+
+.pending {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.4rem;
+}
+
+.pending__dots {
+  display: inline-flex;
+  gap: 0.2rem;
+}
+
+.pending__dots > span {
+  width: 0.35rem;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: currentColor;
+  animation: pending-dot 750ms ease-in-out infinite;
+}
+
+.pending__dots > span:nth-child(2) {
+  animation-delay: -500ms;
+}
+
+.pending__dots > span:nth-child(3) {
+  animation-delay: -250ms;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pending__dots > span {
+    animation: none;
+    opacity: 0.75;
+  }
+}
+```
+
+负延迟把同一段动画放在时间线的三个位置。实时状态仍然易于理解，因为真正表达含义的是“Saving”文字，而不是运动本身。

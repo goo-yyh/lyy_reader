@@ -1,21 +1,19 @@
-# 构件思维
+# 以组件为单位思考
 
-Source: https://courses.joshwcomeau.com/joy-of-react/01-fundamentals/03.01-thinking-in-components
+![画笔与包含四种颜色的调色板，3D 插图](../../images/01_fundamentals_13_01_paintbrush_with_a_palette_containing_4_colors_3d_illustration.png)
 
-![Paintbrush with a palette containing 4 colors. 3D illustration.](../../images/01_fundamentals_13_01_paintbrush_with_a_palette_containing_4_colors_3d_illustration.png)
+## 寻找组件边界
 
-## 构件思维
+把界面拆成组件是一项设计决策，不是机械规则。适合成为组件的区域通常具有明确职责、在多个位置重复出现、管理自己的行为，或者本身就是一个可以命名的完整单元。
 
-活动
+组件拆分很少只有唯一正确答案。较小的组件树可能更容易理解；随着界面增长，更细的拆分又可能提高复用性与可测试性。不要只为了减少单个文件的行数而提取组件，每一道边界都应让系统更容易理解。
 
-> 视频跳过 。
+评估拆分方案时，可以问：
 
-在进入Nitty -gritty技术之前 让我们从组件的角度考虑一些练习!
+- 这部分能否获得一个基于职责的清晰名称？
+- 相同结构或行为是否出现在其他位置？
+- 它是否适合只接收一组聚焦的 prop？
+- 它是否拥有不应由页面其他部分管理的 state 或行为？
+- 提取后会让父组件更清楚，还是只是把代码搬到另一个文件？
 
-在这个活动中,你会看到一个设计图的截图, 并且请您围绕您认为应该是一个组件的元素绘制框.
-
-每次练习后,我都会分享自己的做法,但这不应该被当作一个解决方案! 这些东西没有正确/错误的答案. 我们今天的目标是开始 *asking the right questions.* 我们将学习如何在整个课程中回答这些问题。
-
-玩得开心点!
-
-> 活动内容跳过 。
+练习时，可以在现有界面的重要区域外画框，为每个候选组件命名，并说明它负责什么。能清楚解释边界，比匹配某一棵预设组件树更重要。

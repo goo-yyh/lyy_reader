@@ -1,29 +1,60 @@
 # Inset Shadows
 
-Source: https://courses.joshwcomeau.com/css-for-js/09-little-big-details/03.03-inset-shadows
+Adding the `inset` keyword makes a `box-shadow` render inside the border box. It can suggest a recessed surface, reinforce a pressed state, or add an inner highlight.
 
-There's one more nifty trick exclusive to `box-shadow`: we can use it to create inner shadows!
+```css
+.well {
+  box-shadow:
+    inset 0 2px 4px hsl(220deg 30% 15% / 0.25);
+}
+```
 
-Inset shadows allow us to create the illusion that an element is *lower* than its surrounding environment. This can be a very useful tool!
+The remaining arguments keep the same order as an outer shadow. Positive vertical offset places the darker portion near the upper inner edge, which can make the surface appear pressed away from the viewer.
 
-One of my favourite tricks with inset shadows is to create a "moat", a thin canal around a child element:
+## Build a recessed frame
 
-In addition to the inset shadow on `.wrapper`, we also apply a shadow on the `.box` child. Aside from the fact that this second shadow isn't inset, the two shadows are identical. This completes the illusion.
+A convincing recessed frame combines an inset shadow on the wrapper with a corresponding outer shadow on the raised child:
 
-> Why “overflow: hidden”?
->
-> In the code sample above, we add `overflow: hidden` to the parent `.wrapper`. How come?
->
+```html
+<div class="frame">
+  <article class="tile">
+    <h2>Inset frame</h2>
+    <p>The inner and outer shadows share the same light direction.</p>
+  </article>
+</div>
 
->
-> If our shadows have a large blur radius, the child's shadow might spill out of the parent's content box. This spoils the illusion, since that wouldn't happen if there truly was a moat carved around it.
->
-> If we increase the blur radius and color the shadow red, we can see this effect clearly:
->
-> Visible overflow
->
-> ![The moat example with a larger shadow and no overflow management](../../images/10_little_big_details_12_01_the_moat_example_with_a_larger_shadow_and_no_overflow_management.png)
->
-> Hidden overflow
->
-> ![The moat example with overflow hidden](../../images/10_little_big_details_12_02_the_moat_example_with_overflow_hidden.png)
+<style>
+  .frame {
+    padding: 0.75rem;
+    overflow: hidden;
+    border-radius: 1rem;
+    background: hsl(220deg 20% 88%);
+    box-shadow:
+      inset 0 3px 7px hsl(220deg 30% 15% / 0.28);
+  }
+
+  .tile {
+    padding: 1.25rem;
+    border-radius: 0.5rem;
+    background: white;
+    box-shadow:
+      0 3px 7px hsl(220deg 30% 15% / 0.28);
+  }
+</style>
+```
+
+The two shadows use matching offset, blur, and color. One darkens the cavity; the other lifts the child, making the gap read as depth instead of ordinary padding.
+
+## Manage overflow deliberately
+
+A child's outer shadow can extend beyond the wrapper and break the illusion:
+
+![Recessed frame whose child shadow spills outside the wrapper](../../images/10_little_big_details_12_01_the_moat_example_with_a_larger_shadow_and_no_overflow_management.png)
+
+Clipping the wrapper keeps the shadow inside the rounded frame:
+
+![Recessed frame with the child shadow clipped to the wrapper](../../images/10_little_big_details_12_02_the_moat_example_with_overflow_hidden.png)
+
+`overflow: hidden` also clips descendants, including focus outlines and popovers. Before using it, verify that the wrapper contains no interactive child whose visible focus indicator needs to extend outside. When the design permits, additional padding or a smaller shadow can avoid clipping entirely.
+
+Inset shadows are visual only. Do not rely on them as the sole indication of a pressed or selected control; preserve semantic state and a non-shadow cue such as text, an icon, or a border.

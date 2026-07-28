@@ -1,140 +1,162 @@
-# 与 The 交互 DOM
+# 与 DOM 交互
 
-Source: https://courses.joshwcomeau.com/joy-of-react/10-javascript-primer/01-dom-operations
+文档对象模型（DOM）把 HTML 文档表示为一棵节点树。浏览器 API 允许 JavaScript 选择、创建、更新、移动和删除这些节点。
 
-使用一个框架最好的东西之一 React 我们不需要大惊小怪 DOM 直接说 我们告诉 React 这是什么 DOM 应该看起来像, React 负责创建/修改/移动/删除 DOM 我们的节点。
+React 通常根据声明式描述来完成这些操作。直接操作 DOM 仍然值得理解：它能帮助我们看清 React 在协调什么，也适用于聚焦、测量、媒体和第三方小组件等命令式集成。
 
-说到这里,我认为仍然值得了解一下这些操作是如何运作的. React 毕竟是用它们来对付我们
+## 选择元素
 
-在这个课中,我们会挖掘一些最常见的 DOM 操作。
-
-## 选择节点
-
-假设我们想要找到一个参考 页面上已经存在的元素。
-
-我们能用这个 `querySelector` 方法 :
+`querySelector` 返回第一个匹配元素；没有匹配项时返回 `null`：
 
 ```js
-// Grab the <body> tag:
-const body = document.querySelector('body');
+const dialog = document.querySelector('[data-dialog]');
+
+if (dialog === null) {
+  throw new Error('Expected the dialog to exist');
+}
 ```
 
-`querySelector` 用途 CSS 选择者喜欢 `.some-class` 和 `#some-id`如果你已经写进 CSS,它将与 `querySelector`:
+参数是 CSS 选择器。可以从 `document` 开始搜索，也可以从某个元素开始：
 
 ```js
-const enabledButton =
-  document.querySelector('button:not(:disabled)');
-
-const thirdNavLink =
-  document.querySelector('.nav-link:nth-of-type(3)');
+const header = document.querySelector('header');
+const firstHeaderLink = header?.querySelector('a');
 ```
 
-通常使用这种方法 `document`既然是顶级 DOM 页面上的节点,但我们可以在任何 DOM 节点! 这样我们就可以更精确地搜索:
+可选链会在 `header` 为 `null` 时让第二个结果成为 `undefined`。它并不能证明元素存在；如果代码必须获得该节点，就应该显式检查并报错。
+
+`querySelectorAll` 返回一个静态 `NodeList`，其中包含当前的所有匹配项：
 
 ```js
-// Grab the header
-const header = document.querySelector('#header');
+const enabledButtons = document.querySelectorAll(
+  'button:not(:disabled)'
+);
 
-// Find the first `<a>` tag inside the header
-const firstLink = header.querySelector('a');
-//                ^^^^^^ header, not document!
+enabledButtons.forEach((button) => {
+  button.classList.add('ready');
+});
 ```
 
-有时,页面上的多个元素会匹配所提供的查询. `querySelector` 会抓住它发现的第一个 还有另一种方法 [querySelectorAll](https://developer.mozilla.org/en-US/docs/Web/API/Document/querySelectorAll),它将收集所有匹配元素的类似数组对象。
+查询之后新增的元素不会自动进入这份列表。需要最新快照时，应重新查询。
 
-若为 `querySelector` 找不到匹配的元素,它会返回 `null`.
+## 安全地更新元素
 
-一旦我们找到一个参考 DOM 节点 我们可以用它做很多事情 让我们来检查一下我们可支配的一些行动.
+应选择最能表达修改意图的 API：
 
-## 编辑节点
+```js
+const status = document.querySelector('[data-status]');
 
-让我们想象一下,我们的用户名单 HTML。如果用户目前在线,则显示一个小绿点。 标记是这样的:
+if (status !== null) {
+  status.textContent = 'Online';
+  status.classList.remove('offline');
+  status.classList.add('online');
+  status.setAttribute('aria-live', 'polite');
+  status.dataset.state = 'connected';
+}
+```
+
+- `textContent` 在不解析 HTML 的情况下读写文本。
+- `classList` 可以添加、删除、切换或替换单个 class。
+- `setAttribute` 处理 `aria-live` 之类的属性。
+- `dataset.state` 对应 `data-state` 属性。
+
+不要用 `innerHTML` 插入不受信任的字符串。它会解析标记，并可能产生跨站脚本漏洞。文本应使用 `textContent`，结构应使用 `createElement`。
+
+## 创建、附加和删除元素
+
+`createElement` 会创建一个尚未附加的元素。只有把它接入文档后，用户才能看到它：
+
+```js
+const list = document.querySelector('[data-items]');
+
+if (list === null) {
+  throw new Error('Expected an item list');
+}
+
+const item = document.createElement('li');
+item.textContent = 'Learn DOM fundamentals';
+item.classList.add('item');
+
+list.append(item);
+```
+
+`append` 接受节点和字符串。相关方法还有 `prepend`、`before`、`after` 和 `replaceWith`。
+
+把已附加节点加入另一个位置会移动它，因为一个 DOM 节点只能有一个父节点。使用 `remove()` 删除节点：
+
+```js
+item.remove();
+```
+
+需要插入很多节点时，可以先在 `DocumentFragment` 中构建，再一次性附加：
+
+```js
+const fragment = document.createDocumentFragment();
+
+for (const label of ['Alpha', 'Beta', 'Gamma']) {
+  const item = document.createElement('li');
+  item.textContent = label;
+  fragment.append(item);
+}
+
+list.append(fragment);
+```
+
+## React 中的 DOM 所有权
+
+不要随意修改由 React 管理的节点。下一次渲染时，React 可能覆盖这些修改，因为 JSX 树仍然是事实来源。
+
+应用界面应使用状态和 JSX。对于狭窄的命令式操作，可以使用 ref 和 effect：
+
+```jsx
+import { useEffect, useRef } from 'react';
+
+function SearchField() {
+  const inputRef = useRef(null);
+
+  useEffect(() => {
+    inputRef.current?.focus();
+  }, []);
+
+  return <input ref={inputRef} aria-label="Search" />;
+}
+```
+
+React 提交元素后，effect 会在浏览器中运行。事件订阅和第三方小组件也应放在 effect 中，并提供相应清理。
+
+## 练习
+
+给定以下 HTML，让第一个按钮添加带编号的列表项，让第二个按钮删除最后添加的列表项。不要使用 `innerHTML`。
 
 ```html
-<ul>
-  <li id="user-andrew" class="offline">
-    Andrew
-  </li>
-  <li id="user-beatrice" class="offline">
-    Beatrice
-  </li>
-  <li id="user-chen" class="online">
-    Chen
-  </li>
-</ul>
+<button type="button" data-add>Add item</button>
+<button type="button" data-remove>Remove last</button>
+<ul data-items></ul>
 ```
 
-假设我们想将第一个用户安德鲁从线下切换到线上,方法是改变 `class` 属性。 我们能用这个 `setAttribute` 方法 :
-
-```html
-const node = document.querySelector('#user-andrew');
-
-node.setAttribute('class', 'online');
-```
-
-如果我们想在一个元素内修改文本呢? 例如,也许我们想把安德鲁的用户名改为 `Andrew (online)`.
-
-我们可以做到这一点与 `innerText` 属性 :
+## 解答
 
 ```js
-const node = document.querySelector('#user-andrew');
+const addButton = document.querySelector('[data-add]');
+const removeButton = document.querySelector('[data-remove]');
+const list = document.querySelector('[data-items]');
 
-node.innerText = 'Andrew (online)';
+if (addButton === null || removeButton === null || list === null) {
+  throw new Error('The item controls are incomplete');
+}
+
+let nextNumber = 1;
+
+addButton.addEventListener('click', () => {
+  const item = document.createElement('li');
+  item.textContent = `Item ${nextNumber}`;
+  nextNumber += 1;
+  list.append(item);
+});
+
+removeButton.addEventListener('click', () => {
+  list.lastElementChild?.remove();
+});
 ```
 
-`innerText` 是一种可写的财产,而不是一种方法。 我们不再称之为一种功能,而是将其价值重新分配给我们希望包括的文本内容。
-
-## 创建和附加节点
-
-最后,让我们谈谈创造全新的 DOM 从头到尾的节点!
-
-我们可以使用 `document.createElement`:
-
-```js
-const element = document.createElement('div');
-```
-
-`createElement` 需要1个参数,作为要创建的标记。 我们可以通过任何有效的 HTML 标记(例如) `'a'`, `'ul'`, `'footer'`).
-
-新创建的元素没有属性和内容. 我们可以用我们已经看到的方法和工具加强它。 例如:
-
-```html
-const element = document.createElement('div');
-
-element.setAttribute('style', 'color: red;');
-element.innerText = "Hello world!";
-
-// Something's missing...
-```
-
-**Something curious is happening here, though…** 我们已经创造了一个元素, 但我们没有看到它在任何一页!
-
-原因是,虽然我们已经 *created* (单位:千美元) DOM 节点,我们没有 *attached* 随处可见 它现在在空旷中,漂浮在太空中
-
-我们可以用 `appendChild` 方法 :
-
-```js
-const body = document.querySelector('body');
-body.appendChild(element);
-```
-
-**Try copying this code to the playground above,** 已经存在的密码下面 红色的"Hello World!!"文本应该出现!.
-
-大部分方法,我们已经看到,像 `querySelector` 和 `appendChild`,可以调用任意 DOM 节点。 `createElement` 不同:它只能被调用到 `document` 对象。
-
-为了一个 DOM 节点对用户来说是可见的,必须在 `<body>` 标记。 用户不会看到任何 HTML 页面其他部分的标记。 所以,当我们创建一个元素, 它与文档有关, 但是它不会被看到,直到我们把它附加在某处 `<body>`.
-
-## 摧毁节点
-
-我们可以使用 `remove` 方法 :
-
-```js
-const elem = document.querySelector('#some-element');
-elem.remove(); /* No more element! 💨 */
-```
-
-## 允许 React 为了我们
-
-很高兴知道这些方法的存在 给我们一种感觉 React 正在做下层。 最终,虽然,我们通常不需要做一吨 DOM 操作 React.
-
-**And that's a very good thing.** 我做过很多大型项目 涉及很多实际操作 DOM 不可避免的是,我们用粘糊糊的意大利面条代码 很难追踪到哪个代码在操纵
+列表拥有其中的子节点，因此 `lastElementChild` 可以确定要删除的节点。当列表为空时，可选链会让删除操作成为无操作。

@@ -1,120 +1,134 @@
-# Todo App
+# Challenge: Todo State and Reducer
 
-Source: https://courses.joshwcomeau.com/joy-of-react/bonus-job-hunting-kit/05.03-todo-app
+Turn a simple form into a small todo application. The goal is not visual styling; it is predictable state transitions and usable form controls.
 
-This is a tried-and-true interview challenge!
+## Acceptance criteria
 
-Below, you'll find static markup for a Todo list application. Your job is to make it reactive, so that the state is tracked in React, and new items can be added to the list.
+- Submitting non-empty text adds one incomplete item and clears the field.
+- Empty or whitespace-only text is ignored.
+- Every item has a stable unique ID.
+- A native checkbox controls each item's completion state.
+- Each item can be removed.
+- The reducer is pure and returns the existing state for unknown actions.
+- Labels and buttons have understandable accessible names.
 
-## Difficulty
+## Hints
 
-I'd say this is a medium-difficulty challenge, the sort of thing you might be expected to do in a junior developer interview. It's similar to things we've done in the course, so hopefully that makes this a bit easier!
+1. Keep tentative input text in component state and committed todos in reducer state.
+2. Generate an ID before dispatching so that the reducer remains deterministic.
+3. Implement `add`, `toggle`, and `remove` as separate transitions.
 
-## Rules
+## Reference solution
 
-- Immer has been installed in this playground, if you wish to use it. Otherwise, no third-party libraries are allowed.
-- Feel free to google anything you'd like.
+```jsx
+import * as React from 'react';
 
-## Playground
+function todoReducer(state, action) {
+  switch (action.type) {
+    case 'add': {
+      const label = action.label.trim();
 
-> Hint
->
-> In Module 5, we solved a very similar challenge in the [“Todo List Application” exercise](https://courses.joshwcomeau.com/joy-of-react/05-happy-practices/06.01-least-privilege-exercises). If you get stuck on this challenge, you can review the solution for that exercise to get some ideas.
+      if (label === '') {
+        return state;
+      }
 
-## My attempt
+      return [
+        ...state,
+        {
+          id: action.id,
+          label,
+          completed: false,
+        },
+      ];
+    }
 
-> Video skipped.
+    case 'toggle':
+      return state.map((todo) =>
+        todo.id === action.id
+          ? { ...todo, completed: !todo.completed }
+          : todo
+      );
 
-> Attempt code
->
+    case 'remove':
+      return state.filter((todo) => todo.id !== action.id);
 
->
-> ```jsx
-> import React from 'react';
->
-> function reducer(state, action) {
->   switch (action.type) {
->     case 'ADD_TODO': {
->       return [
->         ...state,
->         {
->           label: action.label,
->           id: crypto.randomUUID(),
->           completed: false,
->         },
->       ];
->     }
->
->     case 'TOGGLE_TODO': {
->       return state.map((todo) => {
->         if (todo.id === action.id) {
->           return {
->             ...todo,
->             completed: !todo.completed,
->           };
->         }
->
->         return todo;
->       });
->     }
->   }
-> }
->
-> function App() {
->   const [tentativeTodo, setTentativeTodo] =
->     React.useState('');
->   const [state, dispatch] = React.useReducer(
->     reducer,
->     []
->   );
->
->   function handleSubmitForm(event) {
->     event.preventDefault();
->
->     dispatch({
->       type: 'ADD_TODO',
->       label: tentativeTodo,
->     });
->
->     setTentativeTodo('');
->   }
->
->
->   return (
->     <main>
->       <form onSubmit={handleSubmitForm}>
->         <label htmlFor="todo-input">
->           What needs to be done?
->         </label>
->         <input
->           id="todo-input"
->           value={tentativeTodo}
->           onChange={(event) =>
->             setTentativeTodo(event.target.value)
->           }
->         />
->       </form>
->       <ol>
->         {state.map(({ label, id, completed }) => (
->           <li key={id}>
->             <input
->               type="checkbox"
->               id={id}
->               checked={completed}
->               onChange={() =>
->                 dispatch({
->                   type: 'TOGGLE_TODO',
->                   id,
->                 })
->               }
->             />
->             <label htmlFor={id}>{label}</label>
->           </li>
->         ))}
->       </ol>
->     </main>
->   );
-> }
->
-> export default App;
-> ```
+    default:
+      return state;
+  }
+}
+
+function TodoApp() {
+  const [draft, setDraft] = React.useState('');
+  const [todos, dispatch] = React.useReducer(todoReducer, []);
+  const nextId = React.useRef(0);
+
+  function handleSubmit(event) {
+    event.preventDefault();
+
+    if (draft.trim() === '') {
+      return;
+    }
+
+    nextId.current += 1;
+    dispatch({
+      type: 'add',
+      id: `todo-${nextId.current}`,
+      label: draft,
+    });
+    setDraft('');
+  }
+
+  return (
+    <main>
+      <h1>Todo list</h1>
+
+      <form onSubmit={handleSubmit}>
+        <label htmlFor="new-todo">What needs to be done?</label>
+        <input
+          id="new-todo"
+          value={draft}
+          onChange={(event) => setDraft(event.target.value)}
+        />
+        <button>Add todo</button>
+      </form>
+
+      {todos.length === 0 ? (
+        <p>No todos yet.</p>
+      ) : (
+        <ul>
+          {todos.map((todo) => (
+            <li key={todo.id}>
+              <input
+                id={todo.id}
+                type="checkbox"
+                checked={todo.completed}
+                onChange={() =>
+                  dispatch({ type: 'toggle', id: todo.id })
+                }
+              />
+              <label htmlFor={todo.id}>{todo.label}</label>
+              <button
+                type="button"
+                onClick={() =>
+                  dispatch({ type: 'remove', id: todo.id })
+                }
+              >
+                Remove {todo.label}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </main>
+  );
+}
+
+export { todoReducer };
+export default TodoApp;
+```
+
+## Edge cases and tests
+
+Test the reducer independently: adding trims surrounding whitespace, toggling preserves every other object, removing an unknown ID leaves equivalent content, and an unknown action returns the same array reference. In the interface, submit by pressing Enter, add duplicate labels, toggle one of them, and verify that stable IDs keep their state separate.
+
+The local counter is sufficient for one mounted demo. Persisted or collaborative data needs IDs assigned by the data layer and a strategy for failures, optimistic updates, and conflicts.

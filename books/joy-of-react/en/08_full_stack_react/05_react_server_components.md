@@ -1,379 +1,174 @@
 # React Server Components
 
-Source: https://courses.joshwcomeau.com/joy-of-react/06-full-stack-react/02-server-components
+React Server Components let part of a React tree execute outside the browser. They can read trusted data, await work during render, and return UI without sending their component implementation to the client bundle.
 
-Video Summary
+Framework integration is required because the bundler and router must understand the server/client module boundary. In the Next.js App Router, pages and layouts are Server Components by default.
 
-Here's some PHP code:
+## A server data component
 
-```html
-<?php
-  $siteTitle = 'Hello World!';
+A Server Component can access a data layer directly:
 
-  $link = mysqli_connect("localhost", "root", "passw0rd");
-  $data = mysqli_query($link, "SELECT * FROM products");
-?>
+```tsx
+import 'server-only';
+import { db } from '@/lib/db';
+import FavoriteButton from './FavoriteButton';
 
-<!DOCTYPE html>
-<html>
-  <head>
-    <title><?php echo $siteTitle ?></title>
-  </head>
-  <body>
-    <h1>Trending Products</h1>
-    <?php
-      while ($item = mysqli_fetch_array($data)) {
-        echo "<article>";
-          echo "<h2>" . $item['title'] . "</h2>";
-          echo "<p>" . $item['description'] . "</p>";
-        echo "</article>";
-      }
-    ?>
-  </body>
-</html>
-```
-
-PHP is a server-rendered language, and it's actually really cool. PHP is a *superset* of HTML; every HTML document is a valid PHP document. PHP has one additional super-power, though: `<?php>` tags.
-
-When the user visits this page, the server evaluates all of these `<?php>` tags to produce the static HTML file that will be sent to the user. In this particular case, we're connecting to a database, fetching all of the products, and then mapping over them. The final result would look something like this:
-
-```html
-<!DOCTYPE html>
-<html>
-  <head>
-    <title>Hello World!</title>
-  </head>
-  <body>
-    <h1>Trending Products</h1>
-    <article>
-      <h2>Toothbrush</h2>
-      <p>A very important tool</p>
-    </article>
-    <article>
-      <h2>Screwdriver</h2>
-      <p>Also a very important tool!</p>
-    </article>
-  </body>
-</html>
-```
-
-I started writing code like this well over a decade ago, and it still seems *really cool* to me. It's incredibly powerful!
-
-The downside is that the PHP *only* runs on the server. If we want to make this page interactive, to allow users to rearrange the `<article>` elements, or add/remove items, we need to do that in JavaScript, a completely different language in a totally different place. As you might imagine, this gets pretty messy.
-
-Let's compare this PHP approach to how we've solved this sort of thing so far in this course:
-
-```jsx
-import useSWR from 'swr';
-
-async function fetcher(endpoint) {
-  const response = await fetch(endpoint);
-  const json = await response.json();
-
-  return json;
-}
-
-function TrendingProducts() {
-  // data: null, isLoading: true
-  const { data, isLoading } = useSWR(
-    '/api/get-trending-products',
-    fetcher
-  );
-
-  if (isLoading) {
-    return <p>Loading…</p>;
-  }
+export default async function ProductList() {
+  const products = await db.product.findMany({
+    orderBy: { name: 'asc' },
+  });
 
   return (
-    <>
-      <h1>Trending Products</h1>
-      {data.map((item) => (
-        <article key={item.id}>
-          <h2>{item.title}</h2>
-          <p>{item.description}</p>
-        </article>
+    <ul>
+      {products.map((product) => (
+        <li key={product.id}>
+          <span>{product.name}</span>
+          <FavoriteButton productId={product.id} />
+        </li>
       ))}
-    </>
+    </ul>
   );
 }
-
-export default TrendingProducts;
 ```
 
-Using the SWR library, we make a network request to `/api/get-trending-products`. This request will take some time to complete, and so we add a loading state.
+This component can be `async` because it runs in the server component environment. The database module and its credentials stay out of the browser bundle. The `server-only` import turns an accidental client import into a build-time error.
 
-We *have* to do it this way because we can't make database requests directly in the browser. So, we need to move the database-querying logic to the server, and fire off a network request to the server to do this work for us.
+Server Components cannot use state, Effects, browser APIs, or event handlers. The interactive button belongs in a Client Component:
 
-(It might seem bad that the PHP version doesn't have a loading state: doesn't that mean the user will be staring at a blank white screen while the database query runs? This is true, but database queries themselves tend to be pretty quick; the slow part is waiting for that data to be sent over a network. Often, the database runs on the same machine as the web server, and so we can do those queries very quickly.)
-
-So, the SWR version is both more complicated, and likely a worse user experience. But we don't have a choice when building client-side React apps!
-
-Fortunately, things improve in a full-stack context, when we can run some JavaScript code on the server. Next.js was first released in 2016, and here's how they opted to solve this problem:
-
-```jsx
-function Homepage({ data }) {
-  return (
-    <>
-      <h1>Trending Products</h1>
-      {data.map((item) => (
-        <article key={item.id}>
-          <h2>{item.title}</h2>
-          <p>{item.description}</p>
-        </article>
-      ))}
-    </>
-  );
-}
-
-export async function getServerSideProps() {
-  const link = mysqliConnect('localhost', 'root', 'passw0rd');
-  const data = await mysqliQuery(link, 'SELECT * FROM products');
-
-  return {
-    props: {
-      data,
-    },
-  };
-}
-
-export default Homepage;
-```
-
-`getServerSideProps` is a special function. When the page is visited, Next will invoke this function. We return a `props` object, and those props will be passed into the component for the initial server render.
-
-This is very cool, but there are 3 downsides:
-
-1. This is not an "official" part of React, it's a Next feature. Other full-stack frameworks like Gatsby or Remix came up with their own conventions. This is not “standardized”.
-2. We can't do this in
-  
-  any
-  
-  React component, only the ones at the very top of the tree (eg. we can do it in
-  
-  Homepage
-  
-  , but not
-  
-  LoginForm
-  
-  ).
-3. The React component will
-  
-  always
-  
-  hydrate on the client, even when there's no need for it to do so (we'll dig into this point later).
-
-For the past few years, the React team has been quietly working on a first-party solution that addresses these problems. The solution they've come up with is called *React Server Components* (RSC for short).
-
-Here's what the code looks like:
-
-```jsx
-import React from 'react';
-
-async function TrendingProducts() {
-  const link = mysqliConnect('localhost', 'root', 'passw0rd');
-  const data = await mysqliQuery(link, 'SELECT * FROM products');
-
-  return (
-    <>
-      <h1>Trending Products</h1>
-      {data.map((item) => (
-        <article key={item.id}>
-          <h2>{item.title}</h2>
-          <p>{item.description}</p>
-        </article>
-      ))}
-    </>
-  );
-}
-
-export default TrendingProducts;
-```
-
-Almost right away, things are pretty funky here. `TrendingProducts` is a React component, but it's also an *async function??* What's going on here?
-
-The big idea with “Server Components” is that they **only run on the server.** It's quite a bit like the PHP code we saw earlier!
-
-More technically, Server Components are *never hydrated on the client*. They're intended to be used for components that don't need to be interactive.
-
-**There's been a lot of confusion online about React Server Components.** I found this stuff pretty confusing too. Once I started playing with them, though, it started to make sense pretty quickly.
-
-Let's clear up some of the most common sources of confusion.
-
-The first thing to understand is that “React Server Components” is an optional new “mode” for React. It's a bit like `<StrictMode>`. React Server Components is a new paradigm, which can be implemented for a specific application.
-
-Within this optional “mode”, there are two types of components: **Server Components** and **Client Components**.
-
-(Yes, it is confusing that the *mode* is called React Server Components, and within that mode, there are “Server Components”. Naming things is hard!)
-
-Server components only render on the server. As a result, they can't create new state variables (they wouldn't be able to re-render if the state changed!). They also can't consume context, or use effects. They're a small subset of a typical React component.
-
-Client Components are the components we've been working with throughout this course. Every component we've looked at so far is a client component.
-
-Confusingly, Client Components *still render on the server* during Server Side Rendering. They're called “Client Components” because they *do* render on the client, unlike “Server Components”:
-
-Another common source of confusion is how React Server Components (RSC) fits together with Server Side Rendering (SSR). Is RSC a replacement for SSR? Do we have to pick one or the other??
-
-**RSC and SSR are separate features.** It's possible to use them separately. But they're intended to be used together:
-
-In the React Server Components paradigm, we need to declare whether a component is a Server Component or a client component. We can do this with *directives*:
-
-```jsx
+```tsx
 'use client';
-import React from 'react';
 
-function Counter() {
-  const [count, setCount] = React.useState(0);
+import { useState } from 'react';
+
+export default function FavoriteButton({
+  productId,
+}: {
+  productId: string;
+}) {
+  const [favorite, setFavorite] = useState(false);
 
   return (
-    <button onClick={() => setCount(count + 1)}>
-      Count: {count}
+    <button
+      type="button"
+      aria-pressed={favorite}
+      onClick={() => setFavorite((current) => !current)}
+    >
+      {favorite ? 'Favorited' : `Favorite ${productId}`}
     </button>
   );
 }
-
-export default Counter;
 ```
 
-If you haven't seen this sort of thing before, it looks super funky. Why is there a random string at the start of our program?
+`'use client'` marks a **module boundary**. That file and everything it imports become part of the client module graph. It does not mean the component is omitted from server-generated HTML; on an initial visit, Next.js can prerender Client Components and hydrate them later.
 
-This convention started with `'use strict'`, a directive that tightened some of the rules in JavaScript. The React team has re-used this convention.
+There is no `'use server'` directive for declaring Server Components. `'use server'` marks Server Functions, which have a different purpose.
 
-Server Components don’t need to be given a directive; all components are assumed to be Server Components by default.
+## RSC and SSR do different work
 
-So far, the only framework to fully adopt React Server Components is Next. In Next, all components are assumed to be Server Components by default, and so we can omit the `'use server'` directive. We only need to specify it for Client Components.
+On the server, Next.js roughly performs two related operations:
 
-I know that this stuff can feel super overwhelming at first, but don't worry! I promise this stuff will start to click once we start experimenting with them. The hands-on practice is coming soon.
+1. Server Components render into an RSC payload. The payload contains their rendered result, references to Client Component modules, and serialized props.
+2. The RSC payload and Client Components are used to produce HTML for the initial visit.
 
-> Video skipped.
+In the browser:
 
-**Two corrections for the above video:**
+1. HTML provides an immediate, non-interactive view.
+2. The RSC payload lets React reconcile the complete tree.
+3. Client Component JavaScript hydrates the interactive islands.
 
-- I mention in the video that the
-  
-  "use server"
-  
-  directive could theoretically be used to declare a Server Component, but that’s not true;
-  
-  "use server"
-  
-  is used for a completely separate purpose, part of the new Actions API. We don’t yet cover this API in the course, but you can read about it
-  
-  in the React docs
-  
-  .
-- I show some functions for connecting to a MySQL database,
-  
-  mysqliConnect
-  
-  and
-  
-  mysqliQuery
-  
-  . These functions aren't real; they're placeholders meant to make it easier to compare the PHP and JS versions.
-  
-  - If you're interested in working with an SQL database in JavaScript, I'd use PostgreSQL instead of MySQL. The NPM package
-    
-    pg
-    
-    appears to be the most popular option for working with PostgreSQL in JS.
+On a later client navigation, the router can request a new RSC payload and merge it into the current tree while preserving unaffected Client Component state.
 
-> use strict?
->
-> If you're curious about that `'use strict';` directive I mention in the video, you can [learn more about it on MDN](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Strict_mode).
->
-> This directive is added automatically by bundlers like Webpack. You don't need to add it yourself.
+## Choosing the boundary
 
-> RSC without SSR?
->
-> One of the things I was very confused about, when I was first trying to figure this stuff out, was how it would be possible to use React Server Components without Server-Side Rendering.
->
-> **To be clear, this is *not* an expected use case.** The ideal strategy is to use both together. But, if you're wondering about this as well, I'll explain here.
->
+Use a Server Component when it needs to:
 
->
-> To help advanced developers understand the mechanics of React Server Components, the React team has created a repository, [server-components-demo](https://github.com/reactjs/server-components-demo). This demo app uses RSC *without* SSR, to keep things as simple as possible.
->
-> **Here's how it works:** at compile time, when Webpack bundles the JavaScript code, it *pre-renders the Server Components*. It's quite a bit like the Static Site Generation (SSG) stuff we spoke about earlier, except it doesn't produce an HTML file. It produces the JS description of the UI, the React elements returned from the function.
->
-> For our example application above, the `TrendingProducts` Server Component would produce the following React element tree:
->
-> ```js
-> {
->   type: React.Fragment,
->   children: [
->     {
->       type: 'h1',
->       children: 'Trending Products',
->     },
->     [
->       /* ✂️ React elements for the <article> tags */
->     ],
->   ],
-> }
-> ```
->
-> This chunk of JS would be included in our JS bundle *instead* of the `function TrendingProducts(){}` component code.
->
-> During hydration, React says "Ah, this component was pre-rendered for me", and uses the JS object as if it had been rendered on the client. The `TrendingProducts` component is never rendered on the client.
->
-> And so, that's the division of labor here:
->
-> - React Server Components is about "pre-rendering" components so that the component itself isn't included in the JS bundle
-> - Server-Side Rendering is about generating HTML that will be served to the user while the app is hydrating.
->
-> In general, these two strategies are combined, so that the React Server Components pre-render is done *as part of the Server Side Render*. But, technically, it's possible to tease them apart, and use only one or another.
->
-> The difference between React Server Components and Server-Side Rendering is subtle, and took me a while to understand. Please don't worry if this stuff isn't making much sense to you yet!
+- Read a database, file, or internal service.
+- Use secrets or privileged credentials.
+- Keep a large non-interactive dependency out of the browser.
+- Render static or streamed content without client state.
 
-## The benefits of React Server Components
+Use a Client Component when it needs:
 
-As we saw above, React Server Components are a significant paradigm shift, an entirely new way to think about components!
+- State, event handlers, or Effects.
+- Browser APIs.
+- A custom Hook that relies on client capabilities.
+- React context as a provider or consumer.
 
-Why go through all the trouble? What are the benefits?
+Keep `'use client'` as low in the tree as practical. A page can remain a Server Component while importing a small interactive search box. Marking the page itself as client code would pull all of its imports into the client graph.
 
-The most obvious benefit to me is *performance*. If half of the components in your application are Server Components, it means that your JS bundle will be significantly smaller, since all of that code can be omitted.
+## Serializable props
 
-We're already seeing some innovation happening here: [Bright](https://bright.codehike.org/) is a syntax-highlighting library specifically designed to be used with React Server Components.
+Values crossing from a Server Component into a Client Component must be serializable by React. Strings, numbers, booleans, arrays, plain data objects, and supported built-in values are appropriate. Arbitrary class instances, DOM nodes, database clients, and ordinary function closures are not.
 
-![Screenshot of the Bright homepage, showing a syntax-highlighted code snippet](../../images/08_full_stack_react_05_01_screenshot_of_the_bright_homepage_showing_a_syntax_highlighted_code_snippet.png)
+Serialization is also a security boundary. Never pass an entire database record simply because the component needs one label. Select and send the minimum safe fields:
 
-If we were to try to use this library in a typical React app, it would add a whopping *250kb gzip* to our JavaScript bundle. Syntax-highlighting libraries tend to be quite large, since they have to include complex tokenization logic for potentially dozens of languages. Generally, these libraries have to make lots of trade-offs, in order to shrink them to an acceptable size.
+```tsx
+const account = await db.account.findUniqueOrThrow({
+  where: { id: accountId },
+  select: { displayName: true, plan: true },
+});
 
-But, Bright doesn't get added to your JS bundle! It runs on the server, generating all of the HTML needed to display syntax-highlighted code. Server components don't hydrate or re-render on the client, and so we don't *need* this code to be shipped to the browser.
+return <AccountBadge account={account} />;
+```
 
-This, to me, is the most obvious benefit to React Server Components. When I've spoken to members of the React core team, however, they've said that it isn't yet clear what the biggest benefits will be. It's a whole new paradigm, and it remains to be seen what benefits are made possible by it.
+Server-only execution does not make rendered output secret. Anything returned as props or visible UI can be inspected by the user.
 
-## Understanding with graphs
+## Interleaving with slots
 
-Let's see how each of these approaches affect the graphs we've been looking at. **Toggle between the different choices** to see how things change:
+A Client Component cannot import a Server Component module and execute it in the browser. A Server Component can, however, render server content and pass the result through a slot such as `children`:
 
-Server Side Rendering
+```tsx
+// Modal.tsx
+'use client';
 
-CSR
+import { useState } from 'react';
 
-SSR
+export default function Modal({ children }: { children: React.ReactNode }) {
+  const [open, setOpen] = useState(false);
 
-SSR + RSC
+  return (
+    <>
+      <button type="button" onClick={() => setOpen(true)}>
+        Open cart
+      </button>
+      {open && <dialog open>{children}</dialog>}
+    </>
+  );
+}
+```
 
-0
+```tsx
+// page.tsx — a Server Component
+import Cart from './Cart';
+import Modal from './Modal';
 
-10
+export default function Page() {
+  return (
+    <Modal>
+      <Cart />
+    </Modal>
+  );
+}
+```
 
-20
+`Page` owns both elements. The server renders `Cart`, then the RSC payload describes where its result belongs inside the interactive `Modal`. When `Modal` updates local state, it reuses the already supplied `children`; it does not execute `Cart` in the browser.
 
-30
+## Benefits and costs
 
-Server
+Server Components can:
 
-Client
+- Remove non-interactive component code and server-only dependencies from client JavaScript.
+- Fetch data close to its source without a client fetch waterfall.
+- Stream server work into a React tree.
+- Keep privileged operations behind a server boundary.
 
-Render App
+They also add constraints:
 
-Render App
+- Data crossing the boundary must be serializable.
+- Server and client module graphs must remain clean.
+- A later server render still requires a network round trip.
+- Caching and request-time behavior depend on the framework and deployment.
 
-Hydrate
+The goal is not to maximize the number of Server Components. It is to place authority, data access, and interaction in the correct environment.
 
-Download JS
-
-Query Data
+See the [React Server Components reference](https://react.dev/reference/rsc/server-components) and [Next.js composition guide](https://nextjs.org/docs/app/getting-started/server-and-client-components).

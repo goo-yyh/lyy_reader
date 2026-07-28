@@ -1,8 +1,6 @@
 # Iteration
 
-Source: https://courses.joshwcomeau.com/joy-of-react/01-fundamentals/06-iteration
-
-In a recent exercise, [“Building a CRM”](https://courses.joshwcomeau.com/joy-of-react/01-fundamentals/03.05-component-exercises#building-a-crm), we extracted a `ContactCard` component and used it for our 3 contacts:
+In a recent exercise, [“Building a CRM”](../01_fundamentals/17_exercises.md), we extracted a `ContactCard` component and used it for our 3 contacts:
 
 ```jsx
 <ul>

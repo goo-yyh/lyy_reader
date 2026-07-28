@@ -1,10 +1,8 @@
 # Cleanup Exercises
 
-Source: https://courses.joshwcomeau.com/joy-of-react/03-hooks/05.07-cleanup-exercises
-
 ## Fixing previous exercises
 
-Now that we know how to manage cleanup, let's improve our solutions from previous exercises!
+The following exercises add symmetrical cleanup to two long-running processes from earlier lessons. Do not verify only that each feature starts; repeatedly mount and unmount the component to confirm that listeners and observers do not accumulate.
 
 ### Window dimensions
 
@@ -13,10 +11,10 @@ Update our solution to the “Window dimensions” exercise so that the event li
 **Acceptance Criteria:**
 
 - The "resize" event listener should be removed inside a cleanup function.
+- Setup and cleanup should use the same event name and the same `handleResize` function reference.
+- A development Strict Mode check should still leave only one active listener.
 
 **Solution:**
-
-> Video skipped.
 
 > Solution code
 >
@@ -62,6 +60,10 @@ Update our solution to the “Window dimensions” exercise so that the event li
 > export default WindowSize;
 > ```
 
+`handleResize` is created inside the Effect, so the cleanup closure receives the exact same function reference. The empty dependency array is accurate because the subscription does not read changing props or state.
+
+This example assumes client-only rendering because its initial state reads `window`. In an application that renders on the server, provide a stable initial value and read the real viewport dimensions after the component mounts.
+
 ### Toasty!
 
 In the “Toasty!” exercise, we implemented an animation using IntersectionObserver, but we never cancel this process!
@@ -75,10 +77,9 @@ observer.disconnect()
 **Acceptance Criteria:**
 
 - The IntersectionObserver should be disconnected within the effect's cleanup function.
+- Repeated mounts should never leave an old observer active.
 
 **Solution:**
-
-> Video skipped.
 
 > Solution code
 >
@@ -126,3 +127,5 @@ observer.disconnect()
 >
 > export default Toasty;
 > ```
+
+Effects run after the DOM has been committed, so `wrapperRef.current` normally points to the container when observation begins. `disconnect()` stops every target owned by that observer and forms a complete counterpart to setup.

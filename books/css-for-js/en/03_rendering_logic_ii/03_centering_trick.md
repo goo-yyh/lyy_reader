@@ -1,125 +1,123 @@
-# Centering Trick
+# Centering a Positioned Box
 
-Source: https://courses.joshwcomeau.com/css-for-js/02-rendering-logic-2/03-centering-trick
+Positioning gives us several ways to center a box. The correct method depends on whether the box has a known size, whether it should remain in flow, and which rectangle should be the reference.
 
-So we've seen how we can position an element by specifying a distance from the edge, like this:
+## Opposing insets and auto margins
 
-```css
-.box {
-  /* Distance from the top edge: */
-  top: 0px;
-  /* Distance from the left edge: */
-  left: 50px;
-}
-```
-
-Absolutely-positioned elements have another trick up their sleeve; we can use these properties to center the element!
-
-> Video skipped.
-
-Here's the playground from the video:
+For an absolute or fixed box with a definite size, set equal insets on both sides of each axis and use auto margins:
 
 ```html
 <style>
-  .box {
+  .stage {
+    position: relative;
+    min-height: 280px;
+    border: 2px solid;
+  }
+
+  .dialog {
     position: absolute;
-    top: 0px;
-    left: 0px;
-    right: 0px;
-    bottom: 0px;
-    width: 100px;
-    height: 100px;
+    inset: 0;
+    width: min(24rem, calc(100% - 32px));
+    height: 10rem;
     margin: auto;
-    background: deeppink;
+    padding: 16px;
+    border-radius: 12px;
+    background: white;
+    box-shadow: 0 12px 40px rgb(0 0 0 / 0.2);
   }
 </style>
 
-<div class="box"></div>
+<div class="stage">
+  <section class="dialog" aria-labelledby="dialog-title">
+    <h2 id="dialog-title">Centered panel</h2>
+    <p>The stage is this box's containing block.</p>
+  </section>
+</div>
 ```
 
-There are 4 important ingredients for this trick to work:
-
-- absolute positioning (
-  
-  position: absolute
-  
-  )
-- Equal distances from each edge (ideally
-  
-  0px
-  
-  )
-- A fixed size (defined
-  
-  width
-  
-  and
-  
-  height
-  
-  properties)
-- Hungry margins (
-  
-  margin: auto
-  
-  )
-
-> Still relevant?
->
-> Given the rise of modern layout algorithms (Flexbox and Grid), you might wonder if this trick is still worth using.
->
-> In fact, I still use this trick a ton! It's especially useful for prominent bits of UI, things like modals or drawers or dialog boxes.
-
-## The “inset” property
-
-As we saw, the centering trick requires setting all 4 edge properties to the same value:
+`inset: 0` is shorthand for:
 
 ```css
-.box {
+.dialog {
   top: 0;
-  left: 0;
   right: 0;
   bottom: 0;
+  left: 0;
 }
 ```
 
-This feels very tedious, and modern CSS has given us a more terse way to accomplish this:
+The opposing insets create extra space around the fixed-size margin box. Auto margins absorb that space equally, centering the box on both axes.
+
+The requirements are:
+
+- `position` is `absolute` or `fixed`;
+- both insets on the centered axis are non-`auto` and equal;
+- the box does not already consume all available space on that axis;
+- both margins on that axis are `auto`.
+
+Use only the relevant pair to center on one axis:
 
 ```css
-.box {
-  inset: 0;
+.toast {
+  position: fixed;
+  right: 0;
+  bottom: 24px;
+  left: 0;
+  width: fit-content;
+  max-width: calc(100% - 32px);
+  margin-inline: auto;
 }
 ```
 
-The `inset` property will set all 4 edge properties (`top`, `left`, `right`, and `bottom`) to the provided value.
+## Unknown or content-driven size
 
-It's useful for this centering trick, but also when we want an element to be “inset” within its parent:
-
-```html
-<style>
-  .box {
-    position: absolute;
-    inset: 25px;
-    background: deeppink;
-  }
-</style>
-
-<div class="box"></div>
-```
-
-This is equivalent to:
+Another common pattern places the box's top-left corner at the center and translates it back by half of its **own** size:
 
 ```css
-.box {
+.popover {
   position: absolute;
-  top: 25px;
-  left: 25px;
-  right: 25px;
-  bottom: 25px;
-  background: deeppink;
+  top: 50%;
+  left: 50%;
+  max-width: calc(100% - 32px);
+  transform: translate(-50%, -50%);
 }
 ```
 
-This property is supported in all modern browsers — caniuse says that it's available for [92.6% of users](https://caniuse.com/mdn-css_properties_inset). If you need to support Internet Explorer, you should keep using the `top`/`left`/`right`/`bottom` combo.
+The two kinds of percentages use different references:
 
-In the lessons ahead, I'll keep using `top`/`left`/`right`/`bottom` instead of `inset`, but this is only because I hadn't gotten accustomed to using `inset` when I originally created these lessons. Going forward, I use `inset` regularly, and I suggest you do as well!
+- `top: 50%` and `left: 50%` resolve against the containing block;
+- `translate(-50%, -50%)` resolves against the transformed box itself.
+
+This works with content-driven dimensions, but `transform` creates a stacking context and can establish containing blocks for positioned descendants. It can also produce subpixel text rendering. Those side effects may matter in a complex component.
+
+## When positioning is unnecessary
+
+If the centered item should participate in layout, center it with the parent's layout system:
+
+```css
+.stage {
+  display: grid;
+  place-items: center;
+  min-height: 280px;
+}
+```
+
+This is usually the simplest choice for an ordinary card or empty state. Absolute centering is appropriate when the item should overlap other content or when the containing block must remain independent of the centered box's size.
+
+For a real modal dialog, centering is only the visual part. Prefer a native modal `<dialog>` or an accessible dialog implementation so focus, dismissal, background inertness, and top-layer behavior are handled deliberately.
+
+## Stretching instead of centering
+
+If width and height remain `auto`, `inset: 0` stretches an absolute box to the containing block rather than centering a small box:
+
+```css
+.scrim {
+  position: absolute;
+  inset: 0;
+  background: rgb(0 0 0 / 0.45);
+}
+```
+
+That is ideal for a backdrop. Add a definite or content-sized dimension plus auto margins when a smaller centered box is required.
+
+The relevant inset and absolute-size calculations are specified in [CSS Positioned Layout](https://www.w3.org/TR/css-position-3/).

@@ -1,7 +1,5 @@
 # Selectors
 
-Source: https://courses.joshwcomeau.com/css-for-js/00-recap/04-selectors
-
 CSS comes with an incredibly rich set of selectors, and those selectors can be mixed and matched in interesting ways.
 
 The most straightforward selectors target a specific tag or class:
@@ -21,6 +19,6 @@ a {
 }
 ```
 
-Within the modern JS ecosystem, however, we often rely on tooling to generate these selectors for us (we'll cover this in more depth in [Module 3](https://courses.joshwcomeau.com/css-for-js/03-components)). For this reason, we won't focus *too* much on them in this course.
+Component libraries and CSS tooling may generate class names, but the browser still matches the resulting selectors using the same CSS rules. Understanding selectors remains essential for debugging, global styles, and relationships between elements.
 
-There are, however, many nifty selectors that come in handy even with modern tooling. In the lessons that follow, we'll cover a few common ones.
+The following lessons focus on pseudo-classes, pseudo-elements, and combinators that remain useful in any styling architecture.

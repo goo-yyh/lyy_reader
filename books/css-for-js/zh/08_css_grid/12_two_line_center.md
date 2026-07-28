@@ -1,32 +1,91 @@
-# 二线中心
+# 两侧内容不等宽时保持居中
 
-Source: https://courses.joshwcomeau.com/css-for-js/07-css-grid/13-two-line-centering
+有时，即使两侧内容宽度不同，中间项目也必须位于容器的精确中心。
 
-假设我们想把一个元素放在其母体中, 无论是横向还是纵向:
+![A box centered within its parent](../../images/08_css_grid_12_01_a_box_that_is_horizontally_and_vertically_centered_within_its_parent.svg)
 
-![A box that is horizontally and vertically centered within its parent](../../images/08_css_grid_12_01_a_box_that_is_horizontally_and_vertically_centered_within_its_parent.svg)
+使用 `display: flex` 配合 `justify-content: space-between` 并不能保证这一点：中间项目会位于两个兄弟元素边缘之间的中心，而不一定是容器边缘之间的中心。
 
-长期以来,这是一个众所周知的棘手挑战,特别是如果我们想要保持元素流入。
-
-何时 Flexbox 因此,这项挑战变得不那么艰巨。 CSS:
-
-内 CSS Grid我们可以用同样的把戏。 为了保持一致,我们将使用 `align-content` 改为 `align-items` (尽管两者在此情况下应产生类似的结果)。
-
-因为我们准备 `justify-content` 和 `align-content` 以同样的价值,我们可以利用一个微小的简写:
+## 等宽的弹性侧轨道
 
 ```html
+<header class="site-header">
+  <a class="back" href="/">Back to projects</a>
+  <strong class="brand">Atlas</strong>
+  <button class="menu">Menu</button>
+</header>
+
 <style>
-  .wrapper {
+  .site-header {
     display: grid;
-    place-content: center;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    align-items: center;
+    gap: 1rem;
+  }
+
+  .back {
+    justify-self: start;
+    min-width: 0;
+  }
+
+  .brand {
+    grid-column: 2;
+  }
+
+  .menu {
+    justify-self: end;
   }
 </style>
-
-<section class="wrapper">
-  <div class="box"></div>
-</section>
 ```
 
-那个 `place-content` 属性将同时设置 `justify-content` 和 `align-content` 同时。 这意味着我们现在有了 CSS 中心诡计,这就是 **just 2 declarations long!**
+第一、第三条轨道会平分剩余空间，因此由内容自动确定尺寸的中间轨道始终位于容器中心线上。`minmax(0, 1fr)` 允许侧轨道收缩，而不是把整个页头撑宽。
 
-现代 CSS 真他妈的酷
+## 处理过长的侧边内容
+
+数学上的居中无法创造不存在的空间。我们必须决定侧边内容如何让步：
+
+```css
+.site-header .back {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (width < 30rem) {
+  .site-header {
+    grid-template-columns: 1fr auto;
+  }
+
+  .site-header .brand {
+    grid-column: 1;
+    grid-row: 1;
+    justify-self: start;
+  }
+
+  .site-header .back {
+    display: none;
+  }
+}
+```
+
+在窄宽度下，同时保留所有标签并维持精确居中可能根本做不到。与其让项目互相覆盖，不如在响应式布局中改变结构。
+
+## 叠加式替代方案
+
+绝对定位也能让品牌独立居中：
+
+```css
+.site-header {
+  position: relative;
+  display: flex;
+  justify-content: space-between;
+}
+
+.site-header .brand {
+  position: absolute;
+  inset-inline-start: 50%;
+  translate: -50% 0;
+}
+```
+
+这会让品牌脱离正常流，因此两侧内容可能从它下面穿过。当防碰撞和内在尺寸很重要时，应使用三轨道网格；只有明确处理重叠时，才使用叠加方案。

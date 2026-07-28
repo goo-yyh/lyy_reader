@@ -1,40 +1,32 @@
 # Built-in Declarations and Inheritance
 
-Source: https://courses.joshwcomeau.com/css-for-js/01-rendering-logic-1/01-built-ins-and-inheritance
-
 ![Rendering Logic I cover](../../images/02_rendering_logic_i_01_cover.png)
 
-Fundamentally, the goal of CSS is to allow you to control the appearance and layout of your app's content.
+CSS does not begin with a blank canvas. Even a document with no author stylesheet has readable headings, separated paragraphs, underlined links, and usable form controls. Those defaults come from the browser's **user-agent stylesheet**.
 
-You don't quite start with a blank canvas; HTML tags do include a few minimal styles. For example, here are the built-in styles for `<a>` tags, in Chrome 86:
+A browser's rules for a paragraph are roughly equivalent to:
 
 ```css
-a {
-  color: -webkit-link;
-  cursor: pointer;
-  text-decoration: underline;
+p {
+  display: block;
+  margin-block: 1em;
 }
 ```
 
-These styles are part of the *user-agent stylesheet*. Each browser includes their own stylesheet full of base styles like this. There are some hard rules in the HTML specification, but for the most part, each browser comes up with its own default styles. That's why focus rings look so different across browsers!
+The exact declarations are an implementation detail and can vary by browser, operating system, and element state. What matters is their place in the cascade: ordinary author styles normally override ordinary user-agent styles.
 
-In the past, it was common to use a CSS reset? to strip away many of these default user-agent styles. These days, though, browsers are a bit more consistent in how they render elements, and there's a growing awareness that we shouldn't expect our sites/applications to be *identical* across browsers and devices.
+```css
+/* This author rule replaces the browser's paragraph margins. */
+p {
+  margin-block: 0;
+}
+```
 
-> My personal Global Styles template
->
-> Whenever I start a new project, I rely on a set of baseline functional CSS rules. I share these global styles over on my blog:
->
-> - A Modern CSS Reset
-
-> Chrome's source code
->
-> If you're curious to learn more about the user-agent stylesheet, you can view the [full stylesheet for the Chrome browser](https://source.chromium.org/chromium/chromium/src/+/master:third_party/blink/renderer/core/html/resources/html.css), from its source code.
->
-> This stylesheet includes lots of obscure CSS. It's interesting, in an academic sense, but there's not much practical benefit in studying it.
+Default styles also carry useful semantics. A heading is visually distinct, a link is recognizable, and a focused control has an indicator. A reset can make a design more predictable, but removing every default indiscriminately can also remove important affordances. Reset deliberately, and provide a visible replacement whenever you suppress a focus or link style.
 
 ## Inheritance
 
-Let's say we have a pink paragraph with some emphasized text:
+Some CSS properties pass their values from a parent element to its descendants. Consider a paragraph containing emphasized text:
 
 ```html
 <style>
@@ -48,18 +40,14 @@ Let's say we have a pink paragraph with some emphasized text:
 </p>
 ```
 
-Notice that there's an `<em>` tag wrapping around the word `you`.
+The `<em>` element is pink even though no selector targets it. `color` is an **inherited property**. When an element has no winning declaration for an inherited property, it receives the computed value from its parent.
 
-How come the word `you` is colored pink? If you think about it, we haven't applied any styles to the `em` element, only to paragraphs.
-
-The answer is that *certain* CSS properties *inherit*. When I apply a `color` to an element, that value gets passed down to all children and grand-children.
-
-Not all CSS properties are inheritable, though. Let's look at another example:
+This behavior is property-specific. Typography-related properties such as `color`, `font-family`, `font-size`, and `line-height` commonly inherit. Box-model properties such as `border`, `padding`, and `margin` normally do not:
 
 ```html
 <style>
   p {
-    border: 1px solid hotpink;
+    border: 2px solid hotpink;
   }
 </style>
 
@@ -68,86 +56,54 @@ Not all CSS properties are inheritable, though. Let's look at another example:
 </p>
 ```
 
-It's a similar situation, but instead of applying a pink text color, we apply a pink border.
+Only the paragraph gets a border. If `border` inherited automatically, every nested phrase would create another box.
 
-Notice that the `border` value *doesn't* get passed down to the `em`. We still only have 1 border, and it's around the entire paragraph.
+The two defaults are:
 
-If we explicitly add the same `border` value to both paragraphs *and* emphasis tags, we see a second border within our paragraph:
+- If a property is inherited and no declaration wins, use the parent's computed value.
+- If a property is not inherited and no declaration wins, use the property's initial value.
+
+The “computed value” detail matters. Inheritance does not copy the exact text of the parent's declaration. The browser first resolves dependencies such as relative units and custom properties, then passes the resulting computed value to the child.
 
 ```html
 <style>
-  p, em {
-    border: 1px solid hotpink;
+  main {
+    font-size: 1.25rem;
   }
 </style>
 
-<p>
-  I know <em>you</em> are, but what am I?
-</p>
-```
-
-If you've worked with CSS for a while, this behaviour probably isn't surprising to you, but it's a bit weird when you think about it!
-
-The people who wrote the CSS spec opted to make certain properties inheritable for convenience. It's a DX? thing. It would be super annoying if we had to keep re-applying the same text color styles to every child and grand-child of a container.
-
-Most of the properties that inherit are typography-related, like `color`, `font-size`, `text-shadow`, and so on. You can find a more-or-less complete [list of inheritable properties](https://www.sitepoint.com/css-inheritance-introduction/#list-css-properties-inherit) on SitePoint.
-
-### It's prototypal!
-
-> Video skipped.
-
-Code snippets from the above video, in case you want to play around:
-
-```js
-class Main {
-  color = 'black'
-}
-
-class Paragraph extends Main {
-  backgroundColor = 'red'
-}
-
-class Span extends Paragraph {
-}
-
-const s = new Span();
-
-console.log(s.color);
-```
-
-```html
-<main style="color: black;">
-  <p style="color: red;">
-    Hello <span>World</span>
+<main>
+  Parent text
+  <p>
+    Child text
+    <span>Grandchild text</span>
   </p>
 </main>
 ```
 
-### Forcing inheritance
+The paragraph inherits from `<main>`, and the `<span>` inherits from the paragraph. Inheritance follows the document tree one parent at a time; it does not follow selector names, component imports, or the element that happens to establish a containing block.
 
-Occasionally, you may wish to have a property inherit even when it wouldn't normally do so.
+You can check whether a property inherits in its reference definition. The formal definition includes an **Inherited** field; [MDN's inheritance guide](https://developer.mozilla.org/en-US/docs/Web/CSS/Guides/Cascade/Inheritance) explains the same model in more detail.
 
-A good example is link colors. By default, anchor tags have built-in styles that give unvisited, inactive links a blue hue:
+## Explicit defaulting
 
-```html
-<p>
-  This paragraph contains <a href="#">a hyperlink</a>!
-</p>
-```
-
-As we saw earlier, these are the “built-in” styles for `<a>` tags:
+Every CSS property accepts several global keywords:
 
 ```css
-a {
-  color: -webkit-link;
-  cursor: pointer;
-  text-decoration: underline;
+.example {
+  color: inherit;
+  border-color: initial;
+  font-weight: unset;
+  background: revert;
 }
 ```
 
-The trouble is that even though `color` is an inheritable property, **it's being overwritten by the default style**, `color: -webkit-link`?.
+- `inherit` takes the computed value from the parent, even for a property that does not normally inherit.
+- `initial` uses the property's specification-defined initial value. This is not necessarily the browser's styled default for that HTML element.
+- `unset` acts like `inherit` for inherited properties and `initial` for non-inherited properties.
+- `revert` rolls the property back to a lower cascade origin, which often reveals the user or user-agent style again.
 
-We can fix this by explicitly telling anchor tags to inherit their containing text color:
+`inherit` is especially useful when a more specific rule prevents normal inheritance. Links are a common example:
 
 ```html
 <style>
@@ -157,9 +113,44 @@ We can fix this by explicitly telling anchor tags to inherit their containing te
 </style>
 
 <p>
-  This paragraph contains <a href="#">a hyperlink</a>!
+  This paragraph contains <a href="#">a hyperlink</a>.
 </p>
-<p style="color: red;">
-  This is a red paragraph with <a href="#">another link</a>.
+<p style="color: firebrick;">
+  This paragraph contains <a href="#">another hyperlink</a>.
 </p>
 ```
+
+The links now use the surrounding text color. Their underline remains unless another declaration removes it, so they can still be recognizable as links. If color is the only visual distinction in a particular design, preserve or add another cue.
+
+## Practice
+
+Predict which boxes and colors appear:
+
+```html
+<style>
+  .card {
+    color: rebeccapurple;
+    border: 2px solid;
+  }
+
+  .card a {
+    color: inherit;
+  }
+
+  .card strong {
+    border: inherit;
+  }
+</style>
+
+<article class="card">
+  Read <a href="#">the <strong>important note</strong></a>.
+</article>
+```
+
+### Solution
+
+The article text, link, and `<strong>` text are all purple. The article's `color` inherits through the tree, and the link explicitly opts back into that inheritance.
+
+There is one visible border, around the article. `border` would not normally inherit, but `border: inherit` explicitly copies the parent's computed border. The `<strong>` inherits it from its direct parent, the link; because the link has no border declaration, its computed border is the initial no-border value. This means the `<strong>` has **no visible border**.
+
+That last detail is the point of the exercise: `inherit` always reads from the direct parent, not from the nearest ancestor that happened to specify the property. To give `<strong>` the card's border, target it directly with the intended border value or expose that value through a custom property.

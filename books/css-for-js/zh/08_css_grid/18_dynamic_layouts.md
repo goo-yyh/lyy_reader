@@ -1,226 +1,143 @@
 # 动态布局
 
-Source: https://courses.joshwcomeau.com/css-for-js/07-css-grid/18.01-new-layout-possibilities
+独立嵌套网格会分别计算自己的轨道。这通常是正确行为，但当不同行的卡片需要共享图文边界时，就会产生问题。
 
-让我们假设我们有这张牌的设计:
+![A yellow pufferfish artwork](../../images/08_css_grid_18_01_a_big_yellow_pufferfish.jpg)
 
-![A big yellow pufferfish](../../images/08_css_grid_18_01_a_big_yellow_pufferfish.jpg)
-
-布雷特的死鱼
-
-我为动画设计单元 创作了这个构图 在我的即将到来的课程中,Whimsical动画。 该鱼是Bret Victor的“停止绘制死鱼”演讲的点头词,在课程中提及。
-
-这看起来还不错 但当我们把它放进网格里时 会发生一些怪事:
-
-注意图像的宽度不同吗? 例如,鱼的形象比最终的超级计算机形象要宽得多. 这是怎么回事?
-
-让我们看看 CSS. 四张牌按两栏网格排列(缩小为较小屏幕上的一栏网格):
+## 为什么相同分数看起来仍不相等
 
 ```css
-.grid {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-
-  @media (max-width: 32rem) {
-    grid-template-columns: 1fr;
-  }
-}
-```
-
-我们正以4个顶级电网充电 `<article>` 纸牌。 每张卡都声明自己的双柱网格:
-
-```css
-.grid article {
+.card {
   display: grid;
   grid-template-columns: 2fr 1fr;
 }
 ```
 
-目标在于让画像占据每张卡片里狮子的空间份额, **But the `fr` unit is designed to be flexible;** 会的 *try* 以匹配要求的比例,但它会根据内容进行调整。
+这个比例会在每张卡片内部单独计算。文本列中的长而不可断行标题可能增大该轨道的自动最小值，留给图片的空间就会减少。内容较短的兄弟卡片则会进行另一套计算。
 
-**This is actually a very good thing.** 我们 *could* 我们不希望结果:
+把分数改成 `66% 34%` 虽然会强制比例，却可能导致文本溢出。基于内容的弹性本身很有价值；真正缺少的是卡片之间的协调。
 
-```html
-<style>
-  .grid {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    
-    @media (max-width: 32rem) {
-      grid-template-columns: 1fr;
-    }
-  }
-  .grid article {
-    display: grid;
-    
-    /* 👇 This is the change 👇 */
-    grid-template-columns: 66% 1fr;
-  }
-</style>
+![A card whose text needs more width than the forced ratio provides](../../images/08_css_grid_18_02_screenshot_showing_the_fourth_card_the_machine_image_is_nice_and_wide_but_the_te.png)
 
-<div class="grid">
-  <article>
-    <img
-      alt="A big yellow pufferfish"
-      src="/img/thumb-fish.jpg"
-    />
-    <div class="content">
-      <h2>Bret’s Dead Fish</h2>
-      <p>
-        I created this render for the Animation Design module in my upcoming course, Whimsical Animations. The fish is a nod to Bret Victor’s talk, “Stop Drawing Dead Fish”, which is referenced in the course.
-      </p>
-    </div>
-  </article>
-  <article>
-    <img
-      alt="two white sneakers with pink details and a shiny sparkly rainbow"
-      src="/img/thumb-sneakers.jpg"
-    />
-    <div class="content">
-      <h2>Big Shoes To Fill</h2>
-      <p>
-        In this piece, I tried to create my own sneaker design, taking
-        inspiration from the Air Force Ones I’ve been wearing for most of
-        my adult life. Topographically, shoes are a really weird shape, so
-        this was a good challenge!
-      </p>
-    </div>
-  </article>
-  <article>
-    <img
-      alt="three colorful guitar pedals, with foot controls and knobs"
-      src="/img/thumb-guitar-pedals.jpg"
-    />
-    <div class="content">
-      <h2>Guitar Pedalboard</h2>
-      <p>
-        Over the past few years, I’ve been getting back into music
-        production, and have started collecting effect pedals. This render
-        is my attempt to create my own pedal designs. The middle one is
-        meant to look a bit like Zoidberg.
-      </p>
-    </div>
-  </article>
-  <article>
-    <img
-      alt="A very complicated machine with a plane-style throttle, a piano keyboard, radar, a bunch of sliders and knobs, and so much more"
-      src="/img/thumb-machine.jpg"
-    />
-    <div class="content">
-      <h2>Infinite Supercomputer</h2>
-      <p>
-        I spent more time than I’d care to admit creating an enormous
-        machine in Blender, full of weird knobs and sliders and extras. The
-        goal was to produce a completely ridiculous cockpit-style panel.
-      </p>
-    </div>
-  </article>
-</div>
-```
+## 把共享轨道移到父级
 
-在某些视图大小上, 纸牌的大小并不大, 无法将可用空间的 2⁄3rd用于图像 *and* 仍然包含文本内容。 如果我们强迫那列纵队有固定的大小, 文本可能会溢出:
-
-![Screenshot showing the fourth card. The machine image is nice and wide, but the text column is spilling beyond the right edge of the card](../../images/08_css_grid_18_02_screenshot_showing_the_fourth_card_the_machine_image_is_nice_and_wide_but_the_te.png)
-
-因此,我们的灵活性从 `fr` 单位是一件好事。 **The problem is that each card is doing its own internal calculation.** 第一张卡片(Bret's Dead Fish)中的片头由小字组成,因此可以舒适地放入狭小的栏目中. 但最终卡片的片头(“无限超级计算机”)需要更多的空间。
-
-**If you’ve worked with CSS for a while, you’ve probably gotten stuck in cul-de-sacs like this.** 最大的问题之一 CSS 是何时 *siblings* 需要了解巢/复杂布局中的彼此。
-
-**Miraculously, subgrid offers a solution to these sorts of problems.** 看看这个:
+父级可以为每一列视觉卡片拥有一对轨道。每张卡片跨过一组图文轨道，再通过 subgrid 采用它们。
 
 ```html
-<style>
-  .grid {
-    display: grid;
-    grid-template-columns: repeat(2, 2fr 1fr);
-    
-    @media (max-width: 32rem) {
-      grid-template-columns: 2fr 1fr;
-    }
-  }
-  .grid article {
-    grid-column: span 2;
-    display: grid;
-    grid-template-columns: subgrid;
-  }
-</style>
+<section class="works">
+  <article class="work">
+    <div class="art art-a" role="img" aria-label="Yellow organic form"></div>
+    <div class="copy">
+      <h2>Organic Study</h2>
+      <p>A compact investigation of shape and reflected light.</p>
+    </div>
+  </article>
 
-<div class="grid">
-  <article>
-    <img
-      alt="A big yellow pufferfish"
-      src="/img/thumb-fish.jpg"
-    />
-    <div class="content">
-      <h2>Bret’s Dead Fish</h2>
-      <p>
-        I created this render for the Animation Design module in my upcoming course, Whimsical Animations. The fish is a nod to Bret Victor’s talk, “Stop Drawing Dead Fish”, which is referenced in the course.
-      </p>
+  <article class="work">
+    <div class="art art-b" role="img" aria-label="Pink folded surface"></div>
+    <div class="copy">
+      <h2>Folded Surface</h2>
+      <p>Layered planes create a soft architectural rhythm.</p>
     </div>
   </article>
-  <article>
-    <img
-      alt="two white sneakers with pink details and a shiny sparkly rainbow"
-      src="/img/thumb-sneakers.jpg"
-    />
-    <div class="content">
-      <h2>Big Shoes To Fill</h2>
-      <p>
-        In this piece, I tried to create my own sneaker design, taking
-        inspiration from the Air Force Ones I’ve been wearing for most of
-        my adult life. Topographically, shoes are a really weird shape, so
-        this was a good challenge!
-      </p>
+
+  <article class="work">
+    <div class="art art-c" role="img" aria-label="Blue circular forms"></div>
+    <div class="copy">
+      <h2>Blue Orbit</h2>
+      <p>Repeated circles explore scale and negative space.</p>
     </div>
   </article>
-  <article>
-    <img
-      alt="three colorful guitar pedals, with foot controls and knobs"
-      src="/img/thumb-guitar-pedals.jpg"
-    />
-    <div class="content">
-      <h2>Guitar Pedalboard</h2>
-      <p>
-        Over the past few years, I’ve been getting back into music
-        production, and have started collecting effect pedals. This render
-        is my attempt to create my own pedal designs. The middle one is
-        meant to look a bit like Zoidberg.
-      </p>
+
+  <article class="work">
+    <div class="art art-d" role="img" aria-label="Dense mechanical study"></div>
+    <div class="copy">
+      <h2>Infinite Instrument Panel</h2>
+      <p>A dense arrangement of switches, keys, and indicators.</p>
     </div>
   </article>
-  <article>
-    <img
-      alt="A very complicated machine with a plane-style throttle, a piano keyboard, radar, a bunch of sliders and knobs, and so much more"
-      src="/img/thumb-machine.jpg"
-    />
-    <div class="content">
-      <h2>Infinite Supercomputer</h2>
-      <p>
-        I spent more time than I’d care to admit creating an enormous
-        machine in Blender, full of weird knobs and sliders and extras. The
-        goal was to produce a completely ridiculous cockpit-style panel.
-      </p>
-    </div>
-  </article>
-</div>
+</section>
 ```
 
-**How cool is this??** 🤯
+```css
+.works {
+  display: grid;
+  grid-template-columns:
+    minmax(8rem, 2fr) minmax(min-content, 1fr)
+    minmax(8rem, 2fr) minmax(min-content, 1fr);
+  gap: 1rem;
+}
 
-在最初的版本中,母网格是单柱布局(在较小的屏幕上),它包含了一批独立的网格. 在这个新版本中, *parent* 网格持有双列布局 :
+.work {
+  grid-column: span 2;
+  display: grid;
+  grid-template-columns: subgrid;
+  min-width: 0;
+  border: 1px solid #aaa;
+}
 
-![The grid from the playground above, showing that each card has an image which is 95.85px wide and a text column that is 96.15px wide](../../images/08_css_grid_18_03_the_grid_from_the_playground_above_showing_that_each_card_has_an_image_which_is.png)
+.art {
+  min-height: 12rem;
+  background: linear-gradient(135deg, #ffd43b, #f08c00);
+}
 
-在原版中,母网格为两栏布局,每张卡片分配到一个网格单元格. 在这个新版本中,父网格增长到 *four* 列数 :
+.art-b {
+  background: linear-gradient(135deg, #fcc2d7, #cc5de8);
+}
 
-![The grid from the playground above, showing that the two image columns (1 and 3) are the same size at 67px. The second column is 73px, and the final column is 96px.](../../images/08_css_grid_18_04_the_grid_from_the_playground_above_showing_that_the_two_image_columns_1_and_3_ar.png)
+.art-c {
+  background: radial-gradient(circle, #74c0fc 20%, #1864ab 21% 45%, #0b2239 46%);
+}
 
-每个 `<article>` 横跨其中两个栏(`grid-column: span 2`),并从母体继承列定义(`grid-template-column: subgrid`).
+.art-d {
+  background: repeating-linear-gradient(45deg, #495057 0 8px, #adb5bd 8px 16px);
+}
 
-**As a result, the grid can dynamically react to content changes.** 试着在操场上抹掉“超级计算机”一词,
+.copy {
+  min-width: 0;
+  padding: 1rem;
+}
 
-**As a result, the grid can dynamically react to content changes.** 如果最后一张牌(“无限超级计算机”)的标题较短,整个网格将重新排列,缩小文本列,并允许显示更多的图像。
+.copy h2 {
+  overflow-wrap: anywhere;
+}
 
-老实说,我并不习惯考虑这样的布局。 在子网格之前, 我或许已经解决了这个问题, 这将确保布局永远不会破裂,但记住,一个组合的目标是尽可能多地显示图像! Subgrid允许我们动态地适应内容,这样我们可以在各种情况下产生尽可能最好的UI.
+@media (width < 42rem) {
+  .works {
+    grid-template-columns: minmax(8rem, 2fr) minmax(0, 1fr);
+  }
+}
+```
 
-**This is where subgrid truly shines, in my opinion.** 通过将网格向下延伸,这意味着我们可以让兄弟姐妹们互相反应,方式直到现在才可能。
+宽屏下，父级第 1–2 条轨道组成左侧卡片列，第 3–4 条轨道组成右侧卡片列。后续行中的卡片复用同一对轨道，因此它们的图文边界会对齐。
+
+窄屏下，父级只有一对轨道。每张卡片都跨过这两条轨道，因此四张卡片共享同一边界。
+
+## 内容会改变什么
+
+文本轨道使用 `minmax(min-content, 1fr)`。较长标题可以提高相关轨道的最小值，于是配对的图片轨道会分到更少自由空间，但卡片仍然被容纳在布局中。
+
+这是一种有意义的动态行为：
+
+- 内容决定自己真正需要的最小值；
+- 可用空间决定弹性余量；
+- 共享这些父轨道的所有卡片都会看到相同结果。
+
+如果允许长单词断行，可以让文本轨道使用 `minmax(0, 1fr)`，再加 `overflow-wrap: anywhere`。这相当于把产品决策从“保留 min-content”改为“允许更多换行”。
+
+## 有意识地限制共享范围
+
+Subgrid 只会协调覆盖相同父轨道的卡片。在桌面四轨道布局中，左右卡片列可以拥有不同边界，因为它们使用的是不同轨道对。
+
+如果页面上所有卡片都必须使用同一边界，应只设置一对父轨道并把卡片排成一列，或给图片轨道使用固定设计令牌。不要让共享网格超出真实关系范围。
+
+## 何时独立网格更合适
+
+以下情况应保持每张卡片独立：
+
+- 卡片本来就需要不同的比例；
+- 跨行对齐没有视觉含义；
+- 集合使用任意的瀑布流式放置；
+- 响应式断点会彻底改变卡片内部结构。
+
+Subgrid 的价值在于让内容贡献进入共享尺寸计算，而不是让所有嵌套布局都发生全局耦合。

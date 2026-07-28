@@ -1,158 +1,123 @@
 # Ordering
 
-Source: https://courses.joshwcomeau.com/css-for-js/04-flexbox/10-ordering
+Flex items begin in source order. Flexbox can change their visual order, but it does not rewrite the document, speech, or sequential keyboard order.
 
-By default, Flexbox arranges its items based on their DOM order, the same way things work in Flow layout. But in Flexbox, we are given overrides to tweak that order.
+That distinction is the central rule of this lesson: **put content in a logical source order first**.
 
-There are several ways to accomplish this, but we'll focus primarily on `flex-direction`.
+## Reverse directions
 
-## Flipping flex-direction
-
-We've seen how Flexbox has a `flex-direction` property: we use it to control whether our container's primary axis is vertical or horizontal.
-
-There are two other values we can use as well:
-
-- row-reverse
-- column-reverse
-
-As you might expect, this property flips the order so that they stack from last to first:
-
-1
-
-2
-
-3
-
-4
-
-Primary axis
-
-Cross axis
-
-flex-direction: row
-
-flex-direction: column
-
-flex-direction: row-reverse
-
-flex-direction: column-reverse
-
-flex-direction: row-reverse
-
-Show axis labels
-
-This works by swapping `flex-start` and `flex-end`; when working in English, a Flex row typically starts on the left and ends on the right. `flex-direction: row-reverse` flips this on its head.
-
-This *does* have a surprising side-effect: things will appear right-aligned instead of left-aligned. This is because we aren't just changing the order of the *elements*, we're changing the *direction of the axis*. A reversed row starts on the right, and ends on the left (in a left-to-right language like English).
-
-If we want to flip the order of children without changing their alignment, we can do so with `justify-content`:
+`row-reverse` and `column-reverse` swap the main-start and main-end directions:
 
 ```css
-.row {
+.items {
+  display: flex;
   flex-direction: row-reverse;
-  justify-content: flex-end;
 }
 ```
 
-> Visual order only!
->
-> When we flip the order of flex children, it's important to know that we're only changing things cosmetically.
->
-> For users who navigate with the keyboard and/or use a screen reader, they'll still be going through items in the order laid out in the DOM / written in your HTML. `row-reverse` and `column-reverse` don't change anything for them.
->
-> This can actually be a boon, as we'll see shortly. But it's worth keeping in mind, to make sure we don't accidentally make things worse for them.
+In a left-to-right horizontal writing mode, a reversed row starts on the right. In a right-to-left document, the physical result is different because `row` already follows the reversed inline direction.
 
-## Other mechanisms
+Reversal changes more than the sequence in which boxes appear: it also changes which side is main-start. As a result, `justify-content: flex-start` follows the new start edge.
 
-There are two other mechanisms we can use to control order:
+Do not combine reverse direction with extra alignment declarations merely to simulate an arbitrary permutation. If the intended sequence is meaningful, fix the HTML.
 
-- The
-  
-  order
-  
-  property, on individual children
-- flex-wrap: wrap-reverse
+## The order property
 
-`order` works similar to `z-index` — a child with `order: 2` will show up after a child with `order: 1`, but before a child with `order: 5`.
+Every flex item starts with `order: 0`. Items are placed into integer groups from the lowest value to the highest; items with the same value keep source order:
 
-`flex-wrap: wrap-reverse` causes elements to wrap upwards rather than downwards.
+```css
+.featured {
+  order: -1;
+}
 
-In a world without CSS Grid, these methods would be worth exploring. Honestly, though, CSS Grid is a better tool for the job when we have complex ordering requirements. For that reason, we won't be looking at `order` or `flex-wrap: wrap-reverse` in this course.
+.deferred {
+  order: 2;
+}
+```
 
-## Exercises
+`order` changes visual layout and order-modified painting order. It does not change:
 
-### Table of contents
+- DOM order;
+- screen-reader reading order;
+- sequential focus order;
+- copy/paste and many nonvisual representations.
 
-It's common for blog posts and online magazine articles to feature an index of the contents, with convenient links to hop to specific sections:
+A keyboard user can therefore see focus jump around the page if interactive items are visually reordered. The Flexbox specification explicitly warns against using `order` or reversed directions as a substitute for correct source order.
 
-![A screenshot of a common 'blog post' layout, with the contents on the left and a table of contents on the right.](../../images/05_flexbox_10_01_a_screenshot_of_a_common_blog_post_layout_with_the_contents_on_the_left_and_a_table_of_contents_on_the_right.png)
+Use visual reordering only when the underlying sequence remains equally meaningful—for example, moving a decorative badge—or when you have tested and accepted the consequences for every presentation.
 
-With this kind of layout, by default, users will have to *tab through the entire article* before reaching the table of contents:
+The [MDN guide to ordering flex items](https://developer.mozilla.org/en-US/docs/Web/CSS/Guides/Flexible_box_layout/Ordering_items) demonstrates this source-order and visual-order disconnect.
 
-This seems backwards to me. The table of contents is there to help you skip quickly to a specific section. In books, for example, the table of contents is on the first page, not the last! It doesn't help anyone if they can only access it once they've navigated through the whole article.
+## wrap-reverse
 
-Update the code below so that the table of contents comes first in the tab order.
+`flex-wrap: wrap-reverse` swaps the cross-start and cross-end sides used to stack flex lines. It does not reverse the items inside each line and does not change source order.
 
-**NOTE:** You can modify both the HTML and CSS in this one, don't feel like you need to stick exclusively to the styles!
+Like other visual reordering tools, it should express a presentation choice, not repair semantics.
 
-> How to test?
->
-> The easiest way to test the tab order is to double-click the **“Result”** heading just above the preview pane, and hit tab twice. Focus will move into the iframe, and you can progress through the interactive elements in order:
->
-> **Not working for you?** If you're using macOS Safari, you'll either need to hold “Option” while you hit tab, or [configure your OS to use standard tab behaviour](https://www.scottohara.me/blog/2014/10/03/link-tabbing-firefox-osx.html). Older versions of macOS Firefox also needed this tweak, though I believe it's been fixed in recent versions.
+## Exercise: Table of contents
+
+The design places article content on the left and its table of contents on the right:
+
+![Article content on the left and a table of contents on the right](../../images/05_flexbox_10_01_a_screenshot_of_a_common_blog_post_layout_with_the_contents_on_the_left_and_a_table_of_contents_on_the_right.png)
+
+If the table of contents is intended as an early navigation aid, put it before the article in HTML:
 
 ```html
-<style>
-  .wrapper {
-    display: flex;
-    flex-direction: row-reverse;
-    
-  }
-  main {
-    flex: 1;
-  }
-  aside {
-    min-width: 200px;
-      }
-  </style>
-
-<div class="wrapper">
+<div class="article-layout">
   <aside>
-    <nav>
-    <h2>Table of Contents</h2>
-      <ul>
-        <li>
-          <a href="#heading-one">Heading One</a>
-        </li>
-        <li>
-          <a href="#heading-two">Heading Two</a>
-        </li>
-        <li>
-          <a href="#heading-three">Heading Three</a>
-        </li>
-      </ul>
+    <nav aria-labelledby="toc-heading">
+      <h2 id="toc-heading">Table of Contents</h2>
+      <ol>
+        <li><a href="#one">Heading One</a></li>
+        <li><a href="#two">Heading Two</a></li>
+        <li><a href="#three">Heading Three</a></li>
+      </ol>
     </nav>
   </aside>
+
   <main>
-    <h2 id="heading-one">Heading One</h2>
-    <p>Imagine if this was a <a href="">real blog post</a>, and this was <a href="">real content</a>!</p>
-    <h2 id="heading-two">Heading Two</h2>
-    <p>In order to keep this playground manageable, the content is going to be much shorter than it would be in a real-world scenario.</p>
-    <h2 id="heading-three">Heading Three</h2>
-    <p>I hope that makes sense!</p>
-    <form>
-      <h2>Join the newsletter!</h2>
-      <label>
-        Email:
-        <input />
-      </label>
-      <button>Subscribe</button>
-    </form>
+    <h1>Article title</h1>
+    <h2 id="one">Heading One</h2>
+    <p>Article content.</p>
+    <h2 id="two">Heading Two</h2>
+    <p>More article content.</p>
+    <h2 id="three">Heading Three</h2>
+    <p>Final article content.</p>
   </main>
-  
 </div>
 ```
 
-**Solution:**
+```css
+.article-layout {
+  display: flex;
+  flex-direction: column;
+  gap: 2rem;
+}
 
-> Video skipped.
+.article-layout main {
+  min-width: 0;
+}
+
+.article-layout aside {
+  flex: none;
+}
+
+@media (min-width: 48rem) {
+  .article-layout {
+    flex-direction: row-reverse;
+    align-items: flex-start;
+  }
+
+  .article-layout main {
+    flex: 1 1 auto;
+  }
+
+  .article-layout aside {
+    flex: 0 0 14rem;
+  }
+}
+```
+
+On narrow screens, source and visual order both place the table of contents first. On wide screens, `row-reverse` places the first source item at the right, producing the pictured design.
+
+This solution intentionally creates a desktop mismatch: keyboard focus starts in the table on the right and then moves to the article on the left. That may be less understandable than placing the table on the left. CSS cannot preserve both a right-side visual position and a matching left-to-right source sequence. Treat this as a product decision, test it with keyboard and assistive technology, and change the visual design when the mismatch causes confusion.

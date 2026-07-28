@@ -1,127 +1,117 @@
 # Optical Alignment
 
-Source: https://courses.joshwcomeau.com/css-for-js/09-little-big-details/09-optical-alignment
+Mathematical centering aligns boxes. Optical alignment adjusts the visible shapes inside those boxes so the result **appears** balanced.
 
-Let's suppose we have a heading inside a container with 32px of padding:
+A heading can have equal padding on every side while its letters look too low:
 
-This box has even padding, 32px on each side. But if we actually measure it, we'll discover that the padding is far from symmetrical:
+![Equal CSS measurements around a heading do not look visually equal](../../images/10_little_big_details_33_01_the_results_above_showing_the_measurements.png)
 
-![The results above showing the measurements](../../images/10_little_big_details_33_01_the_results_above_showing_the_measurements.png)
+Text layout uses font metrics and line boxes, not the exact painted outline of the current letters:
 
-Why is there so much extra padding on top??
+![The line box contains space above and below the visible glyphs](../../images/10_little_big_details_33_02_the_results_above_showing_the_measurements.png)
 
-It's because we're not measuring from the container to the characters themselves. We're measuring to the *text selection box*:
+The line box must leave room for ascenders, descenders, accents, and other glyphs that may not appear in this particular string. `line-height` can add more leading. The visible “ink” therefore rarely sits at the geometric center of its CSS box.
 
-![The results above showing the measurements](../../images/10_little_big_details_33_02_the_results_above_showing_the_measurements.png)
+## Match the real typography first
 
-This is unfortunate, because it means that if we use symmetrical padding, our element will *appear* misaligned!
+Before making optical corrections, eliminate accidental differences:
 
-Instead of aligning things based on the mathematical values, we should align things based on their *perceived symmetry*. This is known as **optical alignment.**
+- Load the same font file and weight used by the design.
+- Match font size, line height, letter spacing, and variation axes.
+- Confirm that the web font has loaded rather than measuring a fallback.
+- Compare at the intended zoom and device pixel ratio.
+- Inspect SVG `viewBox` whitespace and icon glyph side bearings.
 
-We've touched on optical alignment a bit in this course already. In this lesson, we're going to go deeper, learn why this is an issue, and see how to solve for it.
+Design software and browsers can use different text boxes and rasterization, so identical numeric padding does not guarantee identical visible spacing. Treat the design measurement as a starting constraint, then evaluate the rendered result.
 
-## Translating designs
+## Keep the spacing system
 
-To understand why this is an issue, we need to consider how typography is rendered in design software like Figma.
+Design tokens should still define the primary rhythm:
 
-Here's the same text, at the same size, rendered in Figma:
+```css
+:root {
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+}
 
-![](../../images/10_little_big_details_33_03_figma_leading.png)
-
-In design software, text nodes will have a *tiny* amount of space around them (the reason there's more space along the bottom is for letters that descend, like `j` or `p`).
-
-This is why our implementation won't quite look right even if we use the *exact same values* that we see listed in Figma! The numbers can't be trusted, because typography is handled differently between design software and the web.
-
-We'll explore in this video:
-
-> Video skipped.
-
-Learn more about measuring distances on-screen with my Treasure Trove entry, [“Measuring Pixels”](https://courses.joshwcomeau.com/css-for-js/treasure-trove/008-pixel-measurement).
-
-## Reconciling optical alignment and design tokens
-
-It's common in modern design systems to use space tokens which correspond to specific pixel/rem values.
-
-To use Tailwind as an example: Instead of applying a pixel value for padding, you typically use utility classes:
-
-- p-1
-  
-  : 0.25rem
-- p-2
-  
-  : 0.5rem
-- p-3
-  
-  : 0.75rem
-- p-4
-  
-  : 1rem
-- p-5
-  
-  : 1.25rem
-- …And so on
-
-The goal with these spacing systems is to ensure consistent spacing across an application, so that every possible space is selected from a finite scale. This would be great *if* spacing on the web was internally consistent. But as we've seen, it isn't.
-
-Ironically, by exclusively selecting values from a spacing system like this, you're ensuring that your app will have inconsistent spacing.
-
-If spacing is important to you, your only real choice is to step outside the scale and apply bespoke spacing when necessary.
-
-> Future solutions
->
-> This is a Known Problem, one that is currently being worked on.
->
-> The drafted `text-box-trim` and `text-box-edge` properties will allow us to remove this extra vertical space, to more closely approximate how text is laid out in design software (and, frankly, everywhere that isn't the web).
->
-> Unfortunately, it's still very early days; it [hasn't been implemented in any browsers](https://caniuse.com/css-text-box-trim).
->
-> For now, we'll need to tackle this the hard way.
-
-## Utility components
-
-For shifting individual elements around, like the number in the notification badge, I created a utility component:
-
-```jsx
-function ShiftBy({
-  x = 0,
-  y = 0,
-  children,
-  as = "div",
-  style = {},
-  ...delegated
-}) {
-  const Element = as;
-
-  return (
-    <Element
-      style={{
-        ...style,
-        transform: `translate(${x}px, ${y}px)`,
-      }}
-      {...delegated}
-    >
-      {children}
-    </Element>
-  );
+.badge {
+  padding-block: var(--space-2);
+  padding-inline: var(--space-3);
 }
 ```
 
-This component is used like this:
+If a repeated component needs a small correction, encode that correction with the component and document its purpose:
 
-```jsx
-<Notifications>
-  <ShiftBy y={1}>
-    {numOfNotifications}
-  </ShiftBy>
-</Notifications>
+```css
+.badge__label {
+  position: relative;
+  inset-block-start: -0.04em;
+}
 ```
 
-Having a utility component makes it easy to make quick adjustments for optical alignment.
+This preserves the shared spacing scale while acknowledging that visible glyphs are not symmetrical. Avoid scattering unexplained `1px` adjustments across individual instances.
 
-In cases where we need to cancel some padding, like the "Hello World" heading example, we should use negative margin instead of `transform: translate`. This component could be updated to support either transforms or negative margins to make it even more useful!*
+## Choose layout or visual movement intentionally
 
-## Pixel perfection
+A margin changes layout and affects neighboring elements. A transform or the `translate` longhand moves only the painted result:
 
-I published a blog post all about optical alignment and pixel-perfect implementations. It builds on the ideas discussed in this lesson.
+```css
+.optical-shift {
+  translate:
+    var(--optical-x, 0)
+    var(--optical-y, 0);
+}
 
-Read it here: “[Chasing the Pixel-Perfect Dream](https://www.joshwcomeau.com/css/pixel-perfection/)”.
+.notification-count {
+  --optical-y: -0.04em;
+}
+```
+
+Use a layout adjustment when the surrounding space is genuinely wrong. Use a visual shift for tiny ink-level corrections where the layout box should stay fixed. Neither technique changes reading order or semantics.
+
+For icons beside text, align a stable wrapper and correct the artwork inside it:
+
+```css
+.label-with-icon {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.label-with-icon svg {
+  inline-size: 1em;
+  block-size: 1em;
+  translate: 0 -0.04em;
+}
+```
+
+First fix an incorrect SVG `viewBox`; a translation should not compensate for avoidable whitespace in every use.
+
+## Trimming text boxes
+
+CSS includes emerging properties that trim line-box space to selected font metrics:
+
+```css
+@supports (text-box-trim: trim-both) {
+  .display-heading {
+    text-box-trim: trim-both;
+    text-box-edge: cap alphabetic;
+  }
+}
+```
+
+`cap` uses the font's cap-height edge at the start, while `alphabetic` uses the alphabetic baseline edge at the end. Font data and writing system still matter, and support must be tested for the product's target browsers. Keep the untrimmed layout usable as the fallback.
+
+## A review checklist
+
+Check optical alignment with real content, not only “Hello”:
+
+- Uppercase, lowercase, numbers, punctuation, and descenders.
+- Localized strings and different scripts.
+- The smallest and largest supported font sizes.
+- One-line and wrapped labels.
+- Icons with different silhouettes.
+- Focus outlines and hit targets after any visual shift.
+
+Optical alignment is not a pursuit of screenshot-perfect coordinates. It is a controlled exception used when font or artwork geometry makes a reusable component look consistently unbalanced.

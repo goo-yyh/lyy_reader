@@ -1,10 +1,6 @@
 # Another Tool in the Toolbox
 
-Source: https://courses.joshwcomeau.com/joy-of-react/03-hooks/00-introduction
-
 ![Hooks cover](../../images/04_hooks_01_cover.png)
-
-Video Summary
 
 When I started using React in 2015, components looked pretty different:
 
@@ -125,9 +121,7 @@ The *really* cool thing about hooks, though, is that they allow us to package up
 
 Everything has tradeoffs, and *some* things are more complicated now than they used to be, but overall, hooks are what makes modern React so exciting and fun.
 
-> Video skipped.
-
-**Correction:** The final snippet from this video mistakenly used `this` within a function component. Sorry for any confusion! The code *should* have been:
+**Correction:** The final snippet from this section mistakenly used `this` within a function component. Sorry for any confusion! The code *should* have been:
 
 ```jsx
 function Button({ children }) {

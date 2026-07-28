@@ -1,53 +1,48 @@
-# NPM 脚本
+# npm 脚本
 
-Source: https://courses.joshwcomeau.com/joy-of-react/11-tools-of-the-trade/03.02-npm-scripts
-
-那个 `package.json` 显示文件还有一个有趣的特征:它定义了可以运行于 `npm` CLI. 这些被称为 *scripts*
-
-例如,本课程中的“Word Game”项目有以下剧本:
+`package.json` 中的 `scripts` 字段为项目提供稳定、容易记忆的命令名称：
 
 ```json
 {
   "scripts": {
-    "dev": "parcel public/index.html",
-    "build": "parcel build public/index.html",
-    "new-component": "new-component"
-  },
+    "dev": "vite",
+    "build": "vite build",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "lint": "eslint .",
+    "format:check": "prettier . --check"
+  }
 }
 ```
 
-我们通过打字来运行这些脚本 `npm run [scriptName]`。例如,我们可以通过运行启动开发服务器 `npm run dev`.
+运行脚本时使用：
 
-虽然有一些常规的脚本名称,如 `dev` 和 `build`我们可以点出我们想要的脚本 他们就像变异的名字。
-
-脚本可以是任何有效的 shell 命令. 例如,我们可以这样定义自己的“你好世界”剧本:
-
-```json
-{
-  "scripts": {
-    "hello-world": "echo 'Hello World!'",
-  },
-}
+```sh
+npm run build
 ```
 
-当我们运行此脚本时, shell 命令会运行,打印字符串:
+`start`、`stop`、`test` 和少数生命周期名称可以省略 `run`，但统一写成 `npm run <name>` 能更明确地表明命令来自项目脚本。
 
+执行 package script 时，npm 会把 `node_modules/.bin` 加入 `PATH`。因此，`"vite"` 会调用当前项目安装的版本，无需全局安装。这也让本地和 CI 的行为更可预测。
+
+## 把脚本设计成项目接口
+
+`dev`、`build`、`test`、`lint` 和 `typecheck` 等名称只是惯例，并非强制要求。一个好的脚本应当：
+
+- 只完成一项容易理解的任务。
+- 成功时返回退出码 `0`，失败时返回非零值。
+- 需要在 CI 中运行时避免交互式提问。
+- 能在项目支持的每个操作系统上运行。
+- 不把必要配置隐藏在某位开发者的 Shell 中。
+
+在 `--` 后面可以继续传递选项：
+
+```sh
+npm run test -- src/components/Button.test.jsx
 ```
-$ npm run hello-world
-> Hello World!
-```
 
-关键是, NPM 脚本可以访问安装在 `node_modules`我们 `dev` 以上命令可访问 `parcel` 依赖性。
+被调用的程序会收到剩余参数；它是否接受该参数，取决于程序自身。
 
-多数 React 适用相同的公约:
+不要全局安装项目 CLI。把它们声明在 `devDependencies` 中并通过脚本调用，可以让可执行程序版本与锁文件保持一致。
 
-- dev 数据
-  
-  (有时)
-  
-  开始
-  
-  )将启动本地开发服务器。
-- 构建
-  
-  将生成 HTML/CSS/JS 需要部署生产应用程序。
+运行陌生仓库的脚本前，应先检查脚本定义。Package script 本质上是 Shell 命令，拥有启动它的用户所拥有的权限。

@@ -1,87 +1,112 @@
-# 版式练习
+# 练习：用布局动画重建开关
 
-Source: https://courses.joshwcomeau.com/joy-of-react/07-framer-motion/03.01-layout-exercises
+前一个开关为明确的 `x` 值添加动画。这个练习改为让 CSS 放置滑块，再由 Motion 为布局变化添加动画。
 
-## 切换, 重用
+## 要求
 
-早些时候,我们看到如何建立一个 `<Toggle />` 使用运动的组件 :
+- 外层控件保留为带有 `role="switch"` 的语义化按钮。
+- 使用 Flexbox 对齐，把滑块放在任意一端。
+- 给滑块添加 `layout`。
+- 不使用 `animate`、`x` 或 CSS 过渡。
+- 使用弹簧，并保留可见焦点样式。
 
-我们用这个例子解决的 `animate` 但是现在我们知道 *layout animations,* 可能还有更好的办法!
+## 起始组件
 
-你的任务是更新下面的代码,以便使用布局动画.
+```jsx
+import { useState } from 'react';
+import styles from './Toggle.module.css';
 
-**Acceptance Criteria:**
+export default function Toggle() {
+  const [on, setOn] = useState(false);
 
-- 那个
-  
-  切换
-  
-  组件不应使用
-  
-  动画
-  
-  属性。 相反,球的位置应该用 CSS,应当使用布局动画进行动画.
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={on}
+      aria-label="Enable compact mode"
+      className={styles.track}
+      onClick={() => setOn((current) => !current)}
+    >
+      <span className={styles.thumb} aria-hidden="true" />
+    </button>
+  );
+}
+```
 
-**Solution:**
+## 解答
 
-> 视频跳过 。
+```jsx
+import { useState } from 'react';
+import { motion } from 'motion/react';
+import styles from './Toggle.module.css';
 
-> 解决方案代码
->
+const SPRING = {
+  type: 'spring',
+  stiffness: 500,
+  damping: 36,
+};
 
->
-> 首先,我们做点小改变 CSS:
->
-> ```css
-> /* /Toggle.module.css */
-> .wrapper {
->   display: flex;
->   width: 200px;
->   height: 50px;
->   border-radius: 1000px;
->   border: none;
->   padding: 6px;
->   border: 3px solid white;
->   background: transparent;
->   cursor: pointer;
->   box-sizing: content-box;
->   outline-offset: 6px;
-> }
-> ```
->
-> 通过切换到 Flexbox,我们可以使用 `justify-content` 属性来翻转球的位置,并使用布局动画来激活变化:
->
-> ```jsx
-> import React from 'react';
-> import { motion } from 'motion/react';
->
-> import styles from './Toggle.module.css';
->
-> function Toggle({ value, onChange, ...delegated }) {
->   return (
->     <button
->       type="button"
->       role="switch"
->       aria-checked={value}
->       className={styles.wrapper}
->       onClick={() => onChange(!value)}
->       style={{
->         justifyContent: value ? 'flex-end' : 'flex-start'
->       }}
->       {...delegated}
->     >
->       <motion.span
->         className={styles.ball}
->         layout={true}
->         transition={{
->           type: 'spring',
->           stiffness: 500,
->           damping: 40,
->         }}
->       />
->     </button>
->   );
-> }
->
-> export default Toggle;
-> ```
+export default function Toggle() {
+  const [on, setOn] = useState(false);
+
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={on}
+      aria-label="Enable compact mode"
+      className={styles.track}
+      onClick={() => setOn((current) => !current)}
+      style={{
+        justifyContent: on ? 'flex-end' : 'flex-start',
+      }}
+    >
+      <motion.span
+        layout
+        aria-hidden="true"
+        className={styles.thumb}
+        transition={SPRING}
+      />
+    </button>
+  );
+}
+```
+
+```css
+.track {
+  display: flex;
+  width: 64px;
+  height: 36px;
+  padding: 4px;
+  border: 0;
+  border-radius: 999px;
+  background: hsl(220deg 10% 70%);
+  cursor: pointer;
+}
+
+.track[aria-checked='true'] {
+  background: hsl(250deg 70% 55%);
+}
+
+.track:focus-visible {
+  outline: 3px solid hsl(210deg 100% 45%);
+  outline-offset: 3px;
+}
+
+.thumb {
+  display: block;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: white;
+}
+```
+
+React 改变 `justifyContent`，Flexbox 计算滑块的最终位置，Motion 再把滑块从之前的盒子投影到新盒子。
+
+显式 `x` 方案与布局方案都有效。当距离是组件稳定规则的一部分时，优先使用明确值；当最终距离取决于响应式布局、内容或样式时，优先使用布局动画。
+
+启用减少动态效果后也要验证开关。它应立即移动到正确一端，并暴露正确的选中状态。
+
+当前 API 见 [布局动画](https://motion.dev/docs/react-layout-animations)。

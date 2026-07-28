@@ -1,30 +1,28 @@
 # 练习
 
-Source: https://courses.joshwcomeau.com/joy-of-react/01-fundamentals/09.02-styling-exercises
+## Sidenote 类型
 
-## 副说明类型
+这个 `Sidenote` 组件支持四种具有不同语义的变体：
 
-在这个课程平台上,我拥有四个不同的“类型”的边注组件,这取决于所发生的情况:
-
-> 这是类型=“通知”
+> 这是 `type="notice"` 类型
 >
-> 是蓝色的!
+> 它是蓝色的！
 
-> 这是类型=“警告”
+> 这是 `type="warning"` 类型
 >
-> 是黄色的!
+> 它是黄色的！
 
-> 此类型为“ 错误 ”
+> 这是 `type="error"` 类型
 >
-> 是红色的!
+> 它是红色的！
 
-> 这是类型=“成功”
+> 这是 `type="success"` 类型
 >
-> 这是绿色的!
+> 它是绿色的！
 
-在这项工作中,我们将更新简化的 " 边注 " 部分,以支持新的 `type` 螺旋桨。 此道具将用于应用动态 CSS 课。
+在这道练习中，我们将更新简化版 `Sidenote` 组件，使它支持新的 `type` prop。组件会根据这个 prop 动态应用 CSS 类。
 
-这就是我们想要的标记:
+最终希望得到下面的标记：
 
 ```html
 <aside class="wrapper notice">
@@ -36,42 +34,32 @@ Source: https://courses.joshwcomeau.com/joy-of-react/01-fundamentals/09.02-styli
 </aside>
 ```
 
-那个 `wrapper` 类包含"共享"的样式,诸如粘贴量,或者边框的厚度. 那个 `type` 类 `notice` 和 `success` 包含特定类别样式(如背景颜色)。
+`wrapper` 类包含内边距、边框粗细等共享样式；`notice`、`success` 等 `type` 类则包含背景颜色等类别专属样式。
 
-在此练习中,您将使用 CSS Modules. **All of the styles have been provided.** 您的任务是根据 `type` 螺旋桨。
+请使用 CSS Modules 实现这种模式。**所有样式均已提供。** 你的任务是根据 `type` prop 应用正确的类名。
 
-**Acceptance Criteria:**
+**验收标准：**
 
-- 所有旁注应该有
-  
-  包装
-  
-  应用类。
-- 那个
-  
-  类型
-  
-  属性应应用额外的类,从而改变背景和边框的颜色。
+- 所有 Sidenote 都应应用 `wrapper` 类。
+- `Sidenote` 的 `type` prop 应额外应用一个类，用来改变背景和边框颜色。
 
-> 永远不要只靠颜色
+> 永远不要只依赖颜色
 >
-> 在这个练习中,我们使用颜色来区分不同的类型. **This is insufficient,** 因为色盲的人不能总是区分颜色 在真正的应用中,我们想要一个次要指标.
+> 这道练习使用颜色区分不同类型，但**仅靠颜色并不充分**，因为色觉障碍用户未必能够分辨这些颜色。真实应用还需要提供第二种指示方式。
 >
-> 我使用不同的图标, 我们在这个练习中跳过它,以使事情的焦点放在手头的教训上.
+> 生产版本应当为每种颜色搭配文字标签或图标，例如使用 ⚠ 表示警告。本练习只关注动态类名机制。
 
-**Solution:**
+**解答：**
 
-视频摘要
+为了保持简单，可以让 `type` 的名称（例如 `notice`）与对应的 CSS 类名（例如 `.notice`）完全一致。这样就不需要额外建立类型到类名的映射，可以直接使用原始值。
 
-为了让事情简单一些 我喜欢把事情的结构化 这样的名字 `type` (例如,“通知”)与相应的 CSS 类(例如: `.notice`). 这样,我不必把类型映射到某个特定阶层,我可以使用原始值.
-
-纯洁 CSS 上下文,我们可以用字符串插值来解决,像这样:
+如果使用普通 CSS，可以通过字符串插值解决：
 
 ```js
 const className = `wrapper ${type}`;
 ```
 
-因为我们在用 CSS Modules但我们得把这些名字读掉 `styles` 对象 :
+不过这里使用的是 CSS Modules，因此需要从 `styles` 对象中读取这些名称：
 
 ```js
 import styles from './Sidenote.module.css';
@@ -79,24 +67,20 @@ import styles from './Sidenote.module.css';
 const className = `${styles.wrapper} ${styles[type]}`;
 ```
 
-确保使用方括号表示 `styles[type]` 没有 `styles.type`.
+务必使用方括号写成 `styles[type]`，而不是 `styles.type`。
 
-**Important thing to realize:** 班级的顺序不重要 `className` 螺旋桨。 这两个字符串总是会产生相同的结果:
+**需要理解的一点是：** 对 `className` prop 而言，类名的排列顺序并不重要。下面两个字符串一定会产生相同结果：
 
 ```js
 const className1 = `${styles.wrapper} ${styles[type]}`;
 const className2 = `${styles[type]} ${styles.wrapper}`;
 ```
 
-关键是秩序 **definitions in the stylesheet.** 那个 `.wrapper` 规则必须高于4个变体,才能按正确的顺序应用样式。
+真正重要的是这些类在**样式表中的定义顺序**。为了让样式按预期覆盖，`.wrapper` 规则必须写在四种变体规则之前。
 
-这不是一个奇怪的“CSS Modules事情是这样的 CSS.
+这并不是 CSS Modules 的特殊行为，而是 CSS 本身的工作方式。
 
-> 视频跳过 。
-
-> 解决方案代码
->
-
+> 解答代码
 >
 > ```jsx
 > import styles from './Sidenote.module.css';
@@ -113,15 +97,13 @@ const className2 = `${styles[type]} ${styles.wrapper}`;
 > }
 > ```
 
-> 何时使用方括号?
+> 什么时候使用方括号？
 >
-> 在以上视频中,我提到我们需要确保写作 `styles[type]` 没有 `styles.type`但到底有什么区别? 我们何时使用圆点,何时使用方括号?
+> 前面强调了要写 `styles[type]`，而不是 `styles.type`。两者究竟有什么区别？什么时候使用点号，什么时候使用方括号？
 >
-
+> 使用方括号时，我们会创建一个“表达式插槽”。其中可以放入任意 JavaScript 表达式，JavaScript 会先计算这个表达式，再把结果作为属性键。
 >
-> 当我们使用方括号时,我们创建一个“表达槽”。 我们可以放任何 JS 我们想要的表达, 它会解决 表达键。
->
-> 让我们看看一个例子,用简单的 JS (无) CSS 模块 :
+> 先看一个不涉及 CSS Modules 的普通 JavaScript 示例：
 >
 > ```js
 > const messages = {
@@ -131,17 +113,17 @@ const className2 = `${styles[type]} ${styles.wrapper}`;
 > };
 >
 > console.log(messages['warning']); // 'Watch out!'
-> console.log(messages['success']); // 'Yay'
+> console.log(messages['success']); // 'Yay!'
 > console.log(messages['err' + 'or']); // 'Something went wrong!'
 >
 > console.log(messages['type']); // undefined
 > ```
 >
-> 在前3个例子中,我们提供了一个字符串,该字符串对应了其中的一个键。 `messages` 对象。
+> 前三个示例提供的字符串，都对应 `messages` 对象中的某个键。
 >
-> 在最后一个例子中,我们通过一个字符串 *isn't* 钥匙,我们最后 `undefined`.
+> 最后一个示例传入的字符串并不是对象中的键，因此结果为 `undefined`。
 >
-> 现在,让我们假设我们有一个 `type` 变量 :
+> 现在假设我们有一个 `type` 变量：
 >
 > ```js
 > const type = 'success';
@@ -150,22 +132,22 @@ const className2 = `${styles[type]} ${styles.wrapper}`;
 > console.log(messages[type]); // 'Yay!'
 > ```
 >
-> 我们需要 `type` 变量将解决到其字符串, `'success'`,以便搜索成功。
+> 要成功查找属性，必须先把 `type` 变量解析为它所保存的字符串 `'success'`。
 >
-> 好吧,那点名怎么用?
+> 那么，点号表示法如何工作？
 >
-> 基本上,这两个形式因素相同:
+> 本质上，下面两组写法分别相同：
 >
 > ```js
 > messages.warning === messages['warning']; // 'Watch out!'
 > messages.type === messages['type'];       // undefined
 > ```
 >
-> 当我们使用点标记时,我们会指定关键 *literally*.
+> 使用点号表示法时，属性键是按**字面名称**指定的。
 >
-> 点评已经成为实际办事方式 *if* 我们知道我们要查的钥匙的确切名称 越打越少了 额...
+> 如果已经知道要查找的确切属性名，点号表示法已经成为事实上的默认写法，因为它需要输入的字符更少。
 >
-> 但是,我们经常 *don't* 确切的钥匙,它被一个变量包裹着:
+> 但很多时候，我们并不知道确切的键名，因为它保存在变量中：
 >
 > ```js
 > function getMessage(type) {
@@ -173,6 +155,6 @@ const className2 = `${styles[type]} ${styles.wrapper}`;
 > }
 > ```
 >
-> 什么是价值 `type`我们不知道! 我们可以通过写作找到 `console.log(type)` 并运行代码, 但我们无法分辨 从看代码单独。 我们需要 *resolve* 变量,因为变量本身(`type`没有告诉我们任何事情。
+> `type` 的值是什么？单看这段代码无法确定。虽然可以写下 `console.log(type)` 并运行代码来查看，但变量名 `type` 本身并没有告诉我们实际的属性键。我们需要先解析这个变量。
 >
-> 方括号使我们能够解决变量。 而此大差别.
+> 方括号允许 JavaScript 解析变量，再使用解析后的值查找属性。这就是两种写法最关键的区别。

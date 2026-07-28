@@ -1,24 +1,16 @@
-# 奖励:输入计费表
+# 附加：输入控件速查表
 
-Source: https://courses.joshwcomeau.com/joy-of-react/02-state/11-bonus-cheatsheet
+Web 平台提供了许多不同的表单控件，要准确记住每一种控件使用哪些属性并不容易。
 
-## (备选课程)
+本课是一份附录，集中说明最常见表单输入控件的用法，可以在构建表单时作为快速参考。
 
-网络上有许多不同的形式控制,很难准确记住每个都使用哪个属性.
+## 文本输入框
 
-这个教训是一个附录,详细说明如何使用最常见的形式输入.
+对于受控文本输入框，我们把 React state 绑定到 `value` 属性。对于非受控文本输入框，则可以使用 `defaultValue` 设置初始值。
 
-**I suggest bookmarking this lesson.** 每当你造一个表格,我希望这个课能唤起你的记忆!
+### 注意事项
 
-## 文本输入
-
-对于受控文本输入,我们将 React 状态到 `value` 属性。 我们可以设定初始值 *uncontrolled* 文本输入 `defaultValue`.
-
-以下是如何使用受控文本输入 :
-
-### 抓到他们了
-
-在使用受控文本输入时, 请确定使用空字符串( W)`''`)作为初始状态. 否则,你冒着陷入边缘的险种 由无控制的翻转而来
+使用受控文本输入框时，初始 state 一定要设为空字符串 `''`。否则，输入框从非受控切换为受控时，可能触发各种边界问题。
 
 ```jsx
 // 🚫 Incorrect:
@@ -28,15 +20,15 @@ const [email, setEmail] = React.useState();
 const [email, setEmail] = React.useState('');
 ```
 
-欲了解更多为何有必要,请查看 [“Data Binding” lesson](https://courses.joshwcomeau.com/joy-of-react/02-state/04.01-data-binding#controlled-vs-uncontrolled-inputs).
+如果想进一步了解为什么必须这样做，可以参阅 [“Data Binding” 课程](../02_state/12_data_binding.md)。
 
-### 文本输入变体
+### 文本输入框的变体
 
-除了纯文本输入之外,我们可以从不同的“格式”文本输入中选取电子邮件地址、电话号码和密码等内容。
+除了普通文本输入框，还可以使用不同的“格式化”文本输入类型，分别接收电子邮件地址、电话号码和密码等内容。
 
-**Here's the good news:** 就数据绑定而言,这些变体都以同样的方式发挥作用。
+**好消息是：** 从数据绑定角度看，这些变体的工作方式完全相同。
 
-例如,我们如何捆绑 `password` 输入 :
+例如，可以这样绑定 `password` 输入框：
 
 ```jsx
 const [secret, setSecret] = React.useState('');
@@ -50,20 +42,20 @@ const [secret, setSecret] = React.useState('');
 />
 ```
 
-除文本输入变体外, `<input>` 标记还可以将形状转换成完全独立的形式控制。 以后我们再谈 [radio buttons](https://courses.joshwcomeau.com/joy-of-react/02-state/11-bonus-cheatsheet#radio-buttons), [checkboxes](https://courses.joshwcomeau.com/joy-of-react/02-state/11-bonus-cheatsheet#checkboxes),以及 [specialty inputs](https://courses.joshwcomeau.com/joy-of-react/02-state/11-bonus-cheatsheet#specialty-inputs) 像滑轮和采色器。
+除了文本输入框的各种变体，`<input>` 标签还可以通过不同的 `type` 变成完全不同的表单控件。后文会介绍[单选按钮](../02_state/26_bonus_input_cheatsheet.md)、[复选框](../02_state/26_bonus_input_cheatsheet.md)，以及滑块和颜色选择器等[特殊输入控件](../02_state/26_bonus_input_cheatsheet.md)。
 
-## 文本区域
+## 多行文本框
 
-内 React, `<textarea>` 元素的工作与文本输入完全相同。 我们准备好了 `value` 把它绑起来 React 状态,和 `defaultValue` 设置初始值 *uncontrolled* 组件。
+在 React 中，`<textarea>` 元素的工作方式与文本输入框完全相同。使用 `value` 把它绑定到 React state；对于**非受控**组件，则使用 `defaultValue` 设置初始值。
 
-以下是如何使用受控文本区:
+受控多行文本框的完整写法如下：
 
-```html
+```jsx
 import React from 'react';
 
 function App() {
   const [comment, setComment] = React.useState('');
-  
+
   return (
     <>
       <form
@@ -84,7 +76,7 @@ function App() {
           }}
         />
       </form>
-      
+
       <p>
         <strong>Current value:</strong>
         {comment || '(empty)'}
@@ -96,9 +88,9 @@ function App() {
 export default App;
 ```
 
-### 抓到他们了
+### 注意事项
 
-和文本输入一样,请确定使用空字符串(`''`)作为初始状态. 否则,你冒着陷入边缘的险种 由无控制的翻转而来
+与文本输入框一样，初始 state 应设为空字符串 `''`。否则，从非受控切换为受控时可能触发边界问题。
 
 ```jsx
 // 🚫 Incorrect:
@@ -108,15 +100,15 @@ const [email, setEmail] = React.useState();
 const [email, setEmail] = React.useState('');
 ```
 
-## 无线电按钮
+## 单选按钮
 
-在无线电按钮上 事情有点不一样 窃听一个无线电按钮 这样它就会被控制 React我们需要设置 `checked` 属性为布尔值。 它指定了无线电按钮目前是否被勾选 。
+单选按钮的处理方式有所不同。要让 React 控制单选按钮，需要把 `checked` 属性设为布尔值，表示它当前是否被选中。
 
-那个 `defaultChecked` 属性可用于设置 *initial* 值而不使其成为一个可控输入。
+如果只想设置**初始**选中状态，而不把它变成受控输入，可以使用 `defaultChecked`。
 
-### 最小控制示例
+### 最小受控示例
 
-```html
+```jsx
 import React from 'react';
 
 function App() {
@@ -133,7 +125,7 @@ function App() {
           <legend>
             Do you agree?
           </legend>
-          
+
           <input
             type="radio"
             name="agreed-to-terms"
@@ -148,7 +140,7 @@ function App() {
             Yes
           </label>
           <br />
-          
+
           <input
             type="radio"
             name="agreed-to-terms"
@@ -164,7 +156,7 @@ function App() {
           </label>
         </fieldset>
       </form>
-      
+
       <p>
         <strong>Has agreed:</strong>
         {hasAgreed || "undefined"}
@@ -176,25 +168,25 @@ function App() {
 export default App;
 ```
 
-关于无线电按钮,有 *lots* 要记住的属性。 以下是一张表格,总结如下:
+单选按钮需要记住的属性很多，下面集中列出：
 
-| 属性 | 类型 | 解释 |
+| 属性 | 类型 | 作用 |
 | --- | --- | --- |
-| `id` | 字符串 | 这个无线电按钮具有全球独一无二的标识符,用来改善无障碍性和可用性. |
-| `name` | 字符串 | 将一组无线电按钮组合在一起,这样每次只能选择一个. 组内所有无线电按钮的数值一定相同. |
-| `value` | 字符串 | 指定该无线电按钮所代表的“东西”。 如果选中此选项, 将会捕获/ 存储此选项 。 |
-| `checked` | 布尔 | 控制是否检查了无线电按钮 。 **By passing a boolean value, React will make this a “controlled” input.** |
-| `onChange` | 函数 | 与其他窗体控件一样,当用户更改所选选项时,此功能会被引用. 我们利用这个功能来更新我们的状态. |
+| `id` | 字符串 | 当前单选按钮在页面中的全局唯一标识，用于改善无障碍性和可用性。 |
+| `name` | 字符串 | 把一组单选按钮关联起来，确保同一时间只能选中一个。组内所有按钮必须使用相同的值。 |
+| `value` | 字符串 | 指定这个单选按钮代表的选项。选中它时，应用会捕获并保存这个值。 |
+| `checked` | 布尔值 | 控制按钮是否选中。**传入布尔值后，React 会把它视为受控输入。** |
+| `onChange` | 函数 | 用户改变所选项时调用。我们在这个函数中更新 state。 |
 
-### 迭代控制实例
+### 迭代生成受控单选按钮
 
-因为无线电按钮有这么多的 dang 属性, 它经常帮助它们迭代生成; 这样,我们只需要写 JSX 一次! 一次吗?
+单选按钮需要的属性很多，因此经常适合通过迭代生成。这样只需编写一次 JSX。
 
-当选项本身是动态时(例如从服务器获取),也需要这样做。
+如果选项本身是动态数据，例如从服务器获取，这种方式也是必需的。
 
-以下是一个例子:
+下面是一个示例：
 
-```html
+```jsx
 import React from 'react';
 
 function App() {
@@ -214,7 +206,7 @@ function App() {
           <legend>
             Select language:
           </legend>
-          
+
           {VALID_LANGUAGES.map(option => (
             <div key={option}>
               <input
@@ -234,7 +226,7 @@ function App() {
           ))}
         </fieldset>
       </form>
-      
+
       <p>
         <strong>Selected language:</strong>
         {language || "undefined"}
@@ -255,11 +247,11 @@ const VALID_LANGUAGES = [
 export default App;
 ```
 
-### 抓到他们了
+### 注意事项
 
-在使用迭代来动态创建无线电按钮时,我们需要注意不要意外地“重新使用”我们状态变量所使用的变量名称。
+通过迭代动态创建单选按钮时，不要意外复用 state 变量的名称。
 
-**Avoid doing this:**
+**避免下面的写法：**
 
 ```jsx
 const [language, setLanguage] = React.useState();
@@ -278,14 +270,14 @@ return VALID_LANGUAGES.map((language) => (
 ));
 ```
 
-在我们 `.map()` 呼叫,我们正在命名地图参数 `language`, **but that name is already taken!** 我们的状态变量是 *also* 调用 `language`.
+在 `.map()` 中，回调参数被命名为 `language`，但这个名称已经被 state 变量占用了。
 
-这被称为“阴影”,它实质上意味着我们失去了进入外部的通道。 `language` 数值。 这是一个问题,因为我们需要它来准确设定 `checked` 属性!
+这种现象称为“变量遮蔽”：内层参数覆盖了外层同名变量，使代码无法再访问外层的 `language`。而我们恰恰需要外层 state，才能正确设置 `checked` 属性。
 
-因此,我喜欢使用通用 `option` 浏览可能选项时的名称 :
+因此，遍历候选项时，可以统一使用 `option` 这样的通用名称：
 
 ```jsx
-VALID_LANGUAGES.map(option => {
+VALID_LANGUAGES.map(option => (
   <input
     type="radio"
     name="current-language"
@@ -296,20 +288,20 @@ VALID_LANGUAGES.map(option => {
       setLanguage(event.target.value);
     }}
   />
-})
+))
 ```
 
 ## 复选框
 
-就像无线电按钮一样 `checked` 属性用于创建受控元素。 它应该是一个布尔值,指定复选框是否被当前选中 。
+与单选按钮一样，复选框也使用 `checked` 属性创建受控元素。它应当是布尔值，表示复选框当前是否选中。
 
-那个 `defaultChecked` 属性可以用来设定初始值,而不让它成为可控输入。
+如果只想设置初始值，而不把复选框变成受控输入，可以使用 `defaultChecked`。
 
-与复选框,方法不同 取决于我们是否与一个 *single* 复选框或一个 *group* 复选框。 依次各观.
+处理方式会根据单个复选框和一组复选框而有所不同，下面分别介绍。
 
-### 单复选框示例
+### 单个复选框示例
 
-```html
+```jsx
 import React from 'react';
 
 function App() {
@@ -344,15 +336,15 @@ function App() {
 export default App;
 ```
 
-我们存储一个布尔状态变量, `optIn`,并设定为 `checked` 数值。 何时 `optIn` 选中的复选框。 否则,该复选框将被解密.
+这里使用布尔状态变量 `optIn` 作为 `checked` 的值。`optIn` 为 `true` 时，复选框处于选中状态；否则处于未选中状态。
 
-需要开车的时候 事情会变得更狡猾 *multiple* 复选框。
+需要控制**多个**复选框时，情况会更复杂。
 
 ### 多个复选框示例
 
-有几种方法可以做到这一点,但我最喜欢的是使用类似地图的物体. 以下是一个例子:
+实现方法有很多，作者偏好使用类似映射表的对象：
 
-```html
+```jsx
 import React from 'react';
 
 const initialToppings = {
@@ -368,9 +360,9 @@ function App() {
   ] = React.useState(initialToppings);
 
   // Get a list of all toppings.
-  // ['anchovies', 'chicken', 'tomato'];
+  // ['anchovies', 'chicken', 'tomatoes'];
   const toppingsList = Object.keys(initialToppings);
-  
+
   return (
     <>
       <form
@@ -382,7 +374,7 @@ function App() {
           <legend>
             Select toppings:
           </legend>
-          
+
           {/*
             Iterate over those toppings, and
             create a checkbox for each one:
@@ -421,9 +413,9 @@ function App() {
 export default App;
 ```
 
-有了无线电按钮,我们就能把所有我们需要知道的东西都装进一个单一的字符串: `value` 选项。 但当我们有一群 *checkboxes*,我们需要存储更多数据,因为用户可以选择多个选项。
+对于单选按钮，只需用一个字符串保存所选项的 `value`。但一组**复选框**允许用户同时选择多个选项，因此需要保存更多数据。
 
-这就是我选择代表这个国家的方式:
+这里用下面的对象表示状态：
 
 ```js
 const initialToppings = {
@@ -433,32 +425,32 @@ const initialToppings = {
 }
 ```
 
-在那个 JSX,我们绘制此对象的密钥,并为每个对象制作一个复选框。 在迭代中,我们查看是否选中了这个特定选项,然后用它来控制复选框。 `checked` 属性。
+在 JSX 中，我们遍历对象的键，为每个键渲染一个复选框。迭代过程中，代码查找当前选项是否已选中，再用该布尔值设置 `checked`。
 
-我们也把一个职能传递给 `onChange` 这将翻转该复选框的值。 因为 React 状态需要不可改变, 我们通过创建一个近乎相同的新对象来解决, 选项在真/假之间翻转 。 我这样做是在 [“spread” syntax 👀](https://courses.joshwcomeau.com/joy-of-react/10-javascript-primer/12-rest-spread).
+同时，传给 `onChange` 的函数会更新对应复选框的值。React state 必须以不可变方式更新，因此代码创建一个几乎相同的新对象，只把当前选项改成事件提供的最新布尔值。这里使用了 [spread 展开语法 👀](../12_javascript_primer/15_rest_spread.md)。
 
-以下是一个表格,显示每个属性的目的:
+下面汇总每个属性的用途：
 
-| 属性 | 类型 | 解释 |
+| 属性 | 类型 | 作用 |
 | --- | --- | --- |
-| `id` | 字符串 | 此复选框具有全球独有的标识符, 用于改善无障碍性和可用性 。 |
-| `value` | 字符串 | 指定我们用这个复选框勾选的“东西”。 |
-| `checked` | 布尔 | 控制复选框是否被选中 。 |
-| `onChange` | 函数 | 与其他窗体控件一样,当用户勾选或取消勾选时,此函数会被引用. 我们利用这个功能来更新我们的状态. |
+| `id` | 字符串 | 当前复选框在页面中的全局唯一标识，用于改善无障碍性和可用性。 |
+| `value` | 字符串 | 指定这个复选框所代表的选项。 |
+| `checked` | 布尔值 | 控制复选框是否选中。 |
+| `onChange` | 函数 | 用户选中或取消选中复选框时调用。我们在这个函数中更新 state。 |
 
-(我们也能够指定 `name`,和无线电按钮一样,虽然这在使用受控输入时并非绝对必要).
+与单选按钮一样，也可以指定 `name`，不过使用受控输入时并非绝对必要。
 
-它可能有助于重新审视 [lessons on complex state](https://courses.joshwcomeau.com/joy-of-react/02-state/06-complex-state).
+如果这部分不够熟悉，可以复习[复杂状态课程](../02_state/17_complex_state.md)。
 
-## 选择
+## 下拉选择框
 
-要创建可控选择标签,我们使用 `value` 属性。 我们用 `onChange` 管理者。 实际上,它的工作就像一个文本输入!
+要创建受控 `<select>`，需要使用 `value` 属性，并通过 `onChange` 处理函数更新这个值。实际上，它的工作方式与文本输入框完全相同。
 
-对于 *uncontrolled* 选择标签,可以设置初始值 `defaultValue`.
+对于**非受控** `<select>`，可以使用 `defaultValue` 设置初始值。
 
-以下是如何使用受控选择 :
+受控下拉选择框的完整写法如下：
 
-```html
+```jsx
 import React from 'react';
 
 function App() {
@@ -474,7 +466,7 @@ function App() {
         <label htmlFor="age-select">
           How old are you?
         </label>
-        
+
         <select
           id="age-select"
           value={age}
@@ -496,7 +488,7 @@ function App() {
           </option>
         </select>
       </form>
-      
+
       <p>
         <strong>Selected value:</strong>
         {age}
@@ -508,11 +500,11 @@ function App() {
 export default App;
 ```
 
-也许比其他标签还要多 `<select>` 已被修改为 React在一个香草中 HTML/JS 上下文,你需要伸手到下,切换 `selected` 适当的属性 `<option>` 孩子们 幸运的是,在使用受控的选中标记时不需要这样做 React.
+在 React 中，`<select>` 的接口变化可能比其他标签都大。在原生 HTML/JavaScript 中，需要找到相应的 `<option>` 子元素并切换它的 `selected` 属性；使用 React 受控 `<select>` 时不需要这样做。
 
-### 抓到他们了
+### 注意事项
 
-同文本输入一样,我们需要将状态初始化为有效的值. 这意味着我们状态变量的初始值必须匹配其中的一个选项:
+与文本输入框类似，state 应初始化为有效值，也就是与某个选项的值匹配：
 
 ```jsx
 // This initial value:
@@ -528,11 +520,11 @@ const [age, setAge] = React.useState("0-18");
 </select>
 ```
 
-这是条臭鱼 一个小字,我们冒着遇到一些 *very* 混乱的虫子。
+这里存在一个容易踩中的陷阱：只要出现一个小拼写错误，就可能遇到非常难以理解的 Bug。
 
-为了避免这种潜在的脚枪,我宁愿生成 `<option>` 动态标记,使用单一的真理源 :
+为了避免这个问题，可以使用单一数据源动态生成 `<option>`：
 
-```html
+```jsx
 import React from 'react';
 
 // The source of truth!
@@ -570,7 +562,7 @@ function App() {
         <label htmlFor="age-select">
           How old are you?
         </label>
-        
+
         <select
           id="age-select"
           value={age}
@@ -592,7 +584,7 @@ function App() {
           ))}
         </select>
       </form>
-      
+
       <p>
         <strong>Selected value:</strong>
         {age}
@@ -604,38 +596,26 @@ function App() {
 export default App;
 ```
 
-## 专业投入
+## 特殊输入控件
 
-正如我们所看到的, `<input>` HTML 标记可以采取许多不同的形式。 取决于 `type` 属性,可以是文本输入,密码输入,复选框,无线电按钮......
+`<input>` HTML 标签可以具有许多不同形式。根据 `type` 属性，它可以是文本输入框、密码输入框、复选框、单选按钮等。
 
-事实上, MDN 列表 [22 different valid values](https://developer.mozilla.org/en-US/docs/Web/HTML/Element/input#input_types) 联 合 国 `type` 属性。 其中一些是“特殊”的,具有独特的外观:
+MDN 列出了 `type` 属性的 [22 个有效值](https://developer.mozilla.org/en-US/docs/Web/HTML/Element/input#input_types)。其中一些输入控件具有独特的外观：
 
-- 滑动器( 用
-  
-  类型=“范围”
-  
-  )
-- 摘枣者(与
-  
-  类型=“日期”
-  
-  )
-- 采色器( 带有
-  
-  类型=“颜色”
-  
-  )
+- 滑块：`type="range"`
+- 日期选择器：`type="date"`
+- 颜色选择器：`type="color"`
 
-**Fortunately, they all follow the same pattern as text inputs.** 我们用 `value` 将输入锁定为状态值,以及 `onChange` 以在编辑输入时更新该值。
+**好消息是，它们都遵循与文本输入框相同的模式。** 使用 `value` 把输入控件锁定到 state 的值，再使用 `onChange` 在用户编辑时更新该值。
 
-举个例子 `<input type="range">`:
+下面是 `<input type="range">` 的示例：
 
-```html
+```jsx
 import React from 'react';
 
 function App() {
   const [volume, setVolume] = React.useState(50);
-  
+
   return (
     <>
       <form
@@ -657,7 +637,7 @@ function App() {
           }}
         />
       </form>
-      
+
       <p>
         <strong>Current value:</strong>
         {volume}

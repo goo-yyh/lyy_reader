@@ -1,83 +1,95 @@
-# 模糊过滤器
+# 模糊滤镜
 
-Source: https://courses.joshwcomeau.com/css-for-js/09-little-big-details/01.02-blur-filter
+`blur()` 会对元素的渲染结果应用高斯模糊。参数长度控制标准差：`blur(0)` 保持原样，数值越大，模糊扩散得越远。
 
-最有用的一个 CSS 过滤器是 `blur`。它对选定的元素应用高斯模糊度。
+## 裁切柔化边缘
 
-举个例子 **Try hovering or focusing the link to unblur the image:**
-
-模糊可能是一种非常昂贵的操作,即使有硬件加速. 在尝试这种事之前,一定要测试你对低端设备的效果!
-
-> 模糊是化妆品
->
-> 当我们把一个模糊的图像用在视觉上时, 我们把它弄得模糊不清, 但这只是一种纯粹的化妆效果。 如果有人在使用屏幕读取器,他们就能访问到元素,也不会知道内容是有意隐藏的.
->
-> 如果模糊性能服务于功能目的,这可能会是一个问题. 例如,如果正在构建一个问答游戏,在用户提交回复之前,答案会非常模糊.
->
-> 在这种情况下,你需要使用 `aria-hidden` 属性以隐藏屏幕阅读器的内容。 可以同时去除模糊的过滤器和隐藏的aria-hidden属性,以获得一致的,平行的经验.
-
-那个 `blur` 滤波器会导致一个柔软,模糊的边缘. 如果你喜欢更锋利的边缘,你可以添加 `overflow: hidden` 改为母容器:
+模糊后的像素可能超出元素原本的边框盒。如果边缘必须保持清晰，应把效果放进会裁切溢出的包装元素中：
 
 ```html
-<style>
-  a {
-    /* Crop the blurred edge */
-    overflow: hidden;
-    /*
-      Move the border-radius up,
-      to preserve the sharp corner
-      as well
-    */
-    border-radius: 8px;
-  }
-</style>
-
-<a href="/">
-  <img
-    alt="A colourful busy street in Tokyo, Japan"
-    src="https://courses.joshwcomeau.com/cfj-mats/akihabara.jpg"
-  />
-</a>
-```
-
-## 模糊的光芒
-
-有很多很酷的事情你可以做 用模糊的过滤器, 但我要分享 我个人最喜欢的。 一个设计秘密,如果你愿意。
-
-> 视频跳过 。
-
-以下是影片的最终结果:
-
-```html
-<style>
-  .wrapper {
-    position: relative;
-  }
-  .gradient {
-    position: relative;
-    width: 200px;
-    height: 200px;
-    border-radius: 50%;
-    background-image: linear-gradient(
-      deeppink,
-      red,
-      coral,
-      gold,
-      white
-    );
-  }
-  .blurry {
-    position: absolute;
-    filter: blur(20px);
-    transform: scale(1.3) translateX(10%) rotate(30deg);
-  }
-  .regular {
-    filter: drop-shadow(0px 0px 25px hsl(0deg 0% 0% / 0.3));
-  }
-</style>
-
-<div class="wrapper">
-  <div class="gradient blurry"></div>
-  <div class="gradient regular"></div>
+<div class="preview-frame">
+  <div class="preview-art" aria-hidden="true"></div>
 </div>
+
+<style>
+  .preview-frame {
+    inline-size: 16rem;
+    aspect-ratio: 4 / 3;
+    overflow: hidden;
+    border-radius: 0.75rem;
+  }
+
+  .preview-art {
+    inline-size: 100%;
+    block-size: 100%;
+    background:
+      radial-gradient(circle at 25% 30%, gold 0 8%, transparent 9%),
+      linear-gradient(135deg, deeppink, royalblue);
+    filter: blur(0.35rem);
+    transform: scale(1.04);
+  }
+</style>
 ```
+
+轻微放大图稿，可以防止包装元素边缘因为模糊而露出透明细缝。
+
+## 模糊不等于隐藏
+
+模糊只改变视觉呈现。文字、图片、链接或答案仍存在于 DOM 和无障碍树中。不要用 CSS 模糊来保护私密信息，也不要用它表示尚未向用户提供的内容。
+
+对于展开内容或问答答案，应通过 HTML 和 JavaScript 控制真实状态。`hidden` 属性会让尚未揭示的内容同时离开渲染结果与无障碍树：
+
+```html
+<button type="button" aria-controls="answer" aria-expanded="false">
+  Reveal answer
+</button>
+<p id="answer" hidden>Paris</p>
+
+<script>
+  const button = document.querySelector('[aria-controls="answer"]');
+  const answer = document.querySelector('#answer');
+
+  button.addEventListener('click', () => {
+    const willShow = answer.hidden;
+    answer.hidden = !willShow;
+    button.setAttribute('aria-expanded', String(willShow));
+  });
+</script>
+```
+
+## 创建模糊光晕
+
+在不透明形状后方放置一个模糊副本，可以形成柔和光晕。应把副本标记为装饰，并让它离开交互层：
+
+```html
+<div class="orb">
+  <div class="orb__glow" aria-hidden="true"></div>
+  <div class="orb__face" aria-label="Decorative gradient orb"></div>
+</div>
+
+<style>
+  .orb {
+    position: relative;
+    isolation: isolate;
+    inline-size: 12rem;
+    aspect-ratio: 1;
+  }
+
+  .orb__glow,
+  .orb__face {
+    position: absolute;
+    inset: 0;
+    border-radius: 50%;
+    background: linear-gradient(135deg, deeppink, coral, gold);
+  }
+
+  .orb__glow {
+    z-index: -1;
+    filter: blur(1.5rem);
+    opacity: 0.65;
+    transform: scale(1.12);
+  }
+</style>
+```
+
+大面积动态模糊的成本很高。应限制作用区域，并优先动画光晕的 `opacity` 或 `transform`，而不是模糊半径。

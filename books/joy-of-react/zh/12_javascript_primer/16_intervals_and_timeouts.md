@@ -1,88 +1,141 @@
-# 间隔和超时
+# Interval 与 Timeout
 
-Source: https://courses.joshwcomeau.com/joy-of-react/10-javascript-primer/13-intervals-and-timeouts
-
-有时候,我们想运行 一块代码在一个具体的时间表。 例如,也许我们希望每10秒"打开"我们的服务器,以检查新的数据.
-
-我们可以用这个 `window.setInterval`:
+定时器会把回调安排为未来的事件循环任务：
 
 ```js
-window.setInterval(
-  () => {
-    pingServer();
-  },
-  10 * 1000
-);
+const timeoutId = window.setTimeout(() => {
+  console.log('At least one second has passed');
+}, 1000);
 ```
 
-第一个参数是一个包含我们要运行的代码的函数. 那个 JavaScript 引擎会根据间隔时间反复调用此函数。
+延迟是**最短等待时间**，不是精确约定。只有当前任务和队列中更早的工作结束后，回调才能运行。浏览器可能限制后台标签页中的定时器，深度嵌套的短定时器也会受到最小延迟限制。
 
-第二个论点是间隔时间,以毫秒计。 在这种情况下,我们已经规定 `10 * 1000`,它解为10,000毫秒,或10秒。
+## 单次 Timeout
 
-把这些两个放在一起, `pingServer` 函数将每10秒调用一次。
+`setTimeout` 安排一个回调并返回 ID。回调运行前，可以用 `clearTimeout` 取消：
 
-> 显示您的作品
->
-> 你可能想知道为什么我选择把间隔时间设定为 `10 * 1000`。为什么不跳过 数学并让它 `10000`?
->
-> 在间隔时间方面,我宁愿“展示我的工作”。 这使得"解析"实际时间量更容易.
->
-> 如果你觉得这很傻 想想这两个数字
->
-> ```js
-> const finalResult = 180000;
-> const showingMyWork = 3 * 60 * 1000;
-> ```
->
-> 这个号码, `180000`,相当于以毫秒计的3分钟。 但我肯定不知道这一点。 写成 `3 * 60 * 1000`更明显了
+```js
+const timeoutId = window.setTimeout(() => {
+  showReminder();
+}, 5 * 60 * 1000);
 
-## 取消间隔
+window.clearTimeout(timeoutId);
+```
 
-默认情况下,一个间隔会永远运行,直到用户关闭标签或刷新页面.
+`5 * 60 * 1000` 比 `300000` 更清楚地表达了五分钟。
 
-我们可以使用 `clearInterval` 方法 :
+不要把代码字符串传给定时器。函数更容易分析，也能避免类似 eval 的安全风险。
+
+## 重复 Interval
+
+`setInterval` 会安排重复回调：
 
 ```js
 const intervalId = window.setInterval(() => {
-  pingServer();
-}, 10 * 1000);
+  updateClock();
+}, 1000);
 
-// When I'm ready to stop the interval, I'd run:
-window.clearInterval(intervalId)
+window.clearInterval(intervalId);
 ```
 
-每当我们创建间隔 `setInterval`,则 JavaScript 引擎自动指定一个独特的ID,并提供给我们.
+Interval 不会自动等待异步回调完成。如果工作时间可能长于间隔，多次执行可能重叠。
 
-我们可以打电话给 `clearInterval` 使用此标识的方法,只要我们希望停止间隔。
-
-因为可以同时运行多个间隔,所以需要具体说明. *which* 我们要取消间隔 这就是为什么我们需要身份证。
-
-## 超时
-
-那个 `setInterval` 函数将调用提供的回调 。 但如果我们只需要叫它 *once*?
-
-`setTimeout` 与 `setInterval` 在所有方式中,除非它只将函数称为一次,在提供了延迟之后。
+异步轮询可以使用递归 timeout，让下一次等待从当前请求结束后开始：
 
 ```js
-window.setTimeout(
-  () => {
-    console.log('10 seconds have passed!')
-  },
-  10 * 1000
-);
+function startPolling() {
+  let stopped = false;
+  let timeoutId;
+
+  async function poll() {
+    try {
+      await refreshData();
+    } finally {
+      if (!stopped) {
+        timeoutId = window.setTimeout(poll, 10_000);
+      }
+    }
+  }
+
+  poll();
+
+  return () => {
+    stopped = true;
+    window.clearTimeout(timeoutId);
+  };
+}
 ```
 
-一样 `setInterval`,我们可以取消一个待决超时 `clearTimeout`:
+生产轮询还应取消正在进行的请求，在适当情况下暂停，并在连续失败后使用退避策略。
+
+## React 中的定时器清理
+
+在同一个 effect 中创建并清理定时器：
+
+```jsx
+import { useEffect, useState } from 'react';
+
+function ElapsedSeconds() {
+  const [seconds, setSeconds] = useState(0);
+
+  useEffect(() => {
+    const intervalId = window.setInterval(() => {
+      setSeconds((current) => current + 1);
+    }, 1000);
+
+    return () => {
+      window.clearInterval(intervalId);
+    };
+  }, []);
+
+  return <output>{seconds}</output>;
+}
+```
+
+函数式状态更新可以避免捕获过期的 `seconds` 值。清理能防止组件卸载后留下孤立 interval，也让 effect 能安全通过 React 开发模式的 setup-cleanup 检查。
+
+## 练习
+
+实现 `startCountdown(seconds, onTick, onDone)`。它应立即调用一次 `onTick`，之后每秒调用一次，到达零时调用 `onDone`，并返回一个取消函数。
+
+## 解答
 
 ```js
-const timeoutId = window.setTimeout(
-  () => {
-    console.log('10 seconds have passed!')
-  },
-  10 * 1000
-);
+function startCountdown(seconds, onTick, onDone) {
+  let remaining = Math.max(0, seconds);
+  let intervalId;
+  let finished = false;
 
-window.clearTimeout(timeoutId)
+  function finish() {
+    if (finished) {
+      return;
+    }
+
+    finished = true;
+    window.clearInterval(intervalId);
+    onDone();
+  }
+
+  onTick(remaining);
+
+  if (remaining === 0) {
+    finish();
+  } else {
+    intervalId = window.setInterval(() => {
+      remaining -= 1;
+      onTick(remaining);
+
+      if (remaining === 0) {
+        finish();
+      }
+    }, 1000);
+  }
+
+  return () => {
+    finished = true;
+    window.clearInterval(intervalId);
+  };
+}
 ```
 
-若为 `clearTimeout` 名为 *before* 时,超时功能将被取消,调用功能永远不会被调用。 如果我们试着打电话 `clearTimeout` *after* 时间已过,没有效果。
+`finished` 保护可以防止 `onDone` 运行两次。倒计时结束前后调用取消函数都很安全。

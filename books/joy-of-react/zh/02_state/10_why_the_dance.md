@@ -1,20 +1,8 @@
-# 为什么跳舞?
+# 为什么 React 需要这套流程？
 
-Source: https://courses.joshwcomeau.com/joy-of-react/02-state/03.05-why-the-dance
+与 Svelte 等由编译器驱动的框架相比，React 的状态 API 看起来更啰嗦。理解 React 为什么需要 setter，可以揭示两个重要约束：普通局部变量无法被观察，而且组件函数每次执行都会重新创建自己的局部变量。
 
-视频摘要
-
-因此,这是一个在社交媒体上流传的meme,在开发者社区:
-
-![](../../images/02_state_10_01_khaby_svelte.jpg)
-
-它显示TikTok的感觉 [Khaby Lame](https://www.tiktok.com/@khaby.lame?lang=en)他的整个想法是,他展示了事情是如何被过度设计的,并且可以大大简化。
-
-这里的笑话是那个状态 React 这是 *so complicated*,虽然在Svelte(一个另类的前端框架,以角落中的"S"为代表)中,它更为直截了当.
-
-在这部影片中,我们审视了为什么 React 做事情的方式,它做什么,为什么 *can't* 做它的方式斯维尔特做到这一点, 和为什么这 不一定是一个坏的事情。
-
-先看一个典型的 React 设置 :
+先看典型的 React 计数器：
 
 ```jsx
 function App() {
@@ -35,7 +23,7 @@ function App() {
 }
 ```
 
-为了好玩,让我们试试这个Svelte的方式。 让我们转换这个代码:
+一种很诱人的简化方式，是用局部变量替代 state：
 
 ```jsx
 function App() {
@@ -56,17 +44,15 @@ function App() {
 }
 ```
 
-看上去不错,但很不幸,它不起作用。
+代码更短，却无法在 React 中工作。
 
-但为什么不呢? 斯维尔特做的,对不对?
+普通 JavaScript 没有自动“观察”局部变量的机制。把 `count` 从 `0` 重新赋值为 `1`，不会通知 React 发生了变化。
 
-是这样的: JavaScript 我们无法“观察”变量。 当我们重新分配 `count` 变量从 `0` 改为: `1`没有任何结果。
+React 只有在触发重新渲染后，才会重新执行组件并生成新快照。由于它无法观察任意变量，自然不知道 `count` 的赋值应该触发渲染。
 
-唯一可以更新UI的方法 React 是触发一个 *re-render*因为我们无法观察变量 React 根本不知道改变 `count` 变量应触发重击!
+Svelte 可以让赋值具有响应性，是因为 `.svelte` 组件会经过编译器处理。它的 `<script>` 区域仍然使用 JavaScript，但组件语法和响应式特性会被转换成运行时所需的更新逻辑。现代 Svelte 使用 `$state` rune 等 API 显式表达这类响应性。
 
-它在斯维尔特工作,因为斯维尔特不是 JavaScript这是一个习惯语言, *compiles* 改为: JavaScript。代码 *you* 在Svelte中写更简单,但它也更具有魔力;一个编译器会把它变成一个像 React但是它藏在窗帘后面 被遮住
-
-假设我们有魔杖 我们可以改变 React API,无论我们想要什么。 也许我们可以做这样的事情:
+假设可以任意改造 React API，也许会设计一个虚构的 `React.reRender()`：
 
 ```jsx
 import React from 'react';
@@ -90,11 +76,9 @@ function App() {
 }
 ```
 
-我们改变 `count` 变量,然后我们明确告诉 React 用化妆重新投稿 `React.reRender()` 函数调用。
+先修改 `count`，再明确要求 React 重新渲染。但即使这个 API 真的存在，代码仍然无法正确记住计数。
 
-就算有这个方法 也没用
-
-为了了解原因,让我们走出 React考虑一下香草 JS 视角 :
+离开 React，先看普通 JavaScript：
 
 ```js
 function helloWorld() {
@@ -103,9 +87,9 @@ function helloWorld() {
 }
 ```
 
-当我们叫这个 `helloWorld()` 函数,我们初始化 a `count` 变量,但它的范围是这个 `helloWorld` 函数。 然后我们增加,然后功能结束。
+每次调用 `helloWorld()`，都会创建一个作用域只属于本次调用的 `count`，把它从 0 增加到 1，然后函数结束。
 
-假设我们连续多次调用此函数:
+连续调用多次：
 
 ```js
 function helloWorld() {
@@ -119,9 +103,9 @@ helloWorld();
 helloWorld();
 ```
 
-在每种情况下, `count` 将重新初始化为 `0`递增至 `1`。它不“记住”前一个函数调用值 !
+每次调用都会重新把 `count` 初始化为 `0`，再增加到 `1`。它不会记住上一次函数调用中的值。
 
-现在,让我们再看看我们 React 示例:
+回到虚构的 React 示例：
 
 ```jsx
 import React from 'react';
@@ -145,9 +129,9 @@ function App() {
 }
 ```
 
-当我们“放弃”一个组成部分时 React,我们引用函数。 这意味着,无论何时 `App` 它又运行了所有的密码 我们创造了一个新的 `count` 变量初始化为 0。 同样的问题!
+React “渲染组件”时会调用组件函数。每次渲染 `App` 都会重新执行函数，再创建一个初始化为 0 的局部变量，因此仍然丢失上一次的值。
 
-我们需要做的是 保存这个部分之外的价值, 某处 React然后,我们可以把它拔出来。 也许这样的事情:
+真正需要的是把值保存在组件函数之外、由 React 管理的位置。组件渲染时再取回当前值，例如：
 
 ```jsx
 import React from 'react';
@@ -170,9 +154,9 @@ function App() {
 }
 ```
 
-**In fact, this is pretty much what the `useState` hook does!**
+**这正是 `useState` Hook 的核心职责。**
 
-让我们再看看原始代码:
+再看原始代码：
 
 ```jsx
 function App() {
@@ -193,54 +177,11 @@ function App() {
 }
 ```
 
-我们创造了一个 `count` 有状态变量 `useState` 函数。 此值存在于 *component instance*很快我们会知道的
+`useState` 创建的状态值保存在**组件实例**上，而不是组件函数的某一次局部调用中。后续章节会详细解释组件实例。
 
-此函数给出了当前值: `count`,以及一个 `setCount` 函数。 此函数有两个目的:
+它返回当前 `count` 和 `setCount`。setter 同时承担两个职责：
 
-1. 它可以让我们改变
-  
-  计数
-  
-  这是我们想的主要事情。
-2. 它信号到 React 就像我们假设的那样
-  
-  React. rerender ().
-  
-  办法!
+1. 把 `count` 的下一个值保存在组件函数之外。
+2. 通知 React 安排下一次渲染，就像前面虚构的 `React.reRender()`。
 
-当我们想起来, 这其实是一个 *really elegant* 如何解决问题。
-
-所以,我们... React 与斯维尔特方式相比, 复杂之处是正面的,而不是被扫到地毯下面。
-
-这不是敲打斯维尔特。 说实话,斯维尔特很棒! 但这是重大的权衡,我不清楚一种方法在客观上优于另一种方法. 我个人更喜欢 *understand* 发生什么事了?
-
-在我职业生涯的开始,我是一个后端开发者,使用 *Ruby on Rails*如果你不熟悉的话 铁路上的Ruby就是Ruby框架 *relies heavily on magic.* 你写一个很小的代码, 和一堆看不见的格林林踢成齿轮, 做一堆很酷的东西给你。
-
-在最好的情况下,这是美妙的。 你可以快速移动... *at first*但最终,你遇到了一个错误的组合 *think* 它的工作,和如何做到这一点 *actually* 工作时 或者,也许你做一些 略非常规的方式。 或者,你撞到一些小虫 在框架。
-
-当其中一件事情发生时,你突然迷失在树林里. 因为你不知道 *actually* 了解发生了什么,几乎不可能解决问题。 我和Ruby一起在铁道战壕里呆了好几天 试着回到幸福的道路
-
-![Screenshot from the “Lost Woods” from Super Mario World](../../images/02_state_10_02_screenshot_from_the_lost_woods_from_super_mario_world.png)
-
-那个 React 方法有一个更陡峭的学习曲线, 它可以感觉更多的高闪电, 但现在我明白了, 我从来没有感觉我在树林中迷路。 这也是我们创造 React 很高兴使用。
-
-> 视频跳过 。
-
-> 过时的语法
->
-> 在这个视频中,我给一些 像这样的代码:
->
-> ```jsx
-> ReactDOM.render(<App />);
-> ```
->
-> 我在展示我的年龄 在这里,这就是我们 *used* 将提交 React 应用程序,但它改变了在 React 18. 相反的是:
->
-> ```jsx
-> import { createRoot } from 'react-dom/client';
->
-> const root = createRoot(container);
-> root.render(<App />);
-> ```
->
-> 请放心,我们用的是正确的/现代的语法 [earlier in the course](https://courses.joshwcomeau.com/joy-of-react/01-fundamentals/01-hello-react) 当我们讨论这个过程时 抱歉弄错了!
+编译器驱动的框架与 React 只是用不同方式暴露这套机制。两者都必须保存响应式数据，并在数据变化时更新界面。

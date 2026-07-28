@@ -1,180 +1,135 @@
-# 方向和对齐
+# 方向与对齐
 
-Source: https://courses.joshwcomeau.com/css-for-js/04-flexbox/02-cardinality
+只要把每个属性对应到轴线上，Flexbox 对齐就会清晰许多。
 
-> 视频跳过 。
+## 主轴与交叉轴
 
-看这里 CSS 这段影片:
+`flex-direction` 用来选择主轴：
+
+| 值 | 主轴 |
+| --- | --- |
+| `row` | 行内轴，从行内起点到行内终点 |
+| `row-reverse` | 行内轴，但起点和终点互换 |
+| `column` | 块轴，从块级起点到块级终点 |
+| `column-reverse` | 块轴，但起点和终点互换 |
+
+在水平书写、从左到右的英文文本中，`row` 通常表现为从左到右的水平方向，`column` 通常表现为从上到下的垂直方向。但这些并不是固定的物理方向；从右到左的文本和垂直书写模式会改变逻辑起点与终点的位置。
+
+交叉轴始终与主轴垂直。
+
+## 容器的对齐属性
 
 ```css
 .wrapper {
   display: flex;
-  flex-direction: row; /* row, column */
-  justify-content: flex-start; /* flex-end, space-between… */
-  align-items: stretch; /* flex-end, baseline… */
+  flex-direction: row;
+  justify-content: space-between;
+  align-items: center;
 }
 ```
 
-视频使用互动演示单元来探索不同的属性组合. 你可以在这里玩它:
+- `justify-content` 在项目尺寸和自动外边距确定后，沿**主轴**分配整组项目。
+- `align-items` 为项目提供沿**交叉轴**的默认对齐方式。
+- `align-self` 允许某个项目覆盖容器的 `align-items` 值。
 
-哈罗
+`align-items` 的初始值是 `normal`，对典型 Flex 项目而言表现为 `stretch`。只有项目的交叉轴尺寸为自动值时，拉伸才会生效；显式的交叉轴 `width` 或 `height`、相关的固有宽高比以及最小或最大尺寸约束，都可能限制结果。
 
-改为:
+常见的 `justify-content` 值包括 `flex-start`、`flex-end`、`center`、`space-between`、`space-around` 和 `space-evenly`。这些空间分配值划分的是**剩余**空间，不会改变项目自身尺寸。
 
-联合国
+常见的 `align-items` 值包括 `stretch`、`flex-start`、`flex-end`、`center` 和 `baseline`。
 
-世界
+## 练习一：对话框操作区
 
-主轴
+把 Cancel 和 OK 按钮分别放到操作行的两端。
 
-横轴
-
-弹性方向:行
-
-弹性方向:列
-
-弹性方向:行
-
-显示轴标签
-
-参数内容: 弹性启动
-
-参数内容: 弹性结束
-
-参数内容: 中
-
-参数内容: 间距
-
-参数内容: 绕行
-
-参数内容:空间均匀
-
-参数内容: 弹性启动
-
-对齐项目:长度
-
-对齐项目:灵活启动
-
-对齐项目:弹性终端
-
-对齐项目: 中
-
-对齐项目:基准
-
-对齐项目:长度
-
-## 练习
-
-### 对话框动作
-
-更新此对话框, 让按钮在对话框的任意一端间距 :
-
-![](../../images/05_flexbox_02_01_04_02_solution_a.png)
+![分别位于两端的对话框按钮](../../images/05_flexbox_02_01_04_02_solution_a.png)
 
 ```html
-<style>
-  /* TODO */
-</style>
-
-<div class="wrapper">
+<section class="dialog">
   <div class="body">
     <h2>Are you sure?</h2>
     <p>This action cannot be undone.</p>
   </div>
   <footer class="actions">
-    <button class="btn secondary">
-      Cancel
-    </button>
-    <button class="btn primary">
-      OK
-    </button>
+    <button type="button">Cancel</button>
+    <button type="button">OK</button>
   </footer>
-</div>
+</section>
 ```
 
-**Solution:**
-
-> 视频跳过 。
-
-### 居中
-
-更新这个游乐场,让我们的金色大理石坐在景点的中心:
-
-![](../../images/05_flexbox_02_02_04_02_solution_b.png)
-
-```html
-<style>
-  /* TODO */
-</style>
-
-<div class="marble"></div>
+```css
+.actions {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+}
 ```
 
-**Solution:**
+在当前书写模式中，这一行的主轴是水平方向，因此 `justify-content` 控制水平分布。对话框变窄时，`gap` 仍会保证两个按钮之间的最小间距。
 
-> 视频跳过 。
+## 练习二：在视口中居中
 
-### 平空导航项目
+让弹珠在两条轴线上都居中。
 
-让我们创造一个响应的导航! 移动时,物品应当垂直堆放. 当风景港超过300px时,物品应连续分散,间隔相等.
+![在视口中居中的金色弹珠](../../images/05_flexbox_02_02_04_02_solution_b.png)
 
 ```html
-<style>
-  /* Mobile styles */
-  ul {
-    flex-direction: column;
-    display: flex;
-    align-items: center;
-  }
-  
-  @media (min-width: 300px) {
-    /* Desktop styles */
-    ul {
-      flex-direction: row;
-      justify-content: space-evenly;
-    }
-  }
-</style>
+<main class="viewport">
+  <div class="marble" aria-label="Golden marble"></div>
+</main>
+```
 
-<nav>
-  <ul>
-    <li>
-      <a href="">Home</a>
-    </li>
-    <li>
-      <a href="">Browse</a>
-    </li>
-    <li>
-      <a href="">Contact</a>
-    </li>
+```css
+body {
+  margin: 0;
+}
+
+.viewport {
+  min-height: 100dvh;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+```
+
+默认方向为 `row` 时，`justify-content` 负责水平居中，`align-items` 负责垂直居中。如果方向改成 `column`，两者依旧分别控制主轴和交叉轴，因此可见方向会互换。
+
+## 练习三：响应式导航
+
+在窄屏上把链接堆成居中的一列；空间足够时，再把它们分布成一行：
+
+```html
+<nav aria-label="Primary">
+  <ul class="nav-list">
+    <li><a href="/">Home</a></li>
+    <li><a href="/browse">Browse</a></li>
+    <li><a href="/contact">Contact</a></li>
   </ul>
 </nav>
 ```
 
-**Solution:**
+```css
+.nav-list {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
 
-> 视频跳过 。
+.nav-list a {
+  display: block;
+  padding: 0.5rem;
+}
 
-视频的最终代码:
-
-```html
-<style>
-  ul {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
+@media (min-width: 30rem) {
+  .nav-list {
+    flex-direction: row;
+    justify-content: space-evenly;
   }
-
-  a {
-    display: block;
-    padding: 8px;
-  }
-
-  @media (min-width: 300px) {
-    ul {
-      flex-direction: row;
-      justify-content: space-evenly;
-    }
-  }
-</style>
+}
 ```
+
+HTML 顺序在任何宽度下都保持合理，改变的只有轴线与分布方式。

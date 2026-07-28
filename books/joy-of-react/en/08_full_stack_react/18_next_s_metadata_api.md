@@ -1,138 +1,135 @@
-# Next's Metadata API
+# Next.js Metadata API
 
-Source: https://courses.joshwcomeau.com/joy-of-react/06-full-stack-react/05-metadata
+Metadata gives a route a meaningful browser title, search description, canonical URL, and social sharing information. The App Router resolves metadata from the route tree and produces the corresponding document elements.
 
-Video Summary
+![A browser tab without a meaningful title](../../images/08_full_stack_react_18_01_screenshot_of_the_previous_exercise_showing_a_chrome_window_with_a_nameless_tab.png)
 
-All of the projects we've seen so far are missing one pretty important thing: **a title!**
+Use the Metadata API instead of manually writing a route’s `<head>`. It handles inheritance, deduplication, streaming, and file-based assets.
 
-![Screenshot of the previous exercise, showing a Chrome window with a nameless tab](../../images/08_full_stack_react_18_01_screenshot_of_the_previous_exercise_showing_a_chrome_window_with_a_nameless_tab.png)
+## Static metadata
 
-This happens because we haven't included a `<title>` in the `<head>` of our document.
+A layout or page Server Component can export a typed `metadata` object:
 
-One way to fix this is to include it in our `layout.js`. After all, React owns the *entire* DOM when we work with Next!
+```tsx
+import type { Metadata } from 'next';
 
-```jsx
-function FlashMsgLayout({ children }) {
-  return (
-    <html lang="en">
-      <head>
-        <title>Inline title</title>
-      </head>
-      <body>
-        <ToastProvider>
-          {children}
-          <ToastShelf />
-        </ToastProvider>
-      </body>
-    </html>
-  );
-}
+export const metadata: Metadata = {
+  metadataBase: new URL('https://notes.example.com'),
+  title: {
+    default: 'Field Notes',
+    template: '%s | Field Notes',
+  },
+  description: 'Testable explanations of web concepts.',
+  alternates: {
+    canonical: '/',
+  },
+  openGraph: {
+    title: 'Field Notes',
+    description: 'Testable explanations of web concepts.',
+    images: ['/opengraph-image.png'],
+  },
+};
 ```
 
-This is a perfectly viable solution, but there's a more conventional way to do this in Next: the *Metadata API*.
+Place site-wide defaults in the root layout. A child page can export `title: 'Hydration'`, and the closest parent template produces `Hydration | Field Notes`.
 
-Here's how it works: from any `layout.js` or `page.js` component, we can export a JS object that contains information about the page's metadata:
+A title template applies to child segments, not to a title declared in the same segment. It must include a `default`.
 
-```jsx
-export const metadata = {
-  title: 'Metadata Title',
+## Dynamic metadata
+
+Use `generateMetadata` when metadata depends on route parameters or data:
+
+![A profile page with a resource-specific browser title](../../images/08_full_stack_react_18_02_screenshot_of_the_social_network_showing_maria_s_profile_with_the_title_maria_jo.png)
+
+```tsx
+import type { Metadata } from 'next';
+import { cache } from 'react';
+import { notFound } from 'next/navigation';
+import { db } from '@/lib/db';
+
+type Props = {
+  params: Promise<{ profileId: string }>;
 };
 
-function FlashMsgLayout({ children }) {
-  return (
-    <html lang="en">
-      <body>
-        <ToastProvider>
-          {children}
-          <ToastShelf />
-        </ToastProvider>
-      </body>
-    </html>
-  );
-}
-```
+const getProfile = cache(async (profileId: string) => {
+  return db.profile.findUnique({
+    where: { id: profileId },
+    select: {
+      id: true,
+      displayName: true,
+      biography: true,
+    },
+  });
+});
 
-The `metadata` object can include lots of stuff: the page title, descriptions and other metadata for search engines, OpenGraph images, favicons… That said, I mostly use it for filling in text-based tags; as part of the Metadata API, things like favicons and OG images will automatically be included if we add those images to the `/app` directory.
+export async function generateMetadata({
+  params,
+}: Props): Promise<Metadata> {
+  const { profileId } = await params;
+  const profile = await getProfile(profileId);
 
-When Next renders this page, it'll notice that we've exported a `metadata` object, and use it to automatically create and inject a `<title>` into the `<head>` of the document.
-
-We can export `metadata` objects from multiple files: `metadata` in a `page.js` will be merged with the metadata in `layout.js`, allowing us to set a default value in the layout, and to overwrite it as-necessary in particular pages.
-
-This will work in most cases, but every now and then, you'll hit a situation which requires a bit more control.
-
-Earlier, we built the world's most boring social network. I think it'd be nice if the `<title>` was specific to the current profile. That's the way it works on Twitter!
-
-For example, when we're visiting María's profile, we should see her name in the title:
-
-![Screenshot of the social network, showing Maria's profile, with the title “María José Ramirez’s profile”](../../images/08_full_stack_react_18_02_screenshot_of_the_social_network_showing_maria_s_profile_with_the_title_maria_jo.png)
-
-This is tricky, because the exact value will depend on the dynamic segment. We don't have access to that outside the Page component!
-
-Fortunately, Next has an escape hatch for this exact situation. Instead of exporting a static `metadata` object, we can export a dynamic `generateMetadata` function.
-
-Here's what it looks like:
-
-```js
-export async function generateMetadata({ params }) {
-  const profile = await getProfileInfo(params.profileId);
+  if (!profile) {
+    notFound();
+  }
 
   return {
-    title: `${profile.name}’s profile`,
+    title: profile.displayName,
+    description: profile.biography,
+    alternates: {
+      canonical: `/profiles/${profile.id}`,
+    },
   };
+}
+
+export default async function ProfilePage({ params }: Props) {
+  const { profileId } = await params;
+  const profile = await getProfile(profileId);
+
+  if (!profile) {
+    notFound();
+  }
+
+  return <h1>{profile.displayName}</h1>;
 }
 ```
 
-When Next renders this page, it notices we've exported this function. It then invokes this function with the same arguments it passed to our component!
+Current route parameters are Promises and must be awaited in both the page and `generateMetadata`.
 
-We return a Metadata object, the same type of object we had been exporting before. Except now, it'll be dynamically recalculated based on the route params!
+The React `cache` wrapper deduplicates this non-`fetch` data read within the server rendering work. It is request memoization, not a persistent freshness policy. For `fetch`, Next.js automatically memoizes identical requests during the render; persistent caching still needs explicit cache options.
 
-In cases like this, the `generateMetadata` function is an absolute lifesaver. 💯
+Use either `metadata` or `generateMetadata` in one route segment, never both.
 
-> Video skipped.
+## Inheritance and merging
 
-> Next 15 update
->
-> In Next 15, params need to be `await`-ed. This is true within the `generateMetadata` function as well:
->
-> ```jsx
-> export async function generateMetadata({ params }) {
->   const { userId } = await params;
->
->   const user = await db.getUser(params.userId);
->
->   return {
->     title: `${user.name}’s profile`,
->   };
-> }
-> ```
+Metadata resolves from the root layout down to the final page. Objects are **shallowly merged**. If a child defines `openGraph`, it replaces the parent’s whole `openGraph` object rather than merging each nested field.
 
-You can learn much more about the Metadata API [in the Next docs](https://nextjs.org/docs/app/building-your-application/optimizing/metadata).
+When a child needs to preserve parent images, accept the `parent` resolving metadata parameter and explicitly include those values. Treat this as application logic, not automatic deep merging.
 
-> Duplicated work?
->
-> With the solution we've wound up with, you might've noticed that we're doing the same chunk of work twice:
->
-> ```jsx
-> export async function generateMetadata({ params }) {
->   const { profileId } = await params;
->
->   const profile = await getProfileInfo(profileId);
->
->   return {
->     title: `${profile.name}’s profile`,
->   };
-> }
->
-> async function ProfilePage({ params, searchParams }) {
->   const { profileId } = await params;
->
->   const profile = await getProfileInfo(profileId);
->
->   // ✂️ Content removed for brevity
-> }
-> ```
->
-> Whenever someone visits this page, we wind up fetching their data two separate times!
->
-> To improve performance, we can take advantage of the React Cache API. We'll learn more about this [later in this module](https://courses.joshwcomeau.com/joy-of-react/06-full-stack-react/08-react-cache).
+File-based metadata has higher priority than object or function metadata.
+
+## File conventions
+
+Place supported files inside a route segment to create metadata and public resources automatically:
+
+- `favicon.ico`, `icon.png`, or generated `icon.tsx`
+- `apple-icon.png`
+- `opengraph-image.png` or generated `opengraph-image.tsx`
+- `twitter-image.png`
+- `robots.txt` or `robots.ts`
+- `sitemap.xml` or `sitemap.ts`
+
+A file deeper in the route tree applies to that subtree and takes precedence over a less specific one.
+
+## Streaming and crawlers
+
+For a dynamically rendered page, Next.js may stream metadata after the initial UI. HTML-limited crawlers receive blocking metadata so the tags are available in the document head. Prerendered routes resolve metadata during prerendering.
+
+Avoid slow, unrelated work in `generateMetadata`. The function should derive accurate metadata from the same canonical resource used by the page.
+
+## Metadata is not access control
+
+Every returned title, description, URL, and image is public response data. Do not include private profile fields, internal IDs that should remain secret, or unsanitized user content.
+
+Test the final HTML, canonical URLs, social images, not-found routes, and production host. `metadataBase` should match the public origin for that environment.
+
+See the [Metadata and OG image guide](https://nextjs.org/docs/app/getting-started/metadata-and-og-images) and [`generateMetadata` reference](https://nextjs.org/docs/app/api-reference/functions/generate-metadata).

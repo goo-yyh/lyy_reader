@@ -1,22 +1,10 @@
-# Asynchronous Updates
+# Queued State Updates
 
-Source: https://courses.joshwcomeau.com/joy-of-react/02-state/03.03-async-updates
+Consider a counter whose click handler calls `setCount(count + 1)` and then logs `count`. On the first click, the console prints `0`, not `1`.
 
-Alright, time to cover our first state-based footgun?!
+Each render receives a snapshot of state. Calling a setter does not mutate the `count` variable captured by the running handler; it queues work for a later render. Every read of `count` in that same handler therefore sees the current snapshot.
 
-Consider the following code. What value would you expect to see in the developer console when the user **clicks the button for the first time?**
-
-> Exercise content skipped.
-
-Pretty weird, right?
-
-When we create our state variable, we initialize it to `0`. Then, when we click the button, we increment it by 1, to `1`. So shouldn't it log `1`, and not `0`?
-
-Here's the catch: **state setters aren't immediate.**
-
-When we call `setCount`, we tell React that we'd like to request a change to a state variable. React doesn't immediately drop everything; it waits until the current operation is completed (processing the click), and then it updates the value and triggers a re-render.
-
-For now, the important thing to know is that **updating a state variable is asynchronous.** It affects what the state will be *for the next render*. It's a scheduled update.
+The important rule is: **a state update affects a future render, not the JavaScript variables in the render that requested it.**
 
 Here's how to fix the code, so that we have access to the newer value right away:
 
@@ -44,9 +32,7 @@ function App() {
 }
 ```
 
-Instead of passing that expression directly into the state-setter function, `setCount(count + 1)`, we're “saving” it by storing it in a variable. We can then use that variable in our `console.log` statements, or anywhere else inside this `onClick` handler.
-
-I like to use the prefix “next”, like `nextCount` or `nextUser`, since it conveys that we're talking about the *future* value of the state, what it *will* be on the next render. Ultimately, though, that's just my own personal preference. You can name these variables whatever you like.
+Instead of passing the expression directly to the setter, calculate and save `nextCount`. The current handler can use that local value immediately, while React uses it for the next render. A `next` prefix is a useful convention for distinguishing the planned value from the current snapshot.
 
 ## Why does it work this way?
 
@@ -54,9 +40,7 @@ Given that this is *such* a common stumbling block, it's worth asking why it's s
 
 Let's talk about it.
 
-Video Summary
-
-In this video, we dig into how React works when working with multiple state variables.
+This section digs into how React works when working with multiple state variables.
 
 Here's the code:
 
@@ -90,43 +74,11 @@ export default App;
 
 When the user clicks the big “Log Out” button, here's what happens:
 
-1. The
-  
-  setUser
-  
-  function is called. React makes a note of this, assigning itself a metaphorical
-  
-  Jira?
-  
-  ticket.
-  
-  user
-  
-  will be changed to
-  
-  null
-  
-  .
-2. Then, on the next line,
-  
-  setStatus
-  
-  is called. React
-  
-  edits
-  
-  the Jira ticket, noting that on the next render,
-  
-  two
-  
-  state variables have to change.
-3. Finally,
-  
-  setConfirmationMessage
-  
-  is called. React edits the ticket again. It now knows the new value for all 3 state variables.
+1. The `setUser` function is called. React makes a note of this, assigning itself a metaphorical Jira ticket: `user` will be changed to `null`.
+2. Then, on the next line, `setStatus` is called. React edits the Jira ticket, noting that on the next render, two state variables have to change.
+3. Finally, `setConfirmationMessage` is called. React edits the ticket again. It now knows the new value for all 3 state variables.
 
-Once this `onClick` handler wraps up, React springs into action, performing all the steps we learned about in the [“Core React Loop” lesson](https://courses.joshwcomeau.com/joy-of-react/02-state/03.01-core-react-loop). It invokes the `App` function, `user` is initialized to `null`, and a paragraph is returned. React deletes the `<button>` DOM node, produces a new `<p>` DOM node, and the re-render is completed.
+Once this `onClick` handler wraps up, React springs into action, performing all the steps we learned about in the [“Core React Loop” lesson](../02_state/06_core_react_loop.md). It invokes the `App` function, `user` is initialized to `null`, and a paragraph is returned. React deletes the `<button>` DOM node, produces a new `<p>` DOM node, and the re-render is completed.
 
 **Now, let's imagine if state updates were synchronous.**
 
@@ -142,15 +94,13 @@ For example: if we did a re-render after the first `setUser` call, `user` would 
 <p>{undefined}</p>
 ```
 
-Because state updates are asynchronous, they can be *batched*. React schedules the update, to take place as soon as the current work is completed (in practice, this is usually within a millisecond or two, so it feels completely instantaneous).
+Queued updates can be *batched*. React 18 and later batch updates from React events and many other asynchronous boundaries when it is safe to do so, then render a consistent result. The exact scheduling time is an implementation detail; code should depend on render snapshots and updater semantics, not on a millisecond estimate.
 
-And so, while it definitely does cause a lot of confusion, especially for beginners, I think the React team made the right call.
+When several queued updates derive from the same state value, pass an updater function such as `setCount((current) => current + 1)`. React applies those updater functions in order to the pending value.
 
-> Video skipped.
+Here is the complete example:
 
-Here's the sandbox from the video:
-
-```html
+```jsx
 import React from 'react';
 
 function App() {

@@ -1,108 +1,103 @@
-# Truthy and Falsy
+# Truthy and Falsy Values
 
-Source: https://courses.joshwcomeau.com/joy-of-react/10-javascript-primer/09-truthy-falsy
-
-Let's consider the following JavaScript statement:
+Conditions accept any JavaScript value. The language converts that value to a boolean to decide which branch runs:
 
 ```js
-const user = {
-  name: 'J. Script',
-};
+const user = { name: 'Ada' };
 
 if (user.name) {
-  console.log('This user has a name!');
+  console.log('The user has a non-empty name');
 }
 ```
 
-We have a user object, and we want to run a console.log depending on a condition. The condition is the JavaScript expression `user.name`.
+`user.name` is a string, but a non-empty string is truthy.
 
-Interestingly, `user.name` isn't a boolean value. The user's name is neither `true` nor `false`. In many programming languages, this would be an illegal operation. How should the language know if some random string is sufficient or not??
+## The falsy values
 
-In JavaScript, every value is either "truthy" or "falsy". A truthy value is one that counts as `true` when it comes to conditions.
-
-Most values in JavaScript are truthy. It's faster to list all of the falsy values:
-
-- false
-- null
-- undefined
-- ''
-  
-  (empty string)
-- 0
-  
-  (and related values, like
-  
-  0.0
-  
-  and
-  
-  -0
-  
-  )
-- NaN
-
-In the code above, `user.name` is a truthy value, because it's a string with at least 1 character. Every string other than `''` is truthy.
-
-Somewhat surprisingly, `[]` (empty array) and `{}` (empty object) are truthy values, not falsy. This means that every object/array is truthy.
-
-## Converting to boolean
-
-Sometimes, it's beneficial to convert a truthy value into `true`, or a falsy value into `false`.
-
-The most declarative way to do this is to use the `Boolean()` constructor:
+Almost every JavaScript value is truthy. The standard falsy values are:
 
 ```js
-Boolean(4); // true
-Boolean(0); // false
+false;
+0;
+-0;
+0n;
+'';
+null;
+undefined;
+NaN;
+```
+
+Empty arrays and objects are truthy because every object is truthy:
+
+```js
 Boolean([]); // true
+Boolean({}); // true
+```
+
+Whitespace is still string content, so `' '` is truthy.
+
+## Explicit boolean conversion
+
+`Boolean` documents an intentional conversion:
+
+```js
+Boolean('hello'); // true
 Boolean(''); // false
+Boolean(0); // false
+Boolean(12); // true
 ```
 
-There's another more-common way to convert to boolean. And, if you're not familiar with it, it can look a bit funky:
+Double negation performs the same conversion:
 
 ```js
-!!4; // true
+!!'hello'; // true
 !!0; // false
-!![]; // true
-!!''; // false
 ```
 
-`!!` isn't actually a JavaScript operator; we're repeating the NOT operator (`!`) twice.
+The first `!` converts and negates; the second negates the boolean again. Prefer whichever form is clearest in the surrounding code.
 
-We can use `!` to flip a boolean value:
+## Missing values are not the same as falsy values
+
+Using `||` as a default replaces every falsy value:
 
 ```js
-!true; // false
-!false; // true
+const savedVolume = 0;
+const volume = savedVolume || 0.5;
+
+console.log(volume); // 0.5, probably unintended
 ```
 
-If we use the `!` with a non-boolean value, it will flip a truthy value to `false`, or a falsy value to `true`:
+Use nullish coalescing when only `null` or `undefined` means “missing”:
 
 ```js
-!4; // false, since 4 is truthy
-!0; // true, since 0 is falsy
+const volume = savedVolume ?? 0.5;
+
+console.log(volume); // 0
 ```
 
-We can stack multiple `!` operators to flip it back and forth:
+The same distinction matters for empty strings, `false`, and `0n`. Decide whether the domain considers them valid values before choosing a fallback.
+
+## Practice
+
+Implement `normalizePreferences` so an explicit volume of `0` and an explicit compact value of `false` are preserved. Use `0.8` and `true` only when the corresponding value is nullish.
 
 ```js
-!4; // false
-!!4; // true
-!!!4; // false
-!!!!4; // true
+normalizePreferences({ volume: 0, compact: false });
+// { volume: 0, compact: false }
+
+normalizePreferences({});
+// { volume: 0.8, compact: true }
 ```
 
-To break down what's going on here: Each `!` is evaluated, one at a time. It's as if there were parens around each set, like this:
+## Solution
 
-```
-!(!(!4))
-    ^^ !4 resolves to `false`
-
-!(!false)
-  ^^^^^^ !false resolves to `true`
-
-!true
-^^^^^ !true resolves to `false`
+```js
+function normalizePreferences(preferences) {
+  return {
+    volume: preferences.volume ?? 0.8,
+    compact: preferences.compact ?? true,
+  };
+}
 ```
 
-I'm not sure why `!!` has become the de facto standard way of converting to boolean; the `Boolean()` constructor seems a lot more intuitive to me!
+`||` would incorrectly replace both valid falsy values. `??` falls back only for `null` and `undefined`.

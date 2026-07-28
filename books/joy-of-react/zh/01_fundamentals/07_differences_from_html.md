@@ -1,30 +1,20 @@
-# 与 HTML
+# JSX 与 HTML 的差异
 
-Source: https://courses.joshwcomeau.com/joy-of-react/01-fundamentals/02.02-differences-from-HTML
+JSX 看起来很像 HTML，但两者存在一些根本差异。本节会逐一说明。
 
-JSX 看起来像 HTML,但有一些根本的区别。 在这个课中,我们将挖掘这些差异。
+**不必现在就背下所有规则。** 写错时，React 通常会在开发者控制台给出明确提示。理解原因并知道如何查看警告，比死记硬背更重要。
 
-**Note: Please don't feel like you have to memorize all these rules right now!** 幸运的是, React 当我们犯这些错误时,引导我们朝着正确方向是相当好的。 注意开发者控制台,不需要记住这些规则.
+## 保留字
 
-> 测试你的知识!
->
-> 我想你已经对彼此的区别有很好的理解 HTML 和 JSX?
->
-> 你当然可以 [jump to the next lesson](https://courses.joshwcomeau.com/joy-of-react/01-fundamentals/02.03-fix-the-converter),这是一个迷你游戏,测试你对这个话题的知识。 如果你玩得开心,你可以跳过这个课!
->
-> - 修正转换器
+JavaScript 有[数十个保留字](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Lexical_grammar#reserved_words)。它们是语言内置的关键字，已经具有特定功能，因此不能当作普通变量名使用。
 
-## 保留词
-
-JavaScript 有一个 [couple dozen](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Lexical_grammar#reserved_words) "保留词". 保留词是具有内置功能的关键词. 因为他们已经做了一些事情 我们不能用在我们的身上 JSX.
-
-例如:
+例如：
 
 ```jsx
 const while = 10;
 ```
 
-如果我们运行这个代码, 我们会得到一个语法错误,因为 `while` 是一个保留词。 用于这样的“循环”:
+这段代码会触发语法错误，因为 `while` 是保留字，用于编写 `while` 循环：
 
 ```js
 let count = 5;
@@ -35,9 +25,9 @@ while (count > 0) {
 }
 ```
 
-因为 JSX 被改造为 JS我们不能用任何保留词 JSX- 这是一个问题,因为 HTML 属性有时与 JavaScript 保留词。
+JSX 最终会转换成 JavaScript，因此也要避开 JavaScript 保留字。问题在于，某些 HTML 属性名恰好与保留字重合。
 
-考虑一下 JSX:
+例如：
 
 ```jsx
 const element = (
@@ -53,12 +43,12 @@ const element = (
 );
 ```
 
-如果我们把它汇编成 JavaScript我们会发现我们用两个保留词:
+这段 JSX 使用了两个保留字：
 
-- (单位:千美元)
-- 类
+- `for`
+- `class`
 
-为了解决这场冲突 React 使用这两个词的细微变化:
+为避免冲突，React 使用了稍有不同的名称：
 
 ```jsx
 const element = (
@@ -74,38 +64,24 @@ const element = (
 );
 ```
 
-具体而言:
+具体对应关系是：
 
-- (单位:千美元)
-  
-  改为:
-  
-  html 用于
-- 类
-  
-  改为:
-  
-  类Name
+- `for` 改为 `htmlFor`
+- `class` 改为 `className`
 
-我们做这种精神转变是一件很不幸的事,但不需要太长的时间来调整!
+刚开始需要主动转换，熟悉后通常会形成习惯。
 
-> 这似乎工作,虽然.
+> 为什么直接写 `for` 和 `class` 似乎也能工作？
 >
-> 如果你真的尝试使用 `for` 和 `class` 在你身边 JSX你会得到友好的警告 React 框架,但你不会得到任何错误。 事实上,一切似乎都很好!
+> 在原生 HTML 元素上使用 `for`、`class` 时，React 会给出友好警告，但页面看起来往往仍能正常工作。
 >
-> 事实是,在这种特殊情况下,没有与保留言论的冲突. 但在其他情况下,你可能会遇到大问题。 为了安全,你不应该用 `for` 或 `class` 在你身边 JSX.
+> 这是因为在这一特定场景中并不会立即产生语法冲突；然而，把同名 prop 传给自定义组件时可能出现问题。为了保持一致并避免隐患，JSX 中应始终使用 `htmlFor` 和 `className`。
 >
+> 例如，自定义组件可能会在函数参数中解构 prop；`{ class }` 无法绑定名为 `class` 的变量，因为 `class` 是 JavaScript 关键字。统一使用 React 的 `className` 和 `htmlFor`，还能避免无效 DOM 属性警告，并让原生元素与包装组件保持一致。
 
->
-> 更具体一点: `for` 和 `class` 当我们使用它们时,工作很好 *native* HTML 元素,但如果我们尝试在自定义组件上使用它们,我们遇到了问题。
->
-> 您可以看到一个由此产生的语法错误的例子 [in this CodeSandbox](https://codesandbox.io/s/class-and-for-9ul99?file=/src/App.js).
->
-> 我们还没讨论过定制组件或道具,所以如果你不明白这里发生的事情,请放心. 如果你真的好奇为什么 `for` 和 `class` 可能带来问题, 书签这个课程 并回来 当你完成模块。 希望到那时会更有意义!
+## 自闭合标签
 
-## 自关闭标签
-
-HTML 这是一个相当松散的鹅的语言。 例如,这是完全有效的 HTML:
+HTML 的语法相对宽松。例如，下面是合法 HTML：
 
 ```html
 <div>
@@ -114,9 +90,9 @@ HTML 这是一个相当松散的鹅的语言。 例如,这是完全有效的 HTM
 </div>
 ```
 
-段落标记不能嵌入. 浏览器足够聪明,可以发现第一段必须在第二段开始前结束,它会自动插入 `</p>` 为你,类似于如何 JavaScript 引擎可以为您插入缺失的分号。
+段落不能互相嵌套，因此浏览器能推断出第一个 `<p>` 必须在第二个 `<p>` 开始前结束，并自动补上 `</p>`。这与 JavaScript 引擎有时会自动补分号类似。
 
-JSX 有点湿的毯子 我们绝对需要关闭我们打开的每一个标签:
+JSX 要求更加严格：每个开始标签都必须闭合。
 
 ```jsx
 const element = (
@@ -127,7 +103,7 @@ const element = (
 );
 ```
 
-在HTML5中,某些元素没有关闭标记. 例如, `img` 标签不能有孩子,所以不需要关闭:
+HTML5 中，有些元素本来就没有结束标签。例如 `<img>` 不能包含子元素，因此普通 HTML 可以这样写：
 
 ```html
 <img
@@ -136,7 +112,7 @@ const element = (
 >
 ```
 
-我们 JSX 编译器不会喜欢这个 我们需要明确关闭这个标签。 我们可以用一个"自我关闭"的标签来做:
+JSX 编译器仍要求显式闭合，可以使用自闭合语法：
 
 ```jsx
 const element = (
@@ -147,11 +123,11 @@ const element = (
 );
 ```
 
-(这个自闭语法, `<img />`,来自早先版本的 HTML这在现代没有必要 HTML,但依然有效,许多开发者出于习惯继续使用. )
+`<img />` 这种自闭合写法来自较早的 HTML 规范。现代 HTML 不要求这样写，但它仍是合法语法；在 JSX 中则是必需的。
 
-## 区分大小写标签
+## 标签区分大小写
 
-HTML 是一种对大小写不敏感的语言。 事实上,这是很多年前常见的 HTML 将全部写入:
+HTML 不区分标签大小写。很多年前，全部使用大写标签还很常见：
 
 ```html
 <MAIN>
@@ -164,7 +140,7 @@ HTML 是一种对大小写不敏感的语言。 事实上,这是很多年前常�
 </MAIN>
 ```
 
-JSX与此相反,对案件有敏感认识。 我们的标记必须是小写:
+JSX 区分大小写。原生 HTML 标签必须使用小写：
 
 ```jsx
 const element = (
@@ -179,44 +155,41 @@ const element = (
 );
 ```
 
-这种限制可能看起来是任意的,但有一个很好的理由: JSX 编译器使用标记的大小写来判断它是否是"原始的"(部分) DOM)或自定义组件。 等我们学到更多 [learn about components](https://courses.joshwcomeau.com/joy-of-react/01-fundamentals/03-components).
+这项限制并非随意设定。JSX 编译器会通过首字母大小写区分原生元素与自定义组件：小写名称表示 DOM 原生元素，大写名称表示自定义组件。[组件章节](../01_fundamentals/12_components.md)会进一步解释这一规则。
 
-## 区分大小写属性
+## 属性区分大小写
 
-内 JSX我们的属性需要“驼笼”吗?
+JSX 中，大多数多词属性使用“驼峰命名法”（camelCase）。
 
-例如,这是有效的 HTML:
+例如，下面是合法 HTML：
 
 ```html
 <video
-  src="[video omitted]"
   autoplay="true"
 >
 ```
 
-内 JSX,我们需要利用“自动游戏”中的“p”,因为“自动”和“游戏”是不同的词:
+在 JSX 中，`auto` 与 `play` 是两个单词，因此需要把第二个单词首字母大写：
 
 ```jsx
 const element = (
   <video
-    src="[video omitted]"
     autoPlay={true}
     //  ^ Capital “P”
   />
 );
 ```
 
-(我还切换到使用表达槽, `{true}`,而不是把它作为弦。 这比平常略多一点 React,虽然这两个选项都将奏效。 )
+这里也把字符串 `"true"` 改成了表达式插槽中的布尔值 `{true}`。两种写法通常都能工作，但布尔值更符合 React 惯例。
 
-很难分辨一个属性是否包含多个词,特别是如果英语不是您的第一语言! 幸运的是,如果犯错,在开发工具中会得到一个有用的警告.
+一个属性是否由多个单词组成，有时并不直观。写错时，开发者控制台通常会给出建议：
 
-```html
+```jsx
 import React from 'react';
 import { createRoot } from 'react-dom/client';
 
 const element = (
   <video
-    src="[video omitted]"
     autoplay={true}
   />
 );
@@ -226,31 +199,17 @@ const root = createRoot(container);
 root.render(element);
 ```
 
-需要"骆驼卡塞德"的其他属性包括:
+其他需要改为驼峰形式的属性包括：
 
-- 单击
-  
-  →
-  
-  点击
-- 选项卡
-  
-  →
-  
-  选项卡Index
-- 中风
-  
-  →
-  
-  中风 Dasharray
-  
-  (这个是特别针对SVG的)
+- `onclick` → `onClick`
+- `tabindex` → `tabIndex`
+- `stroke-dasharray` → `strokeDasharray`（用于 SVG）
 
-> 数据与 ARIA 属性保持其破折叠
+> `data-*` 与 `aria-*` 属性保留连字符
 >
-> 属性的"骆驼笼"有两个例外: 数据属性和 ARIA 属性。
+> 驼峰命名规则有两类重要例外：data 属性与 ARIA 属性。
 >
-> 例如,这是有效的 JSX:
+> 下面是合法 JSX：
 >
 > ```jsx
 > const element = (
@@ -263,11 +222,11 @@ root.render(element);
 > );
 > ```
 >
-> 未使用数据属性 *that* 经常在 React,但它们可以帮助为自动测试贴标签元素。 ARIA 属性被屏幕阅读器等辅助技术用来改善我们的应用程序的可访问性.
+> data 属性可以为自动化测试等场景提供元素标识。ARIA 属性则向屏幕阅读器等辅助技术提供语义信息，从而改善应用的无障碍体验。
 
-## 内嵌样式
+## 内联样式
 
-内 HTML,则 `style` 属性允许我们对指定的元素应用一些内在样式:
+HTML 的 `style` 属性接收 CSS 字符串：
 
 ```html
 <h1 style="font-size: 2rem;">
@@ -275,7 +234,7 @@ root.render(element);
 </h1>
 ```
 
-内 JSX, `style` 取一个对象 :
+JSX 中的 `style` 接收 JavaScript 对象：
 
 ```jsx
 const element = (
@@ -285,9 +244,9 @@ const element = (
 );
 ```
 
-> 双括号?
+> 为什么有两层花括号？
 >
-> 可能有点奇怪,我们需要两套小括号 为什么我们不能这样写?
+> 下面这种只有一层花括号的写法为什么不成立？
 >
 > ```jsx
 > const element = (
@@ -297,9 +256,7 @@ const element = (
 > );
 > ```
 >
-
->
-> 你会记得 [the last lesson](https://courses.joshwcomeau.com/joy-of-react/01-fundamentals/02.01-expression-slots) 我们用尖括号注射 JavaScript 表达到我们 JSX。例如,我们可以使用这样的尖括号:
+> [上一节](../01_fundamentals/06_expression_slots.md)介绍过，花括号用于在 JSX 中创建 JavaScript 表达式插槽：
 >
 > ```jsx
 > const avatarSrc = '/images/avatar.png';
@@ -312,7 +269,7 @@ const element = (
 > );
 > ```
 >
-> 因为... `style`我们希望通过一个包含 CSS 我们要设置的属性及其值:
+> 而 `style` 需要接收一个包含 CSS 属性和值的对象：
 >
 > ```jsx
 > const customStyles = {
@@ -327,7 +284,7 @@ const element = (
 > );
 > ```
 >
-> 与其创建变量来持有这些样式,我们往往会把对象本身直接弹入 JSX 表达式槽 :
+> 如果不单独声明变量，也可以直接把对象写进表达式插槽：
 >
 > ```jsx
 > const element = (
@@ -340,27 +297,23 @@ const element = (
 > );
 > ```
 >
-> 我们需要两组尖括号:
+> 因此需要两层花括号：
 >
-> 1. 外部集在 JSX,以持有 JavaScript 表达式
-> 2. 内置组合创建 JavaScript 对象,它持有我们的 CSS 声明
+> 1. 外层花括号创建 JSX 表达式插槽。
+> 2. 内层花括号创建保存 CSS 声明的 JavaScript 对象。
 
-全体 CSS 属性写在“骆驼案件”。 每个破折号都改为:
+标准 CSS 属性名使用驼峰命名法：去掉连字符，并把后一个单词首字母大写。
 
-- 背景资料
-  
-  变成
-  
-  背景选项
-- 边框下色
-  
-  变成
-  
-  边框颜色
+- `background-position` 变为 `backgroundPosition`
+- `border-bottom-color` 变为 `borderBottomColor`
 
-对于销售商前缀,如 `-webkit-font-smoothing`我们利用第一个字母: `**W**ebkitFontSmoothing`.
+大多数带厂商前缀的属性还要把前缀首字母大写，例如 `-webkit-font-smoothing` 对应 `WebkitFontSmoothing`；`ms` 是保持小写的例外。CSS 自定义属性则保留带连字符的写法，并使用字符串键：
 
-还有, React 将自动应用 `px` 确定后缀 CSS 属性。 例如:
+```jsx
+<div style={{ '--accent-hue': 280 }} />
+```
+
+对于部分 CSS 属性，React 会自动给数值添加 `px`：
 
 ```jsx
 <div
@@ -368,22 +321,22 @@ const element = (
     width: 200, // Equivalent to `width: 200px`
     paddingTop: 8, // Equivalent to `padding-top: 8px`
   }}
->
+/>
 ```
 
-当心那些默认使用无单位值的属性,例如 `flex` 或 `lineHeight`.
+但要留意默认使用无单位数值的属性，例如 `flex` 和 `lineHeight`。
 
-例如,此代码将产生线条: *twenty times taller* 而非默认值,而非高20px的行 :
+下面的代码会让行高变成默认值的 20 倍，而不是 20px：
 
 ```jsx
 <p
   style={{
     lineHeight: 20, // Equivalent to `line-height: 20`
   }}
->
+/>
 ```
 
-虽然这是在 React 尽可能使用无单位值, 如果您愿意, 您可以绝对使用全单位 !
+React 社区经常在适用时使用无单位数值，但也完全可以显式写出单位：
 
 ```jsx
 <p
@@ -391,13 +344,11 @@ const element = (
     width: '200px',
     paddingTop: '8px',
   }}
->
+/>
 ```
 
-> 内在风格不好吗?
+> 内联样式一定不好吗？
 >
-> 你可能听说内线风格不应该被使用. 他们是逃生舱,就像 `!important`,并且只应在特殊情况下作为最后手段。
+> 内联样式不是完整的样式系统：它不能直接表达伪类、媒体查询、关键帧或共享选择器。这些职责通常更适合样式表或样式库。
 >
-> 我个人同意 我们不应该把内衣风格当作我们的 *primary* 但我认为很多情况下 内在风格才是出路 这是 *especially* 真实的现代 CSS 和 CSS 变量。
->
-> 虽然这并非课程的重点, 但我们会看到一些例子来展示 CSS 变量可用于 React影响巨大
+> 对于运行时计算出的值，内联样式仍然很实用，尤其适合把 CSS 自定义属性传给样式表规则。应根据样式事实由谁拥有来选择工具，而不是把内联样式视为绝对正确或绝对错误。

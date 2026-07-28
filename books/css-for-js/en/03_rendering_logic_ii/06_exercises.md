@@ -1,122 +1,200 @@
-# Exercises
+# Positioning Exercises
 
-Source: https://courses.joshwcomeau.com/css-for-js/02-rendering-logic-2/06-exercises
+These exercises combine normal flow, containing blocks, absolute positioning, and inset calculations. Try each task before reading its solution.
 
-## Bubble Border
+## 1. Bubble border
 
-Absolute positioning can be very useful when it comes to creating whimsical flourishes! Let's create a “bubble border”:
+Reproduce this decoration without changing the document flow:
 
-![A pink box with 3 pink circles hung in the top-left corner](../../images/03_rendering_logic_ii_06_01_a_pink_box_with_3_pink_circles_hung_in_the_top_left_corner.svg)
+![A pink box with three circles attached to its top-left corner](../../images/03_rendering_logic_ii_06_01_a_pink_box_with_3_pink_circles_hung_in_the_top_left_corner.svg)
+
+Requirements:
+
+- `.box` must establish the containing block.
+- Every circle must be absolutely positioned.
+- The circles should inherit the border color.
+- Their centers should sit on or near the box's top and left border.
 
 ```html
-<style>
-  .box {
-    height: 150px;
-    margin: 64px;
-    border: 4px solid palevioletred;
-  }
-</style>
-
 <div class="box">
-  <div class="big circle"></div>
-  <div class="medium circle"></div>
-  <div class="small circle"></div>
+  <span class="circle big"></span>
+  <span class="circle medium"></span>
+  <span class="circle small"></span>
 </div>
 ```
 
-**The solution:**
+<details>
+<summary>Solution</summary>
 
-> Video skipped.
+```css
+.box {
+  position: relative;
+  height: 150px;
+  margin: 64px;
+  border: 4px solid palevioletred;
+  border-radius: 8px;
+  color: palevioletred;
+}
 
-The `inherit` value used in this solution is described in more detail in the [“Built-in Declarations and Inheritance” lesson](https://courses.joshwcomeau.com/css-for-js/01-rendering-logic-1/01-built-ins-and-inheritance#forcing-inheritance).
+.circle {
+  position: absolute;
+  border: 4px solid currentColor;
+  border-radius: 50%;
+  background: white;
+}
 
-> Crosshair measuring tool?
->
-> The rectangle tool I'm using to measure in this video is the default screenshot tool built into macOS. For folks not on macOS, you can check out [PowerToys](https://docs.microsoft.com/en-us/windows/powertoys/screen-ruler) / [Greenshot](https://getgreenshot.org/) (Windows) or [screenruler](https://gnomecoder.wordpress.com/screenruler/) / [KRuler](https://invent.kde.org/graphics/kruler) (Linux).
->
-> I've created a Treasure Trove entry about [measuring sizes and distances on-screen](https://courses.joshwcomeau.com/css-for-js/treasure-trove/008-pixel-measurement), with tons of great tricks and recommendations.
+.big {
+  top: -28px;
+  left: -28px;
+  width: 48px;
+  height: 48px;
+}
 
-## “New and Improved!” flag
+.medium {
+  top: 22px;
+  left: -20px;
+  width: 28px;
+  height: 28px;
+}
 
-Let's suppose we're building an e-commerce app for a very fancy watch company.
+.small {
+  top: -14px;
+  left: 28px;
+  width: 18px;
+  height: 18px;
+}
+```
 
-We've been given the following mockup:
+`currentColor` makes the border follow `.box`'s `color`, so a theme can recolor the whole decoration in one place. Negative insets deliberately move the circles across the containing block's padding edge.
 
-![Mockup of a watch](../../images/03_rendering_logic_ii_06_02_mockup_of_a_watch.png)
+</details>
 
-Below, you'll find that *most* of the cosmetic styles have been applied, but it's up to you to add that “New and Improved!” flag.
+## 2. Product flag
 
-**Acceptance Criteria:**
+Add a “New and Improved!” flag to the card shown below.
 
-- The yellow flag should be floating above the image, using absolute positioning. There should be 8px between the top of the card and the flag. It should stick out horizontally by 8px.
-- The corners of the flag should be rounded: 4px on the left edges, and 1rem on the right edges.
-  
-  *
+![Mockup of a watch product card](../../images/03_rendering_logic_ii_06_02_mockup_of_a_watch.png)
+
+Requirements:
+
+- The flag is anchored to the card, not the viewport.
+- Its top edge is 8px below the card's padding edge.
+- It protrudes 8px beyond the card's inline-start side.
+- Its inline-end corners scale with the flag's own font size.
+- The flag must not obscure the product heading at large text zoom.
 
 ```html
-<article>
-  <div class="product-photo">
-    <img
-      alt="Product photo of a minimal watch"
-      src="https://courses.joshwcomeau.com/cfj-mats/watch-rachit-tank.jpg"
-    />
-  </div>
-  <div class="flag">
-    New and Improved!
-  </div>
-  <h2>
-    Novus Watch
-    <span class="subtitle"
-      >Series IV</span
-    >
-  </h2>
-  <p>
-    The pinnacle of fashion and tech.
-    This wearable piece is an homage to
-    gilded palaces and minimal regalia,
-    combining nouveau-deco and brutalism
-    influences in a compact, Swiss-made
-    watch.
-  </p>
+<article class="product-card">
+  <img
+    class="product-photo"
+    src="/images/watch.jpg"
+    alt="Minimal wristwatch with a dark leather strap"
+  >
+  <p class="flag">New and Improved!</p>
+  <h2>Novus Watch <span>Series IV</span></h2>
+  <p>The pinnacle of fashion and technology.</p>
 </article>
 ```
 
-**Solution:**
+<details>
+<summary>Solution</summary>
 
-> Video skipped.
+```css
+.product-card {
+  position: relative;
+  max-width: 20rem;
+  margin-inline: auto;
+  padding: 16px;
+  border-radius: 8px;
+  background: white;
+  box-shadow: 0 2px 8px rgb(40 42 90 / 0.25);
+}
 
-**Correction:** In the video, I claim that the right-side corners will stay rounded even when the font size changes. This is true when the user changes their default font size, but *not* true when we change the font size of the `.flag` class. In order to scale with the `font-size` property, we need to use the *em* unit instead of *rem*. I've updated the solution code below.
+.product-photo {
+  display: block;
+  width: 100%;
+  height: auto;
+}
 
-Much later in the course, we'll learn about [how the border-radius algorithm works](https://courses.joshwcomeau.com/css-for-js/09-little-big-details/02-radius).
+.flag {
+  position: absolute;
+  top: 8px;
+  left: -8px;
+  margin: 0;
+  padding-inline: 8px 16px;
+  border-radius: 4px 1em 1em 4px;
+  background: hsl(50deg 95% 85%);
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 2rem;
+}
 
-> Solution code
->
+.product-card h2 {
+  margin-block-start: 24px;
+}
+```
 
->
-> ```css
-> article {
->   position: relative;
->   max-width: 320px;
->   margin: 0 auto;
->   padding: 16px;
->   border-radius: 8px;
->   background: white;
->   box-shadow: 0px 2px 8px
->     hsl(238deg 28% 50% / 0.5);
-> }
->
-> .flag {
->   position: absolute;
->   top: 8px;
->   left: -8px;
->   padding-left: 8px;
->   padding-right: 16px;
->   background: hsl(50deg 95% 85%);
->   font-size: 0.875rem;
->   font-weight: 500;
->   line-height: 2rem;
->   box-shadow: 0px 1px 2px
->     hsl(50deg 45% 45% / 0.2);
->   border-radius: 4px 1em 1em 4px;
-> }
-> ```
+`1em` follows `.flag`'s computed font size; `1rem` would follow the root font size. The heading has its own spacing so text zoom does not make the out-of-flow flag collide with it.
+
+</details>
+
+## 3. Find the real containing block
+
+Predict where the marker will appear, then make it align with the inner panel's top-right padding edge without changing `.marker`.
+
+```html
+<style>
+  .page {
+    position: relative;
+    padding: 32px;
+    border: 3px solid navy;
+  }
+
+  .panel {
+    width: 240px;
+    min-height: 120px;
+    padding: 20px;
+    border: 3px solid silver;
+  }
+
+  .marker {
+    position: absolute;
+    top: 0;
+    right: 0;
+    width: 24px;
+    height: 24px;
+    background: tomato;
+  }
+</style>
+
+<main class="page">
+  <section class="panel">
+    <span class="marker"></span>
+  </section>
+</main>
+```
+
+<details>
+<summary>Solution</summary>
+
+Add `position: relative` to `.panel`:
+
+```css
+.panel {
+  position: relative;
+}
+```
+
+Before the change, `.page` is the nearest ancestor establishing an absolute-position containing block. Afterwards, `.panel` is the nearest one. No inset value needs to change.
+
+</details>
+
+## Review checklist
+
+For every positioned component, be able to answer:
+
+1. Is the box still in normal flow?
+2. Which ancestor establishes its containing block?
+3. Which box edge do the insets use?
+4. What reserves space for content that must not be overlapped?
+5. Will text zoom, localization, or dynamic content invalidate an explicit size?

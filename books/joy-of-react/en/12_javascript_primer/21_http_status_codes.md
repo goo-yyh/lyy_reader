@@ -1,44 +1,115 @@
 # HTTP Status Codes
 
-Source: https://courses.joshwcomeau.com/joy-of-react/10-javascript-primer/18-http-status-codes
-
-When we receive a response from a network request, it includes a “status code”. When using the Fetch API, this value can be accessed like this:
+An HTTP response status communicates the outcome of a request:
 
 ```js
-async function makeRequest() {
-  const response = await fetch('/api/some-endpoint');
+const response = await fetch('/api/articles/a1');
 
-  console.log(response.status); // 200
+console.log(response.status);
+console.log(response.ok);
+```
+
+`response.ok` is true for the 200–299 range. Code still needs to understand important individual statuses because successful responses can have different body rules.
+
+## Status classes
+
+| Range | Meaning |
+| --- | --- |
+| 100–199 | Informational |
+| 200–299 | Successful |
+| 300–399 | Redirection |
+| 400–499 | Client-side request problem |
+| 500–599 | Server-side failure |
+
+The class gives broad meaning; the individual code supplies the specific contract.
+
+## Common successful statuses
+
+- `200 OK`: the operation succeeded and commonly includes a representation.
+- `201 Created`: a resource was created; the response may include its URL in `Location`.
+- `202 Accepted`: processing was accepted but has not necessarily completed.
+- `204 No Content`: the operation succeeded with no response body.
+
+Calling `response.json()` on a 204 response fails because there is no JSON document to parse.
+
+## Redirect statuses
+
+- `301 Moved Permanently` and `308 Permanent Redirect` indicate a permanent move.
+- `302 Found` and `307 Temporary Redirect` indicate a temporary redirect.
+- `303 See Other` directs the client to retrieve another resource with `GET`, commonly after a POST.
+
+Fetch follows redirects by default. `response.redirected` and `response.url` reveal the final response, subject to Fetch and CORS rules.
+
+## Common client-error statuses
+
+- `400 Bad Request`: malformed or invalid request.
+- `401 Unauthorized`: authentication is missing or invalid.
+- `403 Forbidden`: the server understood the identity but refuses access.
+- `404 Not Found`: the target resource was not found or is intentionally concealed.
+- `409 Conflict`: the request conflicts with current resource state.
+- `422 Unprocessable Content`: syntax was understood, but semantic validation failed.
+- `429 Too Many Requests`: the client exceeded a rate limit.
+
+Despite its historical name, `401 Unauthorized` is about authentication. `403` is the usual authorization refusal.
+
+## Common server-error statuses
+
+- `500 Internal Server Error`: an unexpected server failure.
+- `502 Bad Gateway`: an intermediary received an invalid upstream response.
+- `503 Service Unavailable`: temporary overload or maintenance.
+- `504 Gateway Timeout`: an intermediary did not receive an upstream response in time.
+
+Client code should not expose internal server details. Log diagnostic context securely and show users an actionable, non-sensitive message.
+
+## Mapping status to behavior
+
+Do not treat every non-2xx response identically:
+
+```js
+async function loadArticle(id) {
+  const response = await fetch(
+    `/api/articles/${encodeURIComponent(id)}`
+  );
+
+  if (response.status === 404) {
+    return { kind: 'not-found' };
+  }
+
+  if (response.status === 401) {
+    return { kind: 'sign-in-required' };
+  }
+
+  if (!response.ok) {
+    throw new Error(`Unexpected status: ${response.status}`);
+  }
+
+  return {
+    kind: 'success',
+    article: await response.json(),
+  };
 }
 ```
 
-Status codes are 3-digit numbers, and each code corresponds to a different status. Here are some of the most common:
+Retry only when the method and failure make retry safe. `429` and `503` may include `Retry-After`. Use bounded exponential backoff with jitter, honor cancellation, and do not automatically replay an uncertain non-idempotent request.
 
-- 200 — Everything went smoothly!
-- 401 — You're not allowed to access this resource
-- 404 — The server can't find the resource you requested
-- 500 — Something unexpected gone wrong with the server (eg. it's on fire)
+## Practice
 
-These status codes are organized into 5 broad categories:
+Choose the appropriate UI behavior:
 
-1. 100-199 — Informational responses
-2. 200-299 — Successful responses
-3. 300-399 — The request has been redirected
-4. 400-499 — The client made a mistake
-5. 500-599 — Something's wrong with the server
+1. `201` after creating an article.
+2. `204` after deleting an article.
+3. `401` while loading private settings.
+4. `403` after a signed-in user opens an admin page.
+5. `422` after submitting a form.
+6. `503` while loading a public feed.
 
-The first category, “informational responses”, is rarely used. I've never seen it in the wild.
+## Solution
 
-200-level statuses are good news. There are several “flavors” here (eg. 201 means that a resource was successfully *created*), but most APIs will stick with `200`.
+1. Treat creation as successful and use the returned representation or `Location`.
+2. Treat deletion as successful and do not parse a body.
+3. Ask the user to authenticate, preserving a safe return destination.
+4. Show an access-denied state; signing in again may not grant the required role.
+5. Display validated field or form errors from the response.
+6. Show a temporary-failure state and offer a controlled retry, respecting `Retry-After` when present.
 
-300-level statuses are generally redirections. `301` means it's moved permanently, `307` means it's moved temporarily.
-
-400-level statuses are usually because of user error, or front-end developer error. The most famous example, `404`, happens when the user tries to visit a URL that doesn't exist. Another example, `400`, suggests that our request is wrong in some way, like if we forgot to include required data.
-
-Finally, 500-level statuses are server errors. Something broke in the back-end code, and nothing we can do on our end will fix it.
-
-**Like HTTP methods, status codes are chosen by developers.** It's up to the back-end developer to pick the appropriate code for every given situation. As you might expect, things vary drastically from one server to another.
-
-Some servers ignore status codes entirely, sending 200s for everything. Others are meticulous, sending niche status codes like `417`, “Expectation Failed”.
-
-**The bottom line:** We don't need to memorize 100 different status codes. In my experience, I almost never run into obscure status codes (and when I do, I can easily look them up; MDN has a [complete list](https://developer.mozilla.org/en-US/docs/Web/HTTP/Status)). It's sufficient to be aware of the 5 categories.
+Status handling is part of the API contract. Test it with real response bodies and headers rather than relying only on numeric categories.

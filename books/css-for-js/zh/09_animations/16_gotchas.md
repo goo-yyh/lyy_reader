@@ -1,301 +1,219 @@
-# 抓到他们了
+# 动画常见陷阱
 
-Source: https://courses.joshwcomeau.com/css-for-js/08-animations/15-gotchas
+大多数动画错误本质上是状态、几何或渲染上下文错误，只是在时间变化中暴露出来。应先调试静态端点，再检查浏览器如何在它们之间移动。
 
-在使用3D变速器时,有许多速度突起需要注意. 这个教训将深入挖掘我遇到的一些问题. 我们还会更多地了解3D渲染背景是如何工作的!
+## 移动触发器
 
-## 将视角应用于后代
+如果元素在自身 `:hover` 选择器生效时移开，它可能失去悬停、返回、重新悬停并不断闪烁。应保持触发器静止，只动画化子元素：
 
-在“胶片”演示中,你可能注意到我们可以触发 [“doom flicker”](https://courses.joshwcomeau.com/css-for-js/08-animations/02-transitions#doom-flicker) 取决于我们在哪里徘徊:
+```css
+.trigger {
+  display: inline-block;
+}
 
-**Why does this happen?** 当我们在卡片上徘徊时 我们让它旋转 如果我们的光标靠近卡片底部,这意味着它会旋转 *away from the cursor*这意味着它不会再徘徊。 因此元素在悬浮状态和非悬浮状态之间不断闪烁。
+.trigger__surface {
+  display: block;
+  transition: transform 160ms ease-out;
+}
 
-这和我们谈论末日闪烁时看到的一样 [with 2D transitions](https://courses.joshwcomeau.com/css-for-js/08-animations/02-transitions#doom-flicker). 我们可以用同样的策略来解决: `transform` 改为: *child*,使该元素能够监听 `:hover` 不动。
+.trigger:is(:hover, :focus-visible) .trigger__surface {
+  transform: translateY(-0.25rem);
+}
+```
 
-无论出于什么原因,这种效应在Firefox中更为严重,导致悬浮事件以零星和不一致的方式引发.
+这样也能保留稳定的键盘焦点轮廓和指针目标。
 
-因此,我们基本上需要:
+## 覆盖 transform
 
-1. 设定的共享父
-  
-  视角
-2. 每张收听盘/焦点的卡片上都有一个包装
-3. 当包装器被徘徊/聚焦时应用过渡的儿童
+`transform` 是一个属性，两条规则不会自动合并各自的函数列表：
 
-这是第一个机会 设置这个:
+```css
+.card {
+  transform: translateY(-0.5rem);
+}
 
-有了这些变化,你应该看到这样的东西:
+.card.is-selected {
+  transform: scale(1.05);
+}
+```
 
-好消息是没有末日闪烁了 坏消息是我们似乎打破了视角投影 它似乎不再在3D中旋转.
+选中规则会删除位移。可以在一个状态中组合全部函数，使用独立的 `translate`、`rotate` 和 `scale` 属性，或把不同效果拆到包装层。
 
-**Here's the problem:** 联合国 `transform-style` 属性是 *not inheritable*。它创建了三维渲染上下文,但仅 *direct children* 默认情况下可以参与此上下文。
+当关键帧端点使用兼容的 transform 函数列表时，插值也最容易推理。如果列表分歧，矩阵转换可能产生和源码暗示不同的路径或旋转。
 
-在之前的演示中,这不是一个问题,因为存在亲子直接的关系:
+## `display`、DOM 移除与首次渲染
+
+`display: none` 的元素不参与渲染，因此普通 transition 无法在隐藏后展示退出效果。立即删除节点也会产生同样结果。
+
+可选策略包括：
+
+- 让节点保持渲染，等退出效果稳定后再删除；
+- 配合严格匹配的时间使用 `opacity` 与 `visibility`；
+- 使用 `transition-behavior: allow-discrete` 和 `@starting-style` 渐进增强；
+- 使用 Web Animations API，在效果稳定后再关闭或移除。
+
+`@starting-style` 可以为刚进入渲染状态的元素提供起点值，但不同目标引擎采用这一行为的时间不同。缺少它时，最终状态仍必须可用。
+
+## 固有尺寸
+
+`height: auto` 和 `width: max-content` 等值依赖布局，通常无法和数值长度插值。常见策略包括：
+
+- 用 JavaScript 测量明确的起止尺寸；
+- 为展开区域动画化兼容的网格轨道；
+- 立即改变布局，同时动画化被裁剪的视觉包装层；
+- 只在验证目标浏览器后，把较新的固有尺寸特性用作渐进增强。
+
+每种技巧都需要权衡动态内容、尺寸变化、书写模式和嵌套可聚焦元素。不能只在视觉上隐藏交互后代，却让键盘仍能到达它们。
+
+## 定位后代
+
+变换后的祖先可能为绝对定位和固定定位后代建立包含块。固定子元素可能不再固定到视口，而是固定到该祖先。
+
+如果覆盖层必须属于视口或顶层，应把它移出变换子树，或在适用时使用 `dialog`、popover 等平台原语。
+
+## 裁剪与滚动条
+
+Transform 不会改变正常文档流，但变换后的内容可以扩大溢出边界。从屏幕外开始的进入动画可能意外产生滚动条。
+
+应在不会破坏必要 3D 深度的包装层进行裁剪，并测试两个轴、页面缩放、从右到左布局和窄视口。直接在动画元素上隐藏全部溢出，可能裁掉阴影、焦点轮廓或 3D 内容。
+
+## 文字与像素取整
+
+缩放或位移文字可能暴露光栅化和亚像素取整差异。尤其在缩放范围较大时，中间状态可能比端点模糊。
+
+让文字接近自然尺寸，优先采用小幅变换，并在不同引擎和设备像素比下测试真实字体。不要盲目添加 `translateZ(0)`；新图层可能改变渲染，却没有解决根因。
+
+## 事件与减弱动态效果
+
+`transitionend` 和 `animationend` 是观察结果，不是有保证的定时器。取消、移除、属性变化或减弱动态效果覆盖都可能改变事件分发。
+
+当应用工作必须继续时：
+
+1. 立即提交语义状态。
+2. 在可用时观察真实 `Animation.finished` promise。
+3. 处理取消。
+4. 为清理提供有上限的后备路径，但不要用它维护核心正确性。
+
+不能假定一个把时长全局压缩到极小值的减弱动态效果规则，会保留事件驱动逻辑。
+
+## 浏览器差异
+
+规范定义动画类型和渲染规则，但复杂组合仍可能暴露引擎差异。高风险区域包括：
+
+- SVG 参考盒与 transform 原点；
+- 离散 transition 与首次渲染 transition；
+- 固有尺寸插值；
+- 3D 扁平化与裁剪、滤镜、透明度的组合；
+- 文字光栅化与背面边缘。
+
+应使用渐进增强、特性检测和视觉测试。不要写容易过时的精确支持率。
+
+## 练习
+
+修复下面这个会闪烁且脆弱的菜单：
+
+```css
+.menu-button:hover {
+  transform: translateY(-8px);
+}
+
+.menu {
+  display: none;
+  transition: all 300ms;
+}
+
+.menu-button:hover + .menu {
+  display: block;
+  height: auto;
+}
+```
+
+触发器必须保持静止，键盘用户必须可以打开菜单，而且解答不能依赖动画化 `display` 或 `height: auto`。
+
+## 解答
 
 ```html
-<div class="wrapper"> <!-- Creates a 3D rendering context -->
-  <a class="card-link"></a> <!-- Applies a 3D transform -->
+<div class="menu-control" data-open="false">
+  <button
+    class="menu-control__button"
+    type="button"
+    aria-expanded="false"
+    aria-controls="account-menu"
+  >
+    <span>Account</span>
+  </button>
+  <nav class="menu-control__panel" id="account-menu">
+    <a href="/profile">Profile</a>
+    <a href="/settings">Settings</a>
+  </nav>
 </div>
 ```
 
-*Now,* 不过,转变的元素是 *grand*子女 `.wrapper` 创建 3D 渲染上下文:
+```css
+.menu-control {
+  position: relative;
+  display: inline-block;
+}
 
-```html
-<div class="wrapper"> <!-- Creates a 3D rendering context -->
-  <a class="card-link"> <!-- Listens for hover/focus -->
-    <article class="card"></article> <!-- Applies a 3D transform -->
-  </a>
-</div>
+.menu-control__button > span {
+  display: block;
+  transition: transform 160ms ease-out;
+}
+
+.menu-control__button:is(:hover, :focus-visible) > span {
+  transform: translateY(-0.15rem);
+}
+
+.menu-control__panel {
+  position: absolute;
+  inset: calc(100% + 0.4rem) 0 auto auto;
+  display: grid;
+  min-width: 10rem;
+  padding: 0.5rem;
+  border: 1px solid #c7d2df;
+  border-radius: 0.5rem;
+  background: white;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transform: translateY(-0.35rem);
+  transition:
+    opacity 140ms ease-in,
+    transform 140ms ease-in,
+    visibility 0s 140ms;
+}
+
+.menu-control[data-open='true'] .menu-control__panel {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  transform: translateY(0);
+  transition:
+    opacity 180ms ease-out,
+    transform 180ms ease-out,
+    visibility 0s;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .menu-control__button > span,
+  .menu-control__panel {
+    transition: none;
+    transform: none;
+  }
+}
 ```
 
-真正令人沮丧的是, *it recently changed.* 直到2021年,除Firefox外,这个演示本会在所有的浏览器中都效果很好. 结果发现Firefox是唯一一个 真正遵循这个规格的, 但是,所以尽管它是 *way* 不太方便,这其实是正确的行为。
+```js
+const menu = document.querySelector('.menu-control');
+const menuButton = menu.querySelector('.menu-control__button');
 
-**So how do we fix it?** 我们需要申请 `transform-style: preserve-3d` 至中层, `.card-link`:
+menuButton.addEventListener('click', () => {
+  const open = menu.dataset.open === 'true';
+  const nextOpen = !open;
 
-```html
-<style>
-  .wrapper {
-    perspective: 500px;
-    transform-style: preserve-3d;
-  }
-  .card-link {
-    display: block;
-    /* 👇 This is the key change: */
-    transform-style: preserve-3d;
-  }
-</style>
-
-<div class="wrapper">
-  <a href="/" class="card-link">
-    <article class="card">
-      <img
-        src="https://courses.joshwcomeau.com/images/logos/chrome.svg"
-      />
-    </article>
-  </a>
-  <a href="/" class="card-link">
-    <article class="card">
-      <img
-        src="https://courses.joshwcomeau.com/images/logos/firefox.svg"
-      />
-    </article>
-  </a>
-  <a href="/" class="card-link">
-    <article class="card">
-      <img
-        src="https://courses.joshwcomeau.com/images/logos/safari.png"
-      />
-    </article>
-  </a>
-  <a href="/" class="card-link">
-    <article class="card">
-      <img
-        src="https://courses.joshwcomeau.com/images/logos/edge.svg"
-      />
-    </article>
-  </a>
-  <a href="/" class="card-link">
-    <article class="card">
-      <img
-        src="https://courses.joshwcomeau.com/images/logos/opera.svg"
-      />
-    </article>
-  </a>
-</div>
+  menu.dataset.open = String(nextOpen);
+  menuButton.setAttribute('aria-expanded', String(nextOpen));
+});
 ```
 
-**This was bewildering to me at first, but I've figured out what's going on here.** 我们把它拆了
-
-默认 `transform-style: preserve-3d` 创建全新的3D渲染上下文. 就是这样 `.wrapper`.
-
-**But!** 如果一个直接的孩子 *also* 套装 `transform-style: preserve-3d`它不会产生一个 *new* 上下文,内容 *forwards the context downwards,* 扩展 3D 渲染上下文,使孙子能够参与 。
-
-也就是说, `transform-style: preserve-3d` 充当某种桥梁,允许后代参与祖先的3D渲染上下文. 只要每层每层 `transform-style: preserve-3d`,3D渲染语境将沿着链条排列。
-
-*What about `perspective`?* 这个财产也不是可以继承的,但幸运的是,我们不必担心. 视角直接适用于3D渲染上下文. 只要我们的后代能够访问3D渲染上下文,视角就会自动应用.
-
-如果你发现自己跑进这个虫子, 你不确定如何修复它, **I have a quick set of steps you can follow:**
-
-1. 定位创建 3D 渲染上下文的祖先( 这将是设置
-  
-  视角
-  
-  ).
-2. 定位应用3D变换的后代(例如:
-  
-  变换: 旋转X( )
-  
-  ).
-3. 应用以下 CSS 宣布两者之间的每个要素:
-  
-  变换型:保存-3d;
-  
-  ,这将确保3D渲染上下文通过所有层层,并且可以被变形的后代使用.
-
-> “继承”关键词
->
-> 而不是设置 `transform-style: preserve-3d` 在孩子身上,我们也可以使用特殊的 `inherit` 关键字 :
->
-> ```css
-> .wrapper {
->   perspective: 500px;
->   transform-style: preserve-3d;
-> }
-> .card-link {
->   transform-style: inherit;
-> }
-> ```
->
-> 我们学到的 [way back in Module 1](https://courses.joshwcomeau.com/css-for-js/01-rendering-logic-1/01-built-ins-and-inheritance#forcing-inheritance), `inherit` 从父证书复制此属性的值。
->
-> 我喜欢这个方法,因为它感觉好像它传达了我的意图, 孩子们没有创造全新的3D渲染环境,他们继承了父母/祖先创造的!
->
-> 不过,要清楚的是,这两种办法都完全一样。 那个 `inherit` 关键字复制/粘贴 `preserve-3d` 数值。
-
-## 滚动堡和断开渲染背景
-
-好吧,让我们看看另一个问题 从我们的原始演示。
-
-当我们在最后一张牌上滑动时,你可能注意到一个卷轴汉堡溜进来:
-
-奇怪的是,这似乎只在Chrome上发生,而且只在我们最初的演示中发生(将变换到孙子看来可以修复它?). 我相信这可能是一个浏览器错误, 但不幸的是,这种错误并不那么罕见。 我想当3D变换溢出时 很难正确识别
-
-假设我们想修好它 也许我们可以通过堵住溢出 `overflow: hidden`?
-
-好吧,让我看看:
-
-```html
-<style>
-  .wrapper {
-    perspective: 500px;
-    transform-style: preserve-3d;
-    /* 👇 This is the new declaration */
-    overflow: hidden;
-  }
-</style>
-
-<div class="wrapper">
-  <a href="/" class="card-link">
-    <article class="card">
-      <img
-        src="https://courses.joshwcomeau.com/images/logos/chrome.svg"
-      />
-    </article>
-  </a>
-  <a href="/" class="card-link">
-    <article class="card">
-      <img
-        src="https://courses.joshwcomeau.com/images/logos/firefox.svg"
-      />
-    </article>
-  </a>
-  <a href="/" class="card-link">
-    <article class="card">
-      <img
-        src="https://courses.joshwcomeau.com/images/logos/safari.png"
-      />
-    </article>
-  </a>
-  <a href="/" class="card-link">
-    <article class="card">
-      <img
-        src="https://courses.joshwcomeau.com/images/logos/edge.svg"
-      />
-    </article>
-  </a>
-  <a href="/" class="card-link">
-    <article class="card">
-      <img
-        src="https://courses.joshwcomeau.com/images/logos/opera.svg"
-      />
-    </article>
-  </a>
-</div>
-```
-
-这个修补了卷轴堡 **but it breaks the 3D rendering context:**
-
-结果是,创建3D渲染上下文的元素(`.wrapper`这么说来 有点脾气? 有个 *whole bunch* 页:1 CSS 属性,当应用到同一元素时,会禁用3D渲染上下文。
-
-名单包括:
-
-- 溢额
-- 剪辑路径
-- 透明度
-- 过滤器
-- 混合弹簧模式
-
-**How do we fix it?** 我们需要把这些属性移到不同的元素.
-
-比如说,为了修复我们的卷轴堡 也许我们可以添加 `overflow: hidden` 改为新的父元素:
-
-```html
-<style>
-  /* 👇 Applied to a new selector */
-  .outer-wrapper {
-    overflow: hidden;
-  }
-  .wrapper {
-    perspective: 500px;
-    transform-style: preserve-3d;
-  }
-  .card-link {
-    transform-style: inherit;
-  }
-</style>
-
-<!-- 👇 Brand new “outer-wrapper” tag: -->
-<div class="outer-wrapper">
-  
-  <!-- Unchanged “wrapper”: -->
-  <div class="wrapper">
-    <a href="/" class="card-link">
-      <article class="card">
-        <img
-          src="https://courses.joshwcomeau.com/images/logos/chrome.svg"
-        />
-      </article>
-    </a>
-    <a href="/" class="card-link">
-      <article class="card">
-        <img
-          src="https://courses.joshwcomeau.com/images/logos/firefox.svg"
-        />
-      </article>
-    </a>
-    <a href="/" class="card-link">
-      <article class="card">
-        <img
-          src="https://courses.joshwcomeau.com/images/logos/safari.png"
-        />
-      </article>
-    </a>
-    <a href="/" class="card-link">
-      <article class="card">
-        <img
-          src="https://courses.joshwcomeau.com/images/logos/edge.svg"
-        />
-      </article>
-    </a>
-    <a href="/" class="card-link">
-      <article class="card">
-        <img
-          src="https://courses.joshwcomeau.com/images/logos/opera.svg"
-        />
-      </article>
-    </a>
-  </div>
-</div>
-```
-
-Ana Tudor有一个令人难以置信的博客文章,
-
-- 工作时要注意的事情 CSS 三维
-
-归根结底,需要一点时间来适应一些有3D变换的局限性和边框。 CSS但一旦你得到它, 它解开了一吨不可思议的可能性。
-
-例如,几年前我重制了Windows 98的"文件传输"动画:
-
-绕地球旋转的"月亮" 顺着地球的后面滑动 因为它在使用 `transform-style: preserve-3d`. 无需为此对z指数进行比对.
-
-这个演示的代码超出了课程范围,但你可以 [view its source on Github](https://github.com/joshwcomeau/guppy/blob/master/src/components/WhimsicalInstaller/WhimsicalInstaller.js).
+应用代码还应在 Escape 和外部交互时关闭菜单，并根据组件交互契约恢复焦点。

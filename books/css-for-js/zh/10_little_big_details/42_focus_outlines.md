@@ -1,45 +1,79 @@
-# 焦点大纲
+# 设计焦点轮廓
 
-Source: https://courses.joshwcomeau.com/css-for-js/09-little-big-details/11.03-focus-outlines
+Outline 会绘制在元素周围，但不占据布局空间。与边框不同，添加轮廓不会改变盒子尺寸，也不会移动相邻内容。
 
-那个 `outline` 属性有点狡猾。
-
-当我们将大纲样式应用于非交互元素时, 如 `<div>` 或一个 `<p>`基本上它就像一个边界。 它需要坚固的颜色和坚硬的边缘.
-
-非交互性大纲会在所有浏览器和设备上看起来一样,就像边框一样.
-
-当我们集中精力 *interactive* 不过,我们处理的是浏览器特有的“焦点大纲”。 本提纲受下列因素控制: `outline` 财产也是,但它是一个根本不同的野兽。
-
-## 自定义焦点大纲
-
-如果换个地方怎么办? `outline-color` 焦点大纲的属性?
-
-试试你自己:
-
-如果你使用Chrome,你应该看到一个“焦点轮廓”,但使用红色而不是蓝色。
-
-然而,在Firefox和Safari上,这个财产没有效果.
-
-那个 `outline-color` 属性是 [broadly supported](https://caniuse.com/outline),但这种支持是有关 *typical* 大纲。 不是重点提纲。
-
-是否有一种方法“强制”重点提纲来像典型提纲那样行事,以便我们能够应用自定义的颜色? 我们可以,但我们也许不应该。
-
-是这样的:
-
-```html
-<style>
-  a:focus {
-    outline: 2px solid red;
-  }
-</style>
-
-<a href="/">Typical link</a>
+```css
+.example {
+  outline: 3px solid rebeccapurple;
+  outline-offset: 3px;
+}
 ```
 
-具体而言,通过设置 `outline-style` 改为: `solid` 输入 `outline` 简言之,我们超越焦点大纲, 代之以标准大纲。
+`outline-offset` 会让轮廓远离边框边缘。负值会把它移到内部，在祖先会裁掉外部绘制内容时很有用。
 
-**Here's why this is usually a bad idea, though:** 重点提纲是一项经过试验的和真实的公约,用户已经预料到了。 默认的样式可立即识别为焦点指标。 非焦点轮廓看起来更像是边界,人们不把边界与焦点联系起来. 这是我对此事的看法,至少。
+## 可靠的焦点指示器
 
-对于支持它的浏览器, 更改 `outline-color` 单独是一个快乐的妥协。 我们可以调整焦点指标 适应我们的应用的主题 而不从根本上改变它。 红色焦点纲要仍可视为焦点纲要.
+通过 `:focus-visible` 应用自定义焦点样式：
 
-正如我们在这个课程中多次说过的,我们应当对不同的人有不同的经历感到放心,只要每个人都有良好的经历. 我们还能用 `outline-color` 尽管并非所有浏览器都支持它,因为我们的应用程序无论是哪种方式都完全可用.
+```css
+:where(a, button, input, select, textarea):focus-visible {
+  outline: 3px solid var(--focus-ring);
+  outline-offset: 3px;
+}
+```
+
+焦点环必须在每一种相邻颜色上保持可见。双色指示器可以在复杂表面上维持对比：
+
+```css
+.control:focus-visible {
+  outline: 3px solid Canvas;
+  outline-offset: 2px;
+  box-shadow: 0 0 0 5px var(--focus-ring);
+}
+```
+
+内部轮廓把控件与外部焦点环分开。`Canvas` 是会跟随用户环境的系统颜色。
+
+仅使用 box shadow 并不能可靠替代 outline。阴影可能被裁剪、在强制颜色模式中被抑制，也可能与表达高度的阴影混淆。应保留轮廓作为语义视觉基础。
+
+## 强制颜色
+
+系统颜色会适配高对比度和强制颜色主题：
+
+```css
+@media (forced-colors: active) {
+  .control:focus-visible {
+    outline: 3px solid Highlight;
+    outline-offset: 3px;
+    box-shadow: none;
+  }
+}
+```
+
+不要在该模式中强制使用任意品牌色。系统调色板用于维持用户主动要求的视觉区分。
+
+## 裁剪与圆角控件
+
+带 `overflow: hidden` 或其他裁剪的祖先，可能截断控件外部的焦点环。可以按以下优先顺序修复：
+
+1. 移除不必要的裁剪。
+2. 把焦点指示器放到不受裁剪、并能代表同一控件的包装器上。
+3. 使用负 `outline-offset` 把轮廓移入内部。
+4. 增加足够内部空间，避免内置焦点环覆盖内容。
+
+不要因为裁剪使实现不方便，就删除焦点指示器。
+
+浏览器通常会沿圆角几何绘制轮廓，但复杂形状和跨行内联链接的结果可能不同。应测试真实控件，不能假定它一定与矩形设计稿相同。
+
+## 评审标准
+
+焦点指示器应当：
+
+- 在每种主题和状态中都清楚可见。
+- 包围或明确指出获得焦点的控件。
+- 在高倍缩放下仍保持可见。
+- 不会被滚动、粘性页眉、覆盖层或裁剪隐藏。
+- 不只依赖轻微颜色变化。
+- 能与选中、错误和悬停状态区分。
+
+一致性很有帮助，但清晰度更重要。与其使用在某个表面上消失的精致自定义焦点环，不如保留原生指示器。

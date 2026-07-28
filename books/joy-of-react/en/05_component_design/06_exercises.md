@@ -1,61 +1,114 @@
-# Exercises
+# Exercise: A Slider
 
-Source: https://courses.joshwcomeau.com/joy-of-react/04-component-design/03.01-delegating-props-exercises
+Build a reusable `Slider` around the native [`<input type="range">`](https://developer.mozilla.org/en-US/docs/Web/HTML/Element/input/range).
 
-## A Slider component
+The starter component exposes only `value` and `onChange`:
 
-In the sandbox below, you'll see that we've built a `Slider` component.
+```jsx
+import React from 'react';
 
-Internally, this component renders an `<input type="range">`, the built-in DOM node for creating ranges and sliders. And so we can think of this `Slider` component as a “supercharged” range input.
+import styles from './Slider.module.css';
 
-Unfortunately, we've only exposed a subset of the attributes we might wish to set on this DOM node through props. **Your mission is to forward all props onto the input**, so that we can treat `<Slider>` as a supercharged range input.
+function Slider({
+  label,
+  value,
+  onChange,
+}) {
+  const id = React.useId();
 
-**Acceptance Criteria:**
+  return (
+    <div className={styles.wrapper}>
+      <label
+        htmlFor={id}
+        className={styles.label}
+      >
+        {label}
+      </label>
+      <input
+        id={id}
+        type="range"
+        value={value}
+        onChange={onChange}
+        className={styles.slider}
+      />
+    </div>
+  );
+}
 
-- The
-  
-  Slider
-  
-  component should use the prop delegation technique to forward all unspecified props to the
-  
-  <input type="range">
-  
-  that it renders.
+export default Slider;
+```
 
-**Solution:**
+Refactor it so callers can use the complete native range-input API without adding a component prop for every attribute.
 
-> Video skipped.
+## Requirements
 
-**Note:** In addition to sharing my solution, I *also* dig into the implementation of this Slider component a bit in the video above. If you're not familiar with `<input type="range">`, I suggest checking it out!
+- Forward unspecified props such as `min`, `max`, `step`, `name`, `disabled`, `onChange`, `aria-*`, and `data-*` to the input.
+- Accept an optional `id`. When it is omitted, generate one with `useId`.
+- Keep the label connected to the input.
+- Always render `type="range"`, even if a caller passes another `type`.
+- Preserve the built-in CSS class while accepting an additional `className`.
 
-You can learn more about range inputs [on MDN](https://developer.mozilla.org/en-US/docs/Web/HTML/Element/input/range).
+Try the refactor before reading the solution.
 
-> Solution code
->
+## Solution
 
->
-> ```jsx
-> import React from 'react';
->
-> import styles from './Slider.module.css';
->
-> function Slider({ label, ...delegated }) {
->   const id = React.useId();
->
->   return (
->     <div className={styles.wrapper}>
->       <label htmlFor={id} className={styles.label}>
->         {label}
->       </label>
->       <input
->         {...delegated}
->         type="range"
->         id={id}
->         className={styles.slider}
->       />
->     </div>
->   );
-> }
->
-> export default Slider;
-> ```
+```jsx
+import React from 'react';
+
+import styles from './Slider.module.css';
+
+function Slider({
+  id,
+  label,
+  className = '',
+  ...inputProps
+}) {
+  const generatedId = React.useId();
+  const appliedId = id ?? generatedId;
+  const appliedClassName = [
+    styles.slider,
+    className,
+  ].filter(Boolean).join(' ');
+
+  return (
+    <div className={styles.wrapper}>
+      <label
+        htmlFor={appliedId}
+        className={styles.label}
+      >
+        {label}
+      </label>
+      <input
+        {...inputProps}
+        id={appliedId}
+        type="range"
+        className={appliedClassName}
+      />
+    </div>
+  );
+}
+
+export default Slider;
+```
+
+`id`, `label`, and `className` are removed before `inputProps` is created because the component handles them itself. The remaining props are delegated to the input.
+
+The spread comes before `id`, `type`, and `className`. Those three values are component invariants: the ID must match the label, the control must remain a range input, and the built-in class must not disappear. The caller's class is therefore merged manually instead of competing with the built-in class.
+
+The result supports rich native usage without further changes:
+
+```jsx
+<Slider
+  label="Playback speed"
+  name="playbackRate"
+  min={0.5}
+  max={2}
+  step={0.25}
+  value={playbackRate}
+  aria-describedby="speed-help"
+  data-testid="playback-speed"
+  onChange={(event) => {
+    setPlaybackRate(Number(event.target.value));
+  }}
+/>
+```

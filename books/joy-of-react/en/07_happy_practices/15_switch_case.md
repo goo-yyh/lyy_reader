@@ -1,247 +1,114 @@
-# Switch / Case
+# `switch` / `case`
 
-Source: https://courses.joshwcomeau.com/joy-of-react/05-happy-practices/07.01-switch-case
-
-In the last example, our reducer was comprised of a bunch of if/else statements:
+A reducer can use `if` statements, a lookup table, or any other clear control flow. A `switch` statement is a common convention because every action type becomes a visible branch:
 
 ```js
-function reducer(todos, action) {
-  if (action.type === 'create-todo') {
-    return /* ✂️ */;
-  } else if (action.type === 'toggle-todo') {
-    return /* ✂️ */;
-  } else if (action.type === 'delete-todo') {
-    return /* ✂️ */;
-  }
-}
-```
-
-This works perfectly well, but there's a more common convention when it comes to Redux: **switch/case statements**.
-
-Here's what it looks like, if we rewrite this reducer to use a switch/case:
-
-```js
-function reducer(todos, action) {
+function reducer(state, action) {
   switch (action.type) {
-    case 'create-todo': {
-      return /* ✂️ */;
+    case 'item_added': {
+      return {
+        ...state,
+        items: [...state.items, action.item],
+      };
     }
-    case 'toggle-todo': {
-      return /* ✂️ */;
-    }
-    case 'delete-todo': {
-      return /* ✂️ */;
+
+    case 'item_removed': {
+      return {
+        ...state,
+        items: state.items.filter(
+          (item) => item.id !== action.id
+        ),
+      };
     }
   }
+
+  throw new Error(
+    `Unknown action: ${action.type}`
+  );
 }
 ```
 
-Inside the `switch()` parens, we place some sort of JS expression that can have multiple acceptable values. In this case, we want to switch between different branches of logic depending on the value of `action.type`.
+`switch` compares the expression in parentheses with each `case` using strict equality. When it finds a match, execution starts at that branch.
 
-Each `case` is given a matching value. And so, if `action.type` is equal to `"delete-todo"`, it skips over the first 2 `case` statements, and the third one is executed.
+## Scope each branch
 
-Functionally, it's the exact same thing as our if/else combo above. It's a different syntactical option for the same result.
-
-**But, it happens to be an *incredibly* common convention.** Pretty much every reducer I've seen in the wild has a switch/case in it, checking the value of `action.type`.
-
-There are a couple of gotchas to be aware of with switch/case.
-
-## Added brackets
-
-Strictly speaking, the example I showed above has some unnecessary grammar: we don't need brackets around each `case`:
+The braces after a `case` are not required by `switch` syntax, but they create a separate block scope:
 
 ```js
-switch (status) {
-  case 'loading': // <-- No "{"!
-    const showSpinner = !action.invisible;
+switch (action.type) {
+  case 'request_started': {
+    const requestedAt = action.requestedAt;
 
     return {
-      loading: true,
-      showSpinner,
-    };
-
-  case 'ready':
-    return {
-      loading: false,
-      data: action.data,
-    }
-}
-```
-
-By adding the squiggly brackets, we create a *scope* for each case. That means that any variables created within the `case` will be scoped to that particular case.
-
-Without the squigglies, we can run into issues like this:
-
-```js
-switch (status) {
-  case 'loading':
-    const showSpinner = !action.invisible;
-
-    return {
-      loading: true,
-      showSpinner,
-    };
-
-  case 'ready':
-    // 🚫 Uncaught SyntaxError:
-    // Identifier 'showSpinner' has already been declared
-    const showSpinner = false;
-
-    return {
-      loading: false,
-      showSpinner,
-      data: action.data,
-    }
-}
-```
-
-We declare a `showSpinner` variable in the first `case`, but because the entire `switch` is one big scope, we get an error when we try and create a variable with the same name in another case.
-
-When we add the squiggly brackets, this problem is solved:
-
-```js
-switch (status) {
-  case 'loading': {
-    const showSpinner = !action.invisible;
-
-    return {
-      loading: true,
-      showSpinner,
+      status: 'loading',
+      requestedAt,
     };
   }
 
-  case 'ready': {
-    // ✅ No problem!
-    const showSpinner = false;
+  case 'request_finished': {
+    const requestedAt = state.requestedAt;
 
     return {
-      loading: false,
-      showSpinner,
+      status: 'ready',
+      requestedAt,
       data: action.data,
-    }
+    };
   }
 }
 ```
 
-In my mental model, each `case` is its own branch, its own mini environment. By adding squiggly brackets, we align reality to this mental model. Any variables created with `let` or `const` will be scoped to its branch.
+Without those braces, both `const requestedAt` declarations share the `switch` block and cause a syntax error. Treating every branch as its own scope also makes later edits safer.
 
-## Fall-through
+## Prevent accidental fall-through
 
-So there's one totally bewildering thing about switch/case.
-
-Take a look at the following snippet. What do you expect to be logged to the console?
+Without `return`, `break`, or `throw`, execution continues into every following case:
 
 ```js
-const n = 2;
+const messages = [];
 
-switch (n) {
-  case 1: {
-    console.log(1);
+switch ('warning') {
+  case 'warning': {
+    messages.push('Check the input');
   }
-  case 2: {
-    console.log(2);
-  }
-  case 3: {
-    console.log(3);
-  }
-  case 4: {
-    console.log(4);
+  case 'success': {
+    messages.push('Saved');
   }
 }
+
+console.log(messages);
+// ['Check the input', 'Saved']
 ```
 
-Well, `n` is equal to 2, and so I'd expect the number 2 to be logged, right?
-
-Here's what *actually* gets logged:
-
-```
-2
-3
-4
-```
-
-By default, once we've found a matching case, the code within that case will be run… *along with every subsequent case!*
-
-In order to avoid this behaviour, we need to end each case with the special keyword `break`:
+Fall-through can be intentional, but it should be rare and clearly commented. A conventional immutable reducer returns from each branch, so it exits the entire reducer:
 
 ```js
-switch (n) {
-  case 1: {
-    console.log(1);
-    break;
-  }
-  case 2: {
-    console.log(2);
-    break;
-  }
-  case 3: {
-    console.log(3);
-    break;
-  }
-  case 4: {
-    console.log(4);
-    break;
-  }
+case 'quantity_changed': {
+  return {
+    ...state,
+    quantity: action.quantity,
+  };
 }
 ```
 
-When the switch/case is within a function, like it is with `useReducer`, we have another option: we can bail out of the entire function, using the `return` keyword:
+An Immer reducer often mutates a draft instead of returning a new object. In that style, end the branch with `break` or `return`:
 
 ```js
-function reducer(todos, action) {
-  switch (action.type) {
-    case 'create-todo': {
-      return /* ✂️ */;
-    }
-
-    case 'toggle-todo': {
-      return /* ✂️ */;
-    }
-
-    case 'delete-todo': {
-      return /* ✂️ */;
-    }
-  }
+case 'quantity_changed': {
+  draft.quantity = action.quantity;
+  break;
 }
 ```
 
-We aren't using `break` here, but it's fine, since we abort the entire `reducer()` function call. Instead of halting execution of the switch/case, we halt execution of the entire function!
+## Handle unknown actions deliberately
 
-I wanted to bring this up for two reasons:
-
-1. Sometimes, when I'm hacking on the business logic, I want to run the code before it's finished, to log a value and see if I'm on the right track. If I haven't yet added the
-  
-  return
-  
-  statement to my work-in-progress reducer, I might see some very peculiar behaviour!
-2. In a couple of lessons, we'll talk about Immer. When working with Immer, the
-  
-  break
-  
-  keyword is more common.
-
-## Default cases
-
-With switch statements, it's possible to add a default case:
+If a local reducer receives only actions controlled by the application, an unknown type usually indicates a typo or a missing branch. Fail fast after the `switch`:
 
 ```js
-switch (fruit) {
-  case 'apple': {
-    console.log('Keep the doctor away');
-    break;
-  }
-  case 'banana': {
-    console.log("You're the top banana!");
-    break;
-  }
-  default: {
-    console.log('Unrecognized fruit');
-  }
-}
+throw new Error(
+  `Unknown action: ${action.type}`
+);
 ```
 
-If none of the cases match, the code inside the `default` block will run.
+Silently returning `undefined` is dangerous because it replaces the entire reducer state with `undefined`. Returning the existing state can be appropriate for reducers designed to receive unrelated third-party actions, but that should be an intentional API decision rather than an accidental fallback.
 
-In Redux, default cases are necessary, due to a quirk of how state gets initialized. With `useReducer`, however, we *don't* typically need a default case.
-
-Frustratingly, certain [ESLint 👀](https://courses.joshwcomeau.com/joy-of-react/11-tools-of-the-trade/05-eslint) configurations will throw a warning if the switch statement doesn't have a default case. The rule in question is [default-case](https://eslint.org/docs/latest/rules/default-case). I recommend disabling this rule when working with `useReducer`.
+In TypeScript, a discriminated union plus an exhaustive check can catch missing action types during development. In JavaScript, the explicit runtime error provides the clearest failure.

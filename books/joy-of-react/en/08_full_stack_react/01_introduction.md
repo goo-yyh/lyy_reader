@@ -1,41 +1,59 @@
-# Introduction
-
-Source: https://courses.joshwcomeau.com/joy-of-react/06-full-stack-react/00-introduction
+# Full-Stack React
 
 ![Full Stack React cover](../../images/08_full_stack_react_01_cover.png)
 
-So far in this course, we've been dealing with React exclusively on the client. In this module, we're going to look at building *full-stack* web apps with React.
+A client-rendered React application runs its component logic in the browser. A full-stack React application adds a trusted server environment, so the same component tree can combine server-only work with browser interactivity.
 
-This is a particularly exciting time to be learning about this stuff. The React team has been quietly working for *years* on a number of advanced full-stack features (eg. Suspense, React Server Components), and they're *finally* ready to use.
+This is more than putting an API next to a React frontend. A full-stack React framework coordinates several different outputs:
 
-As I write this in the summer of 2023, there's only one way to take advantage of all the new stuff, and that's to use *Next.js*.
+- HTML that lets the browser display a useful page quickly.
+- A React Server Component payload that describes server-rendered UI.
+- JavaScript for the Client Components that must become interactive.
+- Server endpoints and Server Functions for work that must stay trusted.
 
-[Next.js](https://nextjs.org/) (or simply Next, as it's often called) is a full-stack React meta-framework created and maintained by [Vercel](https://vercel.com/). It was originally released in 2016, and pioneered a lot of things that have since become common in meta-frameworks, like file-based routing.
+These outputs cross different security and performance boundaries. Understanding those boundaries is more valuable than memorizing a framework option.
 
-Over the past couple of years, as the React team has been reimagining how React could work in a full-stack context, Vercel has decided to become an active participant in the process. They essentially rebuilt Next from the ground up, to be based around the next-gen React features. They've even hired several React core team members, like [Andrew Clark](https://twitter.com/acdlite) and [Sebastian Markbåge](https://twitter.com/sebmarkbage).
+## Two execution environments
 
-As a result, Next.js is currently the most modern React meta-framework. Using Next is like getting a glimpse into the future of React. And I have to say, it's pretty amazing. 😮
+The server can safely:
 
-**All of that said, this isn't a Next.js course.** For the most part, we're going to focus on the core React features, and use Next as the “setting”, the environment in which we access those features. Ultimately, you'll still learn how to build a full-stack application using Next, but we won't cover *everything* that Next has to offer.
+- Read from a database or private file system.
+- Use credentials that must never reach the browser.
+- Render content before it is sent over the network.
+- Cache or stream work according to the needs of a route.
 
-Right now, Next.js is the only game in town that supports modern React features, but it won't stay that way forever. Other meta-frameworks will catch up, and brand-new ones (like [Waku](https://waku.gg/)) will pop up. I want the skills you learn in this module to be transferrable!
+The browser can:
 
-I'm *exceptionally* excited to show you this stuff. So many new doors open when we can introduce a server into the mix. And you'll be learning the most bleeding-edge version of all this stuff; very few React developers understand what you'll understand by the end of this module. 😄
+- Respond to clicks, typing, focus, and other events.
+- Hold short-lived interface state.
+- Use browser APIs such as `localStorage`, geolocation, and the clipboard.
+- Update an already loaded interface without a full-page navigation.
 
-> What if I don't use a full-stack meta-framework?
->
-> There are many production React applications in the world that *don't* use Next.js, or any other full-stack meta-frameworks. Maybe you work at a company that maintains a client-side React application. You might be wondering: **Will anything in this module be relevant for me?**
->
-> I think you'll still get a lot out of this module!
->
-> The most direct benefit is that you'll learn more about how React works. This module continues the work we've been doing throughout this course to understand React at a deeper level. Many of the bleeding-edge features we'll be discussing can still be used in a client-side rendering context. Suspense, for example, started off as a client-side feature.
->
-> Now, to be clear, this module will be *most* beneficial for folks who work with Next.js, or another full-stack meta-framework. But I still think there's a lot of benefit for those who maintain client-side React apps.
->
-> And honestly, once you see all of the benefits we get from all the new stuff, you might be tempted to migrate!
+Code should run in the environment that owns the capability it needs. Moving a database query to the browser would expose authority. Moving every click interaction to the server would add unnecessary network latency.
 
-> Next 15
->
-> Since releasing this course, Next has gone from version 14 to 15. This release is mostly about matching React 19, but there are a couple of breaking changes that we’ll bump into in this module.
->
-> I’ve updated all of the associated projects to use Next 15 / React 19 and tweaked all of the solutions, but I haven’t re-filmed any of the videos. When something in a video is outdated, I’ve put a note below that contains the correction.
+## Four ideas that must stay separate
+
+The following terms are related, but they do not mean the same thing:
+
+1. **Server-side rendering (SSR)** produces HTML on a server. Client Components can still be part of that HTML and hydrate later.
+2. **Prerendering** produces HTML before a user requests it, usually during a build or revalidation.
+3. **Hydration** attaches React to existing server-generated HTML and makes Client Components interactive.
+4. **React Server Components (RSC)** render outside the browser and do not hydrate. Their component code is not included in the client bundle.
+
+RSC does not replace SSR. A framework can use Server Components to build the component tree, use SSR to turn the initial result into HTML, and hydrate only the Client Components.
+
+## The framework’s role
+
+React provides the component model and rendering primitives, but production RSC support also requires routing, bundling, server execution, streaming, and deployment integration. A framework supplies that coordination.
+
+This chapter uses the [Next.js App Router](https://nextjs.org/docs/app) as the concrete implementation. The concepts still transfer to other full-stack React frameworks:
+
+- Keep secrets and privileged data access on the server.
+- Keep interactive state close to the Client Components that need it.
+- Send serializable data across the server/client boundary.
+- Treat initial HTML and hydrated output as one consistent interface.
+- Measure caching and rendering behavior instead of inferring it from component names.
+
+The examples target the current App Router model. Version-sensitive behavior, especially route parameters and caching, should always be checked against the [current Next.js documentation](https://nextjs.org/docs).
+
+React’s overview of the underlying model is available in the [Server Components reference](https://react.dev/reference/rsc/server-components).

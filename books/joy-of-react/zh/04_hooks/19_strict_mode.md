@@ -1,12 +1,8 @@
-# 严格模式
+# Strict Mode
 
-Source: https://courses.joshwcomeau.com/joy-of-react/03-hooks/05.10-strict-mode
+有些 React 错误不会立即抛异常，却会在反复挂载、长时间运行或复杂更新后暴露。`StrictMode` 会在开发环境中增加一组检查，让不纯渲染、缺少清理和已弃用 API 更早显现。
 
-内 React有很多细微的怪事 对我们的用户来说 可能带来很大的问题 但作为开发者,这对我们来说并不明显
-
-为了帮助我们找到并解决这些问题, React 团队采用了新的“脚本模式”。
-
-要启用“ Strict Mode ” ,我们将我们的应用程序包装为 `React.StrictMode` 元素 :
+在应用根部包裹 `React.StrictMode`：
 
 ```jsx
 import React from 'react';
@@ -18,17 +14,11 @@ root.render(
 );
 ```
 
-此元素在内部翻转一个开关 React增加一系列限制和保障措施,以提高我们应用的稳健性。
+这些额外检查只影响开发构建，不改变生产行为。
 
-其中一个特别的曲折颇具争议性,导致了很多混乱.
+## 用重复设置暴露缺少清理
 
-师便打.
-
-视频摘要
-
-我们正在研究前一个例子,将空间栏键盘快捷键添加到我们的媒体播放器中.
-
-让我们去掉清理功能:
+回到媒体播放器的空格键订阅。假设清理代码被注释：
 
 ```jsx
 React.useEffect(() => {
@@ -47,34 +37,15 @@ React.useEffect(() => {
   }, []);
 ```
 
-正如我们讨论过的,这引入了一个 *memory leak*:
+组件每次挂载都会增加一个监听器，旧回调与闭包也会被浏览器事件系统保留。这类泄漏在短时间手动测试中可能没有报错，却会随着重复挂载累积。
 
-- 每次这个组件挂载时,我们都会增加另一个事件听众,像热饼一样堆放起来.
-- 因为
-  
-  手提电脑
-  
-  回调引用组件实例的一部分——
-  
-  设置
-  
-  - 那个 JS 垃圾收集器无法清理实例.
+应用根部启用 Strict Mode 后，React 会在 Effect 首次挂载时执行一次额外的开发检查：
 
-**Here's the thing, though:** 这些问题是: *super* 微妙的,因为它们只在长期运行的过程中出现 / 在真正有限的内存的机器上。 我们可能不会注意到任何性能问题 当我们测试, 即使我们卸载/卸载组件几次。
+1. 运行设置。
+2. 运行清理。
+3. 再运行设置。
 
-也没有其他线索;没有提示,没有控制台错误.
-
-我们的第一个线索是,有些不对劲 很可能在我们部署这个密码后数天或数周就会出现 我们的支援团队将开始看票,比如"这个媒体玩家为什么使用我电脑的90%的内存",或者"这个媒体玩家为什么让我的粉丝像喷气发动机一样旋转?
-
-让我来告诉你,作为一个一直支持旋转 并且不得不追捕这样的虫子的人: *it's no fun at all*.
-
-**To help us spot these sorts of issues in development, the React team has introduced Strict Mode.**
-
-要启用“严格模式”,我们将 `React.StrictMode` 我们的应用程序周围的元素。 打开一个开关 React.
-
-在"严格模式"启用后,这个微妙的问题变成了一个严重的问题:空间栏键快捷键似乎完全行不通!
-
-解释这里发生的事情: 严格模式自动 **reruns all effects.** 因此,以下代码被执行 *twice*,没有一次:
+因此，下面的设置有两次执行机会，中间也提供了一次正确清理的机会：
 
 ```jsx
 function handleKeyDown(event) {
@@ -86,9 +57,9 @@ function handleKeyDown(event) {
 window.addEventListener('keydown', handleKeyDown);
 ```
 
-因此,我们注册了两个事件听众,两者都连接在同一组件实例上. 当我们击中"空间"键,我们叫 `setIsPlaying(!false)`,设置为 `true`...但是我们马上叫它 *again*,设定为 `false`.
+如果清理为空，两份监听器都会留下。按一次空格会排入两次布尔翻转，状态先变为真、再变回假，快捷键看起来完全失效。
 
-为了解决这个问题,我们可以重新履行我们的清理职能:
+补回对称清理即可：
 
 ```jsx
 React.useEffect(() => {
@@ -106,35 +77,23 @@ React.useEffect(() => {
   }, []);
 ```
 
-在"正常"模式中,这里是操作的顺序:
+生产构建的首次序列是：
 
-- 挂载
-- 运行效果
+- 挂载组件。
+- 提交 DOM，运行 Effect 设置。
 
-在严格模式中,序列是:
+根级 Strict Mode 的开发检查是：
 
-- 挂载
-- 运行效果
-- 运行清理
-- 重运行效果
+- 挂载组件。
+- 提交 DOM，运行设置。
+- 立即运行清理。
+- 再运行设置。
 
-那个 React 团队加入了这种行为 专门帮助表面 微妙的问题像这样。 没有清理功能, *lots* 如果我们尝试运行两次,事情就会破裂!
+正确 Effect 在两种序列下应产生相同的用户可见结果。Strict Mode 没有制造生命周期错误，只是让无法安全“设置 → 清理 → 设置”的代码提前失败。
 
-你可能会想: *isn't it expensive to run all effects twice? Won't this affect performance?*
+下面是故意禁用监听器清理的完整示例：
 
-答案是肯定的 但有一个星号
-
-严格模式只影响 *development* 环境。 它对生产没有影响。 这意味着当我们捆绑和部署我们的应用程序时,"严格模式"是无操作的. 亦无所为.
-
-目前为止,我们 *not* 一直使用严格模式,因为它 *does* 让事情变得更复杂, `useEffect` 当我们第一次学习的时候 已经够复杂了 但是现在我们已经涵盖了基本问题, 我认为这值得翻开开关。
-
-这肯定会让一些情况更具有挑战性 但记住的是严格模式不会 *cause* 问题,它 *surfaces* 问题 严格模式把微妙的虫子变成明显明显的虫子。 从长远来看,严格模式应该使我们的生活更加轻松,而不是更加困难.
-
-> 视频跳过 。
-
-以上影片的沙盒如下:
-
-```html
+```jsx
 import React from 'react';
 import { Play, Pause } from 'react-feather';
 
@@ -143,7 +102,7 @@ import VisuallyHidden from './VisuallyHidden';
 function MediaPlayer({ src }) {
   const [isPlaying, setIsPlaying] = React.useState(false);
 
-  const audioRef = React.useRef();
+  const audioRef = React.useRef(null);
 
   React.useEffect(() => {
     function handleKeyDown(event) {
@@ -163,10 +122,15 @@ function MediaPlayer({ src }) {
   }, []);
 
   React.useEffect(() => {
+    const audio = audioRef.current;
+    if (!audio) return;
+
     if (isPlaying) {
-      audioRef.current.play();
+      void audio.play().catch(() => {
+        setIsPlaying(false);
+      });
     } else {
-      audioRef.current.pause();
+      audio.pause();
     }
   }, [isPlaying]);
 
@@ -202,20 +166,20 @@ function MediaPlayer({ src }) {
 export default MediaPlayer;
 ```
 
-## 关于严格模式的更多信息
+修复方式不是让设置只执行一次，而是恢复 `removeEventListener`，使每次设置都能完整撤销。
 
-除了重新运行所有效果外,"严格模式"还更改了一些其他的东西. 我们可以将这些变化分为两类:
+## Strict Mode 检查什么
 
-- 旨在扩大潜在问题的保障措施
-- 关于贬值的API的警告
+开发环境中，Strict Mode 主要通过以下方式放大潜在问题：
 
-除非发现自己在遗留的密码库工作(至少5岁),否则你不太可能遇到任何堕落警告.
+- 额外调用组件渲染函数，暴露渲染期间修改外部数据等不纯行为。
+- 为 Effects 额外执行设置与清理周期，暴露缺少清理。
+- 为 callback refs 额外执行连接与清理周期，暴露 ref 清理缺失。
+- 对已弃用 API 给出警告。
 
-不过你 *are* 很可能注意到一些保障措施,就像我们上文看到的关于重复效应的保障措施。 在编写本报告之时,所有这些保障措施都遵循同样的模式: **running things twice.**
+例如，数字时钟每秒更新状态。在 Strict Mode 的开发检查中，渲染体内的日志会额外出现一次：
 
-例如,在"严格模式"中,每个渲染会自动重运行. 如果我们再看一次带有“严格模式”的“数字时钟”实例,我们就会注意到,每次重交都会发生两次:
-
-```html
+```jsx
 import React from 'react';
 import format from 'date-fns/format';
 
@@ -246,28 +210,24 @@ function Clock() {
 export default Clock;
 ```
 
-如果您好奇, 您可以看到严格模式更改的完整列表 。 [reading the official documentation](https://react.dev/reference/react/StrictMode).
+组件返回值只用于描述界面时，额外调用不会改变结果；如果渲染中修改数组、递增全局变量或发送请求，重复调用就会暴露问题。
 
-## 新默认
+完整检查清单与根级、子树级启用方式的差异见 [StrictMode 官方文档](https://react.dev/reference/react/StrictMode)。
 
-虽然严格模式在技术上是一种可选的“选择”模式,但它很快成为标准使用方式 React。只有大约每个锅炉板和元框架默认使用严格模式!
+## 是否应该开启
 
-我想确定你在学"现实世界" React,而大多数现实世界项目都使用严格模式。 所以,从现在开始, **Strict Mode will be enabled by default on this course platform.**
+Strict Mode 在 React API 层面仍是显式启用项，但许多框架默认开启，应检查项目配置而不是依赖猜测。
 
-我给沙盒加了一个小切换,可以显示是否启用了严格模式,并允许您将其切换到:
+下面的 Effect 在根级 Strict Mode 开发环境中会打印两次，在未启用时打印一次：
 
-![Toggle that reads 'Strict Mode', with a glowing green LED](../../images/04_hooks_19_01_toggle_that_reads_strict_mode_with_a_glowing_green_led.png)
-
-自己试试看! 当启用严格模式时, 您应该看到两个“ Mount check!” 控制台日志, 而当它被禁用时只看到一个 :
-
-```html
+```jsx
 import React from 'react';
 
 function App() {
   React.useEffect(() => {
     console.log('Mount check!');
   }, []);
-  
+
   return (
     <>
       Hello World!
@@ -278,4 +238,4 @@ function App() {
 export default App;
 ```
 
-总的来说, **I recommend leaving Strict Mode on.** 切换是用来排除故障的。
+通常应保持 Strict Mode 开启，并修复它发现的不对称或不纯逻辑。临时关闭可以帮助定位问题，但不应作为跳过清理的长期方案。

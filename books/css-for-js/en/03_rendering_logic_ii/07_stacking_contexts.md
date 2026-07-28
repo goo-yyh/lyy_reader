@@ -1,362 +1,191 @@
 # Stacking Contexts
 
-Source: https://courses.joshwcomeau.com/css-for-js/02-rendering-logic-2/07-stacking-contexts
+When boxes overlap, the browser follows a painting order. `z-index` participates in that order, but it does not compare every element on the page as one global number line.
 
-Here's a question with a surprisingly-complex answer: how does the browser decide which element to render "on top" when elements overlap?
+The key abstraction is the **stacking context**: a group whose contents are painted together and then treated as one atomic item by its parent context.
 
-It depends on the layout mode!
+## Default painting order
 
-In Flow layout, elements don't overlap much, but we can force it with negative margin:
+In a simple overlap with no explicit stack levels, tree order often decides which comparable box is painted later:
 
 ```html
 <style>
   .box {
-    width: 50px;
-    height: 50px;
+    position: relative;
+    width: 80px;
+    height: 80px;
     border: 3px solid;
     background: silver;
-    font-size: 2rem;
-    text-align: center;
   }
-  
-  .second.box {
-    margin-top: -30px;
-    margin-left: 20px;
+
+  .second {
+    margin-block-start: -40px;
+    margin-inline-start: 40px;
     background: hotpink;
   }
 </style>
 
-<div class="first box">
-  Aa
-</div>
-<div class="second box">
-  B
-</div>
+<div class="box">A</div>
+<div class="box second">B</div>
 ```
 
-In this case, the DOM order matters. The pink box comes after the silver box in the DOM, and so it's painted on top.
+The second box is painted after the first and therefore covers it. This is only a useful shortcut when the boxes occupy the same painting category and stacking context. CSS painting order also distinguishes backgrounds, borders, in-flow content, floats, positioned descendants, and child stacking contexts.
 
-There is one catch, though: in Flow layout, content is painted separately from the background.
+A simplified back-to-front model inside one stacking context is:
 
-Check out what happens if we add some text to these boxes:
+1. the context's own background and border;
+2. descendant stacking contexts with negative stack levels;
+3. in-flow content and other non-positioned painting phases;
+4. positioned descendants at `auto` or level `0`;
+5. descendant stacking contexts with positive stack levels.
+
+The full order contains more detail, especially for inline content and floats. When a shortcut contradicts the rendered result, inspect the actual stacking contexts rather than memorizing “later DOM always wins.”
+
+## `z-index` is local
+
+For positioned boxes, an integer `z-index` sets a stack level and creates a stacking context:
 
 ```html
 <style>
-  .box {
-    width: 50px;
-    height: 50px;
-    border: 3px solid;
-    background: silver;
-    font-size: 2rem;
-    text-align: center;
-  }
-  
-  .second.box {
-    margin-top: -30px;
-    margin-left: 20px;
-    background: hotpink;
-  }
-</style>
-
-<div class="first box">
-  Aa
-</div>
-<div class="second box">
-  B
-</div>
-```
-
-In Flow layout, background colors and borders are truly meant to be *in the background*. The content will float on top. That's why the letter `A` shows up on top of the pink box.
-
-The truth is that Flow layout isn't really built with layering in mind. Most of the time, when we want to layer elements, we'll want to use positioned layout.
-
-Check out what happens if we add relative positioning to the silver box:
-
-```html
-<style>
-  .first.box {
+  .first {
     position: relative;
-  }
-</style>
-
-<div class="first box">
-  A
-</div>
-<div class="second box">
-  B
-</div>
-```
-
-As a general rule, **positioned elements will always render on top of non-positioned ones**. We can think of it as a two-stage process: first, all of the non-positioned elements are rendered (everything using Flow, Flexbox, Grid…). Next, all of the positioned elements are rendered on top (relative, absolute, fixed, sticky).
-
-What if we set *both* elements to use relative positioning? In that case, the DOM order wins:
-
-```html
-<style>
-  .box {
-    position: relative;
-  }
-</style>
-
-<div class="first box">
-  A
-</div>
-<div class="second box">
-  B
-</div>
-```
-
-To summarize:
-
-- When all siblings are rendered in Flow layout, the DOM order controls how the background elements overlap, but the content will always float to the front.
-- If one sibling uses positioned layout, it will appear above its non-positioned sibling, no matter what the DOM order is.
-- If both siblings use positioned layout, the DOM order controls which element will be on top. Unlike in Flow layout, the content does not float to the front.
-
-That's how the stacking order is calculated by default, but CSS gives us a tool to override this default behaviour. Let's talk about the `z-index` property.
-
-## z-index
-
-If we want the layered order to be different from the DOM order, we can use the `z-index` property to manually reorder them:
-
-```html
-<style>
-  .box {
-    position: relative;
-  }
-  
-  .first.box {
     z-index: 2;
   }
-  
-  .second.box {
-    z-index: 1;
-  }
-</style>
 
-<div class="first box">
-  A
-</div>
-<div class="second box">
-  B
-</div>
-```
-
-`z-index` only works with positioned elements*. It will have no effect on an element being rendered in Flow layout.
-
-The `z` in `z-index` refers to the `z` axis:
-
-- x
-  
-  is left/right
-- y
-  
-  is up/down
-- z
-  
-  is forward/backward
-
-A good way to think about this is that elements with a higher z-index are placed *closer* to the viewer in 3D space, coming out of the screen:
-
-312
-
-(Hover over the iMac to view the visualization!)
-
-The default value of the `z-index` property is `auto`, which is equivalent to the number `0`. Therefore, any value greater than 0 can be used to "promote" an element to sit in front of its siblings:
-
-```html
-<style>
-  .box {
+  .second {
     position: relative;
-  }
-  
-  .first.box {
     z-index: 1;
-  }
-  
-  .second.box {
-    /* Not setting a z-index value */
   }
 </style>
 
-<div class="first box">
-  A
-</div>
-<div class="second box">
-  B
-</div>
+<div class="first">Painted above level 1</div>
+<div class="second">Painted at level 1</div>
 ```
 
-### Negative z-indexes
+Flex and Grid items can also use `z-index` without a non-static `position`.
 
-z-index values must be integers, and they're allowed to be negative. `z-index: -1` is a valid declaration.
+`z-index: auto` and `z-index: 0` can look the same among siblings, but they are not equivalent:
 
-In my experience, though, negative z-indexes introduce additional complexity without offering much benefit. Every time I've tried to use negative z-index values, I've wound up regretting it.
+```css
+.does-not-isolate {
+  position: relative;
+  z-index: auto;
+}
 
-As such, we won't cover them in this course.
+.creates-context {
+  position: relative;
+  z-index: 0;
+}
+```
 
-## Introducing stacking contexts
+For a relative or absolute box, `auto` normally leaves descendant stacking contexts participating in the current context. An integer—including `0`—creates a new atomic context. Fixed and sticky boxes create stacking contexts even when their `z-index` is `auto`.
 
-> Video skipped.
-
-The playground shown in this video can be played with here:
+## Why a huge number can still lose
 
 ```html
 <style>
   header {
     position: relative;
     z-index: 2;
+    min-height: 64px;
+    background: peachpuff;
   }
 
   main {
     position: relative;
-    /*
-      Toggle this property to
-      create/destroy the stacking
-      context
-    */
     z-index: 1;
   }
 
   .tooltip {
     position: absolute;
     z-index: 999999;
-    top: -12px;
-  }
-
-  /* Additional styles: */
-  body {
-    background: #eee;
-  }
-
-  header {
-    height: 60px;
-    line-height: 60px;
-    background: pink;
-    text-align: center;
-  }
-
-  main {
-    padding: 32px;
-  }
-
-  .tooltip {
-    left: 0px;
-    right: 0px;
-    margin: 0 auto;
-    width: 90px;
-    text-align: center;
+    top: -20px;
+    left: 24px;
     padding: 8px;
     background: white;
-    box-shadow: 1px 2px 8px hsl(0deg 0% 0% / 0.25);
-    border-radius: 6px;
+    box-shadow: 0 4px 16px rgb(0 0 0 / 0.25);
   }
 </style>
 
-<header>
-  My Cool Site
-</header>
-
+<header>Header at level 2</header>
 <main>
-  <div class="tooltip">
-    A tooltip
-  </div>
-  <p>Some main content</p>
+  <span class="tooltip">Tooltip inside level 1</span>
+  <p>Main content</p>
 </main>
 ```
 
-### Creating new contexts
+`.tooltip` can beat other descendants **inside** `main`, but the entire `main` context is compared with `header` at the parent level. Since level `1` is below level `2`, no descendant number can lift the tooltip above the header.
 
-In the video above, we saw how we can create a stacking context by combining a non-static position with a `z-index`. This isn't the only way, however!
+Think of nested folders:
 
-Here are some other declarations that create a new stacking context:
+```text
+root stacking context
+├── main context (z-index: 1)
+│   └── tooltip context (z-index: 999999)
+└── header context (z-index: 2)
+```
 
-- Setting
-  
-  opacity
-  
-  to a value less than
-  
-  1
-- Setting
-  
-  position
-  
-  to
-  
-  fixed
-  
-  or
-  
-  sticky
-  
-  (No z-index needed for these values!)
-- Applying a
-  
-  mix-blend-mode
-  
-  other than
-  
-  normal
-- Adding a
-  
-  z-index
-  
-  to a child inside a
-  
-  display: flex
-  
-  or
-  
-  display: grid
-  
-  container
-- Using
-  
-  transform
-  
-  ,
-  
-  filter
-  
-  ,
-  
-  clip-path
-  
-  , or
-  
-  perspective
-- Explicitly creating a context with
-  
-  isolation: isolate
-  
-  (More on this soon!)
+The parent first orders the two folders. It never directly compares `999999` with `2`.
 
-If you're curious, you can see the [full list of how stacking contexts are created](https://developer.mozilla.org/en-US/docs/Web/CSS/CSS_Positioning/Understanding_z_index/The_stacking_context) on MDN.
+## Common ways to create a stacking context
 
-## Debugging stacking contexts
+The root element creates one. Other common triggers include:
 
-Stacking contexts are the source of a lot of trouble.
+- a positioned element with `z-index` other than `auto`;
+- `position: fixed` or `position: sticky`;
+- a Flex or Grid item with `z-index` other than `auto`;
+- `opacity` less than `1`;
+- `transform`, `scale`, `rotate`, or `translate` other than `none`;
+- `filter`, `backdrop-filter`, `perspective`, `clip-path`, or `mask`;
+- `mix-blend-mode` other than `normal`;
+- `isolation: isolate`;
+- layout or paint containment;
+- a relevant `will-change` value;
+- placement in the browser's **top layer**, such as an open modal dialog or popover.
 
-When I worked at Khan Academy, we kept having regressions around our modal and our site header; no matter how aggressively-high we set the modal's `z-index`, the blasted header kept poking out on top.
+Some of these declarations also create containing blocks or formatting contexts; those are separate effects.
 
-On this very course platform, early beta users spotted a similar problem:
+## Negative stack levels
 
-No matter how much experience you have, you'll occasionally run into these issues. The good news is that with the right combination of knowledge, experience, and tooling, we can solve these issues without breaking a sweat.
+Negative integers are valid:
 
-We're going to learn more about stacking contexts in the lessons ahead, but I want to introduce a *super* nifty tool first: [**CSS Stacking Context Inspector**](https://github.com/andreadev-it/stacking-contexts-inspector).
+```css
+.decoration {
+  position: absolute;
+  z-index: -1;
+}
+```
 
-This is a free Chrome/Firefox extension which answers a few critical questions about any individual element:
+They are not a reliable synonym for “behind the parent.” A negative child context is painted after its stacking context's own background and border, and it cannot escape that context. If there is no deliberate local context, it may end up behind unrelated ancestors or the page background.
 
-- Which stacking context does this element belong to?
-- Does it create a stacking context of its own?
-- If it uses the
-  
-  z-index
-  
-  property, is it having any effect? If not, why not?
-- Where does it sit relative to other elements in the same stacking context?
+For a local decoration, establish the boundary explicitly:
 
-Install CSS Stacking Context Inspector:
+```css
+.card {
+  position: relative;
+  isolation: isolate;
+}
 
-- For Chrome
-- For Firefox
+.card::before {
+  content: "";
+  position: absolute;
+  inset: 8px;
+  z-index: -1;
+  background: lavender;
+}
+```
+
+## Debugging procedure
+
+When `z-index` appears ineffective:
+
+1. Confirm that the property applies: is the element positioned, or is it a Flex/Grid item?
+2. Find the element's stacking context and the context of the element covering it.
+3. Identify which declaration created each context.
+4. Compare the **sibling contexts** at their nearest common parent.
+5. Remove accidental triggers such as identity transforms or fractional opacity.
+6. Use DevTools' Layers or stacking-context view when available.
+
+Do not fix a local misunderstanding by repeatedly increasing a global number. First decide which groups should be allowed to compete.
+
+The normative painting order is detailed in [CSS 2 Appendix E](https://www.w3.org/TR/CSS2/zindex.html), with positioned-box updates in [CSS Positioned Layout](https://www.w3.org/TR/css-position-3/#painting-order).

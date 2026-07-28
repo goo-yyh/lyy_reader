@@ -1,19 +1,24 @@
-# Introduction
+# JavaScript Primer
 
-Source: https://courses.joshwcomeau.com/joy-of-react/10-javascript-primer/00-introduction
+React uses ordinary JavaScript for data transformation, control flow, modules, asynchronous work, and browser APIs. Syntax such as `{...props}`, `items.map(...)`, and `await fetch(...)` is JavaScript rather than React-specific magic.
 
-![JavaScript Primer cover](../../images/12_javascript_primer_01_cover.png)
+This module builds the language model needed to read and write that code confidently.
 
-More than any other framework, React makes *heavy* use of JavaScript. If you want to be a kick-butt React developer, you need a solid grasp of JavaScript.
+## Scope
 
-In particular, React takes advantage of a ton of modern JavaScript features, things like “destructuring assignment” and “rest/spread syntax”. If you're not familiar with this stuff, it makes React feel so much more confusing. Is this `{...props}` thing actually JavaScript, or is it some sort of React magic??
+The chapters cover four connected areas:
 
-In this bonus module, we're going to explore the most pertinent features of the JavaScript language. We'll look at the most critical fundamentals, things like understanding the difference between statements and expressions. And we'll learn about modern JavaScript features, and how they're useful in a React context.
+1. **Language fundamentals:** expressions, truthiness, logical operators, bindings, mutation, and functions.
+2. **Data syntax:** object and array destructuring, property shorthand, rest, spread, and iteration methods.
+3. **Runtime behavior:** modules, timers, global events, promises, and `async`/`await`.
+4. **Web communication:** HTTP methods, Fetch, and response status codes.
+
+The DOM chapter explains the imperative browser operations that React normally coordinates. Understanding those operations makes refs, effects, event cleanup, and hydration constraints easier to reason about.
 
 ## How to use this module
 
-Unlike the modules in the course, this bonus module isn't really meant to be done in a linear fashion. It's more of a *reference module*.
+Read the chapters in order if these features are new. Otherwise, use each chapter as a reference when unfamiliar syntax appears.
 
-As you go through the core course, you'll notice links to the lessons in this bonus module. When we build our own React in Module 1, for example, we need to know about DOM operations, and so there's a link to the [“Interacting with the DOM”](https://courses.joshwcomeau.com/joy-of-react/10-javascript-primer/01-dom-operations) bonus lesson.
+Every technical chapter ends with a small practice problem and a complete solution. Try the problem first, then compare behavior and reasoning rather than only comparing punctuation.
 
-**I recommend popping in and out of this module as-needed.** There's nothing *stopping* you from going through it all at once, from start to finish, but it'd be a little bit boring. I think you'll have more fun using it as a reference, digging deeper into JavaScript principles as-needed, when you run into confusing situations or foreign syntax.
+Run standalone JavaScript examples in a browser console or a local `.js` file. Examples that use `document`, `window`, or `navigator` require a browser; examples that use JSX require a React build environment.

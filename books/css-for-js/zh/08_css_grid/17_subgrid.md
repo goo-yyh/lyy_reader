@@ -1,230 +1,169 @@
-# 子网格
+# Subgrid
 
-Source: https://courses.joshwcomeau.com/css-for-js/07-css-grid/18-subgrid
+普通嵌套网格会创建独立轨道。`subgrid` 则让嵌套网格复用它在父网格中所跨越的那部分轨道。
 
-喜欢 Flexbox, CSS Grid 传统上是父母/子女之间的交易;父母确定交易的布局,儿童参与。
+它解决的是一个明确问题：更深层的后代无需复制轨道尺寸，也能与同一组行或列对齐。
 
-这很好 Flexbox将儿童置于首要轴线上, CSS Grid有些情况下,如果我们能通过一个网格结构 DOM 这样像孙子这样的深沉的元素 就可以使用同样的网格布局
+## 作品集布局
 
-**This is the big idea behind subgrid.** 这是最近增加的 CSS Grid 这才是 *way* 更强壮 起初我并没意识到,
+![A portfolio with an introduction and six artworks](../../images/08_css_grid_17_01_mockup_of_a_portfolio_ui_on_the_left_there_s_a_gray_box_with_a_heading_and_some.png)
 
-我给你看一些 *very* 在接下来的几场课上, 我们可以做一些很酷的事情, 但现在,让我们集中关注基本知识。
+外层布局有四列两行。介绍区占据第一列并跨越两行；画廊包装器占据其余六个单元格。
 
-## 基本要素
-
-假设我们要执行以下模型:
-
-![Mockup of a portfolio UI. On the left, there's a gray box with a heading and some smaller text. On the right, there's a collection of 6 pieces of artwork. The whole thing is arranged in a 4 by 2 grid, with the gray box on the left spanning two rows.](../../images/08_css_grid_17_01_mockup_of_a_portfolio_ui_on_the_left_there_s_a_gray_box_with_a_heading_and_some.png)
-
-我们可以使用一个平面网格来创建这种布局,不需要子网格. 以下是快速执行:
-
-> 不响应布局
->
-> 为了让事情尽可能简单,这种布局完全没有反应. 由于您正在用较小的屏幕在设备上观看, 您可能必须横向滚动以查看此课中的一些布局 。
-
-如果我们检查一下“......Grid“devtools,我们看到这是一个4x2的网格,标题横跨前两行:
-
-![Screenshot of the UI shown above, with grid lines overlaid. The lines are labeled 1 through 5 horizontally, for the 4 columns, and 1 through 3 vertically, for the 2 rows.](../../images/08_css_grid_17_02_screenshot_of_the_ui_shown_above_with_grid_lines_overlaid_the_lines_are_labeled.png)
-
-为了成功 *without* 每个电网参与者都必须是 `.grid` 集装箱。 当然,如果我们检查一下 HTML,我们看到以下结构:
+![The portfolio with parent grid lines overlaid](../../images/08_css_grid_17_02_screenshot_of_the_ui_shown_above_with_grid_lines_overlaid_the_lines_are_labeled.png)
 
 ```html
-<div class="grid">
-  <header>
-    <h1>…</h1>
-    <p>…</p>
+<section class="portfolio">
+  <header class="intro">
+    <h1>Selected work</h1>
+    <p>Six studies in color, texture, and form.</p>
   </header>
-  <img alt="…" src="/img/thumb-sneakers.jpg" />
-  <img alt="…" src="/img/thumb-rocket.jpg" />
-  <img alt="…" src="/img/thumb-fish.jpg" />
-  <img alt="…" src="/img/thumb-guitar-pedals.jpg" />
-  <img alt="…" src="/img/thumb-machine.jpg" />
-  <img alt="…" src="/img/thumb-particles.jpg" />
-</div>
+
+  <div class="gallery">
+    <img src="work-1.jpg" alt="Red geometric study" />
+    <img src="work-2.jpg" alt="Blue paper sculpture" />
+    <img src="work-3.jpg" alt="Yellow ceramic vessel" />
+    <img src="work-4.jpg" alt="Green textile pattern" />
+    <img src="work-5.jpg" alt="Black and white photograph" />
+    <img src="work-6.jpg" alt="Orange glass object" />
+  </div>
+</section>
 ```
 
-从语义上讲,这感觉有点 *funky* 对我来说。 我觉得这些影像应该归为列表, *collection* 组合块。 使用屏幕阅读器等辅助技术,
+```css
+.portfolio {
+  display: grid;
+  grid-template-columns: minmax(14rem, 1fr) repeat(3, minmax(0, 1fr));
+  grid-template-rows: repeat(2, minmax(10rem, 1fr));
+  gap: 1rem;
+}
 
-不幸的是,加上这个额外的标记会把扳手扔进电网:
+.intro {
+  grid-row: 1 / -1;
+  padding: 2rem;
+  background: #e7e7e7;
+}
 
-```html
-<div class="grid">
-  <header>
-    <h1>My Portfolio</h1>
-    <p>
-      A small selection of the works created using Blender. No robots or AI involved.
-    </p>
-    <p>
-      In a real artist portfolio, there would be more text here.
-    </p>
-  </header>
-  
-  <!-- 👇 The images are grouped in an unordered list (<ul>): -->
-  <ul>
-    <li><img alt="…" src="/img/thumb-sneakers.jpg" /></li>
-    <li><img alt="…" src="/img/thumb-rocket.jpg" /></li>
-    <li><img alt="…" src="/img/thumb-fish.jpg" /></li>
-    <li><img alt="…" src="/img/thumb-guitar-pedals.jpg" /></li>
-    <li><img alt="…" src="/img/thumb-machine.jpg" /></li>
-    <li><img alt="…" src="/img/thumb-particles.jpg" /></li>
-  </ul>
-</div>
+.gallery {
+  grid-column: 2 / -1;
+  grid-row: 1 / -1;
+
+  display: grid;
+  grid-template-columns: subgrid;
+  grid-template-rows: subgrid;
+}
+
+.gallery img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  object-fit: cover;
+}
 ```
 
-而不是让每个图像占据自己的网格,而是挤出 *the entire list of images* 进入第二列中的单单元格,最后两列完全空出。
+三步构成了这个布局：
 
-CSS 子网格允许我们通过此扩展父网格 `<ul>` 标记,这样每个列表项(包含一个图像)就可以参与网格布局。 情况如下:
+1. `.gallery` 被放在父网格的三列、两行上。
+2. 它自己也成为网格容器。
+3. `subgrid` 让它的列轨道和行轨道对应到自身覆盖的父轨道。
 
-```html
-<style>
-  .grid {
-    display: grid;
-    grid-template-columns: 35% 1fr 1fr 1fr;
-  }
-  .grid header {
-    grid-row: 1 / 3;
-  }
-  /* 👇 The new styles: */
-  .grid ul {
-    grid-row: span 2;
-    grid-column: span 3;
-    display: grid;
-    grid-template-rows: subgrid;
-    grid-template-columns: subgrid;
-  }
-</style>
+在 `.gallery` 内部，编号 1 表示它继承到的第一条线；即使这条线在父网格中其实是编号 2。
 
-<div class="grid">
-  <header>
-    <h1>My Portfolio</h1>
-    <p>
-      A small selection of the works created using Blender. No robots or AI involved.
-    </p>
-    <p>
-      In a real artist portfolio, there would be more text here.
-    </p>
-  </header>
-  
-  <ul>
-    <li><img alt="…" src="/img/thumb-sneakers.jpg" /></li>
-    <li><img alt="…" src="/img/thumb-rocket.jpg" /></li>
-    <li><img alt="…" src="/img/thumb-fish.jpg" /></li>
-    <li><img alt="…" src="/img/thumb-guitar-pedals.jpg" /></li>
-    <li><img alt="…" src="/img/thumb-machine.jpg" /></li>
-    <li><img alt="…" src="/img/thumb-particles.jpg" /></li>
-  </ul>
-</div>
+## 分轴使用 subgrid
+
+Subgrid 是按轴设置的。卡片经常共享父网格行，同时保留独立列：
+
+```css
+.card-list {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-rows: auto auto 1fr auto;
+  gap: 1rem;
+}
+
+.card {
+  grid-row: span 4;
+  display: grid;
+  grid-template-rows: subgrid;
+  row-gap: 1rem;
+}
 ```
 
-因此让我们整理一下。
+卡片共享四条行轨道；由于没有修改 `grid-template-columns`，每张卡片的行内布局仍然独立。
 
-1. 使用
-  
-  网格栏
-  
-  和
-  
-  网格显示
-  
-  ,我们指定
-  
-  <ul>
-  
-  横跨三栏两行。 这就是我们如何具体
-  
-  哪个部分
-  
-  我们想要共享的网格
-  
-  <ul>
-  
-  其后裔.
-2. 接下来,我们申请
-  
-  显示:网格
-  
-  页:1
-  
-  <ul>
-  
-  ,创建新的儿童网络。
-3. 最后,我们通过行/列的定义
-  
-  网格模板数
-  
-  和
-  
-  网格模板栏
-  
-  编辑
-  
-  子网格
-  
-  关键词是将两个网格联系起来的魔法的关键位,允许每个
-  
-  <li>
-  
-  在母网格中占据自己的单元格。
+## 内容仍参与尺寸计算
 
-> 常见的误解
->
-> 可能有点奇怪,我们需要设置 `display: grid` 关于儿童的 `<ul>`我们并不试图建立一个全新的网格, *extend* 现有的网格,对不对?
->
-> 嗯,有点。 技术上,我们 *are* 使用子网格时创建新网格, 但是该网格将继承 *template* 从母网格。 只有一个网格 *structure*,但它可以被多个网格共享.
->
-> *Why did they set it up this way?* 我想当我们记得 CSS 是不同布局模式的集合。 当我们申请时 `display: grid` 我们选择加入 Grid 用于该元素的孩子的布局。 没有这个声明,孩子们就会使用普通的ol. 他们不会知道网格模板。
->
-> 事实上,它是一个好事,子网 创建自己的网格。 这意味着,例如,我们可以应用不同的 `gap` 至子网格,如果我们想要在子网格内的行/列之间多多少少的空间.
+Subgrid 并不是复制一份冻结的轨道宽度。它的项目会参与对应父轨道的内在尺寸计算。
 
-当我第一次得知子网时,这就是我所想象的情景:巢穴的情况 HTML 诸如 `<ul>` + `<li>` 或 `<figure>` + `<figcaption>` 阻止我们将实际的UI元素分配到网格中。 CSS 子网格 *is* 越狱越好,
+如果某个 subgrid 内的标题需要更宽的内容列，它可以影响这条共享的父网格列。这正是兄弟卡片能够根据彼此内容做出反应的原因。
 
-**That said, it's not like we haven’t had other ways to solve these kinds of problems.** 而不是分享一个 CSS 网格模板带有子网格,我们可以结合 Flexbox 以嵌入网格排列 :
+在采用 subgrid 的轴上，subgrid 自身在轨道尺寸计算时像是空的；相关尺寸贡献来自它的后代。
 
-```html
-<style>
-  /* Instead of CSS Grid, the parent uses Flexbox */
-  .wrapper {
-    display: flex;
-    
-    /* The first child uses 35% of the available size: */
-    header {
-      flex-basis: 35%;
-    }
-    
-    /*
-      The <ul> fills the rest of the Flex row,
-      and creates a 3-column grid for its children:
-    */
-    .grid {
-      flex: 1;
-      display: grid;
-      grid-template-columns: 1fr 1fr 1fr;
-    }
-  }
-</style>
+## 间距
 
-<div class="wrapper">
-  <header>
-    <h1>My Portfolio</h1>
-    <p>
-      A small selection of the works created using Blender. No robots or AI involved.
-    </p>
-    <p>
-      In a real artist portfolio, there would be more text here.
-    </p>
-  </header>
-  
-  <ul class="grid">
-    <img src="/img/thumb-sneakers.jpg" />
-    <img src="/img/thumb-rocket.jpg" />
-    <img src="/img/thumb-fish.jpg" />
-    <img src="/img/thumb-guitar-pedals.jpg" />
-    <img src="/img/thumb-machine.jpg" />
-    <img src="/img/thumb-particles.jpg" />
-  </ul>
-</div>
+Subgrid 在继承轴上的初始 `normal` 间距与父网格间距一致，也可以覆盖：
+
+```css
+.gallery {
+  column-gap: 0.25rem;
+  row-gap: 2rem;
+}
 ```
 
-我们不但没有试图将所有东西都安装到一个单一的网格结构上,而且我们往往能够用嵌入式组合来创造相同的布局。 Flexbox/Grid老实说,我想我更喜欢这样 这对我来说更简单。
+修改 subgrid 间距不会创建新轨道。规范会围绕共享的父沟槽调整后代贡献，使网格线仍然对齐。如果设计不要求差异，沿用父级间距最容易推理。
 
-**But like I said earlier, this isn’t the most exciting use case for subgrid.** 现在我们已经涵盖了基本的语法,我们可以探索一些更有趣的可能性。
+## 网格线名称会传入
+
+落在 subgrid 跨越范围内的父网格线名称可以在内部使用，subgrid 也能增加本地名称：
+
+```css
+.outer {
+  grid-template-columns:
+    [content-start] 1fr
+    [media-start] 2fr
+    [content-end];
+}
+
+.inner {
+  grid-column: content-start / content-end;
+  display: grid;
+  grid-template-columns: subgrid [details-start];
+}
+```
+
+数字索引是局部的；继承的网格线名称可以保留结构含义。当多个嵌套层级需要对齐时，应优先使用名称。
+
+## 响应式回退为独立网格
+
+```css
+@media (width < 48rem) {
+  .portfolio {
+    grid-template-columns: 1fr;
+    grid-template-rows: auto;
+  }
+
+  .intro,
+  .gallery {
+    grid-column: auto;
+    grid-row: auto;
+  }
+
+  .gallery {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: auto;
+  }
+}
+```
+
+窄屏下，父网格不再提供六个有用单元格，因此画廊会刻意切换回独立的两列网格。
+
+## 何时适合使用 subgrid
+
+以下情况适合使用：
+
+- 位于不同组件中的后代必须共享轨道边界；
+- 一个嵌套组件的内容应该影响共享内在轨道；
+- 复制父网格列定义会产生漂移，或无法响应式变化。
+
+不要仅仅因为网格发生嵌套就使用它。如果轨道不需要对齐，独立嵌套网格更简单。

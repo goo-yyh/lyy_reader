@@ -1,44 +1,89 @@
-# The “useImmer” Hook
+# The `useImmer` Hooks
 
-Source: https://courses.joshwcomeau.com/joy-of-react/05-happy-practices/08.03-use-immer
+The Immer organization maintains the optional [`use-immer`](https://github.com/immerjs/use-immer) package. It wraps React state updaters and reducers in `produce`.
 
-So, hopefully you agree that Immer is pretty darn cool. Especially when working with complex / deeply-nested data, it's often *so much simpler* to use mutation. Immer gives us the best of both worlds.
+Install both packages:
 
-But it does come at a price. Reducers are already quite boilerplate-heavy, and Immer adds even more:
-
-```js
-function reducer(state, action) {
-  return produce(state, (draftState) => {
-    switch (action.type) {
-      ...
-    }
-  });
-}
+```bash
+npm install immer use-immer
 ```
 
-That's a lot of stuff to type out whenever we need a reducer!
+## `useImmer`
 
-Now, personally, I don't mind this. As I mentioned recently, I find it helps build momentum, to get the ball rolling. But a lot of developers find it irksome, to have to write this chunk of scaffolding every time they need a reducer.
-
-The Immer team has released an official NPM package called [use-immer](https://github.com/immerjs/use-immer). It includes a custom hook called `useImmerReducer` which *automatically applies* the `produce` function.
-
-It looks like this:
+`useImmer` resembles `useState`, but its updater accepts an Immer recipe:
 
 ```jsx
-import React from 'react';
-import { useImmerReducer } from 'use-immer';
+import { useImmer } from 'use-immer';
 
-const initialState = { count: 0 };
+function ProfileEditor() {
+  const [profile, updateProfile] = useImmer({
+    name: 'Ada',
+    contact: {
+      city: 'London',
+      email: 'ada@example.com',
+    },
+  });
 
-function reducer(draftState, action) {
+  return (
+    <form>
+      <label>
+        Name
+        <input
+          value={profile.name}
+          onChange={(event) => {
+            updateProfile((draft) => {
+              draft.name = event.target.value;
+            });
+          }}
+        />
+      </label>
+
+      <label>
+        City
+        <input
+          value={profile.contact.city}
+          onChange={(event) => {
+            updateProfile((draft) => {
+              draft.contact.city =
+                event.target.value;
+            });
+          }}
+        />
+      </label>
+    </form>
+  );
+}
+
+export default ProfileEditor;
+```
+
+The updater can also receive a complete replacement value, but draft recipes are the main reason to choose this Hook.
+
+## `useImmerReducer`
+
+`useImmerReducer` resembles `useReducer`, but the reducer receives an editable draft:
+
+```jsx
+import {
+  useImmerReducer,
+} from 'use-immer';
+
+const initialState = {
+  count: 0,
+  history: [],
+};
+
+function counterReducer(draft, action) {
   switch (action.type) {
-    case 'increment': {
-      draftState.count++;
+    case 'incremented': {
+      draft.count += 1;
+      draft.history.push(draft.count);
       return;
     }
 
-    case 'decrement': {
-      draftState.count--;
+    case 'decremented': {
+      draft.count -= 1;
+      draft.history.push(draft.count);
       return;
     }
 
@@ -46,100 +91,65 @@ function reducer(draftState, action) {
       return initialState;
     }
   }
+
+  throw new Error(
+    `Unknown action: ${action.type}`
+  );
 }
 
 function Counter() {
-  const [state, dispatch] = useImmerReducer(reducer, initialState);
+  const [state, dispatch] = useImmerReducer(
+    counterReducer,
+    initialState
+  );
 
   return (
-    <>
-      Count: {state.count}
-      <button onClick={() => dispatch({ type: 'increment' })}>
-        Increment
-      </button>
-      <button onClick={() => dispatch({ type: 'decrement' })}>
+    <section aria-labelledby="counter-heading">
+      <h2 id="counter-heading">
+        Count: {state.count}
+      </h2>
+      <button
+        type="button"
+        onClick={() => {
+          dispatch({ type: 'decremented' });
+        }}
+      >
         Decrement
       </button>
-      <button onClick={() => dispatch({ type: 'reset' })}>
+      <button
+        type="button"
+        onClick={() => {
+          dispatch({ type: 'incremented' });
+        }}
+      >
+        Increment
+      </button>
+      <button
+        type="button"
+        onClick={() => {
+          dispatch({ type: 'reset' });
+        }}
+      >
         Reset
       </button>
-    </>
+
+      <p>
+        History: {state.history.join(', ') || 'None'}
+      </p>
+    </section>
   );
 }
+
+export default Counter;
 ```
 
-Within this `reducer` function, we're never given the original state, only the `draftState` created by the `produce` function.
+The `incremented` and `decremented` branches mutate the draft and return no replacement. The `reset` branch does not mutate the draft; it returns a complete replacement. Mixing both approaches in one branch is invalid.
 
-Essentially, it allows us to turn this:
+## Choosing an API
 
-```js
-function reducer(state, action) {
-  return produce(state, (draftState) => {
-    switch (action.type) {
-      ...
-    }
-  });
-}
-```
+- Use `useState` for small, independent values and simple replacements.
+- Use `useReducer` when named actions and centralized transitions make the state model clearer.
+- Add `produce` when immutable updates become deeply nested or noisy.
+- Use `useImmer` or `useImmerReducer` when the project accepts an extra Hook package and the team understands that the callback parameter is a draft.
 
-…into this:
-
-```js
-function reducer(draftState, action) {
-  switch (action.type) {
-    ...
-  }
-}
-```
-
-The same package also includes a `useImmer` hook, which is essentially an immer-wrapped `useState` alternative:
-
-```js
-import React from 'react';
-import { useImmer } from 'use-immer';
-
-function App() {
-  const [person, updatePerson] = useImmer({
-    name: 'Michel',
-    age: 33
-  });
-
-  function becomeOlder() {
-    updatePerson((draft) => {
-      draft.age++;
-    });
-  }
-
-  return (
-    <div className="App">
-      <h1>
-        Hello {person.name} ({person.age})
-      </h1>
-
-      <button onClick={becomeOlder}>Older</button>
-    </div>
-  );
-}
-```
-
-Now, I don't *personally* use this package. Immer's boilerplate doesn't bug me, and it worries me a little that this package makes Immer so *implicit*. You can't tell from looking at the `reducer` function whether we're allowed to mutate the state or not (aside from the fact that we've named the parameter `draftState`). I want to be super, super explicit when it comes to using Immer, because I don't want newer developers to be confused about when they are/aren't allowed to mutate things.
-
-That said, I suspect I'm in the minority. A lot of developers really benefit from this package. So I wanted to share it with you, in case you found it useful!
-
-You can learn more about this package [over on Github](https://github.com/immerjs/use-immer). Thanks to Discord user Nachos for reminding me that this package exists!
-
-> Getting some practice?
->
-> So, I don't have any new exercises, but I've made sure to include the `use-immer` dependency in all of the sandboxes in the [previous set of exercises](https://courses.joshwcomeau.com/joy-of-react/05-happy-practices/08.02-immer-exercises).
->
-> You can update your solutions to use this package, if you'd like the opportunity to practice using this hook!
->
-> You'll want to start by replacing the import:
->
-> ```jsx
-> // Remove this:
-> import { produce } from 'immer';
->
-> // ...and replace with this:
-> import { useImmerReducer } from 'use-immer';
-> ```
+The wrappers reduce ceremony, not the underlying rules. Reducers still need to be pure, actions should remain meaningful, and all mutation must stay inside an Immer recipe.

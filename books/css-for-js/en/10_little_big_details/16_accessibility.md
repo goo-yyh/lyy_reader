@@ -1,176 +1,138 @@
-# Accessibility
+# Accessible Color
 
-Source: https://courses.joshwcomeau.com/css-for-js/09-little-big-details/04.01-color-accessibility
+Accessible color requires two separate checks:
 
-When using color in our user interfaces, there are two questions we need to ask ourselves:
+1. Can essential text, controls, and graphics be distinguished from their backgrounds?
+2. Is every meaning available without depending on color alone?
 
-1. Is there enough contrast between the text/UI and background?
-2. Can folks who are color-blind understand this UI?
+Passing one check does not guarantee the other.
 
-Let's look at each in turn.
+## Contrast requirements
 
-## Color contrast
+WCAG contrast ratio ranges from `1:1` for identical colors to `21:1` for black and white. For WCAG 2.2 level AA, the common minimums are:
 
-In order for text to be legible, it needs to have a significant amount of contrast between it and its background.
+| Content | Minimum ratio |
+| --- | ---: |
+| Normal text | 4.5:1 |
+| Qualifying large text | 3:1 |
+| Essential control boundaries, states, and graphical objects | 3:1 |
 
-For example, very few of us will be able to read this text comfortably:
+Level AAA raises text targets to `7:1` for normal text and `4.5:1` for qualifying large text. These numbers are minimum thresholds, not design goals; thin type, glare, low-quality displays, and busy backgrounds can justify more contrast.
 
-Secret text!
+Measure the colors that are actually composited. Opacity, gradients, images, filters, and blend modes can produce a different result from the source tokens.
 
-That's an obvious example of text with not enough contrast, but how about this one?
+## Text over images
 
-Not-so-secret text?
+An image does not have one representative background color:
 
-Depending on your eyesight and color perception, you may or may not be able to read it clearly. But enough people struggle with it that this is considered an accessibility violation.
+![Baskets of bright red strawberries with highlights and dark gaps](../../images/10_little_big_details_16_01_vibrant_red_strawberries_in_baskets.jpg)
 
-There is a standardized way of checking contrast levels: the **WCAG contrast ratios.**
+Sampling tools can reveal which pixels sit behind the text:
 
-This is a mathematical formula that accepts two colors, and spits out a number. The bigger the number, the greater the contrast:
+![Strawberry photo with a color sampler positioned over the image](../../images/10_little_big_details_16_02_strawberry_photo_with_a_color_picker_overlay.png)
 
-Aa
+Check the lightest and darkest plausible regions, not merely an average:
 
-1.21
+![Color sampler checking a bright highlight on a strawberry](../../images/10_little_big_details_16_03_strawberry_photo_with_a_color_picker_overlay.png)
 
-Aa
+When authors cannot control every image, add a predictable surface behind the text:
 
-2.21
+```html
+<figure class="hero">
+  <div class="hero__art" role="img" aria-label="Baskets of fresh strawberries"></div>
+  <figcaption>Fresh strawberries available today</figcaption>
+</figure>
 
-Aa
+<style>
+  .hero {
+    position: relative;
+    max-inline-size: 36rem;
+    min-block-size: 18rem;
+    margin: 0;
+    overflow: hidden;
+    border-radius: 1rem;
+    color: white;
+    background: hsl(355deg 70% 35%);
+  }
 
-2.99
+  .hero__art {
+    position: absolute;
+    inset: 0;
+    background:
+      radial-gradient(circle at 30% 35%, hsl(350deg 90% 65%), transparent 18%),
+      radial-gradient(circle at 65% 45%, hsl(350deg 80% 50%), transparent 24%),
+      hsl(350deg 65% 32%);
+  }
 
-Aa
+  .hero figcaption {
+    position: absolute;
+    inset: auto 0 0;
+    padding: 4rem 1.25rem 1.25rem;
+    font: 700 1.5rem/1.2 system-ui;
+    background: linear-gradient(
+      to bottom,
+      transparent,
+      hsl(0deg 0% 0% / 0.82)
+    );
+  }
+</style>
+```
 
-5.89
+![Strawberry banner with a dark overlay supporting readable white text](../../images/10_little_big_details_16_04_vibrant_red_strawberries_in_baskets.jpg)
 
-Aa
+Text shadow can improve local edge separation, but it is not a reliable substitute for a sufficiently contrasting background.
 
-14.87
+## Do not encode meaning with color alone
 
-Aa
+People perceive colors differently, and displays or user settings can remove color distinctions. A simulated color wheel illustrates how several vision conditions can compress or merge hues:
 
-21.00
+![Color wheel shown under typical vision and several color-vision simulations](../../images/10_little_big_details_16_05_color_wheel_with_simulated_colors.png)
 
-The scale ranges from 1 (zero contrast) to 21 (maximum contrast).
+An error field should not rely on a red border alone. Add programmatic state, an icon or text cue, and a connected explanation:
 
-What's the minimum acceptable number? Well, there are two factors to consider:
-
-1. How big is the text? Large text (eg. headings) is allowed to have lower contrast ratios than normal text (eg. paragraphs).
-2. What level of support are you aiming for? There are AA and AAA guidelines. AAA is more strict. Companies generally settle on AA, though this should be thought of as a bare minimum.
-
-Here are the minimum acceptable contrast ratios:
-
-|  | Normal text | Large text |
-| --- | --- | --- |
-| AA | 4.5 | 3 |
-| AAA | 7 | 4.5 |
-
-You can check the color contrast for any two colors using this handy tool: [Color Review](https://color.review/):
-
-If your selected color has insufficient contrast, this tool shows you visually where the thresholds are by drawing lines over the color picker, so you can pick a new value with higher contrast.
-
-Chrome also expose this number while hovering using the element selector:
-
-In my experience, this tooltip works about 75% of the time. Sometimes, it isn't able to decipher what the background color is. When it fails, you can use the [Contrast Checker](https://webaim.org/resources/contrastchecker/) tool instead.
-
-### Color-picking
-
-Once you have the text and background color, you can plug it into a calculator. But what if it isn't clear what the colors are?
-
-For example, if text is in front of an image:
-
-![vibrant red strawberries in baskets](../../images/10_little_big_details_16_01_vibrant_red_strawberries_in_baskets.jpg)
-
-Fresh Strawberries Now Available!
-
-What hex code represents the photo of strawberries??
-
-We'll need to sample some colors to see what the contrast is like. You can find [color picker browser extensions](https://chrome.google.com/webstore/detail/colorpick-eyedropper/ohcpnigalekghcmgcdcenkpelffpdolg?hl=en) that will let you infer the color of any pixel on the page:
-
-![Strawberry photo with a color picker overlay](../../images/10_little_big_details_16_02_strawberry_photo_with_a_color_picker_overlay.png)
-
-Try and find "low-contrast" parts of the photo to check. In this case, my biggest concern is the light glare on the strawberries, like this:
-
-![Strawberry photo with a color picker overlay](../../images/10_little_big_details_16_03_strawberry_photo_with_a_color_picker_overlay.png)
-
-Plugging it into the calculator, I see that `#78717C` has a 4.71 contrast ratio with the white text. That's pretty close to the 4.5 limit, and given how "busy" the background is, I'd probably try and shoot for at least a 6 or 7. Something like this:
-
-![vibrant red strawberries in baskets](../../images/10_little_big_details_16_04_vibrant_red_strawberries_in_baskets.jpg)
-
-Fresh Strawberries Now Available!
-
-> An imperfect formula
+```html
+<label for="email">Email address</label>
+<input
+  id="email"
+  type="email"
+  aria-invalid="true"
+  aria-describedby="email-error"
 >
-> The WCAG contrast-ratio formula is pretty sophisticated; it doesn't just look at raw mathematical data, but also considers human vision.
->
-> Every color is a combination of red, green, and blue. Each of these channels is given a relative “luminance”. For example, we tend to perceive pure green as brighter than pure blue, and so this distinction is worked into the calculation.
->
-> Unfortunately, there's another curious aspect to human vision that the formula *doesn't* take into account: color perception is non-linear.
->
-> We have a tendency to perceive higher contrast between brighter colours than between darker colours. According to the WCAG formula, these two examples each have the same color contrast ratio:
->
-> Aa
->
-> 4.5
->
-> Aa
->
-> 4.5
->
-> We perceive the one on the right as higher-contrast because *both colors are brighter*.
->
-> The good news is that the WCAG org is aware of this, and are working on an updated formula. The new standard is called APCA (Advanced Perceptual Contrast Algorithm).
->
-> You can learn more about this new standard in this [fantastic Twitter thread](https://twitter.com/danhollick/status/1468958644364402702) from Dan Hollick.
+<p id="email-error" class="error">
+  <span aria-hidden="true">⚠</span>
+  Enter an address in the form name@example.com.
+</p>
 
-## Color blindness
+<style>
+  input[aria-invalid="true"] {
+    border: 2px solid hsl(5deg 72% 42%);
+    background:
+      linear-gradient(hsl(5deg 80% 96%), hsl(5deg 80% 96%));
+  }
 
-Color blindness is the inability to see certain colors. It's estimated that between 5-10% of people have some amount of color blindness.
+  .error {
+    color: hsl(5deg 72% 35%);
+    font-weight: 650;
+  }
 
-There are several categories of color-blindness
+  @media (forced-colors: active) {
+    input[aria-invalid="true"] {
+      border-color: Mark;
+    }
+  }
+</style>
+```
 
-- Red/green colorblindness (protanopia, deuteranopia)
-- Blue/yellow colorblindness (tritanopia)
-- Complete colorblindness (monochromacy)
+The message identifies the problem even if red cannot be distinguished. `aria-invalid` exposes the state programmatically, and `aria-describedby` associates the explanation with the field.
 
-The most common form of colorblindness is red/green. My partner has red/green colorblindness. To him, red and green both appear brownish.
+## Test the full system
 
-It's impossible to truly know what this experience is like unless you're colorblind, but we can get a hint by digitally altering images to simulate it:
+For each component:
 
-![Color wheel with simulated colors](../../images/10_little_big_details_16_05_color_wheel_with_simulated_colors.png)
+- calculate contrast for every text and control state;
+- test real gradients and images at their lowest-contrast points;
+- emulate multiple color-vision differences without treating simulation as a substitute for user testing;
+- enable forced colors and check that boundaries, focus, and status remain visible;
+- zoom text and confirm that reflow does not separate cues from their controls.
 
-Simulate
-
-Typical vision
-
-Red/green colorblindness
-
-Blue/yellow colorblindness
-
-Monochromacy
-
-Typical vision
-
-In our work, we need to be careful not to rely on color to communicate meaning. This is a surprisingly easy mistake to make, given how culturally-embedded some color associations are. For example, most people associate green with success and red with failure, but these two colors are identical for most colorblind folks!
-
-(We can still use color as a sort of progressive enhancement! But it needs to be a secondary indicator, not the only one.)
-
-Browser devtools allow us to simulate colorblindness. Here's a quick preview in Chrome:
-
-We explore this feature in depth in the solution video for the exercise below. You can also learn more in the [Chrome documentation](https://developer.chrome.com/blog/new-in-devtools-83/#vision-deficiencies), and learn how to emulate vision deficiencies [in Firefox instead](https://developer.mozilla.org/en-US/docs/Tools/Accessibility_inspector/Simulation).
-
-> Protanopia vs. Deuteranopia
->
-> Earlier, I mentioned that red-green colorblindness comes in two flavors: protanopia and deuteranopia. What's the difference?
->
-
->
-> Our eyes have 3 different kinds of color receptors (“cones”): one for red light, one for green light, and one for blue light. Just like computer monitors!
->
-> From what I understand, protanopia results from an issue perceiving red light; maybe the person doesn't have any red-light cones, or maybe they're faulty in some way. Deuteranopia, meanwhile, affects green-light cones.
->
-> There is also protanomaly and deutanomaly — essentially, these are milder versions of the same thing, where the person can perceive *some* amount of red or green light.
->
-> Deuteranopia is the most prevalent, but both forms of red-green colorblindness are relatively common when compared to Tritanopia (blue/yellow colorblindness) or monochromacy (no colors at all).
->
-> Because red and green are so close together in the wavelength spectrum, the functional effect on vision is very very similar. That said, it's worth checking both when working on interfaces with prominent / important colors (eg. data visualizations), to make sure everything is distinguishable in both cases.
+Automated checks catch many simple color pairs, but they cannot always determine the final pixel behind text or whether color is the only carrier of meaning. Combine automation with visual and keyboard inspection.

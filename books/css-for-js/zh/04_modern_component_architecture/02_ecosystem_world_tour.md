@@ -1,38 +1,39 @@
-# 生态系统世界旅游
+# 样式生态概览
 
-Source: https://courses.joshwcomeau.com/css-for-js/03-components/02-ecosystem-world-tour
+现代 JavaScript 应用有许多样式方案可选。它们的核心差异在于：样式写在哪里、CSS 何时生成、选择器如何限定作用域，以及浏览器运行时是否需要 JavaScript。
 
-## (备选课程)
+没有任何方案适合所有项目。评估工具时，应从项目约束出发：
 
-写作的时候 CSS 在现代 JS 应用程序,有 *a lot of options*来啊! 我当开发商时, CSS 库和预处理器来去。 似乎每周都有新工具,
+- 默认是否限定样式作用域？
+- 样式能否与拥有它的组件放在一起？
+- 是否支持设计令牌和动态变体？
+- CSS 在构建时生成，还是在浏览器中生成？
+- 与服务端渲染及 React Server Components 如何协作？
+- 团队能否可靠地调试、测试和删除样式？
 
-在这个可选的课中,我们将总结出各种流行的造型解决方案,谈论他们的利弊.
+## 原生 CSS
 
-一个重要的背景: **these are my opinions.** 我与本列表中提到的每一个工具都合作过,我的观点都是基于这种第一手的经验,但它们也既不客观也不普遍. 很多非常聪明和经验丰富的开发者 都可能会不同意我的观点, 就是这样。
+原生 CSS 指直接编写普通 `.css` 文件，不使用组件专用的样式抽象。现代 CSS 已经拥有自定义属性、嵌套、级联层、容器查询等许多过去需要预处理器才能实现的能力。
 
-## 香草 CSS
+**优势**
 
-**Pros:**
+- 无需学习额外的库 API，也没有样式运行时需要发送给浏览器。
+- 适用于任何框架，也可以完全脱离框架。
+- 直接使用 Web 平台，浏览器开发者工具展示的就是最终规则。
+- CSS 自定义属性可以在运行时变化，并参与继承与级联。
 
-- 没有工具意味着复杂性降低,没有运行时间性能成本.
-- 现代 CSS 特性使某些库/预处理器特性变得多余。 比如说,
-  
-  CSS 自定义属性 ?
-  
-  就像超强版本 Sass 变量。
+**权衡**
 
-**Cons:**
+- 如果项目没有引入作用域机制，选择器默认仍是全局的。
+- BEM 等命名约定能降低冲突概率，但依赖团队长期保持一致。
+- 样式共置和无用样式清理需要项目约定或构建工具支持。
+- 在 CSS 与 JavaScript 之间共享值，通常需要自定义属性、生成文件或其他显式桥接方式。
 
-- 环球和无范围。 那个 CSS 您在一个地方写字,将应用到任何地方。 使用像BEM这样的命名公约可以有所帮助,但是它具有很高的防滑性,在规模上容易发生故障:命名碰撞仍然是可能的,它需要巨大的奉献精神和意志力来保持100%与之一致.
-- 需要您记住为许多供应商添加供应商前缀 CSS 属性,以确保最佳浏览器支持。
-- 无法轻易分享数据 CSS 和 JS.
-- 说到现代 JS 应用开发,感觉有点像被挤进圆洞的方格. CSS 是为文档而不是应用程序而构建的。
+对于规模较小、样式架构纪律明确，或框架已经提供可靠作用域机制的项目，原生 CSS 依然是很强的选择。
 
-## Sass / Less
+## Sass 与 Less
 
-正如我们在这个模块的导言中所看到的, [Sass](https://sass-lang.com/) 是编译到香草的预处理器 CSS它延伸 CSS 具有筑巢,变量,迭代等特征.
-
-在操作中类似于 TypeScript: 全部有效 CSS 无效 Sass,以及 Sass 编译为 CSS 在建设时间,就像 TypeScript 编译为 JavaScript.
+[Sass](https://sass-lang.com/) 和 [Less](https://lesscss.org/) 都是预处理器：它们扩展 CSS 语法，并在构建阶段编译成普通 CSS。
 
 ```scss
 $font-stack: Helvetica, sans-serif;
@@ -48,43 +49,24 @@ $primary-color: #333;
 }
 ```
 
-我分组 [Less](http://lesscss.org/) 因为它非常相似。 我广泛与两者合作过,我记得的主要区别是,它们使用不同的语法来表达变量: `@var: 10` 数字 `$var: 10`.
+它们提供变量、mixin、函数、循环和嵌套等功能，仍然适合生成重复的静态 CSS，或维护已经采用这套方案的代码库。
 
-**Pros:**
+**优势**
 
-- 包括强力工具,如卢布、搅拌和筑巢。
-- 与香草相比, 开发者满意度非常高 CSS.
+- 拥有强大的构建时组合与代码生成能力。
+- 语法接近 CSS，容易理解。
+- 生态成熟，编辑器支持广泛。
 
-**Cons:**
+**权衡**
 
-- 需要一个建设步骤(与热重装相比,开发速度相当缓慢).
-- 因为它编译为 CSS,它从性质上来说仍然是全球性的,并且没有被限定为特定的组件. 它从香草里继承了很多"囚犯" CSS,例如不自动添加供应商前缀。
-- 一切发生在建设时间,因此无法实时对事物作出反应. 我们以后会知道的 Sass 变量远不如 CSS 为此原因,变量。
-- 要求本地的依赖性能够失败或过时. 我无法进入我的老家 Sass 处理当地依赖性问题的项目不花时间。 我不能就这样
-  
-  npm 安装
-  
-  - 真让人痛
-- CSS 这些年来增加了许多新的特征,并出现了命名冲突。 CSS 拥有本地
-  
-  分钟
-  
-  函数现在,它是
-  
-  办法
-  
-  胜过 Sass'
-  
-  分钟
-  
-  函数,但关键字已经保留。 有一些工作,但它增加了摩擦。
-- 越来越不流行 JS 现场。 虽然受欢迎不是一切,但逐渐消退的解决方案将减少社区资源,减少支持,增加麻烦的可能性.
+- 编译后的选择器仍然是全局的，除非再与 CSS Modules 等作用域方案结合。
+- 预处理器变量只存在于编译阶段。它们不像 CSS 自定义属性那样能响应 DOM 状态、继承关系或运行时主题变化。
+- 构建步骤和相关配置会成为项目维护成本的一部分。
+- 原生 CSS 已经覆盖许多预处理器能力；如果平台本身已经解决问题，就不必额外增加抽象。
 
 ## CSS Modules
 
-[CSS Modules](https://github.com/css-modules/css-modules) 是允许您写香草的工具 CSS并导入到 JS 文档。
-
-“CSS Modules“是一个非常具体的第三方项目的名称, **not** a 内置 CSS 模块的特性。
+[CSS Modules](https://github.com/css-modules/css-modules) 允许 JavaScript 模块导入 CSS 文件，并通过局部作用域类名引用样式。它是构建工具约定，不是浏览器原生模块机制。
 
 ```css
 /* App.module.css */
@@ -113,45 +95,27 @@ function App() {
 }
 ```
 
-**Pros:**
+构建时，`.wrapper` 会变成类似 `.wrapper_abc123` 的生成类名，因此其他模块可以安全地使用相同的局部名称。
 
-- 解决范围界定和特异性问题! 那个
-  
-  剪贴机
-  
-  你写的课会是全球独一无二的,即使不同 CSS 文件有一个
-  
-  剪贴机
-  
-  临Τ 如果你愿意的话
-  
-  控制台.log
-  
-  输入 JS 档案,你会看到类似的东西
-  
-  . wrapper-abc123.
-  
-  .
-- 感觉像写直立 CSS,这是很好的和熟悉的。
-- 提议a
-  
-  编曲
-  
-  特性,以扩展现有的 CSS 课程。
+**优势**
 
-**Cons:**
+- 局部作用域可以避免大多数命名冲突。
+- 样式仍然是普通 CSS，可以使用媒体查询、选择器和完整的级联机制。
+- `import` 在组件与其样式表之间建立了显式依赖。
+- 可以结合 [PostCSS](https://postcss.org/) 完成自动添加浏览器前缀等转换。
 
-- 并不真正提供任何现代的便利功能,比如自动前置.
-- 难以在两者之间共享数据 CSS 和 JS.
+**权衡**
 
-CSS Modules 往往与 [PostCSS](https://postcss.org/),用于扩展的插件生态系统 CSS 以优美的方式, 这能稍微平息一下经验 但在我看来 现代人还是感觉不太舒服 JS 上下文作为其他一些选项。
+- 标记和样式通常位于不同文件中。
+- 动态变体仍需要切换类名、使用 data 属性、传入内联自定义属性，或建立其他 JavaScript 到 CSS 的桥梁。
+- CSS Modules 解决的是作用域问题，并不自带完整的设计令牌或组件变体系统。
 
 ## 单文件组件
 
-Vue和Svelte都提供了一种创建范围的方法 CSS 与您的组件定义在同一文件中。
+Vue 和 Svelte 可以在同一个组件文件中放置标记、行为和局部 CSS：
 
 ```html
-// Hello.vue
+<!-- Hello.vue -->
 <template>
   <p>Hello World</p>
 </template>
@@ -170,15 +134,11 @@ Vue和Svelte都提供了一种创建范围的方法 CSS 与您的组件定义在
 </style>
 ```
 
-这个办法提醒了我 *a lot* 页:1 CSS Modules,而利弊基本相同: 我们可以扩大我们的范围。 CSS 并且不必担心错误的命名方法 但是这无助于我们分享数据 或状态 JS 和 CSS感觉就像写香草 CSS不论好坏
-
-(为 [state-driven dynamic CSS](https://v3.vuejs.org/api/sfc-style.html#state-driven-dynamic-css),用于 CSS 将数据从 JS 改为: CSS但我没有亲自尝试过, 所以我不能保证它的有效性。 )
-
-我认为,与类似选项相比最大的好处是,你的风格和标记都写在同一文件中. 这是真棒,并且需要 少跳跃在文件之间。 狦 JS 框架有“第一当事方”的写法 CSS说得没错,
+这种方案既保留了 CSS Modules 的熟悉感，又得到框架的一等支持。作用域由框架自动处理，组件的标记与样式也能一起查看。主要代价是可移植性：语法和运行行为都属于特定框架。每个框架还会提供自己的状态传递方式，例如 [Vue 在 CSS 中使用 `v-bind()`](https://vuejs.org/api/sfc-css-features.html#v-bind-in-css)。
 
 ## styled-components
 
-正如我们已经讨论过的那样 [styled-components](https://github.com/styled-components/styled-components) 是一个“......CSS-in-JS有激进想法的解决办法:每一种风格都是一种 React 组件。
+[styled-components](https://styled-components.com/) 是面向 React 的 CSS-in-JS 库。每个样式定义都会产生一个带生成类名的 React 组件：
 
 ```jsx
 import styled from 'styled-components';
@@ -201,180 +161,104 @@ const Wrapper = styled.div`
 `;
 ```
 
-**Pros:**
+**优势**
 
-- 以惊人的方式解决范围界定和具体化问题。 这个解决方案是针对组件驱动的架构量身定制的,它像手套一样合适.
-- 感觉像是写作 CSS (因为你)
-  
-  已经
-  
-  只是写css!),随着一些生活质量的提高从. Sass/Less 卷进来
-- 为动画和全局风格提供良好的解决方案——你可以100%地写作 CSS 用这个工具。
-- 高开发者满意度.
-- 坚固性能.
-- 2026年1月更新为:
-  
-  兼容 React 服务器组件
-  
-  !
+- 样式拥有局部作用域，并与拥有它的组件共置。
+- 模板字面量中写的是真正的 CSS，可以使用选择器、媒体查询和自定义属性。
+- 可以通过 prop 选择变体或向样式传入值。
+- 库内置全局样式、关键帧、主题和服务端渲染等辅助能力。
+- 当前版本支持 [React Server Components](https://styled-components.com/docs/advanced#react-server-components)。
 
-**Cons:**
+**权衡**
 
-- 虽然总的使用是:
-  
-  还在增长
-  
-  目前由资源较少的小组维持。
-- 需要运行时间, 在您的捆绑中增加大约 11kb gzip, 并且可能减慢初始量( 尽管在我的测试中, 这种效果在大多数现实情况下是微不足道的) 。
-- 这主要是一个 React 工具。 你们
-  
-  能够
-  
-  使用情况 styled-components 与
-  
-  阴
-  
-  可能还有其他框架,但这些社区将小得多。
-- 迷惑了基础的标记标记, 这可能使更难 得到感知 HTML 语义一览.
+- 应用会增加一个样式运行时和相应的规则管理逻辑。
+- 服务端渲染必须使用官方支持的集成方式，确保类名和样式能一致地完成 hydration。
+- 样式组件可能掩盖底层 HTML 标签，因此仍需主动检查语义化标记。
+- 高度动态的插值可能生成大量不同规则；离散变体通常更适合用静态选择器或 data 属性表达。
 
-> CSS-in-JS 和仇恨者
->
-> styled-components 是一个“......CSS-in-JS“工具。 这意味着, CSS 正在使用 JavaScript,在浏览器中或在编译过程中。
->
-> 名称“CSS-in-JS”我一直很烦恼, 这听起来像我们想出了一些纯...JavaScript 做造型的方式。 没有比这更离谱的了: 我们还在写100%的合情合理 CSS. JS 这是 *delivery mechanism* 为了我们 CSS就是这样
+“CSS-in-JS” 描述的是交付机制，而不是另一种样式语言。模板中写的仍然是 CSS，JavaScript 负责创建、选择并挂载最终规则。
 
 ## Emotion
 
-[Emotion](https://emotion.sh/docs/introduction) 不久就出现了 styled-components,主要介绍 *very similar* API,但性能特点有所改进.
+[Emotion](https://emotion.sh/docs/introduction) 同时提供组件式 API 和更底层的 `css` API。它与 styled-components 的架构权衡大体相同：
 
-随着时间的推移,业绩差异已经消失(两个图书馆都极快), Emotion 范围已经扩大一些。
+- 提供局部作用域、样式共置、主题和 prop 驱动的变体；
+- 如果没有构建时提取，就需要运行时；
+- 最顺手的组件模式通常与框架相关；
+- 服务端渲染配置必须与应用框架正确匹配。
 
-**Pros:**
+选择 Emotion 还是 styled-components，应主要看 API、框架集成和项目已有生态，而不是容易随版本变化的细小体积差异。
 
-- 全部分享 styled-components专业。
-- 可用于不使用 React (虽然语法不同).
-- 与 styled-components: 8.5kb gzip 代替 11kb gzip.
+## Tailwind CSS
 
-**Cons:**
-
-- 全部分享 styled-components骗子。
-- 并不像在战斗中 styled-components - 根据 Github 在2024年12月,~320k项目取决于 Emotion,同时使用 ~260m 项目 styled-components因此,几乎有10x数 styled-components 在那里的项目。
-
-最终 Emotion 简直跟 styled-components 我认为, 随便选一个 我觉得 styled-components 因为社区规模,
-
-## Tailwind
-
-[Tailwind](https://tailwindcss.com/) 是首先使用的工具 CSS 框架。
-
-"Utitions"在这里是短的 CSS 列表,用于映射特定样式。 以下是一个例子:
+[Tailwind CSS](https://tailwindcss.com/) 是 utility-first 框架。每个短类名通常对应少量明确的声明：
 
 ```html
-<div class="relative z-10 max-w-screen-lg xl:max-w-screen-xl mx-auto">
+<div class="relative z-10 max-w-screen-lg mx-auto">
   Hello World
 </div>
 ```
 
-这些课程应用如下: CSS 页:1 `div`:
+这些类名大致对应：
 
 ```css
-z-index: 10;
 position: relative;
+z-index: 10;
 max-width: 1024px;
 margin-left: auto;
 margin-right: auto;
 ```
 
-**Pros:**
+Tailwind 会扫描源文件，并为检测到的工具类生成 CSS。这样可以让输出集中在实际使用的工具类上，但也意味着 `` `bg-${color}-600` `` 这类动态拼接无法被可靠发现。更稳妥的做法是把不同变体映射到完整的类名字符串。
 
-- Tailwind 在过去几年里, 爆炸的流行。 这已成为本列表最受欢迎的选项。
-- 解决范围界定和具体化问题。
-- 鼓励在遵循设计系统时有良好的习惯——而不是在像素中指定大小,比如说,这些大小是按大小来指定(例如:
-  
-  升( L)
-  
-  ,
-  
-  页:1
-  
-  ).
-- 包括内置设计代币(颜色,尺寸.),可以更容易地提出一个很好的设计.
-- 写得越快越好
-- 没有 React- 具体
+**优势**
 
-**Cons:**
+- 工具类可以全局复用，但每个类的职责通常只是一条声明或一个设计令牌。
+- 共享的间距、颜色和排版刻度有助于保持设计系统一致。
+- 响应式和交互状态变体可以直接写在标记中。
+- 适用于多种框架，并在构建时生成静态 CSS。
 
-- 相对陡峭的学习曲线,与其他工具相比.
-- 制作单曲 CSS 用于整个工程的文件,在非常大的项目上可以是数百千字节. 其规模与列表上的其他选择不同。
-- 不尽然 CSS 可以简洁地表示为公用事业类。 那个 Tailwind API在近年和大多数事情上变得更加灵活
-  
-  能够
-  
-  被表达,但它会感到混乱。
-- 在你的标记上加了很多"bulk". 在现实世界的情景中,需要许多课程,这可能会使阅读更加困难. 例如:
+**权衡**
 
-```html
-<div
-  class="relative col-start-1 col-end-2 sm:col-start-2
-  sm:col-end-3 lg:col-start-1 lg:col-span-full
-  xl:col-start-2 xl:col-end-3 row-start-2 row-end-3
-  xl:row-start-3 xl:row-end-4 self-center pr-8 sm:px-6
-  md:px-8 pb-6 md:pb-8 lg:px-0 lg:pb-0 -mt-6 sm:-mt-10
-  md:-mt-16 lg:-mt-32 xl:mt-0"
-></div>
-```
+- 当元素需要很多工具类时，标记会变得密集。
+- 团队需要学习 Tailwind 的词汇和配置模型。
+- 复杂选择器或高度定制的效果有时用独立 CSS 规则更清晰。
+- 重复出现的工具类组合应通过组件或有文档的抽象管理，而不是无限复制。
 
-Tailwind 往往极化:开发者喜欢还是讨厌.
+## 构建时 CSS-in-JS
 
-## Linaria
+构建时工具希望保留 CSS-in-JS 的共置体验和类型化 API，同时避免在浏览器中生成样式。
 
-最受欢迎的 CSS-in-JS 工具, styled-components 和 Emotion,两者都需要运行时间。 不幸的是,这一策略在现代并不奏效。 React 采用 React 2024年服务器组件. 如果你好奇的话, 你可以在我的博客文章中多读一些, [CSS in React Server Components](https://www.joshwcomeau.com/react/css-in-rsc/).
+[Linaria](https://linaria.dev/) 会静态提取样式并输出 CSS 文件。
 
-我最近重建了我的博客, 我想找到一个 CSS 工具提供相同的“类”API,但不牺牲与 React 服务器组件. 我着陆了 [Linaria](https://github.com/callstack/linaria),一个美妙的工具,提供同样的 伟大的造型API, 但与其在运行时间发挥它的魔法, 它运行在建设步骤, CSS Modules.
+**优势**
 
-**Pros:**
+- 浏览器中不需要样式运行时。
+- 生成的 CSS 可以像普通样式表一样缓存和加载。
+- API 与 styled-components 较为接近。
 
-- 提供与 styled-components但是没有时间 也就是说,这给我们增加了0kb JavaScript 捆绑,就像香草一样 CSS 中浏览器,并完全兼容 React 服务器组件.
-- 编译为 CSS Modules是最有战斗经验的可靠工具之一
+**权衡**
 
-**Cons:**
+- 值必须能被静态分析；真正依赖运行时的数据仍需使用 CSS 自定义属性或内联样式。
+- 编译器与框架集成可能比运行时库更复杂。
+- 某些 styled-components 模式无法安全地静态提取。
 
-- 非常特别 虽年事已高 CSS-in-JS 工具,它从未吸引过大用户群。 社区很小
-- React- 具体
-- 和它合作是很困难的 Next.js.
-- 因为没有运行时间, styled-components 无法工作 Linaria.
+其他工具也在探索相近的取舍：
 
-## 下一个基因 CSS-in-JS
+- [Panda CSS](https://panda-css.com/) 静态分析源代码，并生成原子工具类和类型化 recipe。
+- [Pigment CSS](https://mui.com/material-ui/migration/migrating-to-pigment-css/) 提供面向组件库和应用代码的零运行时 API。
+- [Next-Yak](https://yak.js.org/) 为 Next.js 编译与 styled-components 相似的 API。
 
-一些图书馆已经兴起,提供了类似的API。 styled-components,但侧重于与现代 React.
+这些工具在编译器能分析的内容、变体表达方式和框架支持范围上各不相同。正式采用前，应以实际应用验证这些约束。
 
-以下是一些选项,
+## 如何选择
 
-- 熊猫 CSS
-  
-  ——这个图书馆可能是藏书中最受欢迎的. 在引擎盖下,它编译到 Tailwind- 典型的实用课程。 不幸的是,这对我来说是个破门而入的话题,因为它取消了相互参照课程的能力(我们会了解的)
-  
-  稍后在此模块中
-  
-  ).
-- 颜料 CSS
-  
-  - 这个图书馆是由材料UI小组建造的,以作为替补 styled-components它使用 Linaria盖子下的核心技术。 我对这个项目感到非常兴奋,但进展似乎停滞不前,目前仍不清楚这是否会出现大规模公开发布。
-- 下一个 Yak
-  
-  - 图书馆还打算作为临时替代 styled-components,由欧洲大型电子商务平台创建. 这看起来不错, Next.js,它还没有找到一个庞大的用户基础。
+不要先看流行度，而应先看项目约束：
 
-老实说,这些选择对我都没有用 但我很挑剔 CSS 图书馆。 熊猫 CSS 特别是看起来是相当的战斗试验 对你来说也许是个伟大的选择
+1. 组件密集型应用应优先选择默认局部作用域。
+2. 如果最小化客户端 JavaScript 和可预测的服务端渲染更重要，优先考虑构建时输出。
+3. 如果动态组合能力和组件 API 足以抵消运行时成本，可以选择运行时库。
+4. 如果团队重视受约束的设计系统，并且习惯在标记中表达样式，可以选择工具类方案。
+5. 无论采用哪种工具，都要以平台 CSS 知识为核心。所有方案最终都会生成 CSS，级联、继承、布局和可访问性规则依然生效。
 
-## 结论
-
-这份名单会有点令人难以接受,
-
-这也是一个有点棘手的时间 特别针对 React 开发者。 感觉我们身处悬崖, styled-components 但却没有其他东西来填补这一空白。 我希望颜料能成为第一 CSS-in-JS 但现在说起来还为时过早。
-
-Tailwind 如果从受欢迎性和兼容性来判断, 我花了几周时间尝试喜欢,
-
-**All of this said, though, it doesn’t really matter as much as you’d think.** 此课程使用 styled-components,但90Q 课程的重点是 CSS 原则,不管怎样 CSS 工具或选择使用的库。 过几年,我们可能都会用一些花样 CSS 工具,甚至还没有存在, 我感到有信心 你学到的技能 在这个课程仍然会帮助你 每天。
-
-如果我不得不提出一个建议,那就是你选择一个默认的选项——使用香草 CSS 或 Sass 仍然是一条可行的道路,但它增加了许多精神上的管理费和不必要的挑战. 写作的乐趣都花了 CSS除此之外,他们都是很好的选择。 工具的重要性小于如何使用它。
-
-正如我在最后一段视频中所提到的, 虽然,它值得 得到舒适的基本 styled-components 即使你不打算把它当作你的主要工具 这会帮助你在这个课程, 给你的想法 你可以拿回你选择的工具。
+工具会影响开发体验和架构，但无法替代扎实的 CSS。一个团队真正理解并持续执行的方案，通常比追逐最新的库更有价值。

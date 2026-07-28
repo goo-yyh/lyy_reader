@@ -1,195 +1,183 @@
-# Padding
+# 内边距
 
-Source: https://courses.joshwcomeau.com/css-for-js/01-rendering-logic-1/05-padding
-
-理解 padding 的一个有用方式，是把它看作“内部空间”。
-
-想象你给一个带有 padding 的元素添加背景色：
+内边距是元素内容与边框之间的空间。它属于元素自己的盒子，因此会扩大可点击区域和背景绘制区域：
 
 ```css
-.some-fella {
-  padding: 48px;
+.button {
+  padding: 12px 20px;
   background-color: tomato;
 }
 ```
 
-因为 padding 位于内部，所以 padding 区域也会收到背景色：
+默认情况下，背景会绘制到内边距中，并延伸到边框下方。因此，padding 很适合给按钮、卡片或输入框内部的文字留出呼吸空间。margin 的职责不同：它用于把整个盒子与相邻盒子分开。
 
-48px
-
-48px
-
-48px
-
-48px
-
-Padding 可以一次性设置所有方向，也可以针对单个方向分别设置：
+可以按物理方向设置内边距：
 
 ```css
-.even-padding {
-  padding: 20px;
-}
-
-.asymmetric-padding {
+.physical {
   padding-top: 20px;
+  padding-right: 32px;
   padding-bottom: 40px;
-  padding-left: 60px;
-  padding-right: 80px;
-}
-
-/* The same thing, but using ✨ logical properties ✨ */
-.asymmetric-logical-padding {
-  padding-block-start: 20px;
-  padding-block-end: 40px;
-  padding-inline-start: 60px;
-  padding-inline-end: 80px;
+  padding-left: 16px;
 }
 ```
 
-## 单位
+也可以按相对于内容流的方向设置：
 
-应用 padding 时，我们可以从相当多的单位中选择。最常见的是：
+```css
+.logical {
+  padding-block-start: 20px;
+  padding-inline-end: 32px;
+  padding-block-end: 40px;
+  padding-inline-start: 16px;
+}
+```
 
-- px
-- em
-- rem
+当 `direction` 或 `writing-mode` 改变时，逻辑属性仍会保持间距与阅读方向之间的关系。
 
-很多开发者认为像素对可访问性不好。对于 *字体大小* 来说，这是真的；但我其实认为像素是最适合用来设置 padding 的单位。
+## 选择单位
 
-> Video skipped.
+padding 接受非负长度和百分比。常见选择包括：
 
-下面是视频里的代码片段：
+- `px`：保持稳定的 CSS 像素距离
+- `rem`：随根元素字号变化
+- `em`：随组件自身字号变化
+- `%`：随包含块的行内尺寸变化
+
+没有哪一种单位在所有场景中都天然更无障碍或更正确。浏览器页面缩放会缩放 CSS 像素；用户字号偏好则会直接影响 `rem`，通常也会影响 `em`。应根据间距需要响应的因素选择单位，并测试文字缩放、页面缩放、窄屏以及较长的翻译文本。
+
+使用 `em` 的按钮可以让内边距随标签文字一起缩放：
+
+```css
+.button {
+  font-size: 1rem;
+  padding-block: 0.65em;
+  padding-inline: 1em;
+}
+
+.button.large {
+  font-size: 1.25rem;
+}
+```
+
+大号变体无需重复间距值，就能同时得到更大的文字和按比例扩大的内边距。
+
+### 百分比内边距
+
+百分比 padding 有一条重要规则：四个方向的百分比都根据包含块的**行内尺寸**解析。在常见的横排书写模式中，这个尺寸就是宽度——即使设置的是 `padding-top` 或 `padding-bottom`。
 
 ```html
 <style>
-  header {
-    font-size: 2rem;
-    padding: 32px;
-    background-color: peachpuff;
+  .container {
+    inline-size: 400px;
   }
-  main {
-    background: silver;
-    padding: 32px;
+
+  .box {
+    padding-block-start: 25%;
+    border: 2px solid;
   }
 </style>
 
-<header>
-  My App
-</header>
-<main>
-  <p>
-    These are some words you might find on a web application.
-    They are indeed words, and nobody can refute that.
-  </p>
-</main>
+<div class="container">
+  <div class="box"></div>
+</div>
 ```
 
-> Padding 百分比
->
-> 我们能不能像这样给 padding 使用百分比？
->
-> ```css
-> .box {
->   padding-top: 25%;
-> }
-> ```
->
-> *可以*，但结果会出人意料，而且有点反直觉；**百分比永远基于元素的可用宽度来计算。** 左右 padding 是这样，上下 padding 也是这样！
->
-> ```html
-> <style>
->   .box {
->     border: 2px solid;
->     padding-top: 25%;
->   }
-> </style>
->
-> <div class="box"></div>
-> ```
->
-> 试着调整 “Result” 标签页的大小，观察这个盒子如何变大和缩小。原因是顶部 padding 等于可用水平空间的 25%，也就是基于父元素宽度计算出来的。
->
-> 有一段时间，这种奇怪行为在某些场景下还真的很有用，比如我们想保持特定宽高比时。我们会在 [Module 6](https://courses.joshwcomeau.com/css-for-js/06-typography-and-media/16-aspect-ratio) 里进一步学习它。
+块起点内边距是 100px，因为它等于容器 400px 行内尺寸的 25%。容器尺寸改变后，这个内边距也会改变。
 
-## 简写属性
-
-`padding` 属性还有几个小技巧。它可以用几种不同方式设置不对称 padding。
+过去，人们曾利用这条规则制造固定宽高比；如今用 `aspect-ratio` 表达意图更加直接：
 
 ```css
-.two-way-padding {
-  padding: 15px 30px;
-}
-
-.asymmetric-padding {
-  padding: 10px 20px 30px 40px;
+.thumbnail {
+  aspect-ratio: 16 / 9;
 }
 ```
 
-如果传入两个值，第一个值用于两个垂直方向（上/下），第二个值用于两个水平方向（左/右）。
+## 简写语法
 
-如果传入全部 4 个值，它们会按特定顺序应用：上、右、下、左。
-
-记住这个顺序最简单的方式，是想象一个时钟。我们从顶部（12 点）开始，然后顺时针走完剩下的值：
-
-![Illustration of a clock, with labeled cardinal directions](../../images/02_rendering_logic_i_05_01_illustration_of_a_clock_with_labeled_cardinal_directions.png)
-
-当传入的值少于 4 个时，它会“补齐空缺”。如果传入两个值，它会把顶部镜像到底部，把右侧镜像到左侧。如果只有 3 个值，我们显式设置上/右/下，并把右侧值镜像到左侧。
-
-> 不只是 padding
->
-> 这种模式也出现在其他拥有简写值的 CSS 属性中。例如：
->
-> - margin (
->
->   margin: 10px 20px 30px 40px
->
->   )
-> - border-style (
->
->   border-style: dotted solid dashed solid
->
->   )
->
-> 影响角落的属性（比如 `border-radius`）也使用类似模式；顺序是 `top-left`、`top-right`、`bottom-right`、`bottom-left`。它同样遵循从左上角开始的顺时针模式。
-
-## 覆盖值
-
-假设我们想做一个只有 3 个方向带 padding 的元素：
-
-48px
-
-48px
-
-48px
-
-我们可以用简写属性做到：
+`padding` 简写可以接受一到四个值：
 
 ```css
-.box {
-  padding: 48px 48px 0;
+.one-value {
+  /* all four sides */
+  padding: 16px;
+}
+
+.two-values {
+  /* top/bottom | left/right */
+  padding: 16px 24px;
+}
+
+.three-values {
+  /* top | left/right | bottom */
+  padding: 12px 24px 20px;
+}
+
+.four-values {
+  /* top | right | bottom | left */
+  padding: 8px 16px 24px 32px;
 }
 ```
 
-还有另一种表达同样意图的方式，而且可以说更清晰：
+有四个值时，从顶部开始按顺时针方向依次应用。
+
+![Illustration of a clock with labeled physical directions.](../../images/02_rendering_logic_i_05_01_illustration_of_a_clock_with_labeled_cardinal_directions.png)
+
+逻辑简写不需要记忆时钟顺序：
+
+```css
+.logical-card {
+  /* block-start | block-end */
+  padding-block: 12px 20px;
+
+  /* inline-start | inline-end */
+  padding-inline: 16px 24px;
+}
+```
+
+padding 不能为负数，`auto` 也不是合法的 padding 值。
+
+## 简写会重置所有长写属性
+
+一条简写声明会写入它包含的所有属性，即使源码中没有逐边列出：
 
 ```css
 .box {
   padding: 48px;
-  padding-bottom: 0;
+  padding-block-end: 0;
 }
 ```
 
-“长写法”属性可以 *覆盖* 简写属性中的对应值。效果是一样的，但语义更明确一点；我们不是写一串随机数字，而是在声明：我们想要 48px 的 padding，但底部不要。
-
-**请注意：** 顺序很重要！覆盖必须写在简写之后，否则不会产生任何效果。
+第二条声明只改变块结束侧。交换声明顺序，结果就不同了：
 
 ```css
 .box {
-  /*
-    🙅‍♀️ because `padding-bottom` comes first,
-    it will be overwritten by the shorthand.
-  */
-  padding-bottom: 0;
+  padding-block-end: 0;
   padding: 48px;
 }
 ```
+
+此时，后面的简写会把四边都重置为 48px，块结束侧也不例外。同样的原则还适用于 `margin`、`border`、`background` 等简写。
+
+## 练习
+
+判断横排书写模式下最终的内边距：
+
+```css
+.card {
+  padding-block: 12px 20px;
+  padding-inline: 1rem 2rem;
+  padding: 24px;
+  padding-inline-end: 0;
+}
+```
+
+从左向右和从右向左的文字会有什么不同？
+
+### 解答
+
+后面的 `padding: 24px` 会重置四个方向，因此前两条声明不再影响结果。
+
+在从左向右的文字中，行内结束侧是右边。按上、右、下、左的顺序，最终物理值是 `24px 0 24px 24px`。
+
+在从右向左的文字中，行内结束侧是左边。最终物理值是 `24px 24px 24px 0`。

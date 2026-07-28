@@ -1,230 +1,169 @@
 # Subgrid
 
-Source: https://courses.joshwcomeau.com/css-for-js/07-css-grid/18-subgrid
+A normal nested grid creates independent tracks. A subgrid lets a nested grid reuse the tracks from the part of its parent grid that it spans.
 
-Like Flexbox, CSS Grid has traditionally been a parent/child type of deal; the parent defines the layout, and the children participate in it.
+This solves a specific problem: deeper descendants can align with the same rows or columns without copying track sizes.
 
-This works fine for Flexbox, which is all about aligning children along a primary axis, but it’s a more significant limitation for CSS Grid. There are situations where it would be really convenient if we could pass a grid structure down through the DOM tree, so that deeply-nested elements like grand-children could use the same grid layout.
+## The portfolio layout
 
-**This is the big idea behind subgrid.** It’s a recent addition to CSS Grid which makes it *way* more powerful. I hadn’t realized it at first, but subgrid opens up whole new possibilities for layout, things that just weren’t practical until now. ✨
+![A portfolio with an introduction and six artworks](../../images/08_css_grid_17_01_mockup_of_a_portfolio_ui_on_the_left_there_s_a_gray_box_with_a_heading_and_some.png)
 
-I’ll show you some of the *very* cool things we can do with subgrid over the next couple of lessons, but for now, let’s focus on the basics.
+The outer layout has four columns and two rows. The introduction spans the first column across both rows; a gallery wrapper occupies the remaining six cells.
 
-## The fundamentals
-
-Suppose we want to implement the following mockup:
-
-![Mockup of a portfolio UI. On the left, there's a gray box with a heading and some smaller text. On the right, there's a collection of 6 pieces of artwork. The whole thing is arranged in a 4 by 2 grid, with the gray box on the left spanning two rows.](../../images/08_css_grid_17_01_mockup_of_a_portfolio_ui_on_the_left_there_s_a_gray_box_with_a_heading_and_some.png)
-
-We can create this layout using a flat grid, no subgrid required. Here’s a quick implementation:
-
-> Not a responsive layout
->
-> To keep things as simple as possible, this layout is not responsive at all. Since you’re viewing this on a device with a smaller screen, you may have to scroll horizontally to view some of the layouts in this lesson.
-
-If we check the “Grid” devtools, we see that this is a 4x2 grid, with the header spanning the first two rows:
-
-![Screenshot of the UI shown above, with grid lines overlaid. The lines are labeled 1 through 5 horizontally, for the 4 columns, and 1 through 3 vertically, for the 2 rows.](../../images/08_css_grid_17_02_screenshot_of_the_ui_shown_above_with_grid_lines_overlaid_the_lines_are_labeled.png)
-
-In order for this to work *without* subgrid, every grid participant has to be a direct child of the `.grid` container. Sure enough, if we inspect the HTML, we see the following structure:
+![The portfolio with parent grid lines overlaid](../../images/08_css_grid_17_02_screenshot_of_the_ui_shown_above_with_grid_lines_overlaid_the_lines_are_labeled.png)
 
 ```html
-<div class="grid">
-  <header>
-    <h1>…</h1>
-    <p>…</p>
+<section class="portfolio">
+  <header class="intro">
+    <h1>Selected work</h1>
+    <p>Six studies in color, texture, and form.</p>
   </header>
-  <img alt="…" src="/img/thumb-sneakers.jpg" />
-  <img alt="…" src="/img/thumb-rocket.jpg" />
-  <img alt="…" src="/img/thumb-fish.jpg" />
-  <img alt="…" src="/img/thumb-guitar-pedals.jpg" />
-  <img alt="…" src="/img/thumb-machine.jpg" />
-  <img alt="…" src="/img/thumb-particles.jpg" />
-</div>
+
+  <div class="gallery">
+    <img src="work-1.jpg" alt="Red geometric study" />
+    <img src="work-2.jpg" alt="Blue paper sculpture" />
+    <img src="work-3.jpg" alt="Yellow ceramic vessel" />
+    <img src="work-4.jpg" alt="Green textile pattern" />
+    <img src="work-5.jpg" alt="Black and white photograph" />
+    <img src="work-6.jpg" alt="Orange glass object" />
+  </div>
+</section>
 ```
 
-Semantically, this feels a bit *funky* to me. I feel like these images should be grouped in a list, since we’re displaying a *collection* of portfolio pieces. Proper semantic markup will provide more context to folks using assistive technologies like screen readers, and to search engines that are trying to make sense of our page.
+```css
+.portfolio {
+  display: grid;
+  grid-template-columns: minmax(14rem, 1fr) repeat(3, minmax(0, 1fr));
+  grid-template-rows: repeat(2, minmax(10rem, 1fr));
+  gap: 1rem;
+}
 
-Unfortunately, adding this extra markup throws a wrench into the grid:
+.intro {
+  grid-row: 1 / -1;
+  padding: 2rem;
+  background: #e7e7e7;
+}
 
-```html
-<div class="grid">
-  <header>
-    <h1>My Portfolio</h1>
-    <p>
-      A small selection of the works created using Blender. No robots or AI involved.
-    </p>
-    <p>
-      In a real artist portfolio, there would be more text here.
-    </p>
-  </header>
-  
-  <!-- 👇 The images are grouped in an unordered list (<ul>): -->
-  <ul>
-    <li><img alt="…" src="/img/thumb-sneakers.jpg" /></li>
-    <li><img alt="…" src="/img/thumb-rocket.jpg" /></li>
-    <li><img alt="…" src="/img/thumb-fish.jpg" /></li>
-    <li><img alt="…" src="/img/thumb-guitar-pedals.jpg" /></li>
-    <li><img alt="…" src="/img/thumb-machine.jpg" /></li>
-    <li><img alt="…" src="/img/thumb-particles.jpg" /></li>
-  </ul>
-</div>
+.gallery {
+  grid-column: 2 / -1;
+  grid-row: 1 / -1;
+
+  display: grid;
+  grid-template-columns: subgrid;
+  grid-template-rows: subgrid;
+}
+
+.gallery img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  object-fit: cover;
+}
 ```
 
-Instead of having each image occupy its own grid cell, we instead cram *the entire list of images* into a single cell in the second column, leaving the final two columns totally empty. 😬
+Three steps make this work:
 
-CSS subgrid allows us to extend the parent grid through that `<ul>` tag, so that each list item (containing an image) can participate in the grid layout. Here’s what that looks like:
+1. `.gallery` is placed across three parent columns and two parent rows.
+2. It becomes a grid container itself.
+3. `subgrid` makes its column and row tracks correspond to the parent tracks it covers.
 
-```html
-<style>
-  .grid {
-    display: grid;
-    grid-template-columns: 35% 1fr 1fr 1fr;
-  }
-  .grid header {
-    grid-row: 1 / 3;
-  }
-  /* 👇 The new styles: */
-  .grid ul {
-    grid-row: span 2;
-    grid-column: span 3;
-    display: grid;
-    grid-template-rows: subgrid;
-    grid-template-columns: subgrid;
-  }
-</style>
+Inside `.gallery`, line number 1 refers to its own first inherited line, even though that line is line 2 in the parent.
 
-<div class="grid">
-  <header>
-    <h1>My Portfolio</h1>
-    <p>
-      A small selection of the works created using Blender. No robots or AI involved.
-    </p>
-    <p>
-      In a real artist portfolio, there would be more text here.
-    </p>
-  </header>
-  
-  <ul>
-    <li><img alt="…" src="/img/thumb-sneakers.jpg" /></li>
-    <li><img alt="…" src="/img/thumb-rocket.jpg" /></li>
-    <li><img alt="…" src="/img/thumb-fish.jpg" /></li>
-    <li><img alt="…" src="/img/thumb-guitar-pedals.jpg" /></li>
-    <li><img alt="…" src="/img/thumb-machine.jpg" /></li>
-    <li><img alt="…" src="/img/thumb-particles.jpg" /></li>
-  </ul>
-</div>
+## Subgrid one axis at a time
+
+Subgrid is axis-specific. Cards commonly share parent rows while keeping independent columns:
+
+```css
+.card-list {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-rows: auto auto 1fr auto;
+  gap: 1rem;
+}
+
+.card {
+  grid-row: span 4;
+  display: grid;
+  grid-template-rows: subgrid;
+  row-gap: 1rem;
+}
 ```
 
-There’s a lot going on here, so let’s unpack it.
+The cards share four row tracks, but each card's inline layout remains ordinary because `grid-template-columns` was not changed.
 
-1. Using
-  
-  grid-column
-  
-  and
-  
-  grid-row
-  
-  , we assign the
-  
-  <ul>
-  
-  to span three columns and two rows. This is how we specify
-  
-  which portion
-  
-  of the grid we want to share with the
-  
-  <ul>
-  
-  ’s descendants.
-2. Next, we apply
-  
-  display: grid
-  
-  to the
-  
-  <ul>
-  
-  , to create a new child grid.
-3. Finally, we pass along the row/column definitions using
-  
-  grid-template-rows
-  
-  and
-  
-  grid-template-columns
-  
-  . The
-  
-  subgrid
-  
-  keyword is the key bit of magic that ties the two grids together, allowing each
-  
-  <li>
-  
-  to occupy its own cell in the parent grid.
+## Content still participates in sizing
 
-> A common misconception
->
-> It might seem strange that we need to set `display: grid` on the child `<ul>`; we’re not trying to create a brand-new grid, we’re trying to *extend* the existing grid, right?
->
-> Well, kinda. Technically, we *are* creating a new grid when we use subgrid, but that grid will inherit the *template* from the parent grid. There’s only one grid *structure*, but it can be shared by multiple grids.
->
-> *Why did they set it up this way?* I think it makes sense when we remember that CSS is a collection of different layout modes. When we apply `display: grid` to an element, we opt into Grid layout for that element’s children. Without that declaration, the children would use regular ol’ Flow layout, which means they wouldn’t have any awareness of the grid template.
->
-> It actually winds up being a good thing that subgrids create their own grids. It means that, for example, we can apply a different `gap` to the subgrid, if we want there to be more or less space between the rows/columns within the subgrid.
+The subgrid does not copy a frozen track width. Its items participate in the intrinsic sizing of the corresponding parent tracks.
 
-When I first learned about subgrid, this is the sort of scenario I was imagining: cases where nested HTML elements like `<ul>` + `<li>` or `<figure>` + `<figcaption>` block us from assigning the actual UI elements to the grid. CSS subgrid *is* a nifty lil’ escape hatch for these types of situations!
+If a heading inside one subgrid needs a wider content-based column, it can influence that shared parent column. This is what makes sibling cards react to each other's content.
 
-**That said, it's not like we haven’t had other ways to solve these kinds of problems.** Instead of sharing a single CSS grid template with subgrid, we could instead combine a Flexbox row with a nested grid:
+In the subgridded axis, the subgrid itself contributes as though empty for track sizing; its descendants provide the relevant contributions.
 
-```html
-<style>
-  /* Instead of CSS Grid, the parent uses Flexbox */
-  .wrapper {
-    display: flex;
-    
-    /* The first child uses 35% of the available size: */
-    header {
-      flex-basis: 35%;
-    }
-    
-    /*
-      The <ul> fills the rest of the Flex row,
-      and creates a 3-column grid for its children:
-    */
-    .grid {
-      flex: 1;
-      display: grid;
-      grid-template-columns: 1fr 1fr 1fr;
-    }
-  }
-</style>
+## Gaps
 
-<div class="wrapper">
-  <header>
-    <h1>My Portfolio</h1>
-    <p>
-      A small selection of the works created using Blender. No robots or AI involved.
-    </p>
-    <p>
-      In a real artist portfolio, there would be more text here.
-    </p>
-  </header>
-  
-  <ul class="grid">
-    <img src="/img/thumb-sneakers.jpg" />
-    <img src="/img/thumb-rocket.jpg" />
-    <img src="/img/thumb-fish.jpg" />
-    <img src="/img/thumb-guitar-pedals.jpg" />
-    <img src="/img/thumb-machine.jpg" />
-    <img src="/img/thumb-particles.jpg" />
-  </ul>
-</div>
+The initial `normal` gap on a subgrid matches the parent gap in the subgridded axis. You can override it:
+
+```css
+.gallery {
+  column-gap: 0.25rem;
+  row-gap: 2rem;
+}
 ```
 
-Instead of trying to rig everything up to use a single grid structure, we can often create the same layout with nested combinations of Flexbox/Grid. And honestly, I think I prefer this approach in this case! It feels simpler to me.
+Changing a subgrid gap does not create new tracks. The specification adjusts descendant contributions around the shared parent gutters so the lines stay aligned. Unless the design requires a difference, inheriting the parent spacing is easiest to reason about.
 
-**But like I said earlier, this isn’t the most exciting use case for subgrid.** Now that we’ve covered the basic syntax, we can explore some of the more interesting possibilities. 😄
+## Line names pass through
+
+Parent line names that fall within the subgrid's span are available inside it, and the subgrid can add local names:
+
+```css
+.outer {
+  grid-template-columns:
+    [content-start] 1fr
+    [media-start] 2fr
+    [content-end];
+}
+
+.inner {
+  grid-column: content-start / content-end;
+  display: grid;
+  grid-template-columns: subgrid [details-start];
+}
+```
+
+Numeric indexes are local; inherited line names preserve structural meaning. Prefer names when several nesting levels need to align.
+
+## Responsive fallback to an independent grid
+
+```css
+@media (width < 48rem) {
+  .portfolio {
+    grid-template-columns: 1fr;
+    grid-template-rows: auto;
+  }
+
+  .intro,
+  .gallery {
+    grid-column: auto;
+    grid-row: auto;
+  }
+
+  .gallery {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: auto;
+  }
+}
+```
+
+At narrow widths, the parent no longer provides six useful cells, so the gallery deliberately switches back to an independent two-column grid.
+
+## When subgrid is the right tool
+
+Use it when:
+
+- descendants in separate components must share track boundaries;
+- content in one nested component should influence a shared intrinsic track;
+- copying a parent's column definitions would drift or fail responsively.
+
+Do not use it merely because grids are nested. Independent nested grids are simpler when their tracks do not need to align.

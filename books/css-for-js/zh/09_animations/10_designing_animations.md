@@ -1,163 +1,139 @@
-# 设计动画
+# 设计界面动效
 
-Source: https://courses.joshwcomeau.com/css-for-js/08-animations/09-animation-design
+动画设计应从解释开始，而不是从曲线开始。先写下用户需要从这次变化中理解什么。如果答案只是“让它更有活力”，这个效果就需要更清晰的职责，或者应当被删除。
 
-作为开发者,我们的工作一般集中于 *implementation*一个产品/设计团队给我们设计, 我们让他们复活。
+## 动效的有效职责
 
-然而,根据我的经验,大多数球队上都没有运动设计师. 而标准的设计工具——像Figma,Sketch,Illustrator之类的东西——并不真正支持动画. *
+界面动效通常承担以下职责之一：
 
-这是非常不幸的,因为动画是用户体验的关键部分,而且是 *hard to get right*我们都有被攻击性或异地动画激怒的经历.
+- **反馈**：确认操作或状态变化。
+- **定位**：在内容移动或层级变化时保留空间关系。
+- **连续性**：连接同一对象的两种表现形式。
+- **注意力**：突出新的或紧急的结果。
+- **演示**：解释难以通过静态状态理解的过程。
 
-这个课程与运动设计无关,所以我们不会走太深,但我想提供一些高层次的提示,让动画设计更容易.
+含义还必须通过文字、对比度充足的颜色、形状、状态或结构表达。动效可以加强消息，但不应成为唯一载体。
 
-## 动画类型
+## 从两个静态状态开始
 
-在她的惊人的书 [“Animation At Work”](https://abookapart.com/products/animation-at-work),作者Rachel Nabors描述了5个常见的动画类别:
+先设计静态状态：
 
-1. 过渡
-  
-  以显著的方式更改页面上的内容,比如从一个页面移动到另一个页面,模式打开或关闭,或者多步向导移动到下一步.
-2. 补编
-  
-  添加或删除页面中的信息,而不更改其“位置”或任务。 例如,通知可能出现在角落。
-3. 反馈
-  
-  帮助用户理解应用程序是如何响应用户输入的. 例如,一个在提交表单时出现的错误消息,或者点击时滑下一个按钮来表示它正在被压抑.
-4. 示威
-  
-  用于教育,一种向用户展示某样东西是如何工作的。 这个平台上的许多动画,比如视觉在
-  
-  “边缘规则崩溃”课程
-  
-  ,适合此类别。
-5. 装饰
-  
-  是美学的,不会影响页面上的信息。 例如,为庆祝送给用户的一件好消息而制作的封面.
+```css
+.sheet {
+  opacity: 0;
+  transform: translateY(1rem);
+}
 
-在这些类别中,装饰经常被作为无意义而去掉. 他们当然可以! 但我认为,这些类别中的每一类都是有效和有价值的. 重要的是你明白 *why* 您正在添加动画:它适合哪些类别? 如何帮助用户?
+.sheet[data-state='open'] {
+  opacity: 1;
+  transform: translateY(0);
+}
+```
 
-我们加的每部动画 都应该有目的 我们不应该为了花哨而增加动画 动画可以让产品感觉更加抛光,但只有在深思熟虑时,用户才明白它为什么存在.
+添加时间控制前，先验证阅读顺序、焦点行为、命中区域和最终布局。随后再判断运动需要解释什么关系。底部浮层从下方进入，可以暗示它属于当前视口；随机对角线通常不会增加信息。
 
-> 现实主义
->
-> 早些时候,我们谈到自然界的事情如何不电传,动画如何通过模拟事物在现实中如何移动来使我们的产品感觉更加"真实". 这与类别有何关联?
->
-> 我想说,"现实主义"动画是3号的子集,反馈. 它们向用户显示应用程序如何响应输入,无论是点击,徘徊,滚动......
+## 时长取决于距离和频率
 
-## 动画持续时间
+不存在通用的完美时长。需要考虑：
 
-当创建动画在 CSS,我们需要指定一个持续时间,以毫秒计。 那么,他们应该多久?
+- 移动距离和视觉变化量；
+- 元素尺寸与感知重量；
+- 操作属于直接操纵还是被动反馈；
+- 交互重复频率；
+- 设备和输入条件。
 
-让我们做一些实验来找出来。 以下动画的播放时间不同:
+频繁使用的控件应尽快稳定。较大的导航变化可能需要更多时间来保留方向感。不要为了让装饰效果结束而延迟底层操作。
 
-打开模式
+## 缓动表达作用力
 
-# 哈罗世界
+进入元素通常适合 ease-out 曲线：先迅速响应，再平稳停下。退出元素可以使用更短的 ease-in，因为它正在离开用户关注区域。在两个可见位置之间移动时，通常适合在两端都进行缓动。
 
-这是一个模式!
+这些是设计假设，不是定律。应比较正常速度、快速中断和真实布局中的运动。一个在独立方块上显得优雅的曲线，放在按钮上可能显得反应迟缓。
 
-过渡期
+## 原点、方向与层级
 
-如果我们选择一个非常快速的值(比如说,大约200ms),运动会失去方向. 发生得太快了
+运动应从触发原因附近开始：
 
-如果我们选择一个非常低的值, 但是,感觉它需要太长的时间。 想象一下如果这是用户每天必须做10次的事情;你认为这部动画要花多长时间才能变得烦人?
+- 菜单可以从触发器所在边缘缩放。
+- 选择指示器可以从上一个项目移动过来。
+- 展开区域可以从显示它的控件处展开。
 
-在这个例子中,我想 **500ms** 是一个体面的妥协。
+同一时刻只设置一个主要运动。当每个子元素都朝不同方向移动时，界面会失去层级。次要元素可以使用更小距离、透明度变化或短暂错峰跟随。
 
-让我们再举个例子:
+## 动效令牌
 
-我是一个按钮!
+共享令牌可以建立节奏，同时为上下文差异保留空间：
 
-过渡速度
+```css
+:root {
+  --motion-duration-fast: 140ms;
+  --motion-duration-medium: 240ms;
+  --motion-ease-enter: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --motion-ease-exit: cubic-bezier(0.4, 0, 1, 1);
+  --motion-distance-small: 0.5rem;
+}
+```
 
-在这个例子中,动议要微妙得多。 我们可以用更快的价值观逃脱,我也许可以选择一个价值 **200ms**.
+令牌应表达意图，而不是强迫所有交互使用同一个数字。应根据测量到的产品行为更新它们，而不是复制一套所谓通用比例。
 
-一般接受的期限范围是: **200ms to 500ms**绝对有例外, 但我会说,80%的我的动画 适合在这个范围。
+## 设计减弱动态效果版本
 
-> 适应性动画
->
-> 有时,我会有一个美妙的主意 对于一个奇异的动画, 东西使用户在第一次看到它。
->
-> 例如,几年前我创造了一个基因艺术机器。 这是加载动画:
->
-> 我希望用户能看到这部动画,所以我打破了一条基本规则:这个旋转器将显示为 *at least* 4秒,即使内容加载更快!
->
-> 但问题是: **after they've seen it a couple times, the behaviour changes.** 我禁用4秒最低, 内容加载的瞬间它准备好了。
->
-> 这把戏在电子游戏中是一直玩的! 你第一次和老板打架时 被一个昏昏欲睡的10秒切片 在后来的尝试中,它跳过正确的动作.
->
-> 我们如何更新我们的动画 变化取决于它们被看到的次数? 我们需要用一些 JavaScript 和当地的Storage。 这里有一个例子,使用 React:
->
+减弱动态效果是一种替代设计：
 
->
-> ```jsx
-> function App() {
->   const [hasTimeElapsed, setHasTimeElapsed] = React.useState(false);
->   const [hasLoadedComponent, setHasLoadedComponent] = React.useState(false);
->   const lazyComponent = React.useRef(null);
->
->   // On mount, start async-loading the main component.
->   // Depending on your tool, this might look different (eg. in
->   // Next, you can use the next/dynamic package).
->   React.useEffect(() => {
->     import('../../components/Something').then(Component => {
->       lazyComponent.current = Component.default;
->       setHasLoadedComponent(true);
->     });
->   }, []);
->
->   const numOfVisits = getNumberOfVisits();
->   const amountOfTimeToWait = numOfVisits > 3 ? 1 : 4000;
->
->   // `useTimeout` is a React-friendly hook that uses `setTimeout`
->   // See link under this snippet for the code
->   useTimeout(() => {
->     setHasTimeElapsed(true);
->     markNewVisit();
->   }, amountOfTimeToWait);
->
->   const showLoading = !hasTimeElapsed || !hasLoadedComponent;
->
->   if (showLoading) {
->     return <FancySpinner />;
->   }
->
->   const Component = lazyComponent.current;
->   return <Component />;
-> }
->
-> const getNumberOfVisits = () => {
->   if (typeof window === 'undefined') {
->     return 0;
->   }
->
->   let numOfVisits = window.localStorage.getItem('num-of-visits');
->
->   if (numOfVisits === undefined || numOfVisits === null) {
->     numOfVisits = 0;
->   }
->
->   return Number(numOfVisits);
-> };
->
-> const markVisit = () => {
->   const numOfVisits = getNumberOfVisits();
->
->   window.localStorage.setItem('num-of-visits', numOfVisits + 1);
-> };
-> ```
->
-> 您可以查看代码 `useTimeout` 钩子 [on my blog](https://joshwcomeau.com/snippets/react-hooks/use-timeout/).
+```css
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --motion-duration-fast: 0.01ms;
+    --motion-duration-medium: 0.01ms;
+    --motion-distance-small: 0rem;
+  }
+}
+```
 
-## 补充阅读
+大幅位移、缩放、旋转、视差和反复摆动都应优先移除。如果短暂透明度变化有助于表达状态，而且不会拖慢任务，则可以保留。必须测试结果，不能假定“时间更短”就一定舒适。
 
-我们只抓了动画和运动设计的表面!
+## 练习
 
-如果你对这个主题有兴趣的话,这里有一些资源可以继续发展:
+设计一条保存后出现的通知。它应确认成功但不抢走焦点，在连续保存时快速稳定，并且在删除全部动效后仍然易于理解。
 
-- 工作动画
-  
-  由瑞秋・纳伯斯。 这对理解动画背后的"为什么"是一个非常有益的资源.
-- 改进动画的支付经验
-  
-  写了一篇很棒的文章 由Frede设计师Michaël Villar写 关于Frede检查出动画。
+## 解答
+
+```html
+<p class="save-notice" role="status" data-state="hidden">
+  <span aria-hidden="true">✓</span>
+  Changes saved
+</p>
+```
+
+```css
+.save-notice {
+  position: fixed;
+  inset: auto 1rem 1rem auto;
+  margin: 0;
+  padding: 0.75rem 1rem;
+  border-radius: 0.6rem;
+  color: #0b4f34;
+  background: #dff7eb;
+  opacity: 0;
+  transform: translateY(var(--motion-distance-small, 0.5rem));
+  pointer-events: none;
+  transition:
+    opacity var(--motion-duration-fast, 140ms) linear,
+    transform var(--motion-duration-medium, 240ms)
+      var(--motion-ease-enter, ease-out);
+}
+
+.save-notice[data-state='visible'] {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .save-notice {
+    transform: none;
+    transition-duration: 0.01ms;
+  }
+}
+```
+
+勾选图标、文字和实时状态共同承担确认含义。位置保持稳定，焦点不会移动，减弱动态效果分支会删除位移但保留状态更新。

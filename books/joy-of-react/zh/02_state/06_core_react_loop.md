@@ -1,14 +1,10 @@
-# 核心 React 循环
+# React 核心循环
 
-Source: https://courses.joshwcomeau.com/joy-of-react/02-state/03.01-core-react-loop
+调用 setter 函数（例如 `setCount`）更新状态后，界面也会更新。这个过程究竟如何发生？
 
-因此,我们已经看到,当我们通过调用设置函数来更新状态变量时(`setCount`),UI得到更新. **But how does this work, exactly?**
+问题直指 React 的核心：它会对状态变化作出“反应”。后续章节还会不断补充这套心智模型，这里先建立基础流程。
 
-这个问题直接涉及 React。毕竟,图书馆被字面上命名 *reacts* 更改状态!
-
-这是一个问题,我们将继续回到,在整个课程, 当我们建立 我们的精神模型如何 React 工作时 但看看能不能开始回答!
-
-让我们继续用我们的“对抗”例子:
+继续使用计数器示例：
 
 ```jsx
 function Counter() {
@@ -22,9 +18,9 @@ function Counter() {
 }
 ```
 
-作为一点回顾,让我们来谈谈当这个组件首次被推出时会发生什么.
+先回顾组件第一次渲染时发生的事。
 
-我们 `Counter` 函数返回一组 JSX让我们重新写成纯洁的 JavaScript,所以我们可以看到 到底是怎么回事在这里:
+`Counter` 函数返回 JSX。把它改写成普通 JavaScript，可以更直接地看到底层结构：
 
 ```js
 function Counter() {
@@ -39,55 +35,22 @@ function Counter() {
 }
 ```
 
-当这个代码运行时, `React.createElement` 生成一个 React 元素,这是一个平面 JavaScript 对象。 看起来是这样的:
+代码执行时，`React.createElement` 会生成一个 React 元素。从概念上看，它包含下面这些公开信息：
 
 ```js
 {
   type: 'button',
   key: null,
-  ref: null,
   props: {
     onClick: () => setCount(count + 1),
-    children: 'Value: 0',
-  },
-  _owner: null,
-  _store: { validated: false }
+    children: ['Value: ', 0],
+  }
 }
 ```
 
-正如我们在最后一个模块中得知的, React 基本内容 [descriptions of the UI we want](https://courses.joshwcomeau.com/joy-of-react/01-fundamentals/01-hello-react#two-create-a-react-element)。在这种情况下,我们要有一个包含“价值:0”文字的按钮。
+React 元素是目标界面的不透明描述。控制台中真实的元素可能带有额外内部字段，但应用代码不应依赖它们。这里描述的是一个文字为“Value: 0”的按钮。
 
-我们可以 *visualize* 这个 JavaScript 对象为: HTML 片断 :
-
-```html
-<button>
-  Value: 0
-</button>
-```
-
-我们 React 元素,该 JavaScript 对象, 是描述此 DOM 结构。 React 把它变成真的 它创造了一个 `<button>` DOM 节点并附在页面上。
-
-我没有显示 `onClick` 这个小草图中的处理者,但它在很大程度上是这个过程的一部分. 何时 React 创建并注入 `<button>` DOM 节点,它带有我们的处理器功能。
-
-**Now, let's think about what happens when this button is clicked.**
-
-那个 `setCount` 函数将被调用,我们将通过一个新的值。 `count` 将增加,从0增加到1。
-
-**Whenever a state variable is updated, it triggers a *重新放弃*.*再一次, React 将呼叫 `Counter` 函数。 这创造了全新的 React 元素,我们想要的UI的新描述.
-
-新的 React 元素描述 DOM 结构 :
-
-```html
-<button>
-  Value: 1
-</button>
-```
-
-(我在这里展示) HTML 因为它更容易展示, 但实际上, React 处理 JavaScript 描述此标记的对象。 )
-
-**Each render is like taking a snapshot.** 根据组件的道具/状态,我们生成一个描述,显示UI应该是什么样子. 这就像一张照片 捕捉事物在某一时刻。
-
-于是, React 有两个快照:
+可以把这个 JavaScript 对象想象成下面的 HTML：
 
 ```html
 <button>
@@ -95,44 +58,60 @@ function Counter() {
 </button>
 ```
 
+React 读取这份描述，创建真正的 `<button>` DOM 节点并把它加入页面。`onClick` 虽然没有显示在这段 HTML 草图中，却同样属于描述的一部分；React 创建按钮时会关联对应的事件处理函数。
+
+接下来考虑用户点击按钮后的情况。
+
+点击会调用 `setCount(1)`。它不会改写当前渲染闭包中的 `count` 变量，而是把更新加入队列，让下一次渲染读取到新状态。
+
+**状态变量更新会触发重新渲染。** React 再次调用 `Counter` 函数，生成一个全新的 React 元素，也就是一份新的界面描述。
+
+新元素描述的 DOM 结构如下：
+
 ```html
 <button>
   Value: 1
 </button>
 ```
 
-用户点击了按钮,第二张快照被生成. React 现在必须想办法 *update* 联合国 DOM,使其与最新快照相符。
+这里只用 HTML 方便展示；React 实际处理的仍是描述这段标记的 JavaScript 对象。
 
-你知道那些展示两个稍有不同图像的游戏吗, 你必须发现这些差异?
+**每次渲染都像拍下一张快照。** 组件根据当时的 prop 和 state 生成一份“界面此刻应该是什么样子”的描述。
 
-![two cartoon images side-by-side, with several subtle differences](../../images/02_state_06_01_two_cartoon_images_side_by_side_with_several_subtle_differences.png)
+现在 React 有前后两张快照：
 
-(资料来源: [Wikipedia](https://en.wikipedia.org/wiki/Spot_the_difference))
+```html
+<button>
+  Value: 0
+</button>
+```
 
-React 基本上必须玩这种游戏, 寻找两个快照之间的变化。
+```html
+<button>
+  Value: 1
+</button>
+```
 
-这个过程被称为 *reconciliation*使用精致的算法 React 找出什么变了 它看到按钮的文本内容已经从"Value: 0"改为"Value: 1".
+用户点击后生成了第二张快照。React 需要更新 DOM，使它与最新快照一致。
 
-一次 React 解决了谜题 并找出了什么是不同的 它需要 *commit* 这些变化。 用手术精度,它更新 DOM,只注意微调 需要微调的东西。
+这很像“找不同”游戏：
 
-在这种情况下,手术会像:
+![两张并排的卡通图片，其中存在若干细微差异](../../images/02_state_06_01_two_cartoon_images_side_by_side_with_several_subtle_differences.png)
+
+React 会比较两份快照，寻找发生变化的部分。
+
+这个过程称为**协调**（reconciliation）。React 使用经过优化的算法确定差异，并发现按钮文字从 `"Value: 0"` 变成了 `"Value: 1"`。
+
+确定差异后，React 会**提交**（commit）必要变更。它不会重建整棵 DOM，而会尽可能精确地只修改需要变化的部分。
+
+从概念上说，必要的宿主更新只需改变受影响的文本节点：
 
 ```js
-button.innerText = "Value: 1";
+textNode.nodeValue = '1';
 ```
 
-**This is the fundamental "flow" of React, the core loop.** 我们可以想象这种序列:
+**这就是 React 的核心循环：** 更新触发后，React 渲染新快照，与旧快照协调，再把必要的 DOM 变更提交给浏览器。
 
-挂载
+## 初次挂载
 
-触发
-
-渲染器
-
-提交
-
-### 挂载
-
-当我们第一次制作组件时,没有先前的快照可以比较. 于是, React 将创建所有必要的 DOM 节点从头开始,然后注入页面.
-
-**Note:** 你当然可以 *click the boxes* 探讨上述四个阶段的每一个阶段。
+组件第一次渲染时没有旧快照可供比较。此时 React 会从头创建所需 DOM 节点，并把它们插入页面。这个过程称为挂载（mount）。

@@ -1,98 +1,125 @@
-# Breaking the Rules
+# Derived Values and Independent State
 
-Source: https://courses.joshwcomeau.com/joy-of-react/05-happy-practices/03.02-breaking-the-rules
+“Derive what you can” is a source-of-truth rule, not a command to eliminate every state variable that happens to correlate with another one.
 
-In the “Wordle” clone project, we have a `gameStatus` state variable:
+The deciding question is whether the value is completely determined by current inputs.
+
+## A truly derived game outcome
+
+If a word game ends immediately after a correct guess or the final allowed attempt, its outcome is deterministic:
 
 ```js
-function Game() {
-  // running | won | lost
-  const [gameStatus, setGameStatus] = React.useState('running');
-  const [guesses, setGuesses] = React.useState([]);
+function getGameOutcome({
+  guesses,
+  answer,
+  maxAttempts,
+}) {
+  if (guesses.includes(answer)) {
+    return 'won';
+  }
+
+  if (guesses.length >= maxAttempts) {
+    return 'lost';
+  }
+
+  return 'playing';
 }
 ```
 
-A couple of students have realized that this variable can be derived! We can calculate it exclusively using the `guesses`, using logic like this:
+The component needs only the submitted guesses:
 
-```js
-let gameStatus;
+```jsx
+function Game({
+  answer,
+  maxAttempts = 6,
+}) {
+  const [guesses, setGuesses] =
+    React.useState([]);
 
-// Have they correctly guessed the answer?
-const hasCorrectGuess = guesses.some(guess => (
-  guess === answer
-));
+  const outcome = getGameOutcome({
+    guesses,
+    answer,
+    maxAttempts,
+  });
 
-if (hasCorrectGuess) {
-  // If so, it means they've won!
-  gameStatus = 'won';
-} else if (guesses.length === 6) {
-  // If they have submitted 6 guesses, and none
-  // of them are correct, it means they've lost
-  gameStatus = 'lost';
-} else {
-  // With no right answer and at least 1
-  // guess remaining, the game continues!
-  gameStatus = 'running';
+  return <p>Game outcome: {outcome}</p>;
 }
 ```
 
-The golden rule we've been following is that if something *can* be derived from state, it *should* be derived from state. And as it turns out, we can derive the game's status from the `guesses` state variable!
+Storing `outcome` separately would permit contradictions such as `outcome === 'won'` when no guess matches the answer. Deriving it removes that impossible state.
 
-But hmm… I'm not sure I prefer this approach. 😅
+## Workflow state can be independent
 
-The status of the game seems like its own “thing”, semantically. It feels coincidental that it can be derived from the `guesses` array, that it just so happens to work based on the current game functionality.
+Now add product behavior that guesses cannot describe:
 
-I can imagine lots of ways the game could evolve which would make it impossible to derive the status:
+- an introduction screen waits for the user to start;
+- a reveal animation temporarily disables input;
+- the user can pause and resume;
+- the server can reject or retry a submission.
 
-- We might want to have an intro/welcome screen. The initial status would be something like
-  
-  initial
-  
-  , and it would flip to
-  
-  running
-  
-  when they click a start button.
-- In the real Wordle game, input is disabled for a second or two after submitting a guess, so that an animation can run. This could be implemented as a separate status (
-  
-  revealing-guess
-  
-  ).
-- If we add a timer to the game, and wanted to integrate the ability to "pause" things. We'd need a new status,
-  
-  paused
-  
-  .
+These are event-driven workflow phases, not interpretations of the guesses array:
 
-Granted, none of those issues exist today, and I don't generally advocate for “pre-emptive” problem-solving! We can always refactor things if/when the game evolves in one of these ways.
+```jsx
+function Game({
+  answer,
+  maxAttempts = 6,
+}) {
+  const [guesses, setGuesses] =
+    React.useState([]);
+  const [phase, setPhase] =
+    React.useState('ready');
 
-But even if we say that the game is 100% complete, that we'll never add any of these features… I'd *still* choose to keep `gameStatus` as a state variable, rather than deriving it from `guesses`.
+  const outcome = getGameOutcome({
+    guesses,
+    answer,
+    maxAttempts,
+  });
 
-In my mental model, `gameStatus` is a separate concern. I don't think of it merely as a consequence of the user's guesses! By deriving `gameStatus` from `guesses`, it's like I'm tying the two things together when they should be independent. I want my code to reflect my mental model.
+  const canAcceptGuess =
+    phase === 'playing' &&
+    outcome === 'playing';
 
-![Cute illustration of a blob labeled 'gameStatus' tied with a rope to an anchor labeled 'guesses'](../../images/07_happy_practices_07_01_cute_illustration_of_a_blob_labeled_gamestatus_tied_with_a_rope_to_an_anchor_lab.png)
+  // phase: ready | playing | revealing | paused
+  // outcome: playing | won | lost
 
-**Ultimately, you might disagree, and that's totally valid.** When it comes to our mental model, there is no right/wrong answer. I’m not really trying to convince you that `gameStatus` should be its own state variable.
+  return (
+    <p data-phase={phase}>
+      {canAcceptGuess
+        ? 'Ready for a guess'
+        : `Current result: ${outcome}`}
+    </p>
+  );
+}
+```
 
-The more-important takeaway is that *it's OK to break the rules sometimes*.
+`phase` deserves state because user actions, animation completion, and network events change it independently. `outcome` remains derived because the same guesses, answer, and attempt limit always produce the same result.
 
-As I mentioned in the intro, there are no “best practices”. Deriving state is a good idea 95% of the time, but there are always going to be exceptions! That's why it's important to know *why* these patterns exist, rather than memorizing rules that you don’t really understand and following them unquestioningly.
+This separation is more precise than one overloaded `gameStatus` value. It distinguishes **workflow** from **game result**, and each has one source of truth.
 
-Granted, it takes a while to develop a deep intuition about these things. When I taught at a bootcamp, I'd tell students to follow the recommended practices 100% of the time. As you become more experienced, however, you'll start to run into situations where the “best practices” feel like a bit of an awkward fit to you. In cases like this, you should absolutely do what feels right!
+## Historical facts are not current derivations
 
-> Hm, maybe one tweak…
->
-> Thinking about this more, I think the *best* approach would be something like this:
->
-> ```js
-> // running | over
-> const [gameStatus, setGameStatus] = React.useState('running');
-> const [guesses, setGuesses] = React.useState([]);
->
-> const isVictorious =
->   gameStatus === 'over' && guesses.some((guess) => guess === answer);
-> ```
->
-> In this version, the `gameStatus` state variable isn't concerned with whether the user won or lost. It only tracks whether the game is running or not. Once the game has ended, we derive whether they've won or lost from the `guesses` array; if it includes the correct answer, they've won!
->
-> This feels right to me: we're storing the minimum amount of stuff in state while still staying true to the mental model. But really, I think any of the approaches discussed in this lesson are fine.
+A value can be mathematically reproducible and still represent an event-backed fact. Suppose the server records the scoring-rule version and awarded points when a guess is submitted:
+
+```js
+{
+  guess: 'CRANE',
+  awardedPoints: 420,
+  scoringVersion: 3,
+}
+```
+
+Recomputing that record with today's scoring function would rewrite history. The stored score is canonical event data, not redundant UI state.
+
+## A disciplined exception test
+
+Before adding apparently redundant state, ask:
+
+1. Can a pure function determine the value from current props and state?
+2. Would storing both values allow contradictory combinations?
+3. Does the value change because of its own user, timer, network, or browser event?
+4. Must it preserve what was true at an earlier moment?
+5. Can the concerns be split into a derived value and a smaller independent state?
+
+If the first two answers are yes, derive the value. If the third or fourth is yes, it may be an independent fact worth storing. The fifth question often produces the clearest model.
+
+The React guidance on [choosing state structure](https://react.dev/learn/choosing-the-state-structure) emphasizes avoiding redundant and contradictory state while still grouping genuinely related state. The goal is not blind rule-following; it is a model in which each fact has one clear owner.

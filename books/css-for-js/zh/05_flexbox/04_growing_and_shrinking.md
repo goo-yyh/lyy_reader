@@ -1,249 +1,142 @@
-# 成长和摇摆
+# 增长与收缩
 
-Source: https://courses.joshwcomeau.com/css-for-js/04-flexbox/04-grow-shrink-basis
+Flexbox 会先为每个项目确定主轴初始尺寸，再把尺寸总和与容器比较，最后分配正自由空间或负自由空间。可以用四个阶段建立实用心智模型：
 
-> 视频跳过 。
+1. 确定每个项目的 Flex 基准尺寸。
+2. 计算主轴上的自由空间。
+3. 让可伸缩项目增长或收缩。
+4. 用最小和最大尺寸约束最终结果。
 
-这是录像上的演示单元:
+完整规范还会处理固有尺寸、宽高比、替换元素、外边距和取整等情况，但这个模型已经能解释大多数应用布局。
 
-哈罗,世界!
+## 主轴初始尺寸
 
-每个项目
+`flex-basis` 设置 Flex 算法采用的主轴初始尺寸：
 
-现在包含
+- 在一行中，主轴尺寸通常是行内尺寸；
+- 在一列中，主轴尺寸通常是块级尺寸；
+- `flex-basis: auto` 会读取相应的 `width` 或 `height`；如果后者也是 `auto`，则由内容决定基准尺寸；
+- `12rem` 这样的确定 `flex-basis` 会在主轴 Flex 尺寸计算中优先于 `width` 或 `height`。
 
-几个字
+```css
+.row {
+  display: flex;
+}
 
-主轴
-
-横轴
-
-弹性方向:行
-
-弹性方向:列
-
-弹性方向:行
-
-显示轴标签
-
-参数内容: 弹性启动
-
-参数内容: 弹性结束
-
-参数内容: 中
-
-参数内容: 间距
-
-参数内容: 绕行
-
-参数内容:空间均匀
-
-参数内容: 弹性启动
-
-对齐项目:长度
-
-对齐项目:灵活启动
-
-对齐项目:弹性终端
-
-对齐项目: 中
-
-对齐项目:基准
-
-对齐项目:长度
-
-为了直截了当,这些演示单元对Flex的每个可能属性都没有控制,但是你可以在视频中效仿我的例子,并使用浏览器devtools来调整额外的属性!
-
-## 外卖
-
-- 处理时有两个重要尺寸 Flexbox编号:
-  
-  最小内容大小
-  
-  ,则
-  
-  假设大小
-  
-  .
-- 最小内容大小是项目在内容不溢出的情况下可以得到的最小内容.
-- 设置
-  
-  宽度
-  
-  在弹性行(或
-  
-  高度
-  
-  设置
-  
-  假设
-  
-  大小。 这不是一个保证,这是一个建议。
-- 弹性基数
-  
-  具有与
-  
-  宽度
-  
-  在弹性行中(
-  
-  高度
-  
-  (一栏) 你可以互换使用,但是
-  
-  弹性基数
-  
-  如果有冲突会赢的
-- 弹性成形
-  
-  允许儿童在容器中消耗任何多余的空间。 如果没有多余的空间,它就没有效果.
-- 弹性收缩
-  
-  如果容器太小,则将选择要占用空间的项目。 没有效果,如果有
-  
-  这是
-  
-  任何多余的空间。
-- 弹性收缩
-  
-  无法将项目缩小到最小内容大小以下。
-
-这是 *a lot* 外卖,所以不要难过 如果很难记住他们全部! 随你怎么说吧,
-
-**Correction:** 还有一个区别 `width` 和 `flex-basis`: `flex-basis` 元素的大小不能低于最小内容大小,但 `width` 能够。 举个例子:
-
-```html
-<style>
-  .row {
-    display: flex;
-  }
-  p {
-    /* Try changing this to 'width': */
-    width: 20px;
-    border:2px solid hotpink;
-  }
-</style>
-
-<div class="row">
-  <p>The word “enormousness” is itself an enormous word.</p>
-</div>
+.item {
+  width: 20rem;
+  flex-basis: 12rem;
+}
 ```
 
-两者 `width` 和 `flex-basis` 将更改 *hypothetical* 元素的大小,但是 `width` 可将该值设置在最小内容大小以下。 `flex-basis` 没办法
+在这条 Flex 行中，Flex 基准尺寸是 `12rem`。不过，`width` 声明并没有被删除：它仍可能影响固有尺寸计算和项目的自动最小尺寸。因此，把“`flex-basis` 只是 `width` 的另一个名字”当成规则并不安全。
 
-## 比率
+规范还会把 Flex 基准尺寸应用相关的最小和最大约束，得到**假设主尺寸**。解析自由空间时，项目可能在这些约束处被冻结。
 
-当我们使用 `flex-grow` 和 `flex-shrink`,我们使用无单位值,如 `1` 或 `10`这些数字意味着什么?
+## 正自由空间与 flex-grow
 
-他们代表 *a ratio of the available space*.
+如果容器大于所有项目外部 Flex 基准尺寸之和，两者之差就是正自由空间。符合条件的项目会按照 `flex-grow` 因子分配它。
 
-假设我们有以下标记:
+假设一个 `700px` 的 Flex 行包含两个 `flex-basis: 200px` 的项目，正自由空间为 `300px`。增长因子分别为 `1` 和 `2` 时：
 
-```html
-<style>
-  .row {
-    display: flex;
-  }
+- 第一个项目获得 `100px`；
+- 第二个项目获得 `200px`；
+- 最终主轴尺寸约为 `300px` 和 `400px`。
 
-  nav, aside {
-    flex-grow: 1;
-  }
+```css
+.first {
+  flex-grow: 1;
+  flex-basis: 200px;
+}
 
-  main {
-    flex-grow: 3;
-  }
-</style>
-
-<div class="row">
-  <nav></nav>
-  <main></main>
-  <aside></aside>
-</div>
+.second {
+  flex-grow: 2;
+  flex-basis: 200px;
+}
 ```
 
-我们要 `main` 要消耗的元素 *3 times* 空间和 `nav` 或 `aside`它得到3个"单位"的空间,而 `nav` 和 `aside` 只得到一个单位。
+增长因子划分的是**自由空间**，不一定是项目最终尺寸。只有基准尺寸与约束恰好允许时，例如所有基准尺寸都为零，最终尺寸才会严格保持相同比例。
 
-为了了解实际百分比,将所有数字加在一起。 例如,共有5个单位(1+3+1)。 这意味着 `nav` 和 `aside` 占总空间的20%(1/5),而 `main` 获得60%(3/5)。
+没有正自由空间时，`flex-grow` 不起作用。
 
-同样, `flex-shrink` 还基于各项要素之间的比率。 一个元素 `flex-shrink: 3` 将比元素快速缩小 3x `flex-shrink: 1` (虽然 `flex-shrink` 还考虑到元素的大小)。
+## 负自由空间与 flex-shrink
 
-## 练习
+如果所有项目的基准尺寸需要的空间超过容器，差额就是负自由空间。`flex-shrink` 控制如何消化这部分缺口。
 
-### 边栏
+收缩计算使用**缩放后的收缩因子**：`flex-shrink × Flex 基准尺寸`。这样，收缩因子相同的大项目和小项目就不会丢失相同的绝对像素数。
 
-构建共同的网络布局:带有导航侧边栏的主要内容区.
+一个 `300px` 容器内有两个基准尺寸分别为 `200px` 和 `400px` 的项目，两者都设置 `flex-shrink: 1`。此时 `300px` 缺口按 1:2 分配。暂不考虑约束，最终尺寸约为 `100px` 和 `200px`。
 
-我们想 *prioritize the main content area* 尽可能的保持大,一旦风景缩小。
+最小尺寸可能让项目提前停止收缩。浏览器会冻结受到约束的项目，再把剩余缺口分给仍可收缩的项目。
+
+## 自动最小尺寸
+
+在 Flex 行中，Flex 项目初始的 `min-width: auto` 往往会产生基于内容的最小尺寸；在 Flex 列中，对应问题是 `min-height: auto`。因此，即使 `flex-shrink` 为正，无法断开的长字符串、图片固有尺寸或嵌套布局仍可能阻止项目继续收缩。
+
+如果设计确实允许项目小于自动最小尺寸，可以设置 `min-width: 0` 或 `min-height: 0`，随后再决定内容应换行、裁切还是滚动。
+
+[MDN Flex 项目比例指南](https://developer.mozilla.org/en-US/docs/Web/CSS/Guides/Flexible_box_layout/Controlling_flex_item_ratios)是查阅基准尺寸、正自由空间和负自由空间的实用资料。
+
+## 练习一：优先保留主内容
+
+侧边栏可以从 `14rem` 收缩到 `10rem`；主内容应保留 `20rem` 的起始尺寸，并占据剩余空间：
 
 ```html
-<style>
-  section {
-    display: flex;
-  }
-  
-  nav {
-    width: 220px;
-  }
-
-  nav, main {
-    padding: 16px;
-    border: 2px solid;
-  }
-
-  main {
-    flex-grow: 1;
-  }
-</style>
-
-<section>
-  <nav>
+<section class="layout">
+  <nav class="sidebar" aria-label="Store">
     <h2>Navigation</h2>
-    <ul>
-      <li>Home</li>
-      <li>Shop</li>
-      <li>Contact</li>
-    </ul>
+    <a href="/">Home</a>
+    <a href="/shop">Shop</a>
+    <a href="/contact">Contact</a>
   </nav>
-  <main>
+  <main class="content">
     <h1>Welcome to ThingStore</h1>
-    <p>
-      Please enjoy your time shopping!
-    </p>
+    <p>Please enjoy your time shopping.</p>
   </main>
 </section>
 ```
 
-**Solution:**
+```css
+.layout {
+  display: flex;
+  gap: 1rem;
+}
 
-> 视频跳过 。
+.sidebar {
+  flex: 0 1 14rem;
+  min-width: 10rem;
+}
 
-### 警报
+.content {
+  flex: 1 0 20rem;
+  min-width: 0;
+}
+```
 
-假设我们在建造一个 `Alert` 我们构成部分库的组件:
+`flex-shrink: 0` 保护主内容的基准尺寸，侧边栏则仍能让出空间。当容器小于两者硬性最小尺寸之和时，布局必须采用另一套策略，例如换行、在断点处堆叠，或允许水平滚动。Flexbox 无法同时满足互相矛盾的约束。
 
-![](../../images/05_flexbox_04_01_flex_grow_shrink_ex2_wide.png)
+## 练习二：保持提示图标形状
 
-当元素拥有一些呼吸空间时,一切看起来都很好, 但是当没有足够空间的航向时,一切都会转弯:
+宽度充足时，布局表现正常：
 
-![](../../images/05_flexbox_04_02_flex_grow_shrink_ex2_before.png)
+![宽尺寸下图标形状正常的提示框](../../images/05_flexbox_04_01_flex_grow_shrink_ex2_wide.png)
 
-具体而言,有两个问题需要解决:
+如果没有明确的收缩策略，图标可能被挤成椭圆：
 
-1. 圣像被压碎,变成椭圆形
-2. 图标是中向的,而不是靠近顶部。
+![图标被挤扁的提示框](../../images/05_flexbox_04_02_flex_grow_shrink_ex2_before.png)
 
-更新代码, 使其在较小的尺寸上显示 :
+窄尺寸下应保留圆形，并让图标靠近标题顶部：
 
-![](../../images/05_flexbox_04_03_flex_grow_shrink_ex2_narrow.png)
+![窄尺寸下图标保持圆形并靠上对齐的提示框](../../images/05_flexbox_04_03_flex_grow_shrink_ex2_narrow.png)
 
-```html
+```jsx
 import styled from 'styled-components';
 import { Check } from 'react-feather';
 
 function Alert({ children }) {
   return (
     <Wrapper>
-      <IconWrapper>
+      <IconWrapper aria-hidden="true">
         <Check />
       </IconWrapper>
       <Heading>{children}</Heading>
@@ -254,64 +147,34 @@ function Alert({ children }) {
 const Wrapper = styled.div`
   display: flex;
   align-items: center;
-  box-shadow: 0px 2px 20px hsl(0deg 0% 0% / 0.35);
-  border-radius: 4px;
-  padding: 8px;
+  gap: 0.5rem;
+  padding: 0.5rem;
+  border-radius: 0.25rem;
+  box-shadow: 0 2px 20px hsl(0deg 0% 0% / 0.35);
 `;
 
 const IconWrapper = styled.div`
-  width: 40px;
-  height: 40px;
-  display: flex;
-  justify-content: center;
-  align-items: center;
+  flex: 0 0 2.5rem;
+  align-self: flex-start;
+  display: grid;
+  place-content: center;
+  height: 2.5rem;
+  border-radius: 50%;
   background: forestgreen;
   color: white;
-  border-radius: 50%;
-  margin-right: 8px;
-  flex-shrink: 0;
-  align-self: flex-start;
 `;
 
-const Heading = styled.div`
-  flex-grow: 1;
+const Heading = styled.h2`
+  min-width: 0;
+  margin: 0;
+  font: inherit;
+  font-weight: 700;
+  overflow-wrap: anywhere;
 `;
 
-const App = () => (
-  <Alert>
-    Thanks for participating in our survey!
-  </Alert>
-);
-
-export default App;
+export default Alert;
 ```
 
-**Solution:**
+`flex: 0 0 2.5rem` 为图标提供 `2.5rem` 基准尺寸，并同时禁止增长与收缩。`align-self: flex-start` 则覆盖容器在交叉轴上的居中对齐。
 
-> 视频跳过 。
-
-> 另一种解决办法
->
-> 而不是设置 `flex-shrink: 0`,我们也可以解决这个问题 通过改变 `width` 改为: `min-width`:
->
-> ```js
-> const IconWrapper = styled.div`
->   min-width: 40px;
->   height: 40px;
->   display: flex;
->   justify-content: center;
->   align-items: center;
->   background: forestgreen;
->   color: white;
->   border-radius: 50%;
->   margin-right: 8px;
-> `;
-> ```
->
-> 这解决了问题,对许多开发者来说,它感觉更直观/简单,但我其实会说.*it's a *减* direct way of solving the problem.**
->
-> 我们的偶像被压扁了 多亏了 Flexbox 收缩算法,我们要防止这种行为。 设置 `flex-shrink: 0` 基本上说,"嘿,我不想这家伙收缩!"
->
-> **I think there's a risk here of confusing “simple” for “familiar”.** 当我第一次认识 `flex-shrink`我已经有 *years* 经验 `min-width`所以在我看来 `flex-shrink: 0` 是个过度设计的解决办法 但随着我对 Flexbox 算法,其实感觉 *more* 我直截了当地说,在这种情况下可以使用弹性收缩。
->
-> 我会说,一旦你到达 两个方法都感觉直觉的地步, 你应该用你喜欢的。 毕竟他们都工作! 不过 *if* 联合国 `flex-shrink` 我鼓励你继续练习 锻炼肌肉!
+显式设置 `width` 和 `min-width` 也可以保留圆形。前者表达的是最小尺寸约束；`flex-shrink: 0` 表达的是这个项目不能让出主轴空间。两种方式都可能正确，但 Flex 声明更直接地描述了布局策略。

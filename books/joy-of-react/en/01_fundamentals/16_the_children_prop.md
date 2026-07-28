@@ -1,7 +1,5 @@
 # The Children Prop
 
-Source: https://courses.joshwcomeau.com/joy-of-react/01-fundamentals/03.04-children
-
 Let's suppose that we're building a custom *button* component. It should look and act just like a regular HTML button, but it should have a red background and white text.
 
 We could write it like this:
@@ -37,7 +35,7 @@ This works… but it feels a bit funny, doesn't it? It's quite different from ho
 </button>
 ```
 
-As a nice bit of syntactic sugar?, React lets us do the same thing with our custom components:
+As a nice bit of syntactic sugar, React lets us do the same thing with our custom components:
 
 ```jsx
 root.render(
@@ -68,7 +66,7 @@ This is a quality-of-life thing that React does for us. When we pass something b
 
 We can see this when we examine the React element produced:
 
-```html
+```jsx
 import React from 'react';
 
 const element = (
@@ -104,12 +102,13 @@ And so, we're given a special bit of syntax, to make JSX feel more like HTML, bu
 >
 > Well, let's give it a shot:
 >
-> ```html
+> ```jsx
 > import React from 'react';
 > import { createRoot } from 'react-dom/client';
 >
 > const element = (
 >   <div children="As an attribute">
+>     Between the brackets
 >   </div>
 > );
 >
@@ -133,4 +132,4 @@ And so, we're given a special bit of syntax, to make JSX feel more like HTML, bu
 > );
 > ```
 >
-> The `createElement` function receives both sets of children, and React decides to prioritize the between-the-brackets one. Discord user Theo found the [specific point](https://github.com/facebook/react/blob/main/packages/react/src/jsx/ReactJSXElement.js#L687) in React’s source code where this decision is made.
+> The `createElement` function receives both sets of children, and React prioritizes the children placed between the tags. The behavior is visible at the [corresponding point in React's source code](https://github.com/facebook/react/blob/main/packages/react/src/jsx/ReactJSXElement.js#L687).

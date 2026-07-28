@@ -1,76 +1,136 @@
-# 练习
+# 练习：把开关迁移到 Motion
 
-Source: https://courses.joshwcomeau.com/joy-of-react/07-framer-motion/02.01-basics-exercises
+这个练习会用状态驱动的 Motion 动画替换 CSS 过渡，同时保留原生按钮行为与开关语义。
 
-## 切换组件
+## 起始代码
 
-让我们移出一个可爱的上下 `<Toggle>` 要使用 Motion 组件 !
+```jsx
+import { useState } from 'react';
+import styles from './Toggle.module.css';
 
-下面,你会找到一个完全功能 `Toggle` 组件,但它使用 CSS 过渡。 你的任务是把它转换成使用Motion.
+export default function Toggle() {
+  const [on, setOn] = useState(false);
 
-**Acceptance Criteria:**
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={on}
+      aria-label="Enable notifications"
+      className={styles.track}
+      onClick={() => setOn((current) => !current)}
+    >
+      <span
+        aria-hidden="true"
+        className={styles.thumb}
+        data-on={on}
+      />
+    </button>
+  );
+}
+```
 
-- 动画应该使用 Motion 而不是一个 CSS 过渡。
-- 动画不应该发生在挂载上。 它只应在值变化时动起来.
-- 应采用春季过渡。 在具体的过渡环境方面,对工匠来说,
-  
-  刚性
-  
-  和
-  
-  关闭
-  
-  直到你满意结果为止!
-  
-  - 你可以用来
-    
-    此手动参数选择器
-    
-    以快速测试许多不同的硬度/加压组合。
+```css
+.track {
+  width: 64px;
+  height: 36px;
+  padding: 4px;
+  border: 0;
+  border-radius: 999px;
+  background: hsl(220deg 10% 70%);
+  cursor: pointer;
+}
 
-> 我该怎么再来一次?
->
-> 如果你不记得确切的参数和事物, 你可以参考游乐场 [previous lesson 👀](https://courses.joshwcomeau.com/joy-of-react/07-framer-motion/02-framer-motion-basics)。您也可以查看运动文件; [Animation Overview](https://motion.dev/docs/react-animation) 和 [Transitions](https://motion.dev/docs/react-transitions) 特别是网页应该有用。
+.thumb {
+  display: block;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: white;
+  transform: translateX(0);
+  transition: transform 180ms ease-out;
+}
 
-**Solution:**
+.thumb[data-on='true'] {
+  transform: translateX(28px);
+}
+```
 
-> 视频跳过 。
+## 要求
 
-> 解决方案代码
->
+- 安装 `motion`，并把滑块替换为 Motion 组件。
+- 根据 `on` 控制它的水平位置。
+- 使用弹簧过渡。
+- 首次挂载时不要播放动画。
+- 删除 CSS 过渡与变换规则。
+- 保留 `role="switch"`、`aria-checked`、无障碍名称与键盘激活能力。
 
->
-> ```jsx
-> import React from 'react';
-> import { motion } from 'motion/react';
->
-> import styles from './Toggle.module.css';
->
-> function Toggle({ value, onChange, ...delegated }) {
->   return (
->     <button
->       type="button"
->       role="switch"
->       aria-checked={value}
->       className={styles.wrapper}
->       onClick={() => onChange(!value)}
->       {...delegated}
->     >
->       <motion.span
->         className={styles.ball}
->         initial={false}
->         transition={{
->           type: 'spring',
->           stiffness: 500,
->           damping: 40,
->         }}
->         animate={{
->           x: value ? '100%' : '0%',
->         }}
->       />
->     </button>
->   );
-> }
->
-> export default Toggle;
-> ```
+## 解答
+
+```jsx
+import { useState } from 'react';
+import { motion } from 'motion/react';
+import styles from './Toggle.module.css';
+
+export default function Toggle() {
+  const [on, setOn] = useState(false);
+
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={on}
+      aria-label="Enable notifications"
+      className={styles.track}
+      onClick={() => setOn((current) => !current)}
+    >
+      <motion.span
+        aria-hidden="true"
+        className={styles.thumb}
+        initial={false}
+        animate={{ x: on ? 28 : 0 }}
+        transition={{
+          type: 'spring',
+          stiffness: 500,
+          damping: 36,
+        }}
+      />
+    </button>
+  );
+}
+```
+
+```css
+.track {
+  width: 64px;
+  height: 36px;
+  padding: 4px;
+  border: 0;
+  border-radius: 999px;
+  background: hsl(220deg 10% 70%);
+  cursor: pointer;
+}
+
+.track[aria-checked='true'] {
+  background: hsl(250deg 70% 55%);
+}
+
+.track:focus-visible {
+  outline: 3px solid hsl(210deg 100% 45%);
+  outline-offset: 3px;
+}
+
+.thumb {
+  display: block;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: white;
+}
+```
+
+按钮继续负责状态与语义，Motion 只控制滑块的呈现。`initial={false}` 会让首次绘制位置直接匹配当前状态。
+
+使用指针、空格、回车与屏幕阅读器验证开关。即使动画禁用，状态也必须保持清晰。
+
+相关 API 见 [React 动画](https://motion.dev/docs/react-animation) 与 [过渡](https://motion.dev/docs/react-transitions)。

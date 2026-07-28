@@ -1,195 +1,183 @@
 # Padding
 
-Source: https://courses.joshwcomeau.com/css-for-js/01-rendering-logic-1/05-padding
-
-A helpful way to think about padding is that it's "inner space".
-
-Imagine that you add a background color to an element with some padding:
+Padding is the space between an element's content and its border. It belongs to the element's own box, so it increases the clickable and painted area:
 
 ```css
-.some-fella {
-  padding: 48px;
+.button {
+  padding: 12px 20px;
   background-color: tomato;
 }
 ```
 
-Because padding is on the inside, the padded area also receives the background color:
+By default, the background is painted through the padding and underneath the border. This makes padding a good way to give text breathing room inside a button, card, or input. Margin serves a different purpose: it separates the entire box from neighboring boxes.
 
-48px
-
-48px
-
-48px
-
-48px
-
-Padding can be set for all directions at once, or it can be specified for individual directions:
+Padding can be assigned by physical side:
 
 ```css
-.even-padding {
-  padding: 20px;
-}
-
-.asymmetric-padding {
+.physical {
   padding-top: 20px;
+  padding-right: 32px;
   padding-bottom: 40px;
-  padding-left: 60px;
-  padding-right: 80px;
-}
-
-/* The same thing, but using ✨ logical properties ✨ */
-.asymmetric-logical-padding {
-  padding-block-start: 20px;
-  padding-block-end: 40px;
-  padding-inline-start: 60px;
-  padding-inline-end: 80px;
+  padding-left: 16px;
 }
 ```
 
-## Units
+Or by flow-relative side:
 
-When applying padding, we can pick from a pretty wide range of units. The most common ones are:
+```css
+.logical {
+  padding-block-start: 20px;
+  padding-inline-end: 32px;
+  padding-block-end: 40px;
+  padding-inline-start: 16px;
+}
+```
 
-- px
-- em
-- rem
+Logical properties preserve the relationship to the reading direction when `direction` or `writing-mode` changes.
 
-Many developers believe that pixels are bad for accessibility. This is true when it comes to *font size*, but I actually think pixels are the best unit to use for padding.
+## Choosing units
 
-> Video skipped.
+Padding accepts non-negative lengths and percentages. Common choices include:
 
-Here's the snippet from the video:
+- `px` for a stable amount measured in CSS pixels
+- `rem` for spacing tied to the root font size
+- `em` for spacing tied to the component's own font size
+- `%` for spacing tied to the containing block's inline size
+
+No single unit is always the accessible or correct choice. Browser zoom scales CSS pixels, while user font-size preferences directly influence `rem` and often influence `em`. Choose a unit based on what the spacing should respond to, then test text zoom, page zoom, narrow screens, and long translated content.
+
+An `em`-based button can scale its padding with its label:
+
+```css
+.button {
+  font-size: 1rem;
+  padding-block: 0.65em;
+  padding-inline: 1em;
+}
+
+.button.large {
+  font-size: 1.25rem;
+}
+```
+
+The large variant gets larger text and proportionally larger padding without repeating the spacing values.
+
+### Percentage padding
+
+Percentage padding has an important rule: every side is resolved from the containing block's **inline size**. In the common horizontal writing mode, that means its width—even for `padding-top` and `padding-bottom`.
 
 ```html
 <style>
-  header {
-    font-size: 2rem;
-    padding: 32px;
-    background-color: peachpuff;
+  .container {
+    inline-size: 400px;
   }
-  main {
-    background: silver;
-    padding: 32px;
+
+  .box {
+    padding-block-start: 25%;
+    border: 2px solid;
   }
 </style>
 
-<header>
-  My App
-</header>
-<main>
-  <p>
-    These are some words you might find on a web application.
-    They are indeed words, and nobody can refute that.
-  </p>
-</main>
+<div class="container">
+  <div class="box"></div>
+</div>
 ```
 
-> Padding percentages
->
-> Can we use percentages for padding, like this?
->
-> ```css
-> .box {
->   padding-top: 25%;
-> }
-> ```
->
-> We *can*, but the result is surprising and counter-intuitive; **percentages are always calculated based on the element's available width.** This is true for left/right padding, and even for top/bottom padding!
->
-> ```html
-> <style>
->   .box {
->     border: 2px solid;
->     padding-top: 25%;
->   }
-> </style>
->
-> <div class="box"></div>
-> ```
->
-> Try resizing the “Result” tab, and notice how the box grows and shrinks. This is because the top padding is equal to 25% of the available horizontal space, based on how wide the parent element is.
->
-> For a while, this quirky behavior was actually useful in certain situations, when we wanted to preserve a specific aspect ratio. We'll learn more about this [in Module 6](https://courses.joshwcomeau.com/css-for-js/06-typography-and-media/16-aspect-ratio).
+The block-start padding is 100px because it is 25% of the container's 400px inline size. Resizing the container changes that padding.
 
-## Shorthand properties
-
-The `padding` property has a couple tricks up its sleeve. It can be used to set asymmetric padding, in a few different ways.
+This rule was once used to manufacture aspect ratios, but `aspect-ratio` now expresses that intent directly:
 
 ```css
-.two-way-padding {
-  padding: 15px 30px;
-}
-
-.asymmetric-padding {
-  padding: 10px 20px 30px 40px;
+.thumbnail {
+  aspect-ratio: 16 / 9;
 }
 ```
 
-If two values are passed, the first value is used for both vertical directions (top/bottom), and the second value is used for horizontal directions (left/right).
+## Shorthand syntax
 
-If all 4 values are passed, it applies them in a specific order: top, right, bottom, left.
-
-The easiest way to remember this order is to picture a clock. We start at the top (12:00), and go clockwise for the remaining values:
-
-![Illustration of a clock, with labeled cardinal directions](../../images/02_rendering_logic_i_05_01_illustration_of_a_clock_with_labeled_cardinal_directions.png)
-
-When fewer than 4 values are passed, it "fills in the gaps". If you pass it two values, it mirrors the top to the bottom, and the right to the left. With only 3 values, we set top/right/bottom explicitly, and mirror the right value to the left.
-
-> Beyond padding
->
-> This pattern is shared amongst other CSS properties that have shorthand values. For example:
->
-> - margin (
->
->   margin: 10px 20px 30px 40px
->
->   )
-> - border-style (
->
->   border-style: dotted solid dashed solid
->
->   )
->
-> A similar pattern is used for properties that affect corners, like `border-radius`; the pattern is `top-left`, `top-right`, `bottom-right`, `bottom-left`. It follows a clockwise pattern starting from the top-left.
-
-## Overwriting values
-
-Let's say we want to produce an element with only 3 padded sides:
-
-48px
-
-48px
-
-48px
-
-We could do this with our shorthand property:
+The `padding` shorthand accepts one to four values:
 
 ```css
-.box {
-  padding: 48px 48px 0;
+.one-value {
+  /* all four sides */
+  padding: 16px;
+}
+
+.two-values {
+  /* top/bottom | left/right */
+  padding: 16px 24px;
+}
+
+.three-values {
+  /* top | left/right | bottom */
+  padding: 12px 24px 20px;
+}
+
+.four-values {
+  /* top | right | bottom | left */
+  padding: 8px 16px 24px 32px;
 }
 ```
 
-There is another way to represent the same intent, which is arguably clearer:
+With four values, start at the top and move clockwise.
+
+![Illustration of a clock with labeled physical directions.](../../images/02_rendering_logic_i_05_01_illustration_of_a_clock_with_labeled_cardinal_directions.png)
+
+Logical shorthands avoid the clock order:
+
+```css
+.logical-card {
+  /* block-start | block-end */
+  padding-block: 12px 20px;
+
+  /* inline-start | inline-end */
+  padding-inline: 16px 24px;
+}
+```
+
+Padding cannot be negative, and `auto` is not a valid padding value.
+
+## Shorthands reset their longhands
+
+A shorthand writes all of its component properties, including sides that were not visually obvious in the source:
 
 ```css
 .box {
   padding: 48px;
-  padding-bottom: 0;
+  padding-block-end: 0;
 }
 ```
 
-"Long-form" properties can *overwrite* the relevant value in shorthand properties. The effect is the same, but it's a bit more semantic; instead of a random string of numbers, we're declaring that we want 48px of padding, hold the bottom.
-
-**Please note:** the order matters! The overwrite has to come *after* the shorthand, otherwise it won't have any effect.
+The second declaration changes only the block-end side. Reversing the order produces a different result:
 
 ```css
 .box {
-  /*
-    🙅‍♀️ because `padding-bottom` comes first,
-    it will be overwritten by the shorthand.
-  */
-  padding-bottom: 0;
+  padding-block-end: 0;
   padding: 48px;
 }
 ```
+
+Here the later shorthand resets every side to 48px, including block end. The same principle applies to other shorthands such as `margin`, `border`, and `background`.
+
+## Practice
+
+Determine the final padding in horizontal writing:
+
+```css
+.card {
+  padding-block: 12px 20px;
+  padding-inline: 1rem 2rem;
+  padding: 24px;
+  padding-inline-end: 0;
+}
+```
+
+How does the answer differ between left-to-right and right-to-left text?
+
+### Solution
+
+The later `padding: 24px` resets all four sides, so the first two declarations no longer affect the result.
+
+In left-to-right text, inline end is the right side. The final physical values are `24px 0 24px 24px` in top/right/bottom/left order.
+
+In right-to-left text, inline end is the left side. The final physical values are `24px 24px 24px 0`.

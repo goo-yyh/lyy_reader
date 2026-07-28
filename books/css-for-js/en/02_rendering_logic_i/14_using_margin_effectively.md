@@ -1,53 +1,207 @@
 # Using Margin Effectively
 
-Source: https://courses.joshwcomeau.com/css-for-js/01-rendering-logic-1/14-best-practices
+Margin collapse is nuanced, but margin itself is not a mistake. It remains a useful tool when the element applying it genuinely owns the relationship to its surroundings.
 
-Now that you've seen how hairy margin collapse can get, you may wonder: why use margin at all, if it has so many footguns??
+![Illustration of a glue stick.](../../images/02_rendering_logic_i_14_01_cute_illustration_of_a_gluestick.png)
 
-In fact, a growing trend amongst JavaScript developers is to forego margin altogether, and use a combination of padding and layout components instead. Max Stoiber, co-creator of styled-components, has written about how [margin is harmful](https://mxstbr.com/thoughts/margin/).
+A helpful metaphor is glue: adding outer margin to a reusable component “pre-glues” it to an unknown neighbor.
 
-I personally really like this idea, but I also want to acknowledge that it isn't possible for most folks. Unless you're starting a brand-new project, and the entire team is onboard, you'll be stuck with margin. You need to learn how to use it effectively because most of the front-end world relies on it.
+## Keep reusable leaves neutral
 
-![Cute illustration of a gluestick](../../images/02_rendering_logic_i_14_01_cute_illustration_of_a_gluestick.png)
-
-## Margin is like glue
-
-I really like this quote by Heydon Pickering:
-
-> Margin is like putting glue on something before you’ve decided what to stick it to, or if it should be stuck to anything.
-
-I try and avoid putting margin on something at the component boundary. For example, let's say we have a `VideoClip` component:
+Suppose a media component always adds outer spacing:
 
 ```jsx
 function VideoClip({ src }) {
   return (
     <video
+      controls
       src={src}
-      style={{ margin: 32 }}
+      style={{ marginBlock: 32 }}
     />
   );
 }
 ```
 
-You might be imagining embedding this video in a blog post, and you know you'll want some space around it... but applying margin in this way is gluing the component without knowing where you'll stick it.
+The component may look correct in an article, but the same margin becomes a liability in a dense gallery, a full-bleed hero, or a strip of adjacent clips. The leaf component does not know which layout will contain it.
 
-You might be saying “But no, I know where I want to stick it! In the blog post!”. And that's fine for bespoke, one-off components… but `VideoClip` sounds generic and reusable. I might want to use it in lots of different places, and those places might have different spacing requirements.
-
-For reusable components, we want them to be as *unopinionated* as possible. Because next week, you may want to create a `VideoStrip` component that lines up several video clips without any gap, and now you have a problem, because the same component needs different amounts of margin in different situations.
-
-**There are a couple of solutions to this.** One option is to allow components like `VideoClip` to accept a `className` prop, so that we can supply the correct amount of `margin` whenever we use this component. We’ll talk more about this strategy [in Module 3](https://courses.joshwcomeau.com/css-for-js/03-components/14-escape-hatches).
-
-Another option is to use *layout components.* These are components that are intended to wrap around a group of elements to provide some sort of shared layout. For example, the [Braid design system](https://seek-oss.github.io/braid-design-system/components/Stack) has a `Stack` component that applies vertical spacing between its children:
+Prefer making the leaf responsible for its own intrinsic presentation, not external placement:
 
 ```jsx
-function BlogPost() {
+function VideoClip({ src, className }) {
   return (
-    <Stack>
-      <p>Hello world!</p>
-      <VideoClip />
-      <p>Yadda yadda yadda</p>
-      <SomeEmbeddedThing />
-    </Stack>
-  )
+    <video
+      controls
+      src={src}
+      className={className}
+    />
+  );
 }
 ```
+
+The containing context can now choose the relationship:
+
+```jsx
+<VideoClip
+  src="/clips/demo.mp4"
+  className="article-media"
+/>
+```
+
+```css
+.article-media {
+  display: block;
+  max-inline-size: 100%;
+  margin-block: 2rem;
+}
+```
+
+Accepting `className` is one escape hatch. A `style` prop, a documented variant, or a wrapper can serve the same purpose. The important boundary is ownership: the caller knows where the component is being placed.
+
+## Let the parent own repeated spacing
+
+When a parent arranges a collection of peers, `gap` expresses the relationship directly:
+
+```jsx
+function Stack({ children, gap = '1rem' }) {
+  return (
+    <div
+      className="stack"
+      style={{ '--stack-gap': gap }}
+    >
+      {children}
+    </div>
+  );
+}
+```
+
+```css
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--stack-gap);
+}
+```
+
+```jsx
+<Stack gap="1.5rem">
+  <p>Introduction</p>
+  <VideoClip src="/clips/demo.mp4" />
+  <p>Explanation</p>
+</Stack>
+```
+
+This approach has several benefits:
+
+- Spacing appears only **between** children, not at the container edges.
+- Flex/grid `gap` does not collapse.
+- One parent controls the rhythm consistently.
+- Reordering or conditionally removing a child does not leave a stray outer margin.
+
+If switching the parent to Flexbox or Grid is not appropriate, a normal-flow stack can still centralize its margin policy:
+
+```css
+.prose > * {
+  margin-block: 0;
+}
+
+.prose > * + * {
+  margin-block-start: 1rem;
+}
+```
+
+Only an element that follows another direct child receives a start margin. The first child has no outer start spacing, the last child has no outer end spacing, and the parent owns the rule.
+
+## Choose the spacing tool by ownership
+
+Use **padding** when the space belongs inside one component:
+
+```css
+.card {
+  padding: 1.5rem;
+}
+```
+
+Use **gap** when a flex, grid, or multi-column parent owns regular spacing between its children:
+
+```css
+.toolbar {
+  display: flex;
+  gap: 0.75rem;
+}
+```
+
+Use **margin** when one box intentionally needs separation from a specific surrounding context:
+
+```css
+.article > .callout {
+  margin-block: 2rem;
+}
+```
+
+The contextual selector makes the ownership visible: this is article spacing for a callout, not an unconditional promise made by every callout everywhere.
+
+## Avoid spacing by cancellation
+
+This pattern is fragile:
+
+```css
+.component {
+  margin: 2rem;
+}
+
+.special-layout .component {
+  margin: 0;
+}
+```
+
+Every new layout must know how to undo the component's assumption. Negative margins used only to cancel unknown positive margins create the same coupling.
+
+Prefer a neutral component and opt into spacing at the composition site. Negative margin remains valid for deliberate overlap or edge alignment; the warning is about using it as an unexplained correction.
+
+## Practice
+
+This reusable alert is used both in article prose and in a compact sidebar:
+
+```jsx
+function Alert({ children }) {
+  return (
+    <aside style={{ marginBlock: 24 }}>
+      {children}
+    </aside>
+  );
+}
+```
+
+Refactor it so the alert remains neutral while each parent controls its own rhythm.
+
+### Solution
+
+Remove outer spacing from the leaf and accept a class:
+
+```jsx
+function Alert({ children, className }) {
+  return (
+    <aside className={className}>
+      {children}
+    </aside>
+  );
+}
+```
+
+Then define spacing where the component is composed:
+
+```css
+.article {
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+}
+
+.sidebar {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+```
+
+The same alert can now participate in two layouts without overrides. Its internal padding, colors, and border can remain part of `Alert`; only the external relationship moved to the parents.

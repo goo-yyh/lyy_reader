@@ -1,10 +1,8 @@
-# 获取同步效果
+# 异步 Effect 的常见陷阱
 
-Source: https://courses.joshwcomeau.com/joy-of-react/03-hooks/07.04-async-await
+假设我们不使用 SWR，而是要在组件挂载时直接通过 `useEffect` 获取数据。
 
-假设我们想在挂载上获取一些数据,我们不想使用SWR. 我们做一个 `fetch` 请求 a `useEffect` 钩子.
-
-使用 [async/await syntax 👀](https://courses.joshwcomeau.com/joy-of-react/10-javascript-primer/15-async-await),大多数开发者会尝试做这样的事情:
+熟悉 [async/await](../12_javascript_primer/18_async_await.md) 后，很多人会自然地写出下面的代码：
 
 ```jsx
 React.useEffect(async () => {
@@ -15,60 +13,82 @@ React.useEffect(async () => {
 }, []);
 ```
 
-为了使用 `await` 关键词,我们需要在 `async` 函数。 这似乎是合乎逻辑的,我们做 我们的效果召回ASync, 但不幸的是, 它没有工作:
+`await` 必须位于 `async` 函数内部，因此把 Effect 回调标记为 `async` 看起来很合理，但 React 不允许这样做。控制台会给出类似下面的警告：
 
-除了加密错误信息外,我们还看到控制台中的下列警告:
+> Warning: useEffect must not return anything besides a function, which is used for clean-up.
+>
+> It looks like you wrote useEffect(async () => ...) or returned a Promise. Instead, write the async function inside your effect and call it immediately.
 
-警告:除用于清理的功能外,使用效果不得还原任何东西。
-
-看起来你写了使用效果(sync () QQ...) 或者还了承诺。 反之,在效果中写出主动函数并立即调用.
-
-我们不允许做 效果回调Aync。 相反,我们需要创造 *another* 函数在效果内。 我通常是这样解决这个问题的:
+正确做法是在 Effect 内部声明并调用异步函数，让 Effect 回调本身保持同步，并立即返回清理函数。直接在 Effect 中请求数据时，还要取消请求或忽略过期结果，避免已经清理的 Effect 在稍后继续更新 state：
 
 ```jsx
 React.useEffect(() => {
-  // Create an async function within our effect:
-  async function runEffect() {
-    const response = await fetch(ENDPOINT);
-    const json = await response.json();
+  const controller = new AbortController();
+  let ignore = false;
 
-    setTemperature(json.temperature);
+  async function runEffect() {
+    try {
+      const response = await fetch(ENDPOINT, {
+        signal: controller.signal,
+      });
+
+      if (!response.ok) {
+        throw new Error(`Request failed: ${response.status}`);
+      }
+
+      const json = await response.json();
+
+      if (!ignore) {
+        setTemperature(json.temperature);
+      }
+    } catch (error) {
+      if (error.name !== 'AbortError' && !ignore) {
+        setError(error);
+      }
+    }
   }
 
-  // Immediately call this function to run the effect:
-  runEffect();
+  void runEffect();
+
+  return () => {
+    ignore = true;
+    controller.abort();
+  };
 }, []);
 ```
 
-基本上,我们把所有的效应逻辑都移到这个协同函数中. 我喜欢用一个普通的名字,比如 `runEffect` 而不是像一个特定的名字一样 `fetchTemperature`说清楚我们要搬家了 *everything* 与此函数的效果有关。
+`AbortController` 会终止浏览器不再需要的请求；`ignore` 则提供第二层保护：即便底层异步操作无法取消，过期结果也不能再更新 state。这个结构也能正确应对 Strict Mode 在开发环境中额外执行的一轮 setup → cleanup → setup。
 
-如果我们的效果有清理功能,该清理功能应该 *not* 列入我们 `runEffect` 函数 :
+核心原则是：把异步部分放进内部函数，Effect 本身仍然同步返回清理函数。
+
+如果 Effect 需要清理逻辑，不要把清理函数放进 `runEffect`。它必须由 Effect 回调直接返回：
 
 ```js
 React.useEffect(() => {
+  let ignore = false;
+
   async function runEffect() {
-    // ... Effect logic here
+    // ... asynchronous effect logic
   }
 
-  runEffect();
+  void runEffect();
 
   return () => {
-    //  ... Cleanup logic here
-  }
+    ignore = true;
+    // ... cancel subscriptions or requests here
+  };
 }, []);
 ```
 
-**To be clear:** 当我们使用像SWR这样的数据比对库时,我们根本不会遇到这个问题. 这是这些工具为我们解决的许多问题之一!
+在生产项目中，框架的数据加载机制或专门的数据请求库通常能更完整地处理缓存、请求去重、服务端渲染、重试和竞态。选择直接在 Effect 中请求数据，就要由应用代码自行承担这些职责。
 
-但我还是想报道一下,因为不是每个人都使用数据对比的图书馆。 即使你这样做, 仍然可能有一些案件 你想 `await` 某种与数据获取无关的同步操作。
+不过，这个模式仍然值得掌握：并非所有项目都会使用数据请求库，而且 Effect 中也可能需要等待与取数无关的异步操作。
 
-> 为何不允许自动回调
+> 为什么 Effect 回调不能是 async 函数？
 >
-> 创造并立即援引一个星系功能可能显得很傻. 为什么不允许我们直接通过 自动函数到 `useEffect`??
+> 在 Effect 内部声明并立即调用异步函数看起来有些绕。理解限制的关键在于：**async 函数永远返回 Promise。**
 >
-> 首先要理解的是 合成功能 *always return a promise.*
->
-> 例如:
+> 例如：
 >
 > ```js
 > async function quickExample() {
@@ -79,11 +99,9 @@ React.useEffect(() => {
 > console.log(result); // Promise
 > ```
 >
-> 这个 `quickExample` 函数不 *actually* 返回数字 `5`。它返回了一个承诺: *resolves to `5`*。这对所有的同步函数都是如此,即使没有 `await` 任何东西。
+> `quickExample` 并没有直接返回数字 `5`，而是返回一个最终兑现为 `5` 的 Promise。即使函数内部没有任何 `await`，规则也不会改变。
 >
-> 这很重要,因为 React 希望我们回来 *cleanup function*答应我!
->
-> 考虑这样的效果:
+> React 期望 Effect 回调返回的是**清理函数**，而不是 Promise。看看一个普通的 Effect：
 >
 > ```js
 > React.useEffect(() => {
@@ -97,9 +115,9 @@ React.useEffect(() => {
 > }, []);
 > ```
 >
-> 何时 React 运行我们的效果, 我们交给它清理功能。 React 当依赖关系发生变化时,当组件卸载时,将引用此清理函数。
+> React 运行 Effect 后会立刻拿到清理函数，并在依赖变化或组件卸载时调用它。
 >
-> 现在,让我们假设我们有一些 同步工作为此:
+> 如果把 Effect 回调改成 async，即使代码最终 `return` 了一个函数，调用方立即拿到的仍然只是 Promise：
 >
 > ```js
 > React.useEffect(async () => {
@@ -115,20 +133,16 @@ React.useEffect(() => {
 > });
 > ```
 >
-> 何时 React 运行 *this* 效果,它没有得到清理功能,它得到一个承诺.
+> 如果长任务尚未完成，组件就已经卸载，React 手里没有可调用的清理函数，无法及时释放资源。
 >
-> 如果组件在长期运行过程中卸载, 会发生什么 ? React 不能做任何清理,因为我们还没有交接 React 清理功能!
->
-> 为了避免这种黏糊糊的情况 React 团队决定 效果回调 *can't* 成为同步函数。 它会打开太多的罐子虫。
->
-> 相反,我们可以将我们的同步逻辑包成一个同步函数. 那边 React 立即接收清理函数 :
+> 因此，应把异步逻辑包在内部函数中，让 React 立即获得清理函数：
 >
 > ```js
 > React.useEffect(() => {
 >   async function runEffect() {
 >     /* Async stuff */
 >   }
->   runEffect();
+>   void runEffect();
 >
 >   // Cleanup function is returned right away:
 >   return () => {

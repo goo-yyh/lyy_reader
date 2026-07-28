@@ -1,139 +1,14 @@
 # Immutability Revisited
 
-Source: https://courses.joshwcomeau.com/joy-of-react/03-hooks/03-immutability
+React relies on reference identity to tell whether objects and arrays have changed. Understanding how immutable updates create new references also clarifies render snapshots, effect dependencies, and memoization.
 
-Video Summary
+## Reference identity and render snapshots
 
-- In this module, we're going to tackle some of the gnarliest parts of React, things like memoization and the
-  
-  useEffect
-  
-  hook. To understand these notoriously-tricky things, it really helps to have a solid understanding of some of React's core mechanisms!
-- To help with this, I've created an interactive tool (included below) that shows how state is stored in the computer's memory, as we create and update stuff.
-- We have a single state variable,
-  
-  user
-  
-  , and it holds an object,
-  
-  { name: 'Ivy' }
-  
-  .
-- In plain JS, we could update the user's name by writing
-  
-  user.name = 'Ava'
-  
-  . But, that's a mutation! We're not supposed to mutate state in React.
-- In React, we do it by running
-  
-  setUser({ name: 'Ava' })
-  
-  .
-- Every time I do this, I create a
-  
-  brand new object
-  
-  , held in a unique spot in the computer's memory. I'm not editing the old
-  
-  { name: 'Ivy' }
-  
-  object, nor am I replacing the old object with the new one. For a short amount of time, at least, both objects will exist.
-- Each snapshot has its own
-  
-  user
-  
-  variable, and so we can think of it as two locally-scoped
-  
-  user
-  
-  variables that each point to a different object.
-- In practice, the JS garbage collector will sweep up old objects, so we don't have to worry about filling up the memory.
-- In JavaScript, objects are stored by reference. We can have two objects that
-  
-  appear
-  
-  identical, like
-  
-  { name: 'Ava' }
-  
-  and
-  
-  { name: 'Ava' }
-  
-  , but if we create them separately, they're distinct entities, like identical twins.
-- What if we have multiple state variables? For example, suppose we also have an
-  
-  items
-  
-  state variable that holds an array of numbers.
-- When we create new snapshots with
-  
-  setUser()
-  
-  , updating the
-  
-  user
-  
-  object, we
-  
-  reuse the
-  
-  items
-  
-  array
-  
-  .
-- Each snapshot will create a new
-  
-  items
-  
-  variable
-  
-  , but all of those variables will point to the same underlying array. We only have 1 array in memory, and it's being threaded through each snapshot.
-- This is important because it allows React to tell when a state variable has actually changed. We'll see the implications of this when we learn about
-  
-  useEffect
-  
-  and
-  
-  useMemo
-  
-  /
-  
-  useCallback
-  
-  .
-- Below, you'll find a sandbox that reproduces this visualization. You can log the values of all state values by opening the devtools and logging
-  
-  window.stateValues
-  
-  . Be sure to select the
-  
-  josh-bundler
-  
-  iframe before running any console instructions.
+Suppose a component has a `user` state value initialized to `{ name: 'Ivy' }`. Plain JavaScript allows `user.name = 'Ava'`, but that mutates the object already used by an earlier render. A React update should instead pass a new object to the setter.
 
-> Video skipped.
+The following example records each newly created reference so it can be inspected in the console:
 
-Here's the visualization from the video. You can reset the visualization to its initial state with the “” icon.
-
-Set user state
-
-Set items state
-
-Computer Memory
-
-state
-
-user: { name: "Ivy" }
-
-items: [ 1 ]
-
-Snapshot #1
-
-And here's the sandbox from the video, showing how this works in code:
-
-```html
+```jsx
 import React from 'react';
 
 const INITIAL_STATE = { name: 'Ivy' };
@@ -151,7 +26,7 @@ function App() {
           const nextUser = {
             name: generateNewName(),
           };
-          
+
           setUser(nextUser);
           window.stateValues.push(nextUser);
         }}
@@ -193,27 +68,34 @@ function generateNewName() {
 export default App;
 ```
 
-## What are these snapshots exactly?
+`window.stateValues` is only an observation aid; application code does not need to archive state this way. Each click creates a distinct `nextUser` reference and requests another render.
 
-In the demo above, I show “snapshots” which appear as cards containing pieces of state.
+Two separately created objects remain distinct even when both contain `{ name: 'Ava' }`. Conversely, if a component also has an `items` array and an update changes only `user`, the next render can safely reuse the same `items` reference.
 
-In this course, I use the term “snapshot” to mean the result of performing a render. It's a combination of two things:
+This gives us several practical rules:
 
-1. The specific values of any props/state at the time that the render occurred
-2. The React element(s) returned from the component, describing the UI calculated in the render.
+- Each render receives a fixed set of props and state values. Event handlers close over the values from the render that created them.
+- When an object or array changes, create new references along the path that changed. Unchanged branches can be shared.
+- Mutating an object and passing that same reference to a setter can cause React to treat the value as unchanged.
+- Effect dependencies, `React.memo`, `useMemo`, and `useCallback` all use reference identity when comparing non-primitive values.
+- Once an old render and its values are unreachable, JavaScript's garbage collector can reclaim them.
 
-My demonstration above doesn't show the elements, since we're focusing on state.
+Immutable updates do not require copying the entire application state. For nested data, copy the containers from the root to the changed value and reuse everything else.
 
-It might be worth reviewing the [“Core React Loop” lesson](https://courses.joshwcomeau.com/joy-of-react/02-state/03.01-core-react-loop) from Module 2. We dig deeper into this idea!
+## What is a snapshot?
 
-You might also be wondering: What's the difference between *snapshots* and *instances*?
+A render snapshot is a model with two parts:
 
-As we learned in the [“Component Instances” lesson](https://courses.joshwcomeau.com/joy-of-react/02-state/09-component-instances), a component instance is a JavaScript object that is the “source of truth” for everything related to a particular instance of a component. It's created when the component is mounted, and it persists until the component is unmounted.
+1. The props and state values read by that render.
+2. The React elements returned from those values—the description of the UI.
 
-A snapshot, by contrast, is not a specific JavaScript object. It's a more abstract/metaphorical concept. It refers to the data available at a moment in time.
+A snapshot is not necessarily a standalone object that can be found in memory. The term describes a boundary in time. Updating state does not rewrite an earlier render; it asks React to call the component again with the next state and produce another snapshot.
 
-So, we might say that an *instance* holds the true value of a piece of state, but every time that state *changes*, we create a snapshot that captures the *current value* of that state variable.
+The word *instance* describes a different idea. React preserves a component's state while the same component identity remains at the same position in the rendered tree. This is a conceptual identity managed by React, not a public JavaScript object exposed for function components. One identity can participate in many renders and therefore produce many snapshots.
 
-I realize that I've thrown a lot of terminology at you in this course: components, elements, instances, and snapshots. It's OK if these concepts aren't fully settled in your mind! Our goal is to slowly build confidence in our understanding, as we learn more and more about React.
+In short:
 
-The React docs can also help solidify things. Check out [“State as a Snapshot”](https://react.dev/learn/state-as-a-snapshot)
+- **Component identity** answers “which mounted occurrence in the tree owns this state?”
+- **Snapshot** answers “which values did this render see, and which UI did it describe?”
+
+The official [State as a Snapshot](https://react.dev/learn/state-as-a-snapshot) guide demonstrates the same model with event handlers and queued updates.

@@ -1,14 +1,10 @@
 # Refs
 
-Source: https://courses.joshwcomeau.com/joy-of-react/03-hooks/04-refs
+Most React interfaces can use declarative data flow: return elements from props and state, then let React update the DOM. Imperative browser APIs are different. Focusing an input, controlling media, measuring a node, or drawing to Canvas requires access to the real DOM object.
 
-So, typically as web developers, we build user interfaces out of a standard set of DOM primitives: divs, buttons, forms, etc.
+## Starting from Canvas
 
-But the web also comes with a totally different way to draw UI: *HTML Canvas*.
-
-If you're not familiar, HTML Canvas offers a “Microsoft Paint” style ability to create graphics by drawing shapes. I use it on my blog to create this fun little "magnetic shavings" effect:
-
-In order to work with HTML Canvas, we start by rendering a `<canvas>` tag, and then running a bunch of commands on it using JavaScript. It might look like this:
+HTML Canvas draws graphics through JavaScript commands. Outside React, code might query the element and obtain a two-dimensional drawing context:
 
 ```js
 const canvas = document.querySelector('canvas');
@@ -18,34 +14,11 @@ const ctx = canvas.getContext('2d');
 ctx.fillRect(0, 0, 200, 100);
 ```
 
-`ctx` is the drawing surface. We can choose to draw either in 2D or 3D (via webgl).
+`ctx` is the drawing surface. Passing `'2d'` returns a two-dimensional context; WebGL provides GPU-backed graphics APIs.
 
-**Here's the question:** How might we work with this element in React?
+In React, a global `document.querySelector` should not guess which node belongs to a component. Several Canvas instances may exist, and any one of them may mount, update, or unmount. The `ref` attribute provides a node reference that follows React's commit lifecycle.
 
-Let's discuss:
-
-Video Summary
-
-- When we write JSX, we're not actually writing HTML. We create JS, and React turns that JS into real DOM.
-- That distance is normally a wonderful thing, since it means React manages all the hard stuff for us. But sometimes, it gets in the way, when we actually need to get access to the DOM nodes. This is the case when it comes to using the
-  
-  <canvas>
-  
-  tag.
-- Now, we
-  
-  could
-  
-  use
-  
-  document.querySelector
-  
-  to grab a reference to the element after it's rendered, but this is a bad practice in React. We don't want to “reach around” React's abstraction, we want to work with it!
-- React provides an escape hatch for exactly this sort of situation: The
-  
-  ref
-  
-  attribute!
+A callback ref receives the underlying DOM node:
 
 ```jsx
 <canvas
@@ -57,33 +30,25 @@ Video Summary
 />
 ```
 
-- Whenever React renders this element, it will invoke the
-  
-  ref
-  
-  function and provide the underlying DOM node.
-- In the example at hand, I draw a Pokéball using a set of canvas commands. If I rewrite my
-  
-  draw
-  
-  function to take the canvas reference as an argument, I can call the function like so:
+React calls the callback after attaching the DOM node and detaches the old ref when the node is removed or a different callback takes its place. A drawing function can receive that node directly:
 
 ```jsx
 <canvas
   width={200}
   height={200}
   ref={function (canvas) {
-    draw(canvas);
+    if (canvas) {
+      draw(canvas);
+    }
   }}
 />
 ```
 
-- This approach works, but it's not the user experience I want. Instead, I want users to click the "Draw!" button to trigger the animation.
-- In order to access this canvas ref within the button's
-  
-  onClick
-  
-  handler, I need to hold it in a variable:
+The null check skips drawing when the ref is detached. A more common requirement is to draw only after the user clicks a button, so the event handler also needs access to the node.
+
+## Why a local variable is fragile
+
+The following version assigns the node to a local variable and reads it from the click handler:
 
 ```jsx
 function ArtGallery() {
@@ -116,30 +81,16 @@ function draw(canvas) {
 }
 ```
 
-- This works
-  
-  surprisingly
-  
-  well, but it does suffer from a slight performance issue: the
-  
-  ref
-  
-  function will be invoked on
-  
-  every single render
-  
-  , meaning we'll constantly be looking up this DOM node.
-- It would be better if we could do this work once, when the component first renders. We could then pass the canvas reference through each subsequent render.
-- We can do this with a hook we haven't encountered yet,
-  
-  useRef
-  
-  :
+It may work in this small example, but every render creates a new local variable and a new inline ref callback. Because the callback identity changes, React detaches the old ref and attaches the new one even when the DOM node stays the same. A local variable is also not React's supported container for data that must persist across renders.
+
+## Using `useRef`
+
+`useRef` returns a stable object. The component instance keeps the same object, and its mutable value lives in the `current` property:
 
 ```jsx
 function ArtGallery() {
   // 1. Create a “ref”, a box that holds a value.
-  const canvasRef = React.useRef(); // { current: undefined }
+  const canvasRef = React.useRef(null); // { current: null }
 
   return (
     <main>
@@ -168,37 +119,25 @@ function ArtGallery() {
 }
 ```
 
-- When we call
-  
-  React.useRef
-  
-  , we're given an object with a
-  
-  current
-  
-  property.
-- If we pass an object with this shape to the
-  
-  ref
-  
-  attribute, React will mutate this object, setting
-  
-  current
-  
-  equal to the canvas reference.
-- This only runs when the component first renders, leading to improved performance.
-- This is the conventional way to work with DOM node references in React!
+Its lifecycle is:
 
-> Video skipped.
+1. During the initial render, `canvasRef.current` is `null`.
+2. After React commits the `<canvas>` to the DOM, it writes the node to `canvasRef.current`.
+3. React updates `current` if the target node changes.
+4. React restores `current` to `null` when the node is removed.
 
-Here's the final sandbox from the video:
+An event handler can therefore read the current node at interaction time. A ref is an escape hatch: do not use mutable `current` values to decide JSX during render. Data that changes the interface belongs in state, and changing `current` does not trigger a re-render.
 
-```html
+## Complete drawing example
+
+The button in this example clears the Canvas and draws a Pokéball:
+
+```jsx
 import React from 'react';
 
 function ArtGallery() {
   // 1. Create a “ref”, a box that holds a value.
-  const canvasRef = React.useRef(); // { current: undefined }
+  const canvasRef = React.useRef(null); // { current: null }
 
   return (
     <main>
@@ -249,7 +188,7 @@ function draw(canvas) {
   ctx.fillStyle = 'white';
   ctx.fill();
   ctx.closePath();
-  
+
   ctx.beginPath();
   ctx.arc(100, 100, 25, 0, 2 * Math.PI);
   ctx.fillStyle = 'black';
@@ -267,6 +206,6 @@ export default ArtGallery;
 
 > Not just for DOM nodes!
 >
-> The ref object created by the `useRef` hook should be thought of as a box. We can store whatever we want in this box: DOM nodes, numbers, arrays, objects, functions, etc.
+> `useRef` creates a mutable container that persists across renders, so it can also hold a timer ID, an external-library instance, or a latest value that does not participate in rendering.
 >
-> That said, the *primary* use case for refs is to store DOM nodes. It's pretty rare for me to need to store anything else in a ref.
+> Use state when changing a value should update the interface. Use a ref when imperative code needs the value and changing it should not render. DOM nodes remain the most common use case.

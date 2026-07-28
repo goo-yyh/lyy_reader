@@ -1,282 +1,231 @@
 # Variable Fonts
 
-Source: https://courses.joshwcomeau.com/css-for-js/06-typography-and-media/11-variable-fonts
+A static font file represents one face. A variable font stores a design space whose **axes** can produce many related faces from one file.
 
-When using web fonts, each weight and style is its own file. If you want to have three weights (regular, medium, and bold) and two styles (regular and italic), you'd need **six** different font files. Having this many files is a recipe for invisible/unstyled text, as we saw in the last lesson.
+Weight is the most familiar axis:
 
-Fortunately, a spiffy new technology has come to our rescue: **variable fonts**.
+![Recursive at a heavy weight](../../images/07_typography_and_media_11_01_recursive_thick.png)
 
-The idea with a variable font is that the font has parameters that can be tweaked to control the rendered output. The most obvious example is font weight:
+![Recursive at a light weight](../../images/07_typography_and_media_11_02_recursive_thin.png)
 
-Beep Boop
+The outlines are interpolated by the font; the browser is not simply adding or removing pixels.
 
-font-weight
+## Registered axes
 
-This font is called [Recursive](https://www.recursive.design/). It's a delightful font.
+Five common axes have standardized four-character tags:
 
-With standard fonts, we need to pick 2 or maybe 3 weights. With variable fonts, there are *hundreds of valid values*.
+| Tag | Meaning | Prefer this CSS |
+| --- | --- | --- |
+| `wght` | Weight | `font-weight` |
+| `wdth` | Width | `font-stretch` |
+| `slnt` | Slant angle | `font-style: oblique` |
+| `ital` | Italic switch | `font-style: italic` |
+| `opsz` | Optical size | `font-optical-sizing` |
 
-Notice that the text isn't simply getting thicker—the font actually changes, as if it's being custom-designed for each value:
+Use the high-level property whenever one exists:
 
-![](../../images/07_typography_and_media_11_01_recursive_thick.png)
-
-![](../../images/07_typography_and_media_11_02_recursive_thin.png)
-
-Font weight is an example of an "axis", essentially a variable that can slide within a specified range. There are 5 standardized axes, but font designers can add custom ones as well. This font, Recursive, defines 5 axes (2 standard and 3 custom):
-
-Ghost Quench
-
-font-weight
-
-slant
-
-mono
-
-casual
-
-cursive
-
-on
-
-off
-
-Be sure to try that “casual” slider. It's *wild*.
-
-Font designers are having fun and building amazing fonts. [Decovar](https://v-fonts.com/fonts/decovar), by David Berlow, provides a suite of different stems and skeletons. You can make some zany and illegible words with it:
-
-> Browser support
->
-> Good news! Variable fonts are [supported on all major browsers](https://caniuse.com/variable-fonts).
->
-> Internet Explorer is, predictably, missing. We can always specify a non-variable fallback, though. Or, we can simply use a locally-installed alternative for IE users.
-
-## Variable fonts on Google Fonts
-
-Happily, Google Fonts recently added support for variable fonts! You can [view a full list of supported fonts](https://fonts.google.com/variablefonts), and [learn how to use them](https://developers.google.com/fonts/docs/css2) in their docs.
-
-As I write this, their docs are unfortunately not *super* clear.
-
-Here's how to correctly pull variable fonts from Google Fonts:
-
-> Video skipped.
-
-Here's the final snippet from the video:
-
-```html
-<link rel="preconnect" href="https://fonts.gstatic.com">
-<link
-  rel="stylesheet"
-  href="https://fonts.googleapis.com/css2?family=Raleway:ital,wght@0,100..900;1,100..900&display=swap"
->
+```css
+.headline {
+  font-weight: 725;
+  font-stretch: 92%;
+  font-style: normal;
+  font-optical-sizing: auto;
+}
 ```
 
-## Variable fonts from scratch
+High-level properties express intent, cascade independently, and participate in font matching. `font-variation-settings` is a low-level escape hatch, primarily for custom axes.
 
-Here's an updated `@font-face` statement:
+## Declaring a variable face
+
+Describe the ranges the file actually supports:
 
 ```css
 @font-face {
-  font-family: 'Recursive';
-  src:
-    url('/fonts/recursive-variable.woff2') format('woff2 supports variations'),
-    url('/fonts/recursive-variable.woff2') format('woff2-variations');
+  font-family: "Recursive Variable";
+  src: url("/fonts/recursive-variable.woff2") format("woff2");
   font-weight: 300 1000;
-  font-display: fallback;
+  font-style: normal;
+  font-display: swap;
+}
+
+body {
+  font-family: "Recursive Variable", system-ui, sans-serif;
 }
 ```
 
-If we want to use "custom" variations like “casual”, we'll need to indicate that it's a special version of the `.woff2` format. This was initially done with `woff2-variations`, but was updated to be `woff2 supports variations`. During this transition period, we'll need to supply both.
+The range lets a request such as `font-weight: 640` match this face. Do not claim `100 900` merely because those are common limits; inspect the font's metadata and use its real range.
 
-Notice, too, that we specify *two numbers* for `font-weight`. This is the range of font weights that this variable font supports. We're specifying that this `@font-face` statement should apply for any font weight between 300 and 1000, inclusive.
-
-### Using variable fonts
-
-When it comes to font weight, things are nice and straightforward. We can use `font-weight`, same as we always have, except now we can pick any value within our range:
+Normal and italic variation spaces can live in one file or separate files. Declare what the asset contains:
 
 ```css
-.hello {
-  font-weight: 777;
+@font-face {
+  font-family: "Literata Variable";
+  src: url("/fonts/literata-italic-variable.woff2") format("woff2");
+  font-weight: 200 900;
+  font-style: italic;
+  font-display: swap;
 }
 ```
 
-But how would we specify custom variations, like "cursive" or "casual"? The new `font-variation-settings` property can help:
+## Custom axes
+
+Font designers can define axes such as casualness, grade, or monospace proportion. Their tags and ranges are font-specific:
+
+![Five controls for a variable font](../../images/07_typography_and_media_11_03_screenshot_of_sliders_showing_the_5_axes_that_this_font_supports.png)
+
+```css
+.friendly {
+  font-variation-settings:
+    "CASL" 0.9,
+    "MONO" 0;
+}
+```
+
+Each tag is a quoted, case-sensitive four-character string. A value outside the font's range is clamped or otherwise resolved by the font implementation, so read the font metadata rather than guessing.
+
+`font-variation-settings` is a single list. A later declaration replaces the whole list; it does not change only one axis:
+
+```css
+.label {
+  --casual: 0;
+  --mono: 0;
+  font-variation-settings:
+    "CASL" var(--casual),
+    "MONO" var(--mono);
+}
+
+.label--friendly {
+  --casual: 1;
+}
+
+.label--code {
+  --mono: 1;
+}
+```
+
+When descendants change these variables, apply the settings declaration on those descendants as well; inherited computed values do not re-evaluate against a child's custom properties:
+
+```css
+.variable-scope,
+.variable-scope :where(*) {
+  font-variation-settings:
+    "CASL" var(--casual, 0),
+    "MONO" var(--mono, 0);
+}
+```
+
+## Optical sizing and grade
+
+With `font-optical-sizing: auto`, a font that includes an `opsz` axis can adapt details for the used font size. Small text may gain sturdier strokes and spacing, while display text can use finer detail.
+
+A custom grade axis often changes stroke weight with less effect on glyph width than `wght`. It can strengthen text in a dark theme without causing as much reflow—but only if that font defines such an axis. Grade is not a universal replacement for weight.
+
+## Animation and interaction
+
+Variable axes can interpolate smoothly:
+
+```css
+.button {
+  font-weight: 550;
+  transition: font-weight 160ms ease;
+}
+
+.button:hover,
+.button:focus-visible {
+  font-weight: 700;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .button {
+    transition: none;
+  }
+}
+```
+
+Changing weight or width can change text measurements and nearby layout. Reserve large axis animation for short display text, keep controls large enough for every state, and honor reduced-motion preferences.
+
+## File-size trade-offs
+
+One variable file is often more efficient than many static faces, but not always. Compare:
+
+- the variable file with unused axes removed;
+- the exact static weights and styles used by the product;
+- language subsets of both choices;
+- cache reuse across routes.
+
+A variable font improves flexibility and can prevent separate faces from loading at different times. It should still earn its transfer cost.
+
+The axis model and precedence rules are defined in [CSS Fonts](https://www.w3.org/TR/css-fonts-4/#font-rend-props).
+
+## Practice: an expressive footer
+
+Transform a plain footer into a clearer hierarchy using one variable face:
+
+| Starting point | Target |
+| --- | --- |
+| ![Plain dark footer](../../images/07_typography_and_media_11_04_a_dark_site_footer_with_white_text.png) | ![Footer with varied weight and style](../../images/07_typography_and_media_11_05_a_dark_site_footer_with_tweaks_to_a_lot_of_the_font_weights_colors_and_styles.png) |
 
 ```html
-<style>
-  .fun-heading {
-    color: deeppink;
-    font-variation-settings:
-      "CRSV" 1,
-      "CASL" 0.9;
-  }
-</style>
+<footer class="site-footer">
+  <section>
+    <h2>Build thoughtfully.</h2>
+    <p>Interfaces should remain useful when optional polish disappears.</p>
+  </section>
 
-<h2>
-  This is a serious heading
-</h2>
-
-<h2 class="fun-heading">
-  This one, not so much!
-</h2>
+  <nav aria-label="Footer">
+    <a href="/principles">Principles</a>
+    <a href="/patterns">Patterns</a>
+    <a href="/about">About</a>
+  </nav>
+</footer>
 ```
-
-`font-variation-settings` accepts a comma-separated list of settings. Each setting tweaks an axis (written as a four-letter string in quotes), and a value (always a number).
-
-We can also use this property to set “built-in” font properties, things like font-weight and font-style:
 
 ```css
-/* This rule: */
-.with-settings {
-  font-variation-settings:
-    "wght" 725,
-    "wdth" 125,
-    "slnt" -10;
+@font-face {
+  font-family: "Recursive Variable";
+  src: url("/fonts/recursive-variable.woff2") format("woff2");
+  font-weight: 300 1000;
+  font-display: swap;
 }
 
-/* …is equivalent to this rule: */
-.without-settings {
-  font-weight: 725;
-  font-stretch: 125%;
-  font-style: oblique -10deg;
+.site-footer {
+  --casual: 0;
+  --mono: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2rem;
+  justify-content: space-between;
+  padding: clamp(2rem, 8vw, 6rem);
+  color: hsl(270deg 25% 96%);
+  background: hsl(270deg 25% 12%);
+  font-family: "Recursive Variable", system-ui, sans-serif;
+}
+
+.site-footer,
+.site-footer :where(*) {
+  font-variation-settings:
+    "CASL" var(--casual),
+    "MONO" var(--mono);
+}
+
+.site-footer h2 {
+  --casual: 1;
+  max-inline-size: 12ch;
+  margin: 0;
+  font-size: clamp(2rem, 5vw, 4rem);
+  font-weight: 850;
+  line-height: 0.95;
+}
+
+.site-footer nav {
+  --mono: 1;
+  display: grid;
+  align-content: start;
+  gap: 0.75rem;
+  font-weight: 575;
+}
+
+.site-footer a {
+  color: inherit;
 }
 ```
-
-That said, **I recommend using the standard properties.** `font-weight: 725` feels more readable to me than `font-variation-settings: "wght" 725`. It also seems as though some variable fonts don't implement `font-variation-settings` correctly; it's more hit-or-miss.
-
-And so really, I view `font-variation-settings` as a way for us to customize *non-standard* font aspects, like the cursive/casual options we saw above.
-
-Each font has its own axes and ranges, so you'll need to consult the documentation for each font to figure out what your options are. For Recursive, this information is available [on their homepage](https://www.recursive.design/):
-
-![Screenshot of sliders showing the 5 axes that this font supports](../../images/07_typography_and_media_11_03_screenshot_of_sliders_showing_the_5_axes_that_this_font_supports.png)
-
-## Exercises
-
-### Site footer
-
-In this lesson, we've seen some of the wild and creative things we can do with variable fonts. It's easy to get carried away with some of the more outlandish applications for variable fonts, but it's important to remember that they're *immensely practical* as well.
-
-For this exercise, we're going to use variable fonts to update a website footer, from this:
-
-![A dark site footer with white text](../../images/07_typography_and_media_11_04_a_dark_site_footer_with_white_text.png)
-
-…to this:
-
-![A dark site footer with tweaks to a lot of the font weights, colors, and styles](../../images/07_typography_and_media_11_05_a_dark_site_footer_with_tweaks_to_a_lot_of_the_font_weights_colors_and_styles.png)
-
-Because we're using a variable font, we're able to use many different font weights and styles without needing to download a separate font file for each one.
-
-You can find the design on Figma:
-
-- https://www.figma.com/file/KbQfipRhstSKwc0EUbnJ71/Variable-Fonts-Exercise
-
-This exercise exists as its own repository. More instructions are available in the README.md:
-
-- https://github.com/css-for-js/variable-fonts-exercise
-
-**Solution:**
-
-> Video skipped.
-
-[View the solution](https://github.com/css-for-js/variable-fonts-exercise/compare/solution) on Github.
-
-> A small correction
->
-> In the video, you may have noticed that I applied my global CSS using the wildcard selector (`*`):
->
-> ```css
-> * {
->   --color-gray-100: hsl(270deg 25% 96%);
->   --color-gray-300: hsl(270deg 17% 84%);
->   --color-gray-500: hsl(270deg 17% 72%);
->
->   font-family: 'Raleway', sans-serif;
-> }
-> ```
->
-> This has been changed. In the updated version of the exercise, I instead apply the CSS variables to the root `html` tag:
->
-> ```css
-> html {
->   --color-gray-100: hsl(270deg 25% 96%);
->   --color-gray-300: hsl(270deg 17% 84%);
->   --color-gray-500: hsl(270deg 17% 72%);
-> }
-> ```
->
-> **Ultimately, both of these approaches work, but there's a subtle difference.** It's slightly better to place our global CSS variables on the root `html` tag.
->
-> If you're curious, we'll dig into the difference here:
->
-
->
-> The reason is **inheritance.**
->
-> Suppose I have this setup:
->
-> ```html
-> <style>
->   * {
->     --color-primary: black;
->   }
->   aside {
->     --color-primary: red;
->   }
->   strong {
->     color: var(--color-primary);
->   }
-> </style>
->
-> <aside>
->   <strong>Warning:</strong> alien invasion imminent.
-> </aside>
-> ```
->
-> **What color do you think that “Warning” text is?**
->
-> Well, let's think about it: the default value for `--color-primary` is black, but we've *overwritten* that value on the `aside` selector. For the `<aside>` element, `--color-primary` will be red.
->
-> The `<strong>` tag is within the `<aside>`, and so it'll inherit that red color for `--color-primary`, right?
->
-> **Afraid not.** The color will be black.
->
-> The wildcard selector (`*`) can be thought of as a stand-in for every possible valid selector. And so, it's as if we had done this:
->
-> ```css
-> div, span, aside, strong, em /* And so on, for all valid selectors */ {
->   --color-primary: black;
-> }
-> aside {
->   --color-primary: red;
-> }
-> ```
->
-> The value for `--color-primary` will only be inherited by children when that child doesn't specify its own value. And when we use the wildcard selector, we specify a value on *every tag*. The `strong` element gets its own `--color-primary: black`, and so it won't inherit the `red` from its parent `aside`.
->
-> We don't even have to talk about specificity; the lowest-specificity selector will always win over inheritance.
->
-> When we use the `html` selector instead, it's like a beautiful waterfall. We apply this property right at the top, and it flows down through all the layers of our tree. When our `aside` sets `--color-primary`, it establishes a new value for this chunk of the DOM tree, affecting all descendants:
->
-> ```html
-> <style>
->   html {
->     --color-primary: black;
->   }
->   aside {
->     --color-primary: red;
->   }
->   strong {
->     color: var(--color-primary);
->   }
-> </style>
->
-> <aside>
->   <strong>Warning:</strong>
->   alien invasion imminent.
-> </aside>
-> ```
->
-> **In general, this is what we want.** It allows us to change a CSS variable for a chunk of the DOM tree, without having to micro-manage each and every descendant. And so, while it doesn't make a *huge* difference, this is seen as the better practice.
->
-> One more quick note: we can use `html` and `:root` interchangeably. It makes no difference.
->
-> `:root` refers to the top-level element in the DOM. In a properly-formed HTML document, this is always the `<html>` tag. And so `:root` is essentially an alias for `html`. I prefer to use `html` because it feels like a pointless abstraction to me, but ultimately it's all the same thing.

@@ -1,16 +1,8 @@
 # Typography
 
-Source: https://courses.joshwcomeau.com/css-for-js/00-recap/07-typography
+Typography carries most of an interface's information and strongly affects readability. CSS controls the font selection, weight, style, alignment, casing, and spacing, while HTML provides the content's semantic meaning.
 
-When web designers are learning how to design for the web, they're taught that text is the most important aspect. Remove the text from the page, and it becomes totally unusable. The same might not be true for images or colors or styles.
-
-CSS gives us many levers we can pull to tweak the text on our page, and we'll go deep into them later on. For now, let's cover the fundamentals of styling text.
-
-> **Just the beginning!**
->
-> Hey there! Just a friendly reminder, this module is meant as a quick recap. We'll go *much deeper* into many of these ideas later in the course!
->
-> For example, [Module 6](https://courses.joshwcomeau.com/css-for-js/06-typography-and-media/01-introduction) is all about typography and images, and we'll learn way more about how to style text on the web.
+This section establishes the fundamentals and the accessibility constraints that should guide those visual choices.
 
 ## Font families
 
@@ -20,11 +12,11 @@ We can change which font is used with the `font-family` property:
 font-family: Arial;
 ```
 
-It's called a “family” because each font consists of multiple character sets: for example, “Roboto” includes 12 individual sets: 6 font weights, with 2 variants (normal and italic):
+A font family groups related font faces. A family such as Roboto may provide several weights, with upright and italic faces for each weight:
 
 ![Several different font weights and styles, shown stacked](../../images/01_fundamentals_recap_07_font_examples.png)
 
-There are a handful of “web safe fonts”. These are fonts that come pre-installed on all major operating systems, like Arial, Times New Roman, Tahoma.
+No specific font is guaranteed on every device. A font stack lists preferred families followed by a generic fallback such as `serif`, `sans-serif`, or `monospace`.
 
 Font families come in different styles. The two most popular:
 
@@ -48,15 +40,13 @@ If we want, we can tell the operating system to use its *default font* for a spe
 <p>I am some sample text!</p>
 ```
 
-By passing a *category* instead of a specific font, the operating system will use its default system font from this category. For example, when specifying `sans-serif`, Windows 11 will use “Segoe UI”, while macOS Ventura uses [SF Pro](https://developer.apple.com/fonts/).
+By passing a generic family instead of a specific font, the browser chooses an available system font from that category. The exact face depends on the operating system, browser, language, and installed fonts.
 
-This can be useful if you want your site/app to feel “native” to its platform, but in general, we want to have our own branding! We can do this with a *web font*.
+Generic families provide a resilient fallback and can also help an interface feel native to its platform. A product that needs a specific visual identity can load a *web font*.
 
 ### Web fonts
 
-A web font is a custom font that we load in our CSS, allowing us to use any font we like. For example, Airbnb developed its own font in-house called “Cereal”. They use it across their web and native applications.
-
-We'll explore this concept in depth [later in the course](https://courses.joshwcomeau.com/css-for-js/06-typography-and-media/08-web-fonts). **For now, here's what we need to know:** we can drop a snippet into our HTML which will download this custom font onto the user's device, when they visit our site/app.
+A web font is a font resource downloaded by the browser rather than assumed to be installed on the user's device. It can be declared with `@font-face` or loaded through a font service.
 
 For example, this is the snippet that Google Fonts provides, if we want to use [Roboto](https://fonts.google.com/specimen/Roboto), one of their hosted web fonts:
 
@@ -75,7 +65,7 @@ When using a web font, it's customary to surround its name in quotation marks, l
 
 I'm also specifying multiple comma-separated fonts here. This is known as a *font stack*. The idea is that the browser will use the first available font from the list. If Roboto isn't available (eg. because the download failed, or it's simply taking too long), we'll use Arial instead. And if the user's device doesn't have Arial, it'll fall back to the system-default sans-serif font.
 
-Note that in production settings, you will likely wish to self-host your web fonts, for optimal performance and GDPR compliance. We'll look at how to do this later in the course.
+In production, decide deliberately whether to self-host or use a font service. Self-hosting gives direct control over caching, subsetting, and third-party requests; a service may simplify delivery. Performance and privacy depend on the actual files, cache headers, request flow, and applicable requirements.
 
 ## Typical text formatting
 
@@ -97,7 +87,7 @@ We can create bold text with the `font-weight` property:
 font-weight: bold;
 ```
 
-There's also a numbering system, from 1 to 1000, which lets us control the font weight more precisely:
+The property also accepts numeric values from 1 to 1000:
 
 ```css
 /* Light, thin text*/
@@ -110,9 +100,9 @@ font-weight: 400;
 font-weight: 700;
 ```
 
-The default value for font weight is `400`, and the `bold` keyword maps to `700`.
+`normal` maps to `400`, and `bold` maps to `700`. A static font exposes only its supplied faces; a variable font may support a continuous range of weights.
 
-If we only supply a single font weight, the browser will do its best to represent bold text by thickening the characters. It generally doesn't do a *great* job at this. We'll learn more in [Module 6](https://courses.joshwcomeau.com/css-for-js/06-typography-and-media/08-web-fonts#faux-bolds-and-italics).
+If the requested face is missing, the browser may synthesize a heavier appearance. Supplying the real face gives more predictable letter shapes and spacing; `font-synthesis` can control whether synthesis is allowed.
 
 ### Italic text
 
@@ -153,22 +143,18 @@ The `<strong>` HTML tag is meant to convey that an element is critically importa
 
 The `<em>` HTML tag is used for emphasis, the way one might emphasize a particular word in a sentence, like “these pretzels are making me *thirsty*.”
 
-**Semantics are important because not everyone can see the cosmetic styles.** For a variety of reasons, some people use assistive technologies like screen readers (software that reads the text using a synthesized voice) to help them navigate the web. When we use the `<em>` tag, for example, the synthesized voice will stress the syllable much like a human would!
+**Semantics are important because not everyone perceives the visual styling.** Assistive technologies can expose importance and emphasis to users, although the exact spoken treatment varies by screen reader and voice settings.
 
 That said, this applies specifically to “copy”, the text content on our websites. We don't need to follow the same rules when it comes to UI elements. For example, we might want to make an input's `<label>` bold, and we can do this purely in CSS, without using a `<strong>` tag.
 
 > **<b> and <i>?**
 >
-> Before we had `<strong>` and `<em>`, we had `<b>` (for *bold*) and `<i>` (for *italic*). When HTML5 came around and introduced semantic markup, these two tags were deprecated.
->
-> In the years since, however, these tags have been un-deprecated, and given new semantic meaning:
+> `<b>` and `<i>` remain valid HTML, but they do not mean “important” and “emphasized”:
 >
 > - `<b>` is used to draw attention to text *without* implying that it's urgent or important.
 > - `<i>` is used to highlight “out of place” content, like a foreign word, or the internal thoughts that a character is having in fiction.
 >
-> **Now, I'll be honest:** I rarely use `<b>` and `<i>` myself. I don't know why you'd want to draw attention to something that *isn't* important. And it isn't clear to me what the semantic benefits are of the `<i>` tag.
->
-> It *is* important to use semantic HTML, and we'll see plenty of examples throughout this course. My personal opinion is that I'd rather focus on higher-impact things.
+> Choose the element that matches the content's meaning. Use CSS when the change is purely visual.
 
 ## Alignment
 
@@ -188,13 +174,11 @@ We can shift characters horizontally using the `text-align` property:
 </p>
 ```
 
-`text-align` is also capable of aligning other elements, like images. In general, though, we'll use other tools for those kinds of jobs. We should reserve `text-align` for text.
+`text-align` affects inline content inside a block, including text and inline images. It does not move the block itself. For interfaces that support both left-to-right and right-to-left writing, prefer logical values such as `start` and `end` when they express the intended relationship.
 
 > **Language directions**
 >
-> This example assumes that we're rendering a left-to-right language like English. We should exercise caution when applying alignment in international products that support right-to-left languages like Arabic or Hebrew.
->
-> We'll learn more about this in [the next module](https://courses.joshwcomeau.com/css-for-js/01-rendering-logic-1/03-cardinality).
+> This example assumes a left-to-right language such as English. In international products, test alignment, punctuation, and mixed-direction content with the actual languages rather than treating `left` and `right` as universal reading directions.
 
 ## Text transforms
 
@@ -251,9 +235,9 @@ p {
 
 We can calculate the actual height of each line by multiplying the font size (2rem) by the line-height (1.5), for a derived value of 3rem.
 
-By default, browsers come with a surprisingly small amount of line height. In Chrome, the default value is `1.15`. In Firefox, it's `1.2`.
+The initial value of `line-height` is `normal`; its used value depends on the font and browser. For body copy, a unitless value around `1.5` is a useful starting point, but typography should be tested with the actual font, measure, and language.
 
-These default values produce densely-packed lines of text which can be hard to read for people who are dyslexic or have poor vision. **To comply with accessibility guidelines, our body text should have a minimum line-height of 1.5.** This is according to [WCAG 1.4.12, Text Spacing guidelines](https://www.w3.org/WAI/WCAG21/Understanding/text-spacing.html).
+WCAG 1.4.12 does not require authors to set `line-height: 1.5`. It requires content to remain usable when users override text spacing to specified values, including 1.5 times the font size for line height. Unitless line heights are usually resilient because they scale with each element's own font size.
 
 ```css
 p {
@@ -261,7 +245,7 @@ p {
 }
 ```
 
-It's possible to pass other unit types (eg. pixels, rems), but I recommend always using this unitless number, so that the line-height always scales with the element's font-size.
+`line-height` also accepts lengths and percentages, but a unitless value is usually the most resilient default because descendants inherit the number and multiply it by their own font size.
 
 > **Careful with JSX!**
 >
@@ -286,15 +270,15 @@ It's possible to pass other unit types (eg. pixels, rems), but I recommend alway
 >
 > **This won't work for line-height, though.** With line-height, unitless values are valid, and so React can't assume that you want it to use pixels.
 >
-> In this example, the lines aren't 24px tall, they're *24 times taller than normal*:
+> In this example, the line box is not 24px tall; it is *24 times the element's font size*:
 >
 > ```jsx
 > export default function SomeComponent() {
->  return (
->  <p style={{ lineHeight: 24 }}>
+>   return (
+>     <p style={{ lineHeight: 24 }}>
 >       Hello World
->  </p>
->  );
+>     </p>
+>   );
 > }
 > ```
 >
@@ -309,5 +293,3 @@ It's possible to pass other unit types (eg. pixels, rems), but I recommend alway
 >   );
 > }
 > ```
->
-> You can learn more about why pixels are a bad idea with `line-height` in my blog post, [“The Surprising Truth about Pixels and Accessibility”](https://www.joshwcomeau.com/css/surprising-truth-about-pixels-and-accessibility/).

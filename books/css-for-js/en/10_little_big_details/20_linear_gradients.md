@@ -1,31 +1,30 @@
 # Linear Gradients
 
-Source: https://courses.joshwcomeau.com/css-for-js/09-little-big-details/05.01-linear-gradients
+`linear-gradient()` paints colors along a straight gradient line. It produces an image, so assign it to an image-valued property such as `background-image`.
 
-If we provide two colors to `linear-gradient`, it will interpolate between them, starting from the top and going down:
+## Direction and color stops
 
-If we want the gradient to run at a different angle, we can pass that as an optional first argument:
-
-Somewhat confusingly, the default angle for gradients is `180deg`. If we set it to `0deg`, the gradient would run from the bottom to the top.
-
-As a neat bit of sugar, we can also specify cardinal directions with the `to` keyword:
+Without a direction, the gradient runs from top to bottom. An angle of `0deg` points upward, `90deg` points right, and `180deg` points downward. Direction keywords can be easier to read:
 
 ```css
-.box {
-  background-image: linear-gradient(to right, color1, color2);
-  /* Is equivalent to: */
-  background-image: linear-gradient(90deg, color1, color2);
+.banner {
+  background-image: linear-gradient(
+    to right,
+    hsl(265deg 75% 45%),
+    hsl(330deg 85% 55%)
+  );
 }
 ```
 
-We can pass more than two colors, to create richer gradients:
+A gradient can contain any number of color stops:
 
 ```html
+<div class="spectrum" aria-hidden="true"></div>
+
 <style>
-  .box {
-    width: 200px;
-    height: 200px;
-    border: 3px solid;
+  .spectrum {
+    inline-size: min(30rem, 100%);
+    block-size: 8rem;
     background-image: linear-gradient(
       90deg,
       deeppink,
@@ -36,119 +35,71 @@ We can pass more than two colors, to create richer gradients:
     );
   }
 </style>
-
-<div class="box"></div>
 ```
 
-Gradients have "color stops", points along the spectrum where the color is fully applied. By default, these colors will be equidistant:
+When no positions are supplied, the browser distributes the stops evenly:
 
-![The gradient from above, with 5 labels showing the color stops at 0%, 25%, 50%, 75%, and 100%](../../images/10_little_big_details_20_01_the_gradient_from_above_with_5_labels_showing_the_color_stops_at_0_25_50_75_and.png)
+![Five-stop gradient labeled at zero, twenty-five, fifty, seventy-five, and one hundred percent](../../images/10_little_big_details_20_01_the_gradient_from_above_with_5_labels_showing_the_color_stops_at_0_25_50_75_and.png)
 
-We can change their placement, though, using percentages:
-
-```html
-<style>
-  .box {
-    width: 200px;
-    height: 200px;
-    border: 3px solid;
-    background-image: linear-gradient(
-      90deg,
-      deeppink,
-      red 10%,
-      coral 20%,
-      gold 30%,
-      white
-    );
-  }
-</style>
-
-<div class="box"></div>
-```
-
-We can use color stops to do something pretty neat and unexpected: we can create *sharp lines* by positioning the stops very close together:
-
-```html
-<style>
-  .box {
-    width: 200px;
-    height: 200px;
-    border: 3px solid;
-    background-image: linear-gradient(
-      90deg,
-      deeppink 0% 10%,
-      red 10% 20%,
-      coral 20% 30%,
-      gold 30% 40%,
-      white 40%
-    );
-  }
-</style>
-
-<div class="box"></div>
-```
-
-In this case, I’m specifying *two* percentages for each stop; for example, `deeppink` will span from 0% to 10%. This is effectively semantic sugar for doubling each color stop, like this:
+Explicit positions control where a color is fully reached:
 
 ```css
-.box {
+.compressed {
+  background-image: linear-gradient(
+    to right,
+    deeppink 0%,
+    red 10%,
+    coral 20%,
+    gold 30%,
+    white 100%
+  );
+}
+```
+
+## Hard lines and color bands
+
+Two adjacent stops at the same position create an abrupt boundary. A two-position color stop is shorthand for repeating the same color at both positions:
+
+```css
+.stripes {
   background-image: linear-gradient(
     90deg,
-    /* Add a stop for deeppink at 0% *and* 10%: */
-    deeppink 0%,
-    deeppink 10%,
-    /* Same thing for all the other colors... */
-    red 10%,
-    red 20%,
-    coral 20%,
-    coral 30%,
-    gold 30%,
-    gold 40%,
-    white 40%
+    deeppink 0% 20%,
+    gold 20% 40%,
+    slateblue 40% 60%,
+    turquoise 60% 80%,
+    white 80% 100%
   );
+}
 ```
 
-## Gradient hints
+Because the end of one band equals the start of the next, there is no space to interpolate between them.
 
-In addition to color *stops*, we also have color *hints*. A color hint allows us to move the midpoint between two colors:
+## Move the interpolation midpoint
+
+An unlabelled percentage between two color stops is a color hint. It says where the blend should reach the midpoint color:
 
 ```html
+<div class="hint early" aria-label="Gradient whose midpoint occurs at twenty percent"></div>
+<div class="hint late" aria-label="Gradient whose midpoint occurs at eighty percent"></div>
+
 <style>
-  .box.one {
-    background-image: linear-gradient(
-      deeppink,
-      20%,
-      gold
-    );
-  }
-  .box.two {
-    background-image: linear-gradient(
-      deeppink,
-      80%,
-      gold
-    );
+  .hint {
+    inline-size: min(24rem, 100%);
+    block-size: 5rem;
+    margin-block: 1rem;
   }
 
-  .box {
-    width: 200px;
-    height: 200px;
-    border: 3px solid;
-    margin: 16px;
+  .early {
+    background: linear-gradient(to right, deeppink, 20%, gold);
+  }
+
+  .late {
+    background: linear-gradient(to right, deeppink, 80%, gold);
   }
 </style>
-
-<div class="box one"></div>
-<div class="box two"></div>
 ```
 
-Both boxes are transitioning between the same two colors, but the effect is quite different!
+![Diagram showing how a color hint shifts the midpoint of a gradient](../../images/10_little_big_details_20_02_visualization_showing_how_the_hint_affects_the_gradient.png)
 
-Normally, the midpoint between two colors is halfway through the space between color stops. Hints allow us to shift that midpoint:
-
-![Visualization showing how the hint affects the gradient](../../images/10_little_big_details_20_02_visualization_showing_how_the_hint_affects_the_gradient.png)
-
-> Browser support
->
-> In general, linear gradients have been around for a very long time, and they work in every conceivable browser.
->
-> Gradient hints are relatively new; they're supported in all major browsers, but not Internet Explorer.
+Hints change the interpolation curve between adjacent stops; they do not move the stops themselves. When an exact visual transition matters, test the full rendered gradient at the component's real size and color profile.

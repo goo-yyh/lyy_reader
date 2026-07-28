@@ -1,7 +1,5 @@
 # Fragments
 
-Source: https://courses.joshwcomeau.com/joy-of-react/01-fundamentals/05-fragments
-
 Let's suppose we want to wind up with the following HTML:
 
 ```html
@@ -19,9 +17,7 @@ Spend a couple minutes tinkering with the problem. Can you figure out why this i
 >
 > JSX can obscure what's really going on here. Try converting the JSX to `React.createElement` function calls! It might help illustrate the problem.
 
-After poking at the problem for a couple of minutes, watch this video for an explanation:
-
-Video Summary
+After poking at the problem for a couple of minutes, compare your approach with the explanation below:
 
 This is one of those situations where the JSX obscures what the real issue is. If we convert it into pure JS, the issue becomes a bit more clear:
 
@@ -49,9 +45,7 @@ function something() {
 }
 ```
 
-Return statements have space for a single expression, but we're packing two expressions in there! For more information, check out the [Statements Vs. Expressions 👀](https://courses.joshwcomeau.com/joy-of-react/10-javascript-primer/02-statements-vs-expressions) reference lesson.
-
-> Video skipped.
+Return statements have space for a single expression, but we're packing two expressions in there! For more information, check out the [Statements Vs. Expressions 👀](../12_javascript_primer/03_statements_vs_expressions.md) reference lesson.
 
 So, that's why this code is invalid. How can we fix it?
 
@@ -81,7 +75,7 @@ return (
 
 So, this fixes the syntax error, but it's not really ideal. It pollutes the DOM with unnecessary elements. And it can even lead to accessibility and layout issues, like this:
 
-```html
+```jsx
 import React from 'react';
 
 function App() {
@@ -112,7 +106,7 @@ In this example, the list items are meant to be displayed in a single row, but t
 
 A fragment is a special React component that does not produce a DOM node. It looks like this:
 
-```html
+```jsx
 import React from 'react';
 
 function App() {
@@ -129,7 +123,7 @@ export default App;
 
 If we inspect the output in our developer tools, we see that our two HTML elements, `<h1>` and `<p>`, sit directly inside the container element (`<div id="root">`):
 
-![Screenshot of the DOM structure from the above code playground](../../images/01_fundamentals_19_01_screenshot_of_the_dom_structure_from_the_above_code_playground.png)
+![Screenshot of the DOM structure produced by the example above](../../images/01_fundamentals_19_01_screenshot_of_the_dom_structure_from_the_above_code_playground.png)
 
 Fragments allow us to respect the rules of JavaScript without polluting the HTML. They're a great option!
 

@@ -1,64 +1,108 @@
-# Grid 领域
+# 网格区域
 
-Source: https://courses.joshwcomeau.com/css-for-js/07-css-grid/07-grid-areas
+命名区域可以让模板直接描述布局形状。对于各分区具有明确含义的页面级布局，它尤其好用。
 
-杀手特征 CSS Grid我认为,是能够命名电网区域, 并为它们分配元素。
-
-在这部影片中,我们了解到 `grid-template-areas` 和 `grid-area`:
-
-> 视频跳过 。
-
-> 更正
->
-> 在以上视频中,我们看到以下声明:
->
-> ```css
-> .wrapper {
->   grid-template-rows: 80px 2fr;
-> }
-> ```
->
-> 这里没有明显的错,但是那里 *is* 有点奇怪,我为什么设定 `2fr` 这里?
->
-> 答案是:这是个错误。 这个游乐场的早期版本使用了分数单位用于 *both* 数行. 当我更新第一行使用像素时,我忘了更改第二行.
->
-> 正如我们所见 [Grid Construction lesson](https://courses.joshwcomeau.com/css-for-js/07-css-grid/05-grid-construction),则 `fr` 单位允许我们指定行/列如何共享额外空间,类似于 `flex-grow` 属性在 Flexbox。当我们只有 *one* 使用 `fr` 单位,它会消耗所有的额外空间,无论它是否设定为 `2fr`, `1fr`,或 `10000fr`.
->
-> 所以,最传统的是使用 `1fr`,像这样:
->
-> ```css
-> .wrapper {
->   grid-template-rows: 80px 1fr;
-> }                       /* ↑↑↑ */
-> ```
-
-这是视频的代码:
+## 声明区域模板
 
 ```html
+<div class="page">
+  <header>Header</header>
+  <nav>Navigation</nav>
+  <main>Main content</main>
+  <aside>Related</aside>
+  <footer>Footer</footer>
+</div>
+
 <style>
-  .wrapper {
+  .page {
     display: grid;
+    grid-template-columns: 12rem minmax(0, 1fr) 14rem;
     grid-template-areas:
-      'sidebar header'
-      'sidebar main-content';
-    grid-template-columns: 250px 1fr;
-    grid-template-rows: 80px 1fr;
+      "header header header"
+      "nav    main   aside"
+      "footer footer footer";
+    gap: 1rem;
   }
-  
-  aside {
-    grid-area: sidebar;
-  }
+
   header {
     grid-area: header;
   }
+
+  nav {
+    grid-area: nav;
+  }
+
   main {
-    grid-area: main-content;
+    grid-area: main;
+  }
+
+  aside {
+    grid-area: aside;
+  }
+
+  footer {
+    grid-area: footer;
   }
 </style>
-
-<div class="wrapper">
-  <aside>Aside</aside>
-  <header>Header</header>
-  <main>Main</main>
-</div>
 ```
+
+每个引号字符串代表一行，每个标记代表一列。所有行必须包含相同数量的标记。
+
+重复名称必须组成一个完整矩形。L 形命名区域是无效的，会导致整条 `grid-template-areas` 声明被忽略。
+
+## 空单元格
+
+用一个或多个点表示刻意不命名的单元格：
+
+```css
+.layout {
+  grid-template-areas:
+    "title title actions"
+    "body  body  .";
+}
+```
+
+空白负责分隔标记；连续多个点仍然只表示一个空单元格标记。
+
+## 响应式重排
+
+项目的区域名称保持稳定，因此媒体查询只需改变模板：
+
+```css
+@media (width < 48rem) {
+  .page {
+    grid-template-columns: 1fr;
+    grid-template-areas:
+      "header"
+      "nav"
+      "main"
+      "aside"
+      "footer";
+  }
+}
+```
+
+DOM 仍保持合乎逻辑的阅读顺序。移动版模板也遵循该顺序，宽屏模板只改变空间排列。
+
+## 自动生成的网格线名称
+
+命名区域还会生成带 `-start` 和 `-end` 后缀的网格线。名为 `main` 的区域会在两个轴上产生 `main-start` 与 `main-end` 网格线。
+
+```css
+.annotation {
+  grid-column: main-start / main-end;
+}
+```
+
+这样，项目无需占据命名区域本身，也能与它的边界对齐。
+
+## 选择区域还是网格线
+
+当设计最适合被理解为一组命名分区时，使用区域。以下情况更适合用网格线定位：
+
+- 大量项目遵循同一重复轨道模式；
+- 项目跨越的是某个数量，而不是某个语义区域；
+- 多个项目需要重叠；
+- 布局包含许多动态隐式行。
+
+两种方式可以共存。区域负责可读的大结构，命名网格线和跨越范围负责局部例外。

@@ -1,48 +1,93 @@
-# Suspense Investigations
+# Deciding Where Suspense Helps
 
-Source: https://courses.joshwcomeau.com/joy-of-react/project-blog/04-suspense-investigations
+Suspense is a coordination mechanism: React can render a fallback while a subtree waits, stream completed regions independently, and hydrate interactive regions selectively. It is valuable when the boundary corresponds to meaningful work and a stable piece of UI.
 
-Initially, I had planned to have an exercise in the project where we improve the loading experience using Suspense, showing a loading state while we open and parse the MDX content.
+It is not automatically an improvement. Loading and parsing a small local MDX file may finish in a few milliseconds. A fallback that appears only briefly can add visual churn without reducing the time to useful content.
 
-When I actually tried to set it up, however, I discovered that in this particular case, Suspense comes with some pretty hefty trade-offs. In this special bonus lesson, we'll dig into it. 😄
+## Route-level loading
 
-**If you'd like, spend a few minutes experimenting yourself.** As a starting point, you can create a `loading.js` file that sits beside the blog post page component, and see what the experience is like. See if you're as surprised as I was!
+In the App Router, a `loading.tsx` file creates a Suspense boundary around the page:
 
-We'll dig in here:
+```tsx
+// src/app/[postSlug]/loading.tsx
+export default function LoadingPost() {
+  return (
+    <article aria-busy="true" aria-label="Loading article">
+      <div className="title-skeleton" />
+      <div className="paragraph-skeleton" />
+      <div className="paragraph-skeleton" />
+    </article>
+  );
+}
+```
 
-Video Summary
+This has two independent effects:
 
-This video is *super* visual, exploring a bunch of different loading experiences. It's not really something I can summarize.
+1. the route can stream the page after sending the fallback;
+2. a dynamic route can partially prefetch the shared layout and fallback, allowing navigation to show immediate feedback.
 
-Here are the bullet points, if you need a refresher about what's covered in this video:
+The current behavior is documented in [loading.js](https://nextjs.org/docs/app/api-reference/file-conventions/loading). Because a streamed response has already sent its headers, a later `notFound()` is represented by noindex metadata but the HTTP status remains `200`. When a true `404` status matters, establish that the slug exists before streaming begins.
 
-- Adding a
-  
-  loading.js
-  
-  component produces a loading state, but it only shows for a brief moment when refreshing the page. This is the case even when throttling the network speed.
-- This is because the async work we're doing in this function, opening and parsing the MDX file, happens very quickly. On average it's only 1-3 milliseconds. And so, the server generates both sets of HTML only a few milliseconds apart, and there isn't really time for the loading state to settle in.
-- Interestingly, we actually
-  
-  do
-  
-  see the loading state for a second or two when using client-side navigation, following an internal link from the blog homepage. I believe this is because Next will “pre-load” loading states, so that they're ready to go.
-- We then look at side-by-side comparisons of this experience, with and without Suspense, on a “Fast 3G” throttle, using the production build. Either way, it takes a little over a second between clicking the link and viewing the content, but the Suspense version shows the loading state for most of this time.
-- Even the non-Suspense version, however, still feels acceptable. Especially for folks who are actually running on a 3G connection, I suspect this blog will feel
-  
-  super
-  
-  quick compared to the other sites they visit. Also, the experience would only get faster as the browser caches the JS bundles. These tests are done with the browser cache disabled.
-- But even if it's a small improvement, surely it's still worth implementing Suspense to gain that small improvement? Why didn't we tackle this in the project?!
-- The “Fast 3G” throttle doesn't tell the whole story. If we bump up the throttle to 15mbps, a typical home speed in North America, the story changes considerably. The Suspense version feels very janky, since we jump from the homepage to the loading state to the final content in well under a second. It's dizzying, and it feels buggy.
-- The non-suspense version, meanwhile, feels smooth and intentional. At this network speed, the click feels almost instantaneous. It's a way smoother experience.
-- And so, what do we do? Which group of internet users do we want to optimize for? As a general rule, I prefer to optimize for low-speed internet users, but in this particular case, the Suspense benefits are so minuscule. Either way, the “Fast 3G” experience feels perfectly acceptable to me. And so the benefit isn't significant enough for me to want to sacrifice the high-speed internet experience.
-- The takeaway:
-  
-  We shouldn't try to fix what isn't broken. The blog performance is already
-  
-  really good
-  
-  . We don't need to use every bell and whistle. Suspense is a wonderful tool with lots of significant use cases, but this isn't one of them.
+## Prefer the smallest meaningful boundary
 
-> Video skipped.
+If the article shell and frontmatter are fast but a related-posts query is slow, keep the article visible and suspend only the independent region:
+
+```tsx
+import { Suspense } from 'react';
+
+export default async function PostPage({ params }) {
+  const { postSlug } = await params;
+  const post = await loadBlogPost(postSlug);
+
+  return (
+    <>
+      <Article post={post} />
+      <Suspense fallback={<RelatedPostsSkeleton />}>
+        <RelatedPosts currentSlug={postSlug} />
+      </Suspense>
+    </>
+  );
+}
+```
+
+This placement preserves already available content, avoids replacing the whole page with a spinner, and lets independent work stream later.
+
+## Do not add artificial delay
+
+A minimum display timer makes a fallback less flickery, but it also makes every fast navigation slower. If transitions are too brief to justify a loading state, remove or visually soften that state. For a global pending indicator, a short CSS reveal delay can keep it invisible on fast transitions without delaying the navigation itself.
+
+The same distinction applies to skeletons:
+
+- use a skeleton when the final geometry is predictable;
+- use a compact progress hint when geometry is unknown;
+- keep the current page visible when no immediate replacement is more informative;
+- never make assistive technology repeatedly announce a transient state.
+
+## Prerendering may remove the wait
+
+Local article slugs are known at build time. `generateStaticParams` can prerender them:
+
+```tsx
+export async function generateStaticParams() {
+  const posts = await getBlogPostList();
+
+  return posts.map((post) => ({
+    postSlug: post.slug,
+  }));
+}
+```
+
+For this project, prerendering often provides more value than a route-level skeleton: the MDX compilation work moves to the build, static routes can be fully prefetched, and an article does not need a request-time server render. Suspense remains useful for genuinely request-time or independently slow regions.
+
+## Measure the production path
+
+Development mode changes compilation, caching, and prefetch behavior, so it is not a reliable performance benchmark. Test a production build and record:
+
+- click-to-visual-response time;
+- click-to-article-heading time;
+- whether the route was prefetched before the click;
+- transferred bytes and cache status;
+- server timing for content discovery, parsing, and MDX compilation;
+- behavior on both fast and throttled networks.
+
+Compare three configurations: prerendered without route loading, dynamic without route loading, and dynamic with a meaningful `loading.tsx`. Keep the configuration that improves the observed user experience, not the one that uses the most framework features.

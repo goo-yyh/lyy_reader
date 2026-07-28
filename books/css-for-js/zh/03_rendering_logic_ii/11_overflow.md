@@ -1,292 +1,187 @@
-# Overflow
+# 溢出
 
-Source: https://courses.joshwcomeau.com/css-for-js/02-rendering-logic-2/14-overflow
+当内容延伸到盒子外部时，就产生了溢出。它可以分为：
 
-设计师制作 mockup 时，往往会对我们要处理的数据类型做一些假设；例如，他们可能假设所有名字都少于 20 个字符。
+- **墨水溢出**，例如阴影绘制到边框之外；
+- **可滚动溢出**，例如文字或子盒子需要更多布局空间。
 
-作为 JS 开发者，我们知道这些假设一旦遇到真实数据就不会幸存。😅
+`overflow` 系列属性决定可滚动溢出是保持可见、被裁剪，还是能通过滚动访问。
 
-举个有趣的例子：你可能听说过 Pablo Picasso，这位世界闻名的西班牙艺术家，以奇特的几何脸闻名。但你知道他的全名吗？如下：
+## 为什么会溢出
 
-> Pablo Diego José Francisco de Paula Juan Nepomuceno María de los Remedios Cipriano de la Santísima Trinidad Ruiz y Picasso
-
-祝你好运，把*这个*塞进表格单元格里！
-
-这一节讨论 **overflow**，也就是内容无法放进父元素 content box 时发生的情况。
-
-下面是一个快速示例：
+块盒子通常会沿块轴增长，因此固定高度或最大高度是常见诱因：
 
 ```html
 <style>
-  .info {
-    max-height: 100px;
+  .summary {
+    max-height: 6rem;
     border: 3px solid;
   }
 </style>
 
-<div class="info">
-  <strong>Name:</strong> Pablo Diego José Francisco de Paula Juan Nepomuceno María de los Remedios Cipriano de la Santísima Trinidad Ruiz y Picasso
+<div class="summary">
+  <strong>Name:</strong>
+  Pablo Diego José Francisco de Paula Juan Nepomuceno María de los
+  Remedios Cipriano de la Santísima Trinidad Ruiz y Picasso
 </div>
 ```
 
-通常，块级元素具有*可变高度*，所以它们可以按需增长来容纳子元素。但当我们通过设置具体值来约束高度时，就创建了一个无法满足的条件。
+其他原因还包括固定宽度子元素、不可断开的字符串、媒体固有尺寸、transform、负 margin，以及 Flexbox 或 Grid 的最小尺寸规则。
 
-浏览器的解决方式是让内容溢出边界，但在 flow 计算中不把它计入。如果我们在那个 `name` 盒子下面添加一些额外内容，你会看到*溢出对布局没有影响*，最终得到一大团重叠文本：
+可见溢出不会让后面的兄弟元素预留额外空间：
 
 ```html
-<style>
-  .info {
-    max-height: 100px;
-    border: 3px solid;
-  }
-</style>
-
-<div class="info">
-  <strong>Name:</strong> Pablo Diego José Francisco de Paula Juan Nepomuceno María de los Remedios Cipriano de la Santísima Trinidad Ruiz y Picasso
-</div>
-<div class="info">
-  <strong>Born:</strong> 25 October 1881
-</div>
+<div class="summary">Long content that exceeds the maximum height…</div>
+<p>This paragraph still starts after the summary's used box.</p>
 ```
 
-为了帮助我们处理这类情况，浏览器提供了一个属性：`overflow`。
+因此溢出可能覆盖后续内容。正确处理并不总是裁剪；首先应判断容器应该增长、换行、滚动，还是确实需要隐藏多余部分。
 
-## 可接受的值
+## 五种取值
 
-`overflow` 默认是 `visible`，这允许元素内容超出其边界。下面看看其他选项。
+`overflow` 是 `overflow-x` 和 `overflow-y` 的简写。
 
-### Scroll
+| 值 | 是否裁剪 | 用户能否滚动 | 脚本/焦点能否滚动 | 是否为滚动容器 |
+| --- | --- | --- | --- | --- |
+| `visible` | 否 | 没有局部滚动器 | 否 | 否 |
+| `hidden` | 是 | 没有普通滚动条/手势 | 是 | 是 |
+| `clip` | 是 | 否 | 否 | 否 |
+| `scroll` | 是 | 是 | 是 | 是 |
+| `auto` | 需要时 | 需要时 | 是 | 是 |
 
-如果我们知道内容会重叠，可以直接给它加上 `overflow: scroll` 声明：
+### `visible`
 
-```html
-<style>
-  .info {
-    overflow: scroll;
-    max-height: 100px;
-    border: 3px solid;
-  }
-</style>
+这是初始值。内容可以绘制到 padding 边缘之外：
 
-<div class="info">
-  <strong>Name:</strong> Pablo Diego José Francisco de Paula Juan Nepomuceno María de los Remedios Cipriano de la Santísima Trinidad Ruiz y Picasso
-</div>
-<div class="info">
-  <strong>Born:</strong> 25 October 1881
-</div>
+```css
+.callout {
+  overflow: visible;
+}
 ```
 
-> 给 macOS 开发者的警告！
->
-> 注意：取决于你的操作系统和外设，`overflow: scroll` 看起来可能非常不同！
->
-> 在我的电脑上——一台配 trackpad 的 iMac——只有当我尝试在目标区域内滚动时，才会看到滚动条：
->
-> 但如果我切换到有线鼠标，事情看起来就很不一样了：
->
-> ![Visible scrollbars in both directions](../../images/03_rendering_logic_ii_11_01_visible_scrollbars_in_both_directions.png)
->
+当阴影或装饰等溢出是有意设计的，并且不会让内容难以阅读或造成意外的文档滚动时，可以使用它。
 
->
-> 历史上，`overflow: scroll` 的默认行为是*始终*显示滚动条，但一些操作系统已经开始自行发挥。macOS 和某些 Linux 发行版会做“隐藏滚动条”的事情。
->
-> 这看起来像是相对无害的变化，但在某些情况下影响可能很大。前端开发者和博主 [Maxime Heckel](https://twitter.com/MaximeHeckel) 就吃过这个亏，不小心添加了这些巨大的块状滚动条：
->
-> ![A code snippet with scrollbars below every line](../../images/03_rendering_logic_ii_11_02_a_code_snippet_with_scrollbars_below_every_line.jpg)
->
-> 好在 macOS 允许我们禁用滚动条隐藏。我们需要看到应用对大多数用户来说会是什么样子，这很重要！
->
-> ![A screenshot of the macOS system preferences, showing a “Show scroll bars” setting](../../images/03_rendering_logic_ii_11_03_a_screenshot_of_the_macos_system_preferences_showing_a_show_scroll_bars_setting.png)
->
-> 这有点遗憾——作为用户，我喜欢隐藏滚动条！但归根结底，这是一个小小的牺牲，可以让我们把工作做得更好。
+### `auto`
 
-严格来说，`overflow` 是两个不同属性的简写：
+当盒子只应在内容放不下时获得滚动机制，应使用 `auto`：
 
-- overflow-x
-- overflow-y
-
-当我们传入单个值时，横轴和纵轴都会使用这个值。不过如果我们只想允许一个方向滚动，可以写得更精确：
-
-```html
-<style>
-  .info {
-    overflow-y: scroll;
-    max-height: 100px;
-    border: 3px solid;
-  }
-</style>
-
-<div class="info">
-  <strong>Name:</strong> Pablo Diego José Francisco de Paula Juan Nepomuceno María de los Remedios Cipriano de la Santísima Trinidad Ruiz y Picasso
-</div>
-<div class="info">
-  <strong>Born:</strong> 25 October 1881
-</div>
+```css
+.log {
+  max-height: 16rem;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
 ```
 
-这可以工作，但还有另一个选项！
+通常还需要约束尺寸；否则块元素往往会继续增长，而不是产生溢出。
 
-### Auto
+### `scroll`
 
-`overflow: auto` 会像 `overflow: scroll` 一样添加滚动条，但*只有在内容溢出时才添加*。这是一种两全其美的情况。
+无论当前是否真的溢出，`scroll` 都会创建滚动机制：
 
-当内容溢出时，它看起来就像 `overflow-y: scroll`：
-
-```html
-<style>
-  .info {
-    overflow: auto;
-    max-height: 100px;
-    border: 3px solid;
-  }
-</style>
-
-<div class="info">
-  <strong>Name:</strong> Pablo Diego José Francisco de Paula Juan Nepomuceno María de los Remedios Cipriano de la Santísima Trinidad Ruiz y Picasso
-</div>
-<div class="info">
-  <strong>Born:</strong> 25 October 1881
-</div>
+```css
+.results {
+  height: 16rem;
+  overflow-y: scroll;
+  scrollbar-gutter: stable;
+}
 ```
 
-内容之所以溢出，是因为 `.info` wrapper 有受限高度。如果我们移除 `max-height` 声明，容器会增长，滚动条会消失：
+滚动条呈现取决于操作系统和输入设置。`scrollbar-gutter: stable` 可以为传统滚动条预留沟槽空间，减少布局跳动，但覆盖式滚动条的外观仍可能不同。
+
+![传统滚动条可能在两条轴上都可见](../../images/03_rendering_logic_ii_11_01_visible_scrollbars_in_both_directions.png)
+
+### `hidden`
+
+`hidden` 会在 padding box 处裁剪并关闭普通用户滚动，但元素仍是滚动容器：
 
 ```html
 <style>
-  .info {
-    overflow: auto;
-    border: 3px solid;
-  }
-</style>
-
-<div class="info">
-  <strong>Name:</strong> Pablo Diego José Francisco de Paula Juan Nepomuceno María de los Remedios Cipriano de la Santísima Trinidad Ruiz y Picasso
-</div>
-<div class="info">
-  <strong>Born:</strong> 25 October 1881
-</div>
-```
-
-实践中，我们经常不知道某个元素是否应该有滚动条：浏览器窗口有各种形状和尺寸（更不用说内容本身也可能是动态的！）。当我们知道某个元素*可能*溢出时，`overflow: auto` 是理想行为。
-
-不过，我们不想*太*频繁使用这个属性。有时候，我们希望内容溢出容器边界，比如使用负 margin 或绝对定位时。只有在我们希望元素在内容放不下时拥有自己的滚动条时，才应该专门使用 `overflow: auto`。
-
-> 为什么使用 overflow: scroll？
->
-> 大多数情况下，`overflow: auto` 比 `overflow: scroll` 更好，但和所有事情一样，这里也有取舍。
->
-
->
-> 在 `auto` 容器中，当内容增长到超过可用空间时，会发生一次布局位移；content box 会缩小约 15 像素，也就是滚动条宽度。
->
-> 这可能有点突兀，所以如果你*知道*某个容器需要滚动，使用 `overflow-y: scroll` 可以带来更平滑的体验。
->
-> 一个例子是任何带有 “Load more” 按钮的 UI。如果我们知道新增内容放不进容器，我喜欢一开始就显示滚动条。
->
-> 我们会在[课程后面很久](https://courses.joshwcomeau.com/css-for-js/09-little-big-details/10.04-scroll-optimization)讨论这个优化策略。
-
-### Hidden
-
-`overflow: hidden` 是一个极端选项；任何溢出容器的内容都会被擦除，对用户完全隐藏：
-
-```html
-<style>
-  .info {
+  .strip {
+    width: 12rem;
     overflow: hidden;
-    max-height: 100px;
-    border: 3px solid;
+    white-space: nowrap;
   }
 </style>
 
-<div class="info">
-  <strong>Name:</strong> Pablo Diego José Francisco de Paula Juan Nepomuceno María de los Remedios Cipriano de la Santísima Trinidad Ruiz y Picasso
+<div class="strip" id="strip">
+  One two three four five six seven eight
 </div>
-<div class="info">
-  <strong>Born:</strong> 25 October 1881
-</div>
+
+<script>
+  document.querySelector('#strip').scrollLeft = 80;
+</script>
 ```
 
-为什么你会想这么做？我能想到两个主要原因：
+脚本、片段导航、`scrollIntoView()` 或焦点移动仍能改变它的滚动位置。这个区别会同时影响行为和粘性定位。
 
-1. Hidden overflow 是用省略号（…）截断文本的必要组成部分。我们会在
-  
-  第 6 模块
-  
-  中完整学习。
-2. 我们可以出于艺术目的，在装饰元素上隐藏 overflow：
+### `clip`
 
-```html
-<style>
-  .wrapper {
-    position: relative;
-    height: 150px;
-    border: 3px solid;
-    border-radius: 8px;
-  }
-</style>
+`clip` 会在**溢出裁剪边缘**裁剪，并禁止任何机制产生滚动：
 
-<div class="wrapper">
-  <div class="flourish one"></div>
-  <div class="flourish two"></div>
-</div>
+```css
+.decorative-frame {
+  overflow: clip;
+  overflow-clip-margin: 4px;
+}
 ```
 
-试着移除 `overflow: hidden`，你会注意到两件事：
+与 `hidden` 不同，`clip` 不会创建滚动容器，也不会建立新的格式化上下文。如果还需要包含浮动或隔离 margin 折叠，可以配合 `display: flow-root`：
 
-1. 装饰性 blob 不再受到盒子的约束。
-2. 我们引入了一个不想要的水平滚动条！
-
-意外出现的水平滚动条非常糟糕。我们会在[第 5 模块](https://courses.joshwcomeau.com/css-for-js/05-responsive-css/13-scrollburglars)学习如何识别并避免它们。
-
-> 帮未来的自己一个忙
->
-> 关于 `overflow: hidden`，事情是这样的。它常常被策略性地部署，用来解决特定问题。
->
-> 例如，在这个课程平台中，我会把内容移过去，以便在移动端展示菜单：
->
-
->
-> 我使用 `overflow: hidden` 来确保菜单打开时，课程内容不会迫使容器比屏幕更宽。
->
-> 在我的源代码中，我添加了一段详细注释，准确解释了为什么使用这个属性：
->
-> ```css
-> .wrapper {
->   /*
->     On mobile, we shift the lesson-content 300px to the right,
->     off-screen. I want it to be truncated, so that we only see
->     a sliver of the content when the menu is open.
->   */
->   overflow: hidden;
-> }
-> ```
->
-> 使用 `overflow: hidden` 时添加详细注释非常关键。否则，你永远不会记得为什么设置这个属性。如果你在重构时移除了它，不会马上显而易见地发现自己破坏了什么；它只在移动端造成问题，而这个应用主要是桌面端应用。
->
-> **我的经验法则：** 使用这个声明时，总是添加注释。未来的你会感谢你。
-
-### Clip
-
-浏览器最近添加了另一个 `overflow` 值：`overflow: clip`。
-
-大体上，`overflow: clip` 的工作方式就像 `overflow: hidden`：
-
-```html
-<style>
-  .info {
-    overflow: clip;
-    max-height: 100px;
-    border: 3px solid;
-  }
-</style>
-
-<div class="info">
-  <strong>Name:</strong> Pablo Diego José Francisco de Paula Juan Nepomuceno María de los Remedios Cipriano de la Santísima Trinidad Ruiz y Picasso
-</div>
-<div class="info">
-  <strong>Born:</strong> 25 October 1881
-</div>
+```css
+.cropped-component {
+  display: flow-root;
+  overflow: clip;
+}
 ```
 
-为了理解 `clip` 和 `hidden` 之间的区别，我们需要深入 CSS 中的一个隐藏机制：*scroll containers*。我们会在下一课学习它们。
+如果可聚焦内容或必要内容可能跑出可视区域，就不要使用 `clip`，因为没有滚动机制能把它重新显示出来。
 
+## 分轴取值存在计算值联动
+
+下面的写法看起来像“横向隐藏、纵向保持可见”：
+
+```css
+.wrapper {
+  overflow-x: hidden;
+  overflow-y: visible;
+}
+```
+
+但它不会这样计算。当一条轴既不是 `visible` 也不是 `clip` 时，另一条轴上的 `visible` 会计算为 `auto`。同理，`clip` 与可滚动值配对时可能计算为 `hidden`。
+
+非滚动组合可以使用 `clip` 与 `visible` 表达：
+
+```css
+.decorative-band {
+  overflow-x: clip;
+  overflow-y: visible;
+}
+```
+
+应测试具体设计并检查计算值。如果内容可交互，即使只裁剪一条轴，也可能让焦点或点击目标不可达。
+
+## 格式化上下文副作用
+
+对于块容器，`auto`、`scroll` 和 `hidden` 会建立独立的块格式化上下文。这样可以防止浮动伸入滚动器，也避免每一步滚动都重新环绕内容。
+
+这个副作用不同于：
+
+- 为定位后代建立包含块；
+- 建立层叠上下文；
+- 成为滚动容器。
+
+不要混用这些术语。
+
+## 选择溢出处理方式
+
+1. 所有内容都应可见时，让盒子增长。
+2. 对不可断开的文本使用 `overflow-wrap: anywhere`。
+3. 用 `max-width: 100%; height: auto` 约束媒体。
+4. 对必须允许收缩的 Flex/Grid 子项使用 `min-width: 0`。
+5. 对需要独立滚动的内容使用 `auto`。
+6. 只有在允许程序化滚动时才使用 `hidden`。
+7. 对有意且非交互的裁剪使用 `clip`。
+8. 绝不要仅为了去掉滚动条而隐藏必要内容。
+
+精确取值定义见 [CSS Overflow](https://www.w3.org/TR/css-overflow-3/#overflow-properties)。

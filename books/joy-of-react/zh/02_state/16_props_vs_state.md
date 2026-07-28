@@ -1,14 +1,12 @@
-# Props Vs. 状态
+# Prop 与 State
 
-Source: https://courses.joshwcomeau.com/joy-of-react/02-state/05-props-vs-state
+学习 React 时，把 “prop” 和 “state” 两个概念混在一起很常见。它们究竟有什么区别？什么时候该使用 prop，什么时候又该使用 state？
 
-学习时 React,对于"道具"和"状态"的概念来说,是正常的,是有点混合的. 他们到底有什么区别? 何时使用道具,何时使用状态?
+本课将厘清这个常见的疑惑。
 
-在这一教训中,我们的目标是澄清这一共同的混乱根源。
+## Prop
 
-## 道具
-
-“Props”简称为“财产”。 在微观层面,它们就像我们赋予的属性 HTML 元素,比如 `class` 或 `href`:
+“Props” 是 “properties” 的缩写。从最基本的层面看，它们有些像 HTML 元素上的 `class`、`href` 等属性：
 
 ```html
 <a
@@ -17,28 +15,28 @@ Source: https://courses.joshwcomeau.com/joy-of-react/02-state/05-props-vs-state
 >
 ```
 
-例如, `Button` 以下组件采用“变异”道具。 这种道具将在内部用来控制造型,比如: `class` 属性在 HTML.
+例如，下面的 `Button` 组件接收一个 `variant` prop，并在内部用它控制样式，其作用类似于 HTML 中的 `class` 属性。
 
-道具允许我们自定义一个给定组件的行为,这样,完全相同的组件可以在不同的情景中做不同的事情.
+Prop 让我们能够定制组件的行为，使同一个组件在不同场景中完成不同任务。
 
-**Props are the inputs to our components**,就像参数传递到函数。
+**Prop 是组件的输入**，就像调用函数时传入的参数。
 
-## 状态
+## State
 
-在上述例子中,我们的应用是完全静止的。 每次我们运行这个代码, 我们得到同样的结果。 在宇宙的热死之前,这是真实的
+上面的应用完全是静态的。无论运行多少次，结果始终相同，直到宇宙热寂也不会改变。
 
-但如果我们想随时间而改变呢? '州即入.
+如果希望内容随时间发生变化，就需要使用 state。
 
-让我们来调整一下我们的例子:
+下面稍微调整一下示例：
 
-```html
+```jsx
 import React from 'react';
 
 import Button from './Button';
 
 function App() {
   const [hasAgreed, setHasAgreed] = React.useState(false);
-  
+
   return (
     <div className="box">
       <p>
@@ -49,8 +47,10 @@ function App() {
         <input
           id="confirm-checkbox"
           type="checkbox"
-          value={hasAgreed}
-          onChange={() => setHasAgreed(!hasAgreed)}
+          checked={hasAgreed}
+          onChange={(event) => {
+            setHasAgreed(event.currentTarget.checked);
+          }}
         />
         <span>
           I agree with <a href="/terms">the terms</a>.
@@ -77,44 +77,20 @@ function App() {
 export default App;
 ```
 
-我们有了新的状态 `hasAgreed`,我们需要利用这些数据来为“确认”按钮提供动力。 这揭示了道具的一个重要真相: **they're the tunnels that allow data to flow through our application.**
+这里新增了 `hasAgreed` 状态，并用它控制 “Confirm” 按钮。这揭示了 prop 的一个重要作用：**prop 是让数据在应用中流动的通道。**
 
-让我们来研究一下这个想法。
+具体来说：
 
-视频摘要
+- React state 用于跟踪随时间变化的数据。在这个例子中，用户切换复选框时，`hasAgreed` 可以在 `true` 和 `false` 之间切换。
+- 默认情况下，state 只对声明它的**当前组件**可用。`Button.js` 组件无法直接访问 `hasAgreed` 状态变量；state 并不是全局数据。
+- Prop 可以把数据从一个组件传递到另一个组件。可以把它想象成数据的高速公路系统，或是一组供数据流动的隧道。
+- 既可以通过 prop 传递字符串、数字、布尔值等静态数据，也可以传递动态的 state 变量。对 React 而言，两者没有区别。
 
-- React 状态用于跟踪随时间变化的数据。 在这种情况下,
-  
-  已经商定
-  
-  当用户切换复选框时,可以在真/假之间翻转。
-- 默认情况下,状态只提供给
-  
-  当前
-  
-  组件。 我们
-  
-  按钮.js
-  
-  组件不包含
-  
-  已经商定
-  
-  状态变量。 国家不是全球性的。
-- 道具允许我们将数据从一个组件输入另一个组件. 你可以把它看作是一个州际高速公路系统 我们的数据, 或者像一个隧道网络 数据可以流经。
-- 我们可以通过道具传递静态值(字符串,数字,布尔值),
-  
-  或
-  
-  我们可以通过动态状态变量。 无所谓 React.
-
-> 视频跳过 。
-
-> 即将提出正确的道具名称
+> 如何选择合适的 prop 名称
 >
-> 而不是编一个 `isEnabled` 道具,我本可以选择命名我的道具 `disabled`,像这样:
+> 除了自定义 `isEnabled` prop，也可以把它命名为 `disabled`：
 >
-> ```js
+> ```jsx
 > function Button({ variant, disabled, children }) {
 >   return (
 >     <button
@@ -127,10 +103,10 @@ export default App;
 > }
 > ```
 >
-> 事实上,这是我在现实世界中可能这样做的方式, 但我选择 `isEnabled` 在这个例子中,为了避免两件事的模糊性——我们的习惯道具和 HTML 属性 - 都命名 `disabled`.
+> 在真实项目中，作者很可能会使用这种写法。本例之所以选择 `isEnabled`，是为了避免自定义 prop 与 HTML 属性都叫作 `disabled`，给初学者造成歧义。
 
 > 不要禁用按钮
 >
-> 在此示例中,我使用 `disabled` 属性。 我从此了解到, *don’t* 想要禁用按钮, 因为它们不向用户提供任何反馈 。 为何无法点击按钮,
+> 这个示例使用 `disabled` 属性禁用了按钮。不过，作者后来了解到，通常**不应**禁用按钮，因为禁用状态不会向用户解释问题。用户未必清楚为什么按钮无法点击，这可能造成非常令人沮丧的体验。
 >
-> 相反,按钮应该总是可以点击的,如果在表单准备提交之前点击,我们可以提供解释,让用户知道需要修正什么。 土著 HTML 验证已经这样工作了,我们可以使用同样的模式来处理更复杂的使用案例.
+> 更合适的做法是让按钮始终可以点击。如果用户在表单尚未满足提交条件时点击按钮，就显示说明，告诉他们需要修正什么。原生 HTML 验证已经采用这种模式，更复杂的场景也可以沿用相同思路。

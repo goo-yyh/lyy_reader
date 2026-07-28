@@ -1,69 +1,37 @@
 # 关于 React 19
 
-Source: https://courses.joshwcomeau.com/joy-of-react/01-fundamentals/01-about-react-19
+React 19 于 2024 年 12 月成为稳定版本。它保留了组件、prop、state、事件和声明式渲染等核心模型，同时加入了组织异步变更的新 API，并改善了若干常用组件模式。
 
-## (备选课程)
+## Actions 与表单变更
 
-2024年12月 期待已久的 React 19项更新稳定下来。
+**Action** 是在 Transition 中运行、用于执行异步数据变更的函数。React 会把 pending 状态与变更完成后的界面更新协调起来。React DOM 还允许通过 `action` 或 `formAction` 向 `<form>` 传入函数。
 
-许多学生都想问这个课程是否更新了 React 19 / Next.js 15. 我很高兴与大家分享, *mostly* 已经更新了!
+相关 API 分别承担常见职责：
 
-在简短的教训中,我将完全分享我所说的“大多数”的意思,但首先,我要向你保证: **this course is still 100% relevant for software developers using React today.** 我真的不认为你需要 关心这一点。
+- `useActionState` 保存 Action 最近一次返回结果，并暴露 pending 状态。
+- `useFormStatus` 让后代提交控件读取父表单的状态。
+- `useOptimistic` 在变更进行期间先展示临时结果，随后再与权威数据协调。
 
-快速总结一下变化 React 19,我想有三个主桶:
+Actions 用来组织提交与数据变更，并不会取代所有输入状态。界面需要响应每次编辑、边输入边校验、格式化值或在客户端协调多个字段时，应使用受控输入；如果只关心最终提交值，使用 `FormData` 的非受控字段可能更简单。
 
-1. 微小改进和调整
-2. 服务器组件的稳定
-3. 采取“行动”
+## 使用 `use` 读取资源
 
-(也有一大堆不为人知的改动,
+`use` API 可以读取 Context；在支持 Suspense 的架构中，它也能读取 Promise。与 Hook 不同，`use` 可以在渲染期间有条件地调用，但仍然只能出现在组件或 Hook 内。客户端组件不应在渲染时新建未缓存的 Promise，而应从能够协调缓存与 Suspense 的框架或库获取它。
 
-让我们依次看每一桶。
+## 组件 API 改进
 
-## 1. 小改进和调整
+React 19 还调整了多种组件写法：
 
-React 19 引进了几处“生活质量”变化,使事物略微多一点。
+- 函数组件可以把 `ref` 作为 prop 接收，新代码不再总是需要 `forwardRef`。
+- Context 对象可以直接作为 Provider：`<ThemeContext value={theme}>`。
+- callback ref 可以返回清理函数。
+- `useDeferredValue` 可以接收初始值。
+- React DOM 增加了文档元数据、资源预加载、更清晰的 hydration 错误信息，以及更完整的 Custom Element 互操作支持。
 
-**The Joy of React has been updated to include these changes.** 我在整个课程中都增加了笔记,以突出和解释变化。 React 19. 我还更新了操场和项目,以供使用。 React 也19,所以你可以在这个平台上实验这些变化.
+这些能力简化了特定边界，但不会改变两个基本约束：组件渲染必须保持纯粹，状态更新必须按不可变数据处理。
 
-这些变化都很小, 但我已经确定,
+## Server Components 与框架
 
-## 2. 服务器部件的稳定
+Server Components 在浏览器之外执行，可以发送渲染后的组件载荷，而不把自身实现代码交付给客户端。传输协议和打包器集成由框架提供；普通的纯客户端应用无法通过调用某个 React DOM API 直接启用它。框架的发布节奏、路由和缓存约定与 React 相互独立，因此代码应以项目实际安装版本的文档为准。
 
-服务器组件是用于 React 好消息:我们已经在《欢乐的喜悦》中报道过他们。 React!
-
-*How is that possible?* 服务器组件在“beta”中发布 React 18. 他们被标记为: *stable* 输入 React 他们的公开API完全没有改变。
-
-因此,当涉及到这个特殊的血缘特征时,这个课程已经100%更新。
-
-## 3. 采取 " 行动 "
-
-新的 *Actions* API是另一个标题特性,用于 React 19. 它们为处理表格和进行突变提供了另一种方式。
-
-这是"欢乐之旅"中 最大的缺漏 React 现在:我们完全不涵盖行动。 未来我可能会增加一些内容来填补这个空白, 我想看看社区是否采纳他们。
-
-我做了一些关于行动实验, *improvement* 以现有备选办法为准。 我将观察公司是否开始使用它们, React 开发者。
-
-> 行动是补充
->
-> 在这个课程中,我们学习如何使用受控制的投入,以“传统”方式处理表格。 你可能会想知道: *isn’t this a waste of time, if Actions are the future?*
->
-> **Here’s the thing:** 动作并不真正取代受控输入, 你还需要理解受控输入.
->
-> 我将更深入地解释这一点, React 特性。
-
-## 下一个 15
-
-在这个课程单元6中,我们涵盖全垒打 React 原则的一般原则 Next.js新App路由器。
-
-Next.js 最近发布了一个新的主要版本,15。 这次释放主要是关于撞伤 React 从18岁到19岁,虽然也有一些破碎的变化。
-
-我很高兴与大家分享,这门课程已经为下15期全面更新。 在模块6中,所有代码都已更新,并添加了突出最近变化的说明。
-
-## 保持冷静,继续
-
-整个夏天 我造了一个全新的博客版本 [joshwcomeau.com](https://www.joshwcomeau.com)我用过 React 19(当时仍在β),因为我想学习所有的新东西.
-
-**And honestly, React 19 feels exactly like React 18 most of the time.** 我能够从一些生活质量的改进中获益,我对Actions有乐趣的实验,但绝大多数事情是完全相同的.
-
-正如我上文提到的那样,课程现在突出了在下列领域发生的变化: React 19 / 下15, 所以你不会错过任何新的好东西。 但大多数时候, React 仍然是 React你在这门课上所学的东西 将为你的职业生涯服务多年
+迁移项目时，应先阅读官方 [React 19 发布说明](https://react.dev/blog/2024/12/05/react-19)和[升级指南](https://react.dev/blog/2024/04/25/react-19-upgrade-guide)，再重点验证 hydration、表单、ref 和第三方库。

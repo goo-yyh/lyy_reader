@@ -1,27 +1,21 @@
-# 清理工作
+# 清理练习
 
-Source: https://courses.joshwcomeau.com/joy-of-react/03-hooks/05.07-cleanup-exercises
+## 修复之前的练习
 
-## 修复以前的练习
-
-现在我们知道如何管理清理了,让我们从之前的练习中改进我们的解决方案!
+下面两个练习为前面建立的长期过程补上对称清理。验证时不要只观察功能是否运行，还要反复挂载、卸载组件，确认监听器和观察器不会累积。
 
 ### 窗口尺寸
 
-更新我们对“温道层面”工作的解决办法,以便清理事件的听众。
+`WindowSize` 订阅全局 `resize` 事件，并把视口宽高写入状态。请确保组件卸载时移除同一个监听器。
 
-**Acceptance Criteria:**
+**验收条件：**
 
-- "调整规模"事件听众应当在清理功能内删除.
+- Effect 的清理函数中调用 `removeEventListener`。
+- 添加和移除时使用相同事件名称与相同 `handleResize` 函数引用。
+- 开发环境 Strict Mode 的额外设置检查后，仍只有一份有效监听器。
 
-**Solution:**
+**解法：**
 
-> 视频跳过 。
-
-> 解决方案代码
->
-
->
 > ```jsx
 > import React from 'react';
 >
@@ -62,28 +56,28 @@ Source: https://courses.joshwcomeau.com/joy-of-react/03-hooks/05.07-cleanup-exer
 > export default WindowSize;
 > ```
 
-### 土豆酱!
+`handleResize` 在 Effect 内创建，清理函数通过闭包取得完全相同的引用。空依赖数组表示这份订阅不依赖会变化的 props 或 state。
 
-在“Toasty!”练习中,我们用交叉观察员执行动画,但我们从未取消这一进程!
+这段示例假设只在浏览器中渲染。支持服务端渲染时，不能在初始渲染中无条件读取 `window`，应提供稳定初值，并在客户端挂载后读取真实尺寸。
 
-以下是停止截断观察员所需的代码:
+### Toasty 动画
+
+`Toasty` 使用 `IntersectionObserver` 观察角色容器是否进入视口。观察器同样是长期外部资源；组件卸载后继续观察没有意义。
+
+停止整个观察器的方法是：
 
 ```js
 observer.disconnect()
 ```
 
-**Acceptance Criteria:**
+**验收条件：**
 
-- 介面观察员应在效果的清理功能范围内断开。
+- 在 Effect 设置阶段创建观察器并开始观察。
+- 在清理函数中调用 `observer.disconnect()`。
+- 重复挂载组件不会留下旧观察器。
 
-**Solution:**
+**解法：**
 
-> 视频跳过 。
-
-> 解决方案代码
->
-
->
 > ```jsx
 > import React from 'react';
 >
@@ -126,3 +120,5 @@ observer.disconnect()
 >
 > export default Toasty;
 > ```
+
+Effect 在 DOM 提交后运行，因此正常挂载时 `wrapperRef.current` 已指向容器。`disconnect()` 会停止该观察器管理的全部目标，并与设置阶段形成完整对称。

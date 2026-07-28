@@ -1,65 +1,314 @@
-# 讲习班的解决办法
+# 响应式商店工作坊解法
 
-Source: https://courses.joshwcomeau.com/css-for-js/05-responsive-css/20.01-workshop-solution
+这套解法让原本面向桌面的商店同时适应笔记本、平板和手机宽度。代码不依赖特定框架；组件库只需生成相同的 HTML 与 CSS。
 
-> 溶液视频中的过期代码
->
-> 自从拍摄这些解答视频以来,我把这个工作坊从创建-反应-应用转移到了 Vite,并更新 React 改为19个。 这需要对文件结构进行一些小的修改. 例如,文件扩展名已经从 `.js` 改为: `.jsx`从 Vite 不允许 JSX 简单 JS 文档。
->
-> 那个 [solution code](https://github.com/css-for-js/sole-and-ankle-revisited-v2/compare/main...solution) 而不是影片中的内容。
+原设计采用桌面优先的渐进方式，并根据内容测试得到三个阈值：
 
-## 作业1:中断点设置
+```css
+/* Laptop and smaller: width <= 81.25em */
+/* Tablet and smaller: width <= 59.375em */
+/* Phone and smaller: width <= 37.5em */
+```
 
-> 视频跳过 。
+这些数值只是当前设计的起点，不是通用设备边界。
 
-- 查看密码 Github
+## 一、全局 token
 
-## 行动2:移动头
+如果透明色需要复用同一颜色，应把颜色通道单独保存：
 
-> 视频跳过 。
+```css
+:root {
+  --white-channels: 0deg 0% 100%;
+  --gray-100-channels: 185deg 5% 95%;
+  --gray-300-channels: 190deg 5% 80%;
+  --gray-700-channels: 220deg 5% 40%;
+  --gray-900-channels: 220deg 3% 20%;
+  --primary-channels: 340deg 65% 47%;
+  --secondary-channels: 240deg 60% 63%;
 
-**Correction:** 那个 `border-top` 2003年12月1日至12日,日内瓦 `Header` 应该是在 `tabletAndSmaller` 媒体查询。 这已经被固定在 : Github:
+  --color-white: hsl(var(--white-channels));
+  --color-gray-100: hsl(var(--gray-100-channels));
+  --color-gray-300: hsl(var(--gray-300-channels));
+  --color-gray-700: hsl(var(--gray-700-channels));
+  --color-gray-900: hsl(var(--gray-900-channels));
+  --color-primary: hsl(var(--primary-channels));
+  --color-secondary: hsl(var(--secondary-channels));
+  --color-backdrop: hsl(var(--gray-700-channels) / 0.8);
+}
+```
 
-- 查看密码 Github
+所有组件都能使用自定义属性，但媒体查询条件中的阈值不能由它们替换。
 
-## 演习3:调整到主视图
+## 二、响应式页头
 
-> 视频跳过 。
+只使用一个语义化页头。平板宽度下隐藏促销栏，用带可访问名称的图标按钮替换桌面导航，并确保修正后的上边框只出现在平板查询中：
 
-- 查看密码 Github
+```html
+<header class="site-header">
+  <div class="super-header">
+    <p>Free shipping on domestic orders over $75!</p>
+    <a href="/help">Help</a>
+  </div>
 
-## 行动4:移动菜单模式
+  <div class="main-header">
+    <a class="logo" href="/" aria-label="Sole and Ankle home">S&amp;A</a>
 
-> 这里的显著差异
->
-> 如上所述,这些录像是用一个旧的建筑工具拍摄的。 这些变化并没有真正影响我们在练习中所写的代码,
->
-> 以下的溶液视频使用Reach UI,这个工具从此被废弃并未得到维护. 当我更新讲习班时,我也从Reach UI转到了 [Radix Primitives](https://www.radix-ui.com/primitives/docs/overview/introduction).
->
-> 这个库解决了同样的问题,但它是一个完全不同的工具,下面的解决方案视频还没有更新. 我认为这仍然值得注意, 因为一般的造型方法是一样的,
->
-> 我已更新 [solution code on Github](https://github.com/css-for-js/sole-and-ankle-revisited-v2/commit/6b6ffaec82a4508245ecd676e763903947aec4fb) 来使用 Radix Primitives,所以请参见此来看我的最新解决方案.
+    <nav class="desktop-nav" aria-label="Primary">
+      <a href="/sale">Sale</a>
+      <a href="/new">New Releases</a>
+      <a href="/men">Men</a>
+      <a href="/women">Women</a>
+      <a href="/kids">Kids</a>
+      <a href="/collections">Collections</a>
+    </nav>
 
-> 视频跳过 。
+    <div class="mobile-actions">
+      <button aria-label="Open cart">Bag</button>
+      <button aria-label="Search">Search</button>
+      <button id="open-menu" aria-label="Open menu">Menu</button>
+    </div>
+  </div>
+</header>
+```
 
-- 查看密码 Github
+```css
+.super-header {
+  display: flex;
+  align-items: center;
+  gap: 1.5rem;
+  min-block-size: 2.5rem;
+  padding-inline: 2rem;
+  color: var(--color-gray-300);
+  background: var(--color-gray-900);
+}
 
-> 替代解决方案
->
-> Radix Primitives既可以使用“不受控制”模式(在内部管理开放/封闭状态),也可以使用“受控制”模式(我们自己管理状态)。 作为我的解决方案,我选择了一种控制的方法,管理我们自己的状态变量,并用它控制Radix的对话框。 `open` 和 `onOpenChange` 道具ps.
->
-> 或者,我们可以把所有元素都包在 `Header.js` 在拉迪克斯内部 `Dialog.Root`,并使用其 `Dialog.Trigger` 汉堡按钮的组件。
->
-> **Which approach is better?** 这真的取决于环境。 不加控制的做法可能比较简单,但也牺牲了一点灵活性。 归根结底,我认为这两种方法都是完全有效的。
+.super-header p {
+  margin-inline-end: auto;
+  color: var(--color-white);
+}
 
-## 作业5:流体桌面导航
+.main-header {
+  display: flex;
+  align-items: baseline;
+  gap: 3rem;
+  padding: 1.125rem 2rem;
+  border-block-end: 1px solid var(--color-gray-300);
+}
 
-> 视频跳过 。
+.logo {
+  flex: 1;
+}
 
-- 查看密码 Github
+.desktop-nav {
+  display: flex;
+  gap: clamp(1rem, 9.2vw - 4.5rem, 3.5rem);
+  min-inline-size: 0;
+  overflow-x: auto;
+  white-space: nowrap;
+  scrollbar-gutter: stable;
+}
 
-## 第6次演习: CSS 变量
+.mobile-actions {
+  display: none;
+}
 
-> 视频跳过 。
+@media (width <= 59.375em) {
+  .super-header,
+  .desktop-nav {
+    display: none;
+  }
 
-- 查看密码 Github
+  .main-header {
+    align-items: center;
+    justify-content: space-between;
+    border-block-start: 0.25rem solid var(--color-gray-900);
+  }
+
+  .logo {
+    flex: none;
+  }
+
+  .mobile-actions {
+    display: flex;
+    gap: 2rem;
+  }
+}
+
+@media (width <= 37.5em) {
+  .main-header {
+    padding-inline: 1rem;
+  }
+
+  .mobile-actions {
+    gap: 1rem;
+  }
+}
+```
+
+流体 gap 会推迟溢出，而 `overflow-x: auto` 能确保翻译或编辑后的长标签仍然可访问。
+
+## 三、响应式商品目录
+
+平板宽度下侧边栏消失，但面包屑会移入主标题区域，因此导航仍然可用。只有可选的排序控件会在手机宽度下消失。
+
+```html
+<main class="catalog">
+  <aside class="catalog-sidebar">
+    <nav aria-label="Breadcrumb">Home / Sale / Shoes</nav>
+    <nav aria-label="Shoe categories">Category links…</nav>
+  </aside>
+
+  <section class="catalog-main">
+    <header class="catalog-heading">
+      <div>
+        <nav class="mobile-breadcrumbs" aria-label="Breadcrumb">
+          Home / Sale / Shoes
+        </nav>
+        <h1>Running</h1>
+      </div>
+      <label class="sort-control">
+        Sort
+        <select>
+          <option>Newest releases</option>
+          <option>Price</option>
+        </select>
+      </label>
+    </header>
+
+    <div class="shoe-grid">Product cards…</div>
+  </section>
+</main>
+```
+
+```css
+.catalog {
+  display: grid;
+  grid-template-columns: 15.5rem minmax(0, 1fr);
+  gap: 2rem;
+  align-items: start;
+}
+
+.mobile-breadcrumbs {
+  display: none;
+}
+
+.shoe-grid {
+  display: grid;
+  grid-template-columns:
+    repeat(auto-fit, minmax(min(100%, 17.2rem), 1fr));
+  gap: 2rem;
+}
+
+@media (width <= 59.375em) {
+  .catalog {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .catalog-sidebar {
+    display: none;
+  }
+
+  .mobile-breadcrumbs {
+    display: block;
+  }
+
+  .catalog-heading {
+    display: flex;
+    align-items: end;
+    justify-content: space-between;
+    gap: 1rem;
+  }
+}
+
+@media (width <= 37.5em) {
+  .sort-control {
+    display: none;
+  }
+}
+```
+
+如果排序是必要功能而不是可选增强，就应把它移入移动菜单或筛选面板，而不能直接删除。
+
+## 四、无障碍移动菜单
+
+原生模态对话框可以提供焦点约束、背景 inert、Escape 关闭和焦点归还：
+
+```html
+<dialog id="mobile-menu" aria-labelledby="mobile-menu-title">
+  <form method="dialog" class="mobile-menu-panel">
+    <header>
+      <h2 id="mobile-menu-title">Navigation</h2>
+      <button value="close" aria-label="Close menu">×</button>
+    </header>
+
+    <nav aria-label="Mobile primary">
+      <a href="/sale">Sale</a>
+      <a href="/new">New Releases</a>
+      <a href="/men">Men</a>
+      <a href="/women">Women</a>
+      <a href="/kids">Kids</a>
+      <a href="/collections">Collections</a>
+    </nav>
+  </form>
+</dialog>
+
+<script>
+  const menu = document.querySelector('#mobile-menu');
+  document.querySelector('#open-menu')
+    .addEventListener('click', () => menu.showModal());
+  menu.addEventListener('click', (event) => {
+    if (event.target === menu) menu.close();
+  });
+</script>
+```
+
+```css
+#mobile-menu {
+  position: fixed;
+  inset: 0 0 0 auto;
+  inline-size: min(20rem, 100%);
+  block-size: 100dvh;
+  max-inline-size: none;
+  max-block-size: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+#mobile-menu::backdrop {
+  background: var(--color-backdrop);
+}
+
+.mobile-menu-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 2rem;
+  min-block-size: 100%;
+  padding: 1.5rem 2rem;
+}
+
+.mobile-menu-panel nav {
+  display: grid;
+  gap: 1rem;
+}
+
+.mobile-menu-panel a {
+  color: var(--color-gray-900);
+  font-size: 1.125rem;
+  font-weight: 600;
+  text-decoration: none;
+  text-transform: uppercase;
+}
+```
+
+使用维护良好的对话框组件同样有效。状态由应用控制还是由组件内部管理属于架构选择，最终呈现的交互仍必须满足相同的无障碍行为。
+
+## 验证清单
+
+- 缓慢缩放页面，检查每个阈值附近以及小数宽度。
+- 用较长的翻译标签和 200% 缩放测试页头。
+- 确认每个移动端图标都有可访问名称和可见焦点。
+- 确认侧边栏消失后，面包屑仍然可用。
+- 分别用指针、键盘、Escape 和屏幕阅读器打开、关闭菜单。
+- 在动态浏览器控件和屏幕键盘出现时测试移动菜单。
+- 用较长商品名、缺失图片和窄容器检查商品网格。

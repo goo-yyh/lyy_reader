@@ -1,100 +1,173 @@
-# 获取
+# Fetch API
 
-Source: https://courses.joshwcomeau.com/joy-of-react/10-javascript-primer/17-fetch
-
-数据比对是大多数数据的一大部分 React 应用。 我们经常有一堆数据 生活在某个地方的数据库里 我们需要从我们那里检索或更新 React 应用。 网络请求最直接的方法之一是使用Freach.
-
-获取是网页平台的内置部分, 现代替代 clunky `XMLHttpRequest`它允许我们通过网络提出请求。
-
-## 获取数据
-
-让我们看看“你好世界”的例子,
+`fetch` 启动 HTTP 请求，并返回一个以 `Response` 为结果的 promise：
 
 ```js
-async function getData() {
-  const response = await fetch('/api/data');
-  const json = await response.json();
+const response = await fetch('/api/articles');
+```
 
-  // `json` is the raw data returned from the API
+通常在响应头可用后，promise 就会 fulfilled。响应体是一条需要单独消费的流。
+
+## 检查响应
+
+无效 URL、网络失败、被 CORS 阻止或中止等情况会让 Fetch rejected。但服务器仅仅返回 `404` 或 `500`，并不会让它 rejected。
+
+检查 `response.ok`；状态码位于 200 到 299 时，它为 true：
+
+```js
+async function getArticles() {
+  const response = await fetch('/api/articles');
+
+  if (!response.ok) {
+    throw new Error(`Request failed: ${response.status}`);
+  }
+
+  return response.json();
 }
 ```
 
-我们打电话来 `fetch` 与 API 端点, `/api/data`。获取是基于承诺的,因此这个表达式开始请求并产生承诺。
+`json`、`text`、`blob` 和 `arrayBuffer` 等方法会异步消费响应体。除非先克隆响应，否则一个 body 通常只能消费一次。
 
-我们等待这个回应 `await`. `response` 是描述响应的对象。 它包括有关信头,状态代码的信息,以及其他类似网络的东西.
+不要对 `204 No Content` 调用 `json()`。响应格式可能变化时，应检查状态和 `Content-Type`。
 
-为了获得原始数据,我们呼叫 `response.json()`,它提供了任何服务器响应。
+## 查询参数
 
-也许最令人困惑的是 `response.json()` *also* 产生一个承诺。 我们为什么需要 `await` 那个电话? 我们已经得到了回应!
-
-事情是这样的:服务器可以"流"反应. 如果JSON有效载荷足够大,它可能分多个批次出现. 因此,尽管我们已经完成了对API终点的往返访问,但我们可能还没有得到充分的反应.
-
-(实际上, `response.json()` 通常会立即解决 但我们需要 `await` (笑声)
-
-## 请求选项
-
-默认 `fetch` 将发送一个获取请求。 但如果我们想发送一个POST, 或者其他有效的HTTP方法呢?
-
-我们可以具体提出第二个论点:
+使用 `URL` 和 `URLSearchParams` 编码用户输入：
 
 ```js
-async function submitData() {
-  const response = await fetch('/api/data', {
-    method: 'POST',
+async function searchArticles({ query, page }) {
+  const url = new URL('/api/search', window.location.origin);
+
+  url.search = new URLSearchParams({
+    query,
+    page: String(page),
   });
-  const json = await response.json();
-
-  // `json` is the raw data returned from the API
-}
-```
-
-第二个论点使我们能够具体提出各种有用的选择。 例如,我们可以指定这样的信头:
-
-```js
-async function submitData() {
-  const response = await fetch('/api/data', {
-    method: 'POST',
-    headers: {
-      'Authorization': 'bearer abc123',
-    },
-  });
-  const json = await response.json();
-
-  // `json` is the raw data returned from the API
-}
-```
-
-## 查询和身体参数
-
-在提出网络请求时,我们常常需要随附一些数据. 这一般是用查询参数(用于GET请求)或机体参数(用于POST/PUT/PATCH/DELETE请求)完成的.
-
-对于查询参数,我们可以在 URL 中直接指定:
-
-```js
-async function search({ name, city }) {
-  const url = `/api/search?name=${name}&city=${city}`;
 
   const response = await fetch(url);
-  const json = await response.json();
+
+  if (!response.ok) {
+    throw new Error(`Search failed: ${response.status}`);
+  }
+
+  return response.json();
 }
 ```
 
-查询参数总是从问号开始(`?`),而密钥/值配对则用安眠药分离(`&`).
+这样可以正确转义空格、`&` 和 `=` 等字符。
 
-对于人体抛物,我们可以将它们包括在取物选项中:
+## 发送 JSON
+
+指定方法、内容类型和序列化后的 body：
 
 ```js
-async function login({ username, password }) {
-  const response = await fetch(`/api/login`, {
+async function createArticle(article) {
+  const response = await fetch('/api/articles', {
     method: 'POST',
-    body: JSON.stringify({
-      username,
-      password,
-    }),
+    headers: {
+      'Accept': 'application/json',
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify(article),
   });
 
-  const json = await response.json();
+  if (!response.ok) {
+    throw new Error(`Create failed: ${response.status}`);
+  }
+
+  return response.json();
 }
 ```
 
-我们首先需要将数据字符串化,因为我们只能通过网络发送字符串,而不是对象或阵列. `JSON.stringify` 将其变为字符串,后端服务器可以使用 `JSON.parse` 将其转换为对象。
+HTTP 传输的是字节，不是 JavaScript 对象。`JSON.stringify` 创建 JSON 文本，header 则告诉服务器如何解释它。
+
+Fetch 默认发送同源凭据。跨域 cookie 需要 `credentials: 'include'`，还需要服务器提供显式允许凭据的 CORS header。身份验证和 CSRF 防护仍然是应用职责。
+
+## 中止与超时行为
+
+Fetch 没有一个通用的自动失败时长。应用需要取消时，应使用 `AbortController`：
+
+```js
+async function getWithTimeout(url, milliseconds) {
+  const controller = new AbortController();
+  const timeoutId = window.setTimeout(() => {
+    controller.abort();
+  }, milliseconds);
+
+  try {
+    const response = await fetch(url, {
+      signal: controller.signal,
+    });
+
+    if (!response.ok) {
+      throw new Error(`Request failed: ${response.status}`);
+    }
+
+    return await response.json();
+  } finally {
+    window.clearTimeout(timeoutId);
+  }
+}
+```
+
+中止会让 fetch rejected，因此当界面行为不同时，调用者应区分预期取消与网络错误。
+
+## 可复用的 JSON 辅助函数
+
+辅助函数可以集中处理状态检查和 body 解析：
+
+```js
+async function requestJson(url, options = {}) {
+  const response = await fetch(url, options);
+  const contentType =
+    response.headers.get('content-type') ?? '';
+  const normalizedContentType = contentType.toLowerCase();
+  const hasBody = response.status !== 204;
+  const isJson =
+    normalizedContentType.includes('/json') ||
+    normalizedContentType.includes('+json');
+
+  let body = null;
+
+  if (hasBody && isJson) {
+    body = await response.json();
+  } else if (hasBody) {
+    body = await response.text();
+  }
+
+  if (!response.ok) {
+    const error = new Error(
+      `Request failed with status ${response.status}`
+    );
+    error.status = response.status;
+    error.body = body;
+    throw error;
+  }
+
+  return body;
+}
+```
+
+应用代码可以使用带类型的错误 class，而不是给 `Error` 添加字段。应保留足够的响应上下文来显示有用信息，同时不能暴露秘密。
+
+## 练习
+
+使用 `requestJson` 实现 `updateProfile(userId, changes)`。向 `/api/users/:id` 发送 `PATCH` 请求，安全编码 ID，并发送 JSON。
+
+## 解答
+
+```js
+async function updateProfile(userId, changes) {
+  const encodedId = encodeURIComponent(userId);
+
+  return requestJson(`/api/users/${encodedId}`, {
+    method: 'PATCH',
+    headers: {
+      'Accept': 'application/json',
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify(changes),
+  });
+}
+```
+
+编码可以保护路径结构，JSON 序列化和内容类型 header 则定义了请求表示。

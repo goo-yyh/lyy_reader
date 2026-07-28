@@ -1,7 +1,5 @@
 # 样式规则的结构
 
-Source: https://courses.joshwcomeau.com/css-for-js/00-recap/02-anatomy
-
 下面是一段类似 CSS 版 “Hello World” 的代码片段：
 
 ```css
@@ -10,12 +8,13 @@ Source: https://courses.joshwcomeau.com/css-for-js/00-recap/02-anatomy
 }
 ```
 
-如果你不确定这段代码做了什么，可以先阅读 MDN 上的[这篇入门文章](https://developer.mozilla.org/en-US/docs/Learn/CSS/First_steps/Getting_started)，它能帮你快速补上背景知识。
+这条规则会选中 class 为 `error-text` 的元素，并把文字颜色设为红色。这个小例子也包含了规范、文档和 DevTools 中反复使用的核心术语。
 
-你可能已经能看懂这段代码，但你对相关术语有多熟悉呢？比如说，你能指出这段代码里的 “declaration（声明）” 是哪一部分吗？
+在上面的例子中：
 
-术语本身不算最有趣的内容，但它很重要；在这门课程里，你会一遍又一遍看到这些术语，我不希望它们成为理解上的障碍。
+- `.error-text` 是**选择器**，用来确定规则作用于哪些元素。
+- `{` 和 `}` 之间的整体是**声明块**。
+- `color: red` 是一条**声明**。
+- `color` 是**属性**，`red` 是它的**值**。
 
-与其直接丢给你一堆枯燥的定义，不如来玩个小游戏！只需要几分钟，你就能把这些概念理顺。
-
-> 互动游戏已跳过。
+一条样式规则由选择器和声明块组成。声明始终采用 `属性: 值` 的形式，并以分号结束。准确理解这些术语，会让阅读浏览器文档和使用开发者工具排查问题都更轻松。

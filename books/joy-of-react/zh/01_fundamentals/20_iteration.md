@@ -1,8 +1,6 @@
-# 重复
+# 迭代渲染
 
-Source: https://courses.joshwcomeau.com/joy-of-react/01-fundamentals/06-iteration
-
-在最近的一次演习中, [“Building a CRM”](https://courses.joshwcomeau.com/joy-of-react/01-fundamentals/03.05-component-exercises#building-a-crm)我们提取了一个 `ContactCard` 组件并用于我们三个联系人:
+在前面的 [“Building a CRM”](../01_fundamentals/17_exercises.md) 练习中，我们提取了一个 `ContactCard` 组件，并用它渲染三个联系人：
 
 ```jsx
 <ul>
@@ -24,10 +22,10 @@ Source: https://courses.joshwcomeau.com/joy-of-react/01-fundamentals/06-iteratio
 </ul>
 ```
 
-这个解决方案是可行的,但有一个潜在的问题: **we won't always have the data when we write the code.**
+这个方案可以正常工作，但存在一个潜在问题：**编写代码时，我们并不总能提前拿到这些数据。**
 
-如果我们正在建立CRM软件,这个数据将是动态的. 每个用户都会有一套单独的联系人,这些联系人会不断更改. 我们不能用硬码3 随机接触这样的!
+如果我们正在开发 CRM 软件，联系人数据就会是动态的。每位用户拥有不同的联系人，而且这些联系人会不断变化，因此不能像上面这样把三个固定联系人硬编码到界面中。
 
-内 React,我们通常通过使用 *iteration*我们积极创建这些 React 使用原始的、未添加的元素 JavaScript.
+在 React 中，我们通常通过**迭代**解决这个问题：使用普通的 JavaScript，根据数据动态创建 React 元素。
 
-让我们看看如何。
+接下来看看具体做法。

@@ -1,123 +1,113 @@
-# Clicking Outside
+# Challenge: Dismiss on Outside Interaction
 
-Source: https://courses.joshwcomeau.com/joy-of-react/bonus-job-hunting-kit/05.08-use-on-click-outside-hook
+Create a custom hook that closes a popover when a pointer interaction begins outside both the trigger and the popover. Also support Escape and predictable focus restoration.
 
-In this challenge, you'll build a custom hook that allows us to run some code when the user clicks *outside* a particular DOM node.
+## Acceptance criteria
 
-Specifically, you'll use this hook to implement a popover that can be dismissed by clicking outside:
+- Clicking the trigger toggles the popover.
+- Pointer interaction inside the wrapper does not dismiss it.
+- Pointer interaction elsewhere dismisses it.
+- Escape dismisses it and returns focus to the trigger.
+- The trigger exposes `aria-expanded` and `aria-controls`.
+- The hook always calls the latest callback and removes its document listener.
+- Event handling still works when a descendant stops bubbling.
 
-## Difficulty
+## Hints
 
-This is where things start to get a lot more difficult. This challenge touches on some of the most complex parts of working with modern React.
+1. Put the trigger and popover under one wrapper ref.
+2. Listen to `pointerdown` on `document` in the capture phase.
+3. `event.composedPath()` is more robust than checking only `event.target`, especially across shadow DOM boundaries.
+4. React's `useEffectEvent` lets an effect use the latest callback without resubscribing for every render.
 
-You may not be able to *fully* solve this problem, but as always, that's not really the most important thing. Most interviewers would be impressed even if you only get halfway through this challenge, but you're able to show your thought process and make some good progress.
+## Reference solution
 
-## Rules
+```jsx
+import * as React from 'react';
 
-- You're allowed to google for general help (eg. looking up JavaScript methods), but please don't search for the full solution to this particular problem. The interviewer wants to see if you can work it out on your own!
-- No third-party packages.
-- You shouldn't have to disable any ESLint rules.
+function useOnPointerDownOutside(ref, onOutside) {
+  const onOutsideEvent = React.useEffectEvent(onOutside);
 
-## Playground
+  React.useEffect(() => {
+    function handlePointerDown(event) {
+      const node = ref.current;
 
-> Hint
->
-> The core question we need to answer in this exercise is: “Did the user click on an element that was *inside* the popover, or *outside* the popover?”
->
-> To answer that question, we'll need to capture a reference to the popover node, and store it in a ref.
->
-> Then, we'll need to listen for clicks on the `window` object. This should be considered a side-effect.
+      if (!node || event.composedPath().includes(node)) {
+        return;
+      }
 
-> Hint
->
-> You can check if one DOM node is a descendant of another DOM node with the [.contains method](https://developer.mozilla.org/en-US/docs/Web/API/Node/contains).
->
-> You should call this method on the DOM node you captured in a ref. And you can get the node that the user clicked with `event.target`.
+      onOutsideEvent(event);
+    }
 
-> Hint
->
-> One of the trickiest parts of this problem is that the `<button>` is not within the popover. In my attempt, I wound up in a situation where clicking the button to *open* the popover wound up *closing* it, since I clicked outside the popover.
->
-> You can solve this by moving the `ref` attribute to a parent node, one which includes both the popover and the button.
+    document.addEventListener(
+      'pointerdown',
+      handlePointerDown,
+      true
+    );
 
-## My attempt
+    return () => {
+      document.removeEventListener(
+        'pointerdown',
+        handlePointerDown,
+        true
+      );
+    };
+  }, [ref]);
+}
 
-> Video skipped.
+function AccountPopover() {
+  const [isOpen, setIsOpen] = React.useState(false);
+  const wrapperRef = React.useRef(null);
+  const triggerRef = React.useRef(null);
 
-> Attempt code
->
+  useOnPointerDownOutside(wrapperRef, () => {
+    setIsOpen(false);
+  });
 
->
-> Here's the final code from the video, with a couple of minor bits of polish (eg. removing `console.log`):
->
-> ```jsx
-> import React from 'react';
->
-> function useOnClickOutside(ref, callback) {
->   React.useEffect(() => {
->     function handleClick(event) {
->       if (
->         ref.current &&
->         !ref.current.contains(event.target)
->       ) {
->         callback();
->       }
->     }
->
->     window.addEventListener('click', handleClick);
->
->     return () => {
->       window.removeEventListener('click', handleClick);
->     };
->   }, [ref, callback]);
-> }
->
-> function App() {
->   const [isOpen, setIsOpen] = React.useState(false);
->
->   const accountPopoverRef = React.useRef();
->
->   const handleClickOutside = React.useCallback(() => {
->     setIsOpen(false);
->   }, []);
->
->   useOnClickOutside(
->     accountPopoverRef,
->     handleClickOutside
->   );
->
->   return (
->     <div className="wrapper">
->       <div ref={accountPopoverRef}>
->         <button
->           className="account-toggle-trigger"
->           aria-label="Toggle account dropdown"
->           onClick={(event) => {
->             setIsOpen(true);
->           }}
->         >
->           <img alt="" src="https://sandpack-bundler.vercel.app/img/avatars/005.png" />
->         </button>
->
->         {isOpen && (
->           <div className="popover">
->             <ul className="account-links">
->               <li>
->                 <a href="/account">My Account</a>
->               </li>
->               <li>
->                 <a href="/stats">Statistics</a>
->               </li>
->               <li>
->                 <a href="/logout">Log out</a>
->               </li>
->             </ul>
->           </div>
->         )}
->       </div>
->     </div>
->   );
-> }
->
-> export default App;
-> ```
+  React.useEffect(() => {
+    if (!isOpen) {
+      return undefined;
+    }
+
+    function handleKeyDown(event) {
+      if (event.key === 'Escape') {
+        setIsOpen(false);
+        triggerRef.current?.focus();
+      }
+    }
+
+    document.addEventListener('keydown', handleKeyDown);
+    return () =>
+      document.removeEventListener('keydown', handleKeyDown);
+  }, [isOpen]);
+
+  return (
+    <div ref={wrapperRef}>
+      <button
+        ref={triggerRef}
+        type="button"
+        aria-expanded={isOpen}
+        aria-controls="account-popover"
+        onClick={() => setIsOpen((current) => !current)}
+      >
+        Account
+      </button>
+
+      {isOpen && (
+        <div id="account-popover">
+          <p>Signed in as reader@example.test</p>
+          <a href="/account">Account settings</a>
+        </div>
+      )}
+    </div>
+  );
+}
+
+export { useOnPointerDownOutside };
+export default AccountPopover;
+```
+
+## Edge cases and tests
+
+Test the trigger, popover content, a nested element, an unrelated element, Escape, and unmount. Replace the callback after a rerender and confirm the current callback runs without a new listener. Pointer events unify mouse, pen, and touch, but an interface may also move focus without a pointer; decide whether focus leaving should dismiss based on the popover's purpose.
+
+Content rendered through a portal is not physically inside the wrapper. If a portal belongs to the same interaction, pass multiple refs or another ownership test. A modal dialog needs a full dialog pattern—focus containment, an accessible name, background behavior, and focus restoration—not just an outside-click hook.

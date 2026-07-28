@@ -1,25 +1,55 @@
-# In Conclusion
+# A Durable CSS Practice
 
-Source: https://courses.joshwcomeau.com/css-for-js/09-little-big-details/14-conclusion
+CSS becomes easier when it is treated as a system of constraints rather than a collection of isolated declarations.
 
-You've made it to the very final lesson in the course — *congratulations!* 🎉
+When approaching an unfamiliar interface, work in this order:
 
-This course has been *a journey*. Over the past 200+ lessons, we've seen how to work with all major layout modes, to build all sorts of amazing things with CSS.
+1. **Start with semantics.** Choose HTML that preserves reading order, form behavior, landmarks, and keyboard interaction.
+2. **Identify the formatting context.** Normal flow, flexbox, grid, positioning, and fragmentation solve different classes of layout problem.
+3. **Define intrinsic behavior.** Decide what should grow, shrink, wrap, scroll, clip, or preserve an aspect ratio.
+4. **Add responsive constraints.** Prefer content-driven limits, container space, and user preferences over assumptions about a device.
+5. **Establish tokens and layers.** Make spacing, color, typography, elevation, and cascade ownership explicit.
+6. **Enhance progressively.** Build a usable base before adding filters, motion, advanced selectors, or newly available features.
+7. **Test real states.** Include long content, localization, zoom, keyboard focus, reduced motion, forced colors, loading, errors, and empty data.
+8. **Measure the result.** Use browser tools to inspect layout, accessibility, rendering, and performance instead of guessing.
 
-And yet, like with so many things in software development, we aren't finished learning. CSS is an incredibly rich, deep language. If I've done my job correctly, I've given you a solid foundation, one you can build on for the rest of your career.
+## Debug from the outside inward
 
-Thank you *so much* for giving this course so much of your time and attention. I can't wait to see what you do with your CSS skills!!
+For a layout bug, inspect the relationship that owns the behavior:
 
-Where do you go from here? If you haven't already seen it, I recommend checking out the [Video Archive](https://courses.joshwcomeau.com/css-for-js/video-archive). It builds upon the knowledge from this course, and aims to help show you my thought process when attempting novel or challenging UIs.
+- Which ancestor establishes the containing block or formatting context?
+- What are the element's available inline and block sizes?
+- Which min/max constraint wins?
+- Is overflow visible, clipped, or scrollable?
+- Did a transform, filter, opacity, containment rule, or positioned element create a new stacking context?
+- Is the unexpected rule winning through origin, layer, specificity, scope, or source order?
 
-> The Joy of React
->
-> If you’ve enjoyed my teaching style and would like to keep learning from me, you might be interested in my other course, [The Joy of React](https://joyofreact.com/)!
->
-> My goal with The Joy of React is to help you discover how *fun* it can be to build dynamic web apps with React when you have a deep intuition for how it works. It uses the exact same multi-format style as *CSS for JavaScript Developers*.
->
-> **You can use the coupon code `LAYOUT_LEGEND` to take 10% off the purchase price.** This is a special coupon I created exclusively for folks like you, who have completed *CSS for JavaScript Developers*. 😄
->
-> You can learn more about the course here:
->
-> - The Joy of React
+Changing random declarations often hides the symptom while preserving the cause. A clear explanation of the browser's chosen algorithm is the most reusable fix.
+
+## Keep accessibility inside the implementation
+
+Accessibility is not a final styling pass. Color contrast affects tokens; focus affects clipping and stacking; reduced motion affects animation design; text resizing affects intrinsic layout; target size affects spacing.
+
+A robust component remains understandable when:
+
+- CSS fails to load.
+- Optional enhancement is unsupported.
+- Content is longer than expected.
+- The user navigates without a pointer.
+- Animation is disabled.
+- System colors replace authored colors.
+- The viewport or component becomes unusually narrow.
+
+## Continue with specifications and tests
+
+CSS continues to evolve. Prefer stable mental models—flow, intrinsic sizing, the cascade, containing blocks, stacking contexts, and progressive enhancement—over memorizing today's browser quirks.
+
+When adopting a newer feature:
+
+1. Read the current specification or authoritative reference.
+2. Confirm the product's actual browser targets.
+3. Define the fallback behavior.
+4. Test dynamic state and accessibility, not only a static screenshot.
+5. Remove obsolete workarounds when the support policy permits.
+
+The goal is not to use the most CSS. It is to express the interface's constraints clearly enough that the browser can do the right work across content, devices, and user preferences.

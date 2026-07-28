@@ -1,12 +1,10 @@
-# 与三年级
+# 使用三元运算符
 
-Source: https://courses.joshwcomeau.com/joy-of-react/01-fundamentals/07.03-ternary
+条件满足时，`&&` 运算符可以让我们有选择地渲染一段内容。但如果条件**不满足**时还需要渲染另一段内容，该怎么办？
 
-那个 `&&` 操作员允许我们在满足条件时有条件地做一些东西. 但如果我们想做点什么 *else* 如果条件 *isn't* 认识了?
+假设我们正在开发一个管理后台：用户登录后，界面应显示图表、表格等完整内容；用户**尚未登录**时，则应显示一条简短消息，提示其先登录。
 
-比如说,假设我们在建造一个管理仪表板。 如果用户被登录,我们想要制作图表和表格以及所有东西。 如果他们是 *not* 登录后,我们想发出一个短信息,要求他们登录.
-
-我们 *could* 使用两个 `&&` 操作员,像这样:
+可以使用两个 `&&` 运算符实现：
 
 ```jsx
 function App({ user }) {
@@ -21,9 +19,7 @@ function App({ user }) {
 }
 ```
 
-这行得通,但有点乱 幸运的是,我们可以使用 **ternary operator** 帮助我们。
-
-是这样的:
+这种写法可以工作，但略显笨重。更合适的工具是**三元运算符**：
 
 ```jsx
 function App({ user }) {
@@ -39,21 +35,21 @@ function App({ user }) {
 }
 ```
 
-三角操作员不是新手,而是其中的一部分 JavaScript 1996年推出"互联网探索者3"以来的语言!. 但很长一段时间以来, 这是一个相当模糊的语言特征。
+三元运算符并不是什么新语法：早在 1996 年 Internet Explorer 3 发布时，它就已经是 JavaScript 的一部分。不过在很长一段时间里，它都算是比较冷门的语言特性。
 
-特别有用 React 上下文,因为它使我们能够将逻辑嵌入我们内部 JSX。因为三角操作员是一个 *operator* 代替 *statement*,可以在内部使用 JavaScript 表达法。
+三元运算符在 React 中尤其有用，因为它能把 if/else 逻辑直接嵌入 JSX。它是**运算符**而不是**语句**，因此可以出现在 JavaScript 表达式内部。
 
-三位操作员由三部分组成:
+三元运算符由三部分组成：
 
-```
+```js
 condition ? firstExpression : secondExpression
 ```
 
-若为 `condition` 是真实的,第一个表达式将是被评价的表达式. 如果它是falsy,第二个表达式会被评价代替.
+如果 `condition` 为真值，就计算第一个表达式；如果它为假值，则改为计算第二个表达式。
 
-> 短路
+> 短路求值
 >
-> 快速问题:当以下代码运行时,你认为会发生什么?
+> 先思考一个问题：运行下面的代码会发生什么？
 >
 > ```jsx
 > console.log('condition')
@@ -61,34 +57,32 @@ condition ? firstExpression : secondExpression
 >   : console.log('second condition');
 > ```
 >
-> 哪个日志会开火? 什么顺序?
+> 哪些日志会输出？顺序又是什么？
 >
-> 仔细考虑一下,然后扩充这一节,以显示答案:
+> 先想一想，再查看答案。
 >
-
->
-> ```
+> ```text
 > condition
 > second condition
 > ```
 >
-> 首先,需要对此条件进行评估,以便我们知道要遵循哪个"分支". 全体 `console.log` 表达式评价到 `undefined`,这是一个 falsy 值,所以"第二个条件"分支被遵循.
+> 首先必须计算条件，才能决定走哪个“分支”。所有 `console.log` 表达式的求值结果都是 `undefined`，它是假值，因此程序会进入 `second condition` 分支。
 >
-> 有趣的是第一个分支的代码 *is never executed*我们永远不会看到 "第一条件" 在我们的操纵台。
+> 值得注意的是，第一个分支中的代码**根本不会执行**，控制台中永远不会出现 `first condition`。
 >
-> 那个 `&&` 操作员的工作方式大致相同:
+> `&&` 运算符的工作方式非常相似：
 >
 > ```jsx
 > false && console.log('I will never run!');
 > // Nothing is logged
 > ```
 >
-> 当评估者看到左手值是falsy时,它就会"短路",忽略之后出现的一切.
+> 求值器发现左侧是假值后，就会“短路”，忽略后面的所有内容。
 >
-> 换句话说,这样做是安全的:
+> 因此，下面这样的写法是安全的：
 >
 > ```jsx
 > const networkRequest = isLoggedIn && fetch('/user/login-details');
 > ```
 >
-> 那个 `fetch()` 调用将仅在 `isLoggedIn` 没错 因此我们不必担心"浪费"的网络请求.
+> 只有当 `isLoggedIn` 为 `true` 时，才会执行 `fetch()` 调用，所以不必担心产生无意义的网络请求。

@@ -1,10 +1,8 @@
 # Exercises
 
-Source: https://courses.joshwcomeau.com/joy-of-react/03-hooks/04.01-ref-exercises
-
 ## Video playback speed
 
-In the sandbox below, we have a `<VideoPlayer>` component that includes a playback speed control. Unfortunately, it doesn't work!
+The following `<VideoPlayer>` component includes a playback-speed control, but the control does not work yet.
 
 For context, here's how we can affect the playback speed of a `<video>` element in vanilla JavaScript:
 
@@ -16,23 +14,11 @@ videoElement.playbackRate = 2; // Play at 2x speed
 **Acceptance Criteria:**
 
 - When the user changes the "Playback speed" control and then plays the corresponding video, that video should play at the selected speed.
-- You should use the
-  
-  useRef
-  
-  hook to capture a ref to the
-  
-  <video>
-  
-  element.
+- You should use the `useRef` hook to capture a ref to the `<video>` element.
 
 **Solution:**
 
-> Video skipped.
-
 > Solution code
->
-
 >
 > ```jsx
 > import React from 'react';
@@ -57,7 +43,9 @@ videoElement.playbackRate = 2; // Play at 2x speed
 >           id={playbackRateSelectId}
 >           defaultValue="1"
 >           onChange={(event) => {
->             videoRef.current.playbackRate = event.target.value;
+>             videoRef.current.playbackRate = Number(
+>               event.currentTarget.value
+>             );
 >           }}
 >         >
 >           <option value="0.5">0.5</option>
@@ -83,8 +71,6 @@ videoElement.playbackRate = 2; // Play at 2x speed
 >
 > That said, there's certainly no *harm* in making it controlled! Here’s what that would look like:
 >
-
->
 > ```jsx
 > function VideoPlayer({ src, caption }) {
 >   const [playbackRate, setPlaybackRate] = React.useState(1);
@@ -107,10 +93,11 @@ videoElement.playbackRate = 2; // Play at 2x speed
 >           id={playbackRateSelectId}
 >           value={playbackRate}
 >           onChange={(event) => {
->             setPlaybackRate(event.target.value);
->
->             videoRef.current.playbackRate =
->               event.target.value;
+>             const nextPlaybackRate = Number(
+>               event.currentTarget.value
+>             );
+>             setPlaybackRate(nextPlaybackRate);
+>             videoRef.current.playbackRate = nextPlaybackRate;
 >           }}
 >         >
 >           <option value="0.5">0.5</option>

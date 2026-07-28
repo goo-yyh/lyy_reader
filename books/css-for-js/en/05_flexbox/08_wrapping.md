@@ -1,110 +1,104 @@
 # Wrapping
 
-Source: https://courses.joshwcomeau.com/css-for-js/04-flexbox/08-wrapping
+Flex items stay on one line by default because `flex-wrap` starts at `nowrap`. Items shrink when possible; otherwise they overflow. Setting `flex-wrap: wrap` allows the container to create additional flex lines.
 
-In Module 1, we saw how `inline` elements in Flow layout have a super-power: [they can line-wrap](https://courses.joshwcomeau.com/css-for-js/01-rendering-logic-1/09-flow-layout#inline-elements-can-line-wrap). Like a sushi roll getting chopped into pieces, inline elements can be broken up to spread over multiple lines.
+```css
+.cards {
+  display: flex;
+  flex-wrap: wrap;
+}
+```
 
-In Flexbox, a similar concept exists, via the `flex-wrap` property.
+`flex-flow` combines direction and wrapping:
 
-Let's learn more about how it works:
+```css
+.cards {
+  display: flex;
+  flex-flow: row wrap;
+}
+```
 
-> Video skipped.
+## Items wrap; boxes do not split
 
-Here's the final result from the video:
+Text in normal inline layout can fragment across several line boxes. A flex item is different: the entire item moves to another flex line. Its contents can still wrap internally according to their own layout rules, but Flexbox does not split one item between lines.
 
-## Content vs. items
+The browser uses each item's outer hypothetical main size to decide where line breaks occur. `flex-basis`, `width` or `height`, min/max constraints, margins, and gaps can therefore all affect the wrapping threshold.
 
-> Video skipped.
+```css
+.cards {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+}
 
-Here's the demo unit from this video:
+.card {
+  flex: 1 1 16rem;
+}
+```
 
-Primary axis
+Each card prefers a `16rem` base. If another card cannot fit on the current line, including the gap, it moves to the next line. Items then grow or shrink **within their own line**.
 
-Cross axis
+This line independence has an important consequence: the last line may contain fewer items, and those items can become wider than items above them when `flex-grow` is positive. Flexbox does not coordinate column tracks across lines. Use Grid when repeated columns must line up.
 
-flex-direction: row
+## Alignment across several lines
 
-flex-direction: column
+Three properties answer different questions:
 
-flex-direction: row
+- `justify-content` distributes items along the main axis **inside each line**;
+- `align-items` aligns items along the cross axis **inside their line**;
+- `align-content` distributes the flex lines along the container's cross axis.
 
-justify-content: flex-start
+`align-content` only has a visible effect when the container has multiple lines and extra cross-axis space:
 
-justify-content: flex-end
+```css
+.gallery {
+  min-height: 30rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-content: center;
+  gap: 1rem;
+}
+```
 
-justify-content: center
+On a single-line flex container, `align-content` has nothing to distribute. On a multi-line container whose cross size is determined exactly by its lines, there is no extra cross-axis space to distribute.
 
-justify-content: space-between
+`wrap-reverse` swaps the cross-start and cross-end directions of the lines. It changes only visual layout, not document or keyboard order, so it should not be used to repair an incorrect source sequence.
 
-justify-content: space-around
+The [MDN Flexbox fundamentals](https://developer.mozilla.org/en-US/docs/Web/CSS/Guides/Flexible_box_layout/Basic_concepts#multi-line_flex_containers_with_flex-wrap) cover multi-line containers and the independence of each flex line.
 
-justify-content: space-evenly
+## Exercise: Deconstructed pancake
 
-justify-content: flex-start
-
-align-items: stretch
-
-align-items: flex-start
-
-align-items: flex-end
-
-align-items: center
-
-align-items: baseline
-
-align-items: flex-start
-
-align-content: stretch
-
-align-content: flex-start
-
-align-content: flex-end
-
-align-content: center
-
-align-content: baseline
-
-align-content: flex-start
-
-> Two dimensions
->
-> Before this lesson, all of the examples we've seen have existed in a single dimension. `flex-wrap` allows us to dip our toes into two-dimensional layouts.
->
-> Ultimately, however, we aren't going to go *too* deep into this. The reason is that CSS Grid offers a more compelling story for two-dimensional layouts.
->
-> CSS Grid is well-supported in all major browsers, but not in Internet Explorer. If you still need to support IE, I'd suggest having a reasonable fallback for that browser (eg. instead of placing things in a grid, stack elements in a large column). Supporting a browser does *not* mean that the experience has to be 100% identical.
-
-## Exercise
-
-### Deconstructed Pancake
-
-Here's a layout I bet you've seen on marketing pages before:
-
-Now we could solve this with media queries, but I'd rather solve it using Flexbox. We should be able to use flex-wrap to reconstruct this effect!
-
-Give it a shot:
+Create cards that appear in one row when space permits, wrap automatically, and grow to fill each line. No media query is required for the change in column count.
 
 ```html
-<style>
-  main {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: center;
-  }
-  article {
-    flex: 0 1 150px;
-  }
-</style>
-
-<main>
-  <article></article>
-  <article></article>
-  <article></article>
+<main class="features">
+  <article>
+    <h2>Fast</h2>
+    <p>Optimized for common tasks.</p>
+  </article>
+  <article>
+    <h2>Clear</h2>
+    <p>Every state has an explanation.</p>
+  </article>
+  <article>
+    <h2>Flexible</h2>
+    <p>Adapts to the available space.</p>
+  </article>
 </main>
 ```
 
-**Solution:**
+```css
+.features {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+}
 
-> Video skipped.
+.features article {
+  flex: 1 1 15rem;
+}
+```
 
-This layout is known as the [“Deconstructed pancake”](https://web.dev/articles/one-line-layouts#02_the_deconstructed_pancake_flex_grow_shrink_basewidth).
+This pattern is often called the [deconstructed pancake](https://web.dev/articles/one-line-layouts#02_the_deconstructed_pancake_flex_grow_shrink_basewidth): the basis defines a preferred minimum column size, wrapping chooses the number of columns, and growth fills each line.
+
+Test at widths where two cards fit and one moves to the next line. Decide whether a full-width final card is desirable. If every row must preserve matching columns, switch the outer layout to Grid instead of trying to make independent flex lines behave like shared tracks.

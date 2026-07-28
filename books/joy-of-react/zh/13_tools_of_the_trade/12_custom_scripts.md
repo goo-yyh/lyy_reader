@@ -1,104 +1,68 @@
-# 自定义脚本
+# 自定义项目脚本
 
-Source: https://courses.joshwcomeau.com/joy-of-react/11-tools-of-the-trade/03.03-custom-scripts
-
-## (备选课程)
-
-NPM 脚本是定义需要不时执行的小任务的完美场所.
-
-例如,也许你决定使用像Cypress这样的工具来创建端到端的测试. 运行 Cypress 的命令是 `cypress run`但是我们可以通过创造新的 NPM 脚本 :
+Package scripts 最适合作为轻量、稳定的项目接口。当任务需要分支、文件处理或结构化错误报告时，应把逻辑移到纳入版本控制的 Node.js 程序中，而不是塞进一条很长的 Shell 表达式。
 
 ```json
 {
   "scripts": {
-    "test": "cypress run"
+    "content:check": "node scripts/check-content.mjs",
+    "build": "npm run content:check && vite build"
   }
 }
 ```
 
-我喜欢这个大会,因为它意味着我的所有项目 都拥有相同的测试指令。`npm run test`即使它们使用不同的测试工具。
+```js
+// scripts/check-content.mjs
+import { access } from 'node:fs/promises';
 
-NPM 脚本变为 *super* 当我们利用一些CLI逻辑时 力量就会强大
+const requiredFiles = ['content/index.json', 'public/favicon.svg'];
 
-> 可选课程
->
-> 在这个课中,我们将学习如何用 NPM 脚本. 如果你是新来的 NPM 脚本,我建议书签 这个教训以后。 我们进入一些相当先进的东西 在这里,没有 一个严格要求 它与工作 React.
+try {
+  await Promise.all(requiredFiles.map((file) => access(file)));
+  console.log('Content inputs are present.');
+} catch (error) {
+  console.error('A required content input is missing.');
+  console.error(error.message);
+  process.exitCode = 1;
+}
+```
 
-### 前后脚本
+这段脚本使用项目相对路径，提供清楚的失败信息，并设置非零退出状态，因此检查失败后不会继续运行 `vite build`。
 
-有时候,我想做一些动作 *before* 另一个脚本运行。
+## 顺序、并行与生命周期钩子
 
-例如,在我的博客上, [joshwcomeau.com](https://joshwcomeau.com)我写了一个 Node 生成RSS feed的XML文件的脚本,这样使用RSS阅读器的人就可以读取我的新文章.
-
-为了保证RSS的种子总是最新的,我想每当我建立网站时都会重新生成XML文件. 我可以用一个“预建”剧本来做:
+存在成功依赖的任务应使用 `&&`：
 
 ```json
 {
   "scripts": {
-    "prebuild": "node ./build-helpers/generate-rss-feed.js",
-    "build": "next build",
+    "verify": "npm run format:check && npm run lint && npm run test"
   }
 }
 ```
 
-通过使用 `pre` 前缀,我保证 `prebuild` 脚本将在 `build` 脚本。 当我跑的时候 `npm run build`, NPM 将首先运行 `prebuild` 脚本,然后 `build` 脚本。
+互相独立的任务可以通过跨平台任务运行器或多个 CI 作业并行执行。但并行不一定更好：如果任务会修改相同文件、争用同一端口或依赖共享状态，就不应并行。
 
-我们可以做同样的事情 `post` 前缀,如果我们想事后运行一个脚本。 任何剧本名都行 不只是 `build`.
-
-例如:
+npm 可以识别配对的 `pre` 和 `post` 生命周期脚本：
 
 ```json
 {
   "scripts": {
-    "party": "echo 'Party time!'",
-    "preparty": "echo '3… 2… 1…'",
-    "postparty": "echo '🥳'"
+    "prebuild": "node scripts/generate-content.mjs",
+    "build": "vite build",
+    "postbuild": "node scripts/check-output.mjs"
   }
 }
 ```
 
-当我们运行此脚本时,我们看到以下输出:
-
-```bash
-$ npm run party
-
-3… 2… 1…
-Party time!
-🥳
-```
-
-### 链式脚本
-
-好吧,我们得到一点点 在杂草这里, 但我想分享一个特殊的技巧,我用 NPM 脚本.
-
-有时候,我想 *multiple* 剧本运行前的事情 在我的博客上,我需要生成RSS的种子,但我 *also* 想要为 SEO 建立网站地图, 并生成 Twitter/ Facebook 的社会图像 。
-
-我是这样安排的:
+运行 `npm run build` 时，只要前一阶段成功，就会依次调用 `prebuild`、`build` 和 `postbuild`。这种方式很方便，但隐式钩子也容易被忽略。如果执行顺序对读者很重要，应优先使用明确的编排脚本：
 
 ```json
 {
   "scripts": {
-    "build:rss": "node ./build-helpers/generate-rss-feed.js",
-    "build:sitemap": "node ./build-helpers/generate-sitemap.js",
-    "build:og-images": "node ./build-helpers/generate-og-images.js",
-    "prebuild": "npm run build:og-images && npm run build:sitemap && npm run build:rss",
-    "build": "next build",
+    "build": "npm run content:generate && vite build && npm run output:check"
   }
 }
 ```
 
-我创造了三个个人剧本: `build:rss`, `build:sitemap`,以及 `build:og-images`结肠`:`)是一种公约,没有功能效力. 我用它来表明,这些任务都与建筑有关。
-
-在那个 `prebuild` 剧本,我逐个运行 这3个剧本,与 `&&` 操作员。 喜欢在 JavaScript,则 `&&` 操作员允许我们将多个表达式连在一起. 检查一下 [“Logical Operators” lesson 👀](https://courses.joshwcomeau.com/joy-of-react/10-javascript-primer/10-logical-operators) 为了更多背景。
-
-当我跑的时候 `npm run build`,则 `prebuild` 脚本是自动发射的,它依次调用3个脚本. 三个人完成后 常规 `build` 运行,建造我的生产场地。
-
-> 同时
->
-> 有一点值得注意 `&&` 运算符:它按顺序运行脚本,而不是平行运行. 第一个任务在执行第二个命令之前完成.
->
-> 就我而言,这没什么大不了的 因为每个剧本只持续几秒钟 但是,如果你需要运行 多个脚本 需要大量时间完成, 它可能值得使用 [Concurrently](https://www.npmjs.com/package/concurrently).
->
-> 同时是一个 NPM 用于运行的软件包 NPM 脚本(或实际上任何一组终端命令)平行. 这可以确保它们更快地完成。 它也对运行多个长寿任务(如dev服务器+测试监视器)有用.
->
-> 同时使用这个课程的范围远远超出了这个课程的范围,但是你可以学会如何使用它 [in their README](https://github.com/open-cli-tools/concurrently)
+脚本默认应具有确定性且不具破坏性。写入前验证输入，把生成产物写到有文档说明的位置，并让错误信息包含失败的文件或命令。同一脚本应在编辑器终端、全新检出和 CI 中表现一致。

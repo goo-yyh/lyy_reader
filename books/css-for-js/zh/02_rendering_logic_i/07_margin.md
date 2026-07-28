@@ -1,179 +1,160 @@
-# Margin
+# 外边距
 
-Source: https://courses.joshwcomeau.com/css-for-js/01-rendering-logic-1/07-margin
+外边距位于元素边框之外。它把盒子与周围内容分开，元素背景不会绘制到这个区域中。
 
-最后，是三件套中的第三个：*margin*。Margin 会增加元素 *周围* 的空间，给它一点呼吸空间。就像前面看到的，margin 是“私人空间”。
-
-从某些方面看，margin 是最不定形、最神秘的。它能做一些很奇怪的事情，比如把元素拉出父元素，或者让元素在容器中居中。
-
-让我们看看能不能把这个狡猾的属性讲清楚！
-
-## 语法
-
-margin 的语法看起来和 padding 非常像：
+margin 与 padding 一样，采用一到四个值的简写模式：
 
 ```css
-.spaced-box {
+.even {
   margin: 20px;
 }
 
-.asymmetrically-spaced-box {
-  margin: 20px 10px;
+.vertical-and-horizontal {
+  margin: 20px 12px;
 }
 
-.individually-specified-box {
+.four-sides {
+  margin: 8px 16px 24px 32px;
+}
+```
+
+物理长写属性和逻辑长写属性都可以使用：
+
+```css
+.physical {
   margin-top: 10px;
-  margin-left: 20px;
-  margin-right: 30px;
-  margin-bottom: 40px;
+  margin-right: 20px;
+  margin-bottom: 30px;
+  margin-left: 40px;
 }
-.logical-box {
-  margin-block-start: 20px;
-  margin-block-end: 40px;
-  margin-inline-start: 60px;
-  margin-inline-end: 80px;
+
+.logical {
+  margin-block-start: 10px;
+  margin-inline-end: 20px;
+  margin-block-end: 30px;
+  margin-inline-start: 40px;
 }
 ```
 
-几节课前我们已经学过 [简写属性](https://courses.joshwcomeau.com/css-for-js/01-rendering-logic-1/05-padding)，这里就不重复了。如果需要复习，可以回去看一下！
+与 padding 不同，margin 接受负值和 `auto` 关键字。百分比 margin 与百分比 padding 一样，根据包含块的行内尺寸解析。
 
-## 负 margin
+## 负外边距
 
-对于 padding 和 border，只支持正数（包括 0）。但对于 margin，我们可以进入负数范围。
+正外边距要求更多间隔；负外边距会缩小间隔，并可能让盒子彼此重叠。
 
-负 margin 可以把一个元素拉出父元素：
+先看一个带负块起点外边距的盒子：
 
 ```html
 <style>
-  .pink.box {
-    margin-top: -32px;
-    margin-left: -32px;
+  .notice {
+    margin-block-start: -24px;
+    border: 2px solid deeppink;
   }
 </style>
 
 <main>
-  <div class="pink box"></div>
+  <p>Content before the notice.</p>
+  <aside class="notice">Important notice</aside>
+  <p>Content after the notice.</p>
 </main>
 ```
 
-负 margin 也可以把元素的兄弟元素拉近：
+提示框会向前面的内容靠近。由于它仍然参与常规流，后面的段落会接在提示框新的外边距盒位置之后布局。
 
-```html
-<style>
-  .pink.box {
-    margin-bottom: -32px;
-  }
-  .neighbor {
-    margin-left: 16px;
-  }
-</style>
+负块结束外边距的作用重点不同：
 
-<main>
-  <div class="pink box"></div>
-  <div class="neighbor"></div>
-</main>
+```css
+.notice {
+  margin-block-end: -24px;
+}
 ```
 
-很有意思，对吧？上面的 `.pink.box` 有一个负的 *底部* margin，结果是它的兄弟元素被 *向上拉*，并和粉色盒子重叠。
+提示框自身仍从普通位置开始，但它要求在自己后方保留更少空间，因此后续内容会向它靠近，甚至与它重叠。
 
-我们很容易陷入一个误区：以为 margin 只是在改变被选中元素的位置。但实际上，它是在改变 *元素之间的间隙*。负 margin 会缩小某个元素下方的间隙，让后面的元素向上靠近。
+这与 transform 不同：
 
-最后，负 margin 还可以影响 *所有后续兄弟元素* 的位置。看看当我们给一系列盒子中的 *第一个盒子* 应用负 margin 时会发生什么：
-
-```html
-<style>
-  .lifted.box {
-    border-color: deeppink;
-    margin-top: -24px;
-  }
-</style>
-
-<main>
-  <div class="lifted box"></div>
-  <div class="box"></div>
-  <div class="box"></div>
-</main>
+```css
+.notice {
+  transform: translateY(-24px);
+}
 ```
 
-有意思的是那两个黑色盒子：**它们会“跟着”深粉色盒子一起上移。**
+transform 在布局完成后移动绘制结果。提示框原来的布局空间仍然保留，后续内容不会前移去填补它。负外边距会参与布局；transform 不会改变常规流几何。
 
-当我们用 margin 微调一个元素的位置时，也可能同时微调了后续每个元素的位置。这和其他移动元素的方法不同，比如使用 `transform: translate`（后面会讲到）。
+负外边距可以实现有意的重叠和边缘对齐，但也可能掩盖间距错误。如果能够控制多余间距的来源，优先从源头修正。
 
-如果你想深入了解负 margin 的细节，可以阅读 Peter-Paul Koch 写的这篇 [深入文章](http://www.quirksmode.org/blog/archives/2020/02/negative_margin.html)。
+## 自动外边距
 
-## Auto margins
-
-Margins 还有另一个技巧：它们可以用来让容器里的子元素居中。
-
-观察一下，当我们把一个元素的左右 margin 设置为 `auto` 时会发生什么：
+在普通块布局中，行内轴上的 `auto` 外边距会吸收可用空闲空间。两侧都为 auto 时，它们平分这部分空间：
 
 ```html
 <style>
   .content {
-    width: 50%;
-    margin-left: auto;
-    margin-right: auto;
+    inline-size: min(40rem, 90%);
+    margin-inline: auto;
+    border: 2px solid;
   }
 </style>
 
 <main>
   <section class="content">
-    Hello World
+    Centered content
   </section>
 </main>
 ```
 
-如果在 devtools 中检查这个元素，会看到浏览器在元素两侧应用了等量的 margin：
+section 比包含块窄，因此行内轴上还有剩余空间。`margin-inline-start: auto` 和 `margin-inline-end: auto` 各取得一半，最终让 section 居中。
 
-![A screenshot of the above playground, with yellow boxes showing margin](../../images/02_rendering_logic_i_07_01_a_screenshot_of_the_above_playground_with_yellow_boxes_showing_margin.png)
+“必须有剩余空间”这一点很重要。普通块的 `inline-size: auto` 本来就会伸展并使用可用行内空间；这种情况下通常没有空间可供分配，行内 auto 外边距会解析为零。
 
-![A screenshot of the browser's box-model inspector, showing 85px of margin on either side](../../images/02_rendering_logic_i_07_02_a_screenshot_of_the_browser_s_box_model_inspector_showing_85px_of_margin_on_either_side.png)
+在普通块流中，块轴上的 `auto` 外边距解析为零。Flexbox 和 Grid 会赋予 auto 外边距不同能力，所以必须结合当前布局上下文理解 `auto`。
 
-`auto` 值会尝试填满 *最大可用空间*。它在 `width` 属性上的工作方式也类似，我们很快就会看到。
+即使有了 Flexbox 和 Grid，auto 外边距仍然有价值。它可以只让某个常规流块居中，而不改变所有兄弟元素的布局方式。
 
-当我们同时把 `margin-left` 和 `margin-right` 设置为 `auto` 时，就是在告诉它们各自占用尽可能多的空间。就像 Hungry Hungry Hippos 游戏一样，两边都会试图吞掉元素周围所有可用空间。不过它们势均力敌，所以谁也赢不了；最终总是打成平手。
+## 外边距折叠
 
-如果你把元素周围的可用空间平均分配到两侧，就会让这个元素居中。这是这个机制带来的一个愉快副产物！
+块布局中的块轴外边距有时会发生**折叠**：相邻外边距区域彼此重叠，而不是相加。
 
-有两个注意点：
+```css
+.first {
+  margin-block-end: 32px;
+}
 
-- 这只适用于水平 margin。
-  
-  把顶部/底部 margin 设置为
-  
-  auto
-  
-  等价于把它设置为
-  
-  0px
-  
-  *
-  
-  。
-- 这只适用于有显式宽度的元素
-  
-  。块元素天然会增长以填满可用水平空间，所以我们需要给元素一个
-  
-  width
-  
-  才能让它居中。
+.second {
+  margin-block-start: 20px;
+}
+```
 
-> 过时了吗？
->
-> 你可能会想：既然我们已经有了 Flexbox 和 Grid 这样的现代布局渲染模式，这种居中技巧是不是已经过时了？
->
-> 答案是“没有”，但这里有一点细微差别。
->
+在通常的折叠条件下，间隔是 32px，而不是 52px。Flex 项、Grid 项的外边距不会折叠，行内轴外边距也不会折叠。后面的文章会完整展开这些规则。
 
->
-> Flexbox 和 Grid 都是管理布局的强大工具，我们很快会系统学习它们。这些属性应用在容器上，会影响所有子元素。
->
-> auto-margin 技巧的好处在于，它可以选择性地应用到容器中的某一个子元素上。
->
-> 例如，假设我们正在构建一个博客。文章里有很多标题、段落和图片，我们希望它们正常排版。但我们希望引用块居中。
->
-> 我们可以把 Flexbox 或 Grid 应用到父元素上，但那样会影响容器里的 *所有* 其他内容。我们可以用 Grid 搞一些 [巧妙方法](https://courses.joshwcomeau.com/css-for-js/07-css-grid/15-full-bleed) 绕过去，但会折腾很多。
->
-> auto-margin 技巧可以直接贴到任何现有布局里，而且效果很好。
->
-> 归根结底，它们是不同工具，适用于不同场景。把它们都学会之后，你就不会拿锤子拧螺丝，或者拿螺丝刀钉钉子。
+## 练习
+
+一个宽 600px 的容器中有下面这张卡片：
+
+```css
+.shell {
+  inline-size: 600px;
+}
+
+.card {
+  box-sizing: content-box;
+  inline-size: 400px;
+  padding-inline: 16px;
+  border-inline: 4px solid;
+  margin-inline: auto;
+}
+```
+
+两侧 auto 外边距各是多少？如果 `.card` 改用 `border-box`，结果会怎样？
+
+### 解答
+
+使用 `content-box` 时，卡片的边框盒宽度为：
+
+```text
+400px content + 32px padding + 8px border = 440px
+```
+
+容器剩余 160px，因此两侧 auto 外边距各为 80px。
+
+使用 `border-box` 时，声明的 400px 已经包含内边距和边框。容器剩余 200px，因此两侧 auto 外边距各为 100px。

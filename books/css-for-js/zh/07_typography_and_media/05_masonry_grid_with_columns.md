@@ -1,124 +1,109 @@
-# 共济会 Grid 带有列
+# 使用多栏实现类瀑布流布局
 
-Source: https://courses.joshwcomeau.com/css-for-js/06-typography-and-media/05-masonry-layout
+瀑布流布局会把高度不等的卡片紧密装入多条垂直轨道：
 
-## (备选课程)
+![高度不等的卡片紧密排列在多条轨道中](../../images/07_typography_and_media_05_01_a_grid_of_photos_neatly_interlaced.png)
 
-在上一节课中,我们看到 CSS 专栏布局可以用于执行"印刷"布局,如书籍或杂志文章. 但这不是它所能做的: 在这个教训中,我们将看看它如何能够用来执行一个 *masonry layout*.
+普通 Grid 会让项目共享行，因此高卡片可能在较矮的相邻项目下面留下空白：
 
-> {\fn黑体\fs22\bord1\shad0\3aHBE\4aH00\fscx67\fscy66\2cHFFFFFF\3cH808080}一个快速提醒
->
-> 共济会的布局在历史上非常难于在网络上拉动. 这一课中讨论的方法是稳健的,但相当有限;它在许多情况下不会奏效. 这些限制是: [discussed below](https://courses.joshwcomeau.com/css-for-js/06-typography-and-media/05-masonry-layout#limitations).
+![按行对齐的卡片留下大片空隙](../../images/07_typography_and_media_05_02_a_grid_of_photos_with_huge_gaps_between_each_row.png)
 
-## 什么是泥浆布局?
+多栏布局无需测量项目高度，就能消除这些视觉空隙。
 
-由普利奇和Unsplash等网站制作成名,砖瓦布局是将元素堆放在不对称网格中的一种方式,像这样:
-
-![A grid of photos, neatly interlaced](../../images/07_typography_and_media_05_01_a_grid_of_photos_neatly_interlaced.png)
-
-这种布局方法常与图像一起使用,因为它允许我们用各种大小的元素来创建无缝网格. 如果我们想重塑这样的东西 CSS Grid 或 Flexbox我们最后会得到 更没有吸引力的东西:
-
-![A grid of photos, with huge gaps between each row](../../images/07_typography_and_media_05_02_a_grid_of_photos_with_huge_gaps_between_each_row.png)
-
-让我们看看如何 CSS 列允许我们创建砖瓦布局 :
-
-> 视频跳过 。
-
-**Correction:** 2: 16时,我说"字母间隔",当时我想说"行-高".
-
-这是视频的密码游乐场:
+## 一份完整的多栏方案
 
 ```html
-<ul>
-  <li>
-    <a href="">
-      <img src="https://courses.joshwcomeau.com/cfj-mats/night-sky.jpg" />
-    </a>
-  </li>
-  <li>
-    <a href="">
-      <img src="https://courses.joshwcomeau.com/cfj-mats/nasa-earth-shot.jpg" />
-    </a>
-  </li>
-  <li>
-    <a href="">
-      <img src="https://courses.joshwcomeau.com/cfj-mats/cat-four-300px.jpg" />
-    </a>
-  </li>
-  <li>
-    <a href="">
-      <img src="https://courses.joshwcomeau.com/cfj-mats/wall-art.jpg" />
-    </a>
-  </li>
-  <li>
-    <a href="">
-      <img src="https://courses.joshwcomeau.com/cfj-mats/article-image-balloons.jpg" />
-    </a>
-  </li>
-  <li>
-    <a href="">
-      <img src="https://courses.joshwcomeau.com/cfj-mats/article-image-standing.jpg" />
-    </a>
-  </li>
-  <li>
-    <a href="">
-      <img src="https://courses.joshwcomeau.com/cfj-mats/article-image-spot.jpg" />
-    </a>
-  </li>
-  <li>
-    <a href="">
-      <img src="https://courses.joshwcomeau.com/cfj-mats/otter.jpg" />
-    </a>
-  </li>
+<ul class="gallery" aria-label="Color studies">
+  <li class="card card--tall"><span>One</span></li>
+  <li class="card"><span>Two</span></li>
+  <li class="card card--short"><span>Three</span></li>
+  <li class="card card--tall"><span>Four</span></li>
+  <li class="card"><span>Five</span></li>
+  <li class="card card--short"><span>Six</span></li>
 </ul>
 ```
 
-## 限制
-
-这种营造砖瓦布局的方法虽然很好,但是在各种情况下都行不通.
-
-首先,物品从上到下排列:
-
-![A grid of photos, with arrows showing them going from top to bottom, in columns](../../images/07_typography_and_media_05_03_a_grid_of_photos_with_arrows_showing_them_going_from_top_to_bottom_in_columns.png)
-
-这与我们眼中的元素的路径不相容。 我们一般都从一面看网上的内容*,
-
-![A grid of photos, with arrows showing them going from top to bottom, in columns](../../images/07_typography_and_media_05_04_a_grid_of_photos_with_arrows_showing_them_going_from_top_to_bottom_in_columns.png)
-
-如果我们的内容没有顺序,这看起来可能没什么大不了的,但重要的是要记住,制表命令也受到了影响. 如果这些元素是交互式的,则标签序列看起来是这样的:
-
-它可以是相当的罐装,特别是当泥瓦网格高得无法融入景点时.
-
-这有一个更重要的缩写: 如果我们在网格上动态地添加更多的项目(如无限卷轴),它们不会像我们所期望的那样被添加到尾部. 取而代之的是,元素被添加到最后一栏中,一切都被重新分配.
-
-以下是我们期望它处理新项目的方式(以蓝色+边框表示的新项目):
-
-![Demonstration of new items added to the bottom in a 3-column layout](../../images/07_typography_and_media_05_05_demonstration_of_new_items_added_to_the_bottom_in_a_3_column_layout.png)
-
-...这里是它如何处理新项目:
-
-![Demonstration of new items added to the right column in a 3-column layout](../../images/07_typography_and_media_05_06_demonstration_of_new_items_added_to_the_right_column_in_a_3_column_layout.png)
-
-> 保留顺序
->
-> 在博客上, [rather clever way](https://tobiasahlin.com/blog/masonry-with-css/) 用于 `order` 和 `:nth-of-type` 假类,以更近似 共济会布局 Flexbox.
->
-> 这绝对是更重的认知升降机,但如果命令很重要,它可以是一个值得的方法!
-
-## 未来
-
-好消息是浏览器小贩们认识到网络开发者想要一个实施泥瓦布局的简单方法,他们正在着手这项工作. 很快,我们就能使用一种特殊的变体 CSS Grid 以便我们造出许多瓦砾,
-
 ```css
-.container {
+.gallery {
+  columns: 4 12rem;
+  column-gap: 1rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.card {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  grid-template-rows: masonry;
+  min-block-size: 12rem;
+  margin-block-end: 1rem;
+  break-inside: avoid;
+  place-items: center;
+  border-radius: 0.75rem;
+  color: white;
+  background: linear-gradient(135deg, hsl(260deg 70% 50%), hsl(320deg 80% 55%));
+}
+
+.card--short {
+  min-block-size: 8rem;
+}
+
+.card--tall {
+  min-block-size: 18rem;
 }
 ```
 
-这个新变体是自定义的,让我们可以轻松地控制元素的交付顺序!
+`columns: 4 12rem` 设置最多四栏，并把 `12rem` 作为目标栏宽。`column-gap` 产生水平间隙，卡片的块末端外边距产生垂直间隙。`break-inside: avoid` 请求浏览器不要把卡片拆到两栏。
 
-坏消息是我写的 [no browsers support this variant](https://caniuse.com/mdn-css_properties_grid-template-columns_masonry)一旦它得到主流支持, 我会更新这个教训。
+## 决定性限制：顺序
 
-同时,如果你需要一个 安全石砖布局,我建议使用 JavaScript 图书馆。 最受欢迎的选项是合适的命名 [Masonry.js](https://masonry.desandro.com/) (这已经是 [wrapped for React](https://github.com/eiriklv/react-masonry-component) 可能还有其他框架)。
+多栏内容会**先向下填满一栏，再横向移动**：
+
+![按栏优先的内容顺序](../../images/07_typography_and_media_05_03_a_grid_of_photos_with_arrows_showing_them_going_from_top_to_bottom_in_columns.png)
+
+而人们通常会**逐行横向**理解画廊：
+
+![按行优先的视觉理解](../../images/07_typography_and_media_05_04_a_grid_of_photos_with_arrows_showing_them_going_from_top_to_bottom_in_columns.png)
+
+DOM、屏幕阅读器和键盘焦点顺序仍然是按栏优先。如果卡片是链接或带排名的结果，焦点在视觉上会纵向跳动，与阅读路径冲突。不要仅为了模仿横向行而重排 DOM；那只会用另一个阅读顺序问题取代当前问题，也会破坏单栏布局。
+
+追加新项目时，多栏平衡还会重新分配已有卡片：
+
+| 预期的追加方式 | 多栏的实际结果 |
+| --- | --- |
+| ![新卡片接在已有布局之后](../../images/07_typography_and_media_05_05_demonstration_of_new_items_added_to_the_bottom_in_a_3_column_layout.png) | ![卡片在各栏之间重新分配](../../images/07_typography_and_media_05_06_demonstration_of_new_items_added_to_the_right_column_in_a_3_column_layout.png) |
+
+只有满足以下条件时，才适合采用多栏方案：
+
+- 项目不可交互，或它们的先后顺序没有含义；
+- 插入项目后重新平衡可以接受；
+- 没有项目需要跨越多条轨道；
+- 单栏时的 DOM 顺序本身就是正确的。
+
+搜索结果、信息流、仪表盘和大量键盘操作的界面应保持按行优先顺序。经过测量的 JavaScript 布局或成熟框架组件可以在不改变 DOM 顺序的情况下放置项目，但图像、字体或容器尺寸变化后都必须重新计算。
+
+## 原生 CSS 瀑布流仍在演进
+
+CSS 工作组正在设计一种一维 Grid 变体，当前草案中称为 **grid lanes**：
+
+```css
+@supports (display: grid-lanes) {
+  .gallery {
+    display: grid-lanes;
+    grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+    gap: 1rem;
+  }
+}
+```
+
+它的语法和行为仍属于工作草案，未来可能继续变化。应把它当作渐进实验，而不是生产基线，并针对项目的浏览器支持策略逐一验证。当前设计及其阅读顺序问题记录在 [CSS Grid Layout Level 3](https://www.w3.org/TR/css-grid-3/) 中。
+
+## 选择实现方式
+
+| 需求 | 合适的起点 |
+| --- | --- |
+| 装饰性、无顺序画廊 | 多栏布局 |
+| 等高卡片或严格对齐的行 | CSS Grid |
+| 有顺序、可交互的瀑布流 | 测量式定位或成熟瀑布流组件 |
+| 实验环境 | 在 `@supports` 后使用 Grid lanes |
+
+不能只根据视觉形状选择布局算法。应先确定内容顺序和交互方式，再选择能保住这两点的最简单实现。

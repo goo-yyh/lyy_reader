@@ -1,12 +1,8 @@
 # Global Styles
 
-Source: https://courses.joshwcomeau.com/css-for-js/03-components/07-global-styles
+Most styled-components rules belong to one generated component class. Some styles, however, intentionally apply to the whole document: a reset, root design tokens, font faces, and baseline rules for native elements.
 
-With styled-components, the styles we write are indelibly bound to the elements created. In a component-driven framework like React, this is exactly what you want, most of the time.
-
-But what about global styles? Things like CSS resets, and some baseline styles for native HTML elements?
-
-styled-components has a specific API for creating global styles:
+styled-components provides `createGlobalStyle` for this purpose:
 
 ```jsx
 // GlobalStyles.js
@@ -18,18 +14,27 @@ const GlobalStyles = createGlobalStyle`
   }
 
   html {
-    font-size: 1.125rem;
+    color-scheme: light;
+    font-family: system-ui, sans-serif;
   }
 
   body {
+    margin: 0;
     background-color: hsl(0deg 0% 95%);
+  }
+
+  button,
+  input,
+  textarea,
+  select {
+    font: inherit;
   }
 `;
 
 export default GlobalStyles;
 ```
 
-This API is remarkably similar to the `styled` helpers we've seen so far: it's called using a tagged template literal, and it returns a component we can render in our app:
+`createGlobalStyle` uses the same tagged-template syntax as `styled`, but returns a component whose rules are not scoped to a generated class. Render it once near the application root:
 
 ```jsx
 // App.js
@@ -37,31 +42,39 @@ import GlobalStyles from '../GlobalStyles';
 
 function App() {
   return (
-    <Wrapper>
-      <Router>
-        {/* An entire app here! */}
-      </Router>
-
+    <>
       <GlobalStyles />
-    </Wrapper>
-  )
+      <Router>
+        {/* The application */}
+      </Router>
+    </>
+  );
 }
 
 export default App;
 ```
 
-When the `GlobalStyles` component is rendered, it will inject all of its CSS into the `<head>` of the document, applying those styles.
+Mounting the component inserts its rules into the managed stylesheet. Keeping it in a stable top-level location makes the global layer easy to find and prevents route-level code from repeatedly adding and removing baseline styles.
 
-It doesn't really matter where you render this component; there is no significant advantage to putting it above or below the rest of your app's content. I normally include it in my top-level `App` component, so that I know it's *always* being rendered, and I put it below the rest of the JSX in that component so that it's out of the way.
+## What belongs globally
 
-## Global style patterns
+Good candidates include:
 
-Let's talk about when and how to take advantage of global styles!
+- `box-sizing` normalization;
+- default body margin, background, text color, and font;
+- `@font-face` declarations;
+- root custom properties used as design tokens;
+- form-control font inheritance;
+- carefully chosen defaults for media and typographic elements.
 
-> Video skipped.
+Component-specific layout, spacing, colors, and interaction states should remain with the component. A global selector such as `.card h2` silently couples unrelated markup; a local styled component makes that ownership explicit.
 
-> Updated: my global styles
->
-> You can see the baseline set of global styles I personally use in new projects over on my blog:
->
-> - A Modern CSS Reset
+## Keep the baseline conservative
+
+A reset should remove inconsistent browser defaults without erasing useful behavior. In particular:
+
+- preserve visible keyboard focus;
+- do not remove list markers unless the component supplies an equivalent cue;
+- keep semantic elements usable before JavaScript runs;
+- test form controls across browsers and operating systems;
+- document any global rule that intentionally changes native behavior.

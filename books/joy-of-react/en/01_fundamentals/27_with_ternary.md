@@ -1,7 +1,5 @@
 # With Ternary
 
-Source: https://courses.joshwcomeau.com/joy-of-react/01-fundamentals/07.03-ternary
-
 The `&&` operator allows us to conditionally render something if a condition is met. But what if we want to render something *else* if the condition *isn't* met?
 
 For example, suppose we're building an admin dashboard. If the user is logged in, we want to render the charts and tables and everything. If they're *not* logged in, we want to render a short message asking them to log in.
@@ -45,7 +43,7 @@ It's particularly useful in a React context because it allows us to embed if/els
 
 A ternary operator consists of three parts:
 
-```
+```js
 condition ? firstExpression : secondExpression
 ```
 
@@ -67,7 +65,7 @@ If `condition` is truthy, the first expression will be the one that gets evaluat
 >
 
 >
-> ```
+> ```text
 > condition
 > second condition
 > ```

@@ -1,12 +1,8 @@
-# 指定参数
+# 为事件处理函数指定参数
 
-Source: https://courses.joshwcomeau.com/joy-of-react/02-state/02.01-args
+如果事件处理函数还需要参数，应该怎样传递？
 
-这里有个难题吗? 给您:如果我们想说明 *arguments* 用于此函数?
-
-例如,让我们假设 我们的功能叫做 `setTheme`,并使用它来改变用户的颜色主题,从光模式到暗模式.
-
-为了成功,我们需要提供我们切换的主题名称,像这样:
+假设函数名是 `setTheme`，用于把用户主题切换为亮色或暗色。正常调用时需要提供目标主题：
 
 ```js
 // Switch to light mode:
@@ -16,9 +12,7 @@ setTheme('light');
 setTheme('dark');
 ```
 
-我们该怎么做呢?
-
-如果我们通过 `setTheme` 作为 *reference* 改为: `onClick`我们不能提供论据:
+但事件 prop 需要的是函数引用。直接传 `setTheme` 无法同时指定 `'dark'`：
 
 ```jsx
 // 🚫 Invalid: calls the function without 'dark'
@@ -27,7 +21,7 @@ setTheme('dark');
 </button>
 ```
 
-为了具体说明这个论点,我们需要用括号来包装它,但之后它立刻被调用:
+如果为了传参而写成函数调用，它又会在渲染时立即执行：
 
 ```jsx
 // 🚫 Invalid: calls the function right away
@@ -36,7 +30,7 @@ setTheme('dark');
 </button>
 ```
 
-我们可以用一个 **wrapper function:**
+解决办法是使用**包装函数**：
 
 ```jsx
 // ✅ Valid:
@@ -45,35 +39,23 @@ setTheme('dark');
 </button>
 ```
 
-我们正在创建一个全新的匿名箭头功能, `() => setTheme('dark')`,并传递给 React。当用户点击按钮时,函数会运行,代码 *inside* 函数已执行( E)`setTheme('dark')`).
+这里创建了一个新的匿名箭头函数 `() => setTheme('dark')`，并把这个函数交给 React。用户点击按钮时，React 调用包装函数，包装函数再执行内部的 `setTheme('dark')`。
 
-如果你对箭头功能不满意 请检查一下 [“Arrow Functions” primer lesson 👀](https://courses.joshwcomeau.com/joy-of-react/10-javascript-primer/04-arrow-functions).
+如果还不熟悉箭头函数，可以参考[“箭头函数”](../12_javascript_primer/05_arrow_functions.md)入门章节。这个模式在 React 中非常常见，经过几次练习就会形成直觉。
 
-如果它仍然令人困惑,就不必担心:这个模式是 *very* 常见于 React而在这个课程中,你将有充分的机会 熟悉和适应它!
+> 匿名函数会影响性能吗？
+>
+> 有一种常见说法认为，在 JSX 中创建匿名函数会显著损害性能。对绝大多数应用而言，这种担忧没有必要。
+>
+> - 创建匿名函数与命名函数之间没有可测量的普遍性能差异；箭头函数与传统函数也是如此。
+> - 创建新函数的成本非常低，即使低端设备也能在极短时间内创建大量函数。
+> - React 的事件委托系统已经提供了多项事件处理优化。
+>
+> 函数引用在少数记忆化场景中确实可能影响组件优化，但 React 为此提供了 `useCallback`。后面的 Hook 模块会介绍它。
 
-> 表现不好?
+> 可以使用 `.bind` 吗？
 >
-> 你可能听说过 创建匿名功能 这样对表演不好
->
-> 还有 *a lot* 我感到很沮丧,因为这让开发商担心他们 *really* 不用担心
->
-> 快速总结一下:
->
-> - 创建匿名函数与命名函数之间没有可衡量的性能差异. 箭头对传统函数的相同之处.
-> - 创建新功能的成本极低. 即使低端设备也能创建
->
->   数十万
->
->   在人眨眼期间的功能。
-> - React 有一个内在的事件 授权系统 执行一堆优化我们。
->
-> 现在,这里 *is* a 与下列职能有关的关切的内核: React不过 React 给我们一个管理它们的工具。 这叫做 `useCallback`,我们会在模块3中得知。
-
-> . 宾德呢?
->
-> 我们可以用另一种方法解决这个问题: `bind` 方法 :
->
-
+> 另一种方案是调用函数的 `bind` 方法：
 >
 > ```jsx
 > // ✅ Valid:
@@ -82,4 +64,4 @@ setTheme('dark');
 > </button>
 > ```
 >
-> 虽然这种方法很有效,但是在 React 社区,没有明显的优势。 我建议使用匿名包装功能。 *
+> 这种写法可以正常工作，但在现代 React 代码中不如匿名包装函数常见，也没有明显优势。一般优先使用 `() => setTheme('dark')`。

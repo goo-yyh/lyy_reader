@@ -1,136 +1,177 @@
-# Intro to React
+# React Fundamentals for CSS Work
 
-Source: https://courses.joshwcomeau.com/css-for-js/bonus/02-intro-to-react
+CSS written for a React application still follows the same cascade, layout, and rendering rules. React matters because components decide which elements, attributes, classes, and inline values enter that cascade.
 
-> Video skipped.
+This chapter provides the minimum React model needed to follow component-based CSS examples.
 
-Play with the final code from this video on CodeSandbox:[codesandbox.io/s/intro-to-react-pqdof](https://codesandbox.io/s/intro-to-react-pqdof)
-
-This video covers:
-
-- Why it's important to learn a
-  
-  little bit
-  
-  of React, even if you're not interested in becoming a React developer.
-- How JSX differs from HTML
-- How to set inline styles in JSX
-- Why components are so great
-- Creating custom components
-- Adapting components to data with props
-
-## The children prop
-
-I forgot to mention something pretty significant in the video: the `children` prop.
-
-Let's say we're building an `IconButton` component. It renders a button with an icon in it:
-
-Go home
-
-Here's one way we could structure this component:
+## A component returns an element description
 
 ```jsx
-function IconButton({ icon, contents }) {
+function Greeting() {
+  return <p className="greeting">Hello!</p>;
+}
+```
+
+`Greeting` is a component because it is a function used as a JSX tag. Component names begin with a capital letter; lowercase tags such as `<p>` represent built-in host elements.
+
+JSX is not HTML embedded directly in the browser. A compiler transforms it into JavaScript calls that create React element descriptions. React DOM then reconciles those descriptions with the browser DOM.
+
+## Mounting a client application
+
+```jsx
+import { createRoot } from 'react-dom/client';
+
+function App() {
+  return <main>Application content</main>;
+}
+
+const container = document.querySelector('#root');
+const root = createRoot(container);
+root.render(<App />);
+```
+
+Create a root once for the container. Frameworks that render on the server normally provide their own entry point and use hydration rather than asking application components to call `createRoot`.
+
+## JSX differences that affect styling
+
+Use `className` for a CSS class:
+
+```jsx
+<button className="primary-button">
+  Save
+</button>
+```
+
+The `style` prop receives a JavaScript object. Standard property names use camel case:
+
+```jsx
+<div
+  style={{
+    backgroundColor: 'rebeccapurple',
+    inlineSize: 240,
+    '--progress': 0.7,
+  }}
+/>
+```
+
+React adds `px` to numeric values for properties that require lengths; unitless properties remain unitless. CSS custom properties retain their dashed names as quoted keys.
+
+Prefer a stylesheet for pseudo-classes, media or container queries, keyframes, and shared rules. Inline styles are useful for values calculated at runtime, especially CSS custom properties.
+
+## Props make components adaptable
+
+Props are inputs supplied by the parent:
+
+```jsx
+function IconButton({ icon, label }) {
   return (
-    <button className="IconButton">
-      <Icon icon={icon} />
-      {contents}
+    <button className="icon-button">
+      <Icon name={icon} aria-hidden="true" />
+      <span>{label}</span>
     </button>
   );
 }
 
-// We would render it like this:
-<IconButton
-  icon="home"
-  contents="Go home"
-/>
+<IconButton icon="home" label="Go home" />
 ```
 
-Our component takes two props, `icon` and `contents`. These are the two things that are variable, from one instance to the next.
+The component owns the common structure and class names. Props provide the differences between uses.
 
-But when we think about HTML, though, that's not actually how we would do it! The "content" is usually placed between the open tag and the close tag.
+## The `children` prop
 
-Here's another way we can write it:
+Content placed between a component's tags is passed as `children`:
 
 ```jsx
 function IconButton({ icon, children }) {
   return (
-    <button className="IconButton">
-      <Icon icon={icon} />
-      {children}
+    <button className="icon-button">
+      <Icon name={icon} aria-hidden="true" />
+      <span>{children}</span>
     </button>
   );
 }
 
-// We would render it like this:
 <IconButton icon="home">
   Go home
 </IconButton>
 ```
 
-This is syntactic sugar?: React is forwarding anything we pass between the tags to the `children` prop, to mimic HTML.
+`children` is an ordinary prop. It may contain text, one element, several elements, or another computed React node. A component can wrap it, reorder it, pass it onward, or choose not to render it.
 
-## Additional resources
+## Dynamic classes should follow real state
 
-- I have another course,
-  
-  The Joy of React
-  
-  ! It's intended to be a beginner-friendly way to learn React, and to become comfortable building web applications with it.
-- the
-  
-  official documentation
-  
-  was updated in 2023, and is an incredibly useful resource.
-- Ali Spittel's
-  
-  “The Beginner's Guide to React” (2020 version)
-  
-  is a much more thorough introduction to React, and the best free resource I've found!
-- FreeCodeCamp has a free
-  
-  React Beginner's Handbook
-  
-  , written by Flavio Copes.
+```jsx
+function StatusBadge({ status, children }) {
+  const className = `status-badge status-badge--${status}`;
 
-> Making sense of JSX
->
-> Let's face it: Having fake-HTML inside our JS is a weird thing, and it feels absolutely mystical at first.
->
-> *You don't need to understand how this works in order to work through the materials in this course* (or even to become a proficient React developer!). That said, I know that it can be a puzzling enigma, and some developers will want to understand how it works in order to feel comfortable using it.
->
+  return (
+    <span className={className}>
+      {children}
+    </span>
+  );
+}
+```
 
->
-> The first thing to understand is that the JS files we write aren't immediately executed in the browser. First, they have to be *transpiled*.
->
-> This is a process similar to how other programming languages are compiled. Instead of compiling a C program to machine code, we compile a `jsx` file to `js`.
->
-> Here's the before/after of that process:
->
-> ```jsx
-> // Before
-> ReactDOM.render(
->   <div className="wrapper">
->     Hello world!
->   </div>,
->   document.querySelector('#root')
-> );
->
-> // After
-> ReactDOM.render(
->   React.createElement(
->     'div',
->     { className: 'wrapper' },
->     'Hello world!'
->   ),
->   document.querySelector('#root')
-> )
-> ```
->
-> Every HTML element in JSX is turned into a `React.createElement` function call.
->
-> This function creates a component instance, and passes that information along to the `ReactDOM.render` call. It's that `render` call that gathers all the information about our components, and creates the *real* HTML nodes and inserts them into the document.
->
-> Ultimately, JSX is syntactic sugar?. It's possible to use React without using JSX, but it's way messier and harder to read. I'd estimate that 99%+ of React developers use JSX; once you get over how weird it is, it's a delightful abstraction!
->
-> The transpiler that turns JSX into JS is called [*Babel*](https://babeljs.io/). Babel can do many many things, including turning fancy modern JS into "legacy" JS that older browsers like Internet Explorer can understand.
+```css
+.status-badge {
+  padding: 0.25rem 0.5rem;
+  border-radius: 999px;
+}
+
+.status-badge--success {
+  color: hsl(145deg 80% 22%);
+  background: hsl(145deg 70% 92%);
+}
+
+.status-badge--error {
+  color: hsl(0deg 75% 30%);
+  background: hsl(0deg 80% 94%);
+}
+```
+
+Validate or constrain `status` when it can come from outside the component. Build tools cannot reliably discover dynamically assembled utility-class fragments unless every possible complete class name appears in source.
+
+Visual state should derive from the same fact as behavior. A disabled button should use the native `disabled` attribute and style `:disabled`, not maintain an unrelated `isVisuallyDisabled` flag.
+
+## State requests another render
+
+```jsx
+import { useState } from 'react';
+
+function Toggle() {
+  const [isOn, setIsOn] = useState(false);
+
+  return (
+    <button
+      type="button"
+      className="toggle"
+      aria-pressed={isOn}
+      data-state={isOn ? 'on' : 'off'}
+      onClick={() => setIsOn(current => !current)}
+    >
+      {isOn ? 'On' : 'Off'}
+    </button>
+  );
+}
+```
+
+Calling the setter queues a state update. React calls the component again with the next state, compares the returned tree with the previous one, and commits the necessary DOM changes.
+
+Stable attributes such as `data-state` make component state easy to target without coupling CSS to internal JavaScript names:
+
+```css
+.toggle[data-state='on'] {
+  background: hsl(145deg 70% 40%);
+}
+```
+
+## Component styling checklist
+
+- Keep the DOM semantic before considering visual styling.
+- Give each styling responsibility one clear owner.
+- Derive classes, attributes, and custom properties from canonical component state.
+- Preserve consumer-provided `className` and `style` only when the component API promises those escape hatches.
+- Test long content, loading, error, disabled, focus-visible, and reduced-motion states.
+- Remember that component boundaries do not stop inheritance or the CSS cascade.
+
+For a deeper React introduction, use the current official [React Learn guide](https://react.dev/learn).

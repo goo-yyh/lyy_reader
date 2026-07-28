@@ -1,86 +1,82 @@
 # Hydration
 
-Source: https://courses.joshwcomeau.com/joy-of-react/06-full-stack-react/01.01-hydration
+Server-rendered HTML is useful before React runs, but HTML alone cannot hold React state or event handlers. **Hydration** is the process that lets React attach to existing server-generated DOM and activate the Client Components inside it.
 
-When we use server-side rendering, the browser receives a fully-formed page. Ideally, all of the necessary HTML and CSS should be included.
+## Adopting existing DOM
 
-But a *huge* component of React applications is *interactivity*. React is all about building dynamic, stateful applications. Most of our time in this course has been spent learning about how to make our applications interactive, with state and effects.
+A purely client-rendered root uses `createRoot` because React must create its DOM. A server-rendered root uses `hydrateRoot` because the DOM already exists:
 
-The process of turning the initial static HTML file into an interactive web application is called *hydration.*
+```jsx
+import { StrictMode } from 'react';
+import { hydrateRoot } from 'react-dom/client';
+import App from './App.jsx';
 
-I really like the way React core team member Dan Abramov explains it:
-
-> Hydration is like watering the “dry” HTML with the “water” of interactivity and event handlers.
-
-At a high level, the process of hydration goes something like this:
-
-- Perform a “speed render”, to figure out the shape of our component tree, and to initialize our
-  
-  component instances
-  
-  .
-- Wire up all of the interactivity (add event listeners, attach refs, etc).
-
-In a *client*-side rendering environment, the initial render is responsible for creating all of the DOM nodes. With *server*-side rendering, however, all of those DOM nodes already exist. Instead, React has to “adopt” the DOM.
-
-Here's how I picture this working:
-
-Static
-
-Interactive
-
-The grey boxes represent static DOM nodes, embedded in the server-generated HTML. On the client, React quickly constructs the component tree and matches it to the DOM, so that it can wire up event listeners and make the application interactive.
-
-> Fancy optimizations
->
-> As we'll learn later in this module, modern React has a *bunch* of tricks up its sleeves to improve the hydration performance. This visualization shows the simplest, least-optimized version of this process.
-
-## Updating our graphs
-
-Here's what our updated “SSR” graph looks like, now that we know about hydration:
-
-0
-
-10
-
-20
-
-30
-
-Server
-
-Client
-
-Hydrate
-
-Download JavaScript
-
-Render application
-
-Our “Load JavaScript” step has been broken into two phases: Downloading the JS bundle, and hydrating the React application.
-
-## Hydration in code
-
-This requires a slightly different approach. Here's how we'd change the `index.js` file at the root of our React application:
-
-```diff
-import React from 'react';
--import { createRoot } from 'react-dom/client';
-+import { hydrateRoot } from 'react-dom/client';
-
-function App() {
-  return (
-    <h1>Hello world!</h1>
-  );
-}
-
--const root = createRoot(document.querySelector('#root'));
--root.render(<App />);
-+hydrateRoot(document.querySelector('#root'), <App />);
+hydrateRoot(
+  document.querySelector('#root'),
+  <StrictMode>
+    <App />
+  </StrictMode>
+);
 ```
 
-The `hydrateRoot` method is how we adopt an existing DOM structure.
+During hydration, React evaluates the client tree, associates it with the existing nodes, installs event handling, initializes state, and attaches refs. Frameworks such as Next.js call `hydrateRoot` internally.
 
-Now, to be clear, **we don't generally write this code ourselves.** Often, server-side rendering is a feature of React meta-frameworks like Next.js, and they handle this stuff internally.
+Hydration does **not** mean that every server-rendered component runs again in the browser. Server Components have no browser module to hydrate. Only Client Components and their client-side dependencies need client JavaScript.
 
-I think it's important to understand how this stuff works conceptually though. There are a couple of “gotchas” with hydration, and server-side rendering in general. We'll explore them a little later in this module.
+## The matching rule
+
+The tree passed to `hydrateRoot` must initially produce the same output as the server render. React treats a mismatch as a bug; it does not promise to inspect and repair every different attribute.
+
+Common causes include:
+
+- Calling `Date.now()`, `Math.random()`, or a locale-sensitive formatter during render.
+- Reading `window`, `localStorage`, media queries, or viewport size during the first render.
+- Rendering different branches after checking `typeof window`.
+- Returning request-specific data on the server but stale data on the client.
+- Invalid HTML nesting that the browser repairs before React sees it.
+- Browser extensions or external scripts changing the markup.
+
+The rule is about the **first** client render. Later state updates are expected to change the DOM.
+
+## A two-pass browser-only value
+
+When the server cannot know a browser value, render a stable placeholder first and read the value in an Effect:
+
+```jsx
+'use client';
+
+import { useEffect, useState } from 'react';
+
+export default function SavedTheme() {
+  const [theme, setTheme] = useState(null);
+
+  useEffect(() => {
+    setTheme(window.localStorage.getItem('theme') ?? 'light');
+  }, []);
+
+  if (theme === null) {
+    return <span aria-busy="true">Loading preference…</span>;
+  }
+
+  return <span>Theme: {theme}</span>;
+}
+```
+
+Both the server render and the first client render produce the loading placeholder. The Effect runs only after hydration in the browser, so the later update is valid.
+
+This approach has a visible second pass. Choose a placeholder that preserves layout, or move data to a cookie when the server legitimately needs the preference for its first render.
+
+## Narrow escape hatches
+
+`suppressHydrationWarning` can silence an unavoidable text or attribute mismatch one level deep, such as a timestamp that truly cannot match. It does not fix the underlying data flow, and React will not necessarily patch the mismatched content.
+
+Disabling server rendering for a small browser-only widget can also be appropriate, but it gives up initial HTML for that subtree. Use it for components that fundamentally depend on a browser environment, not as a general mismatch repair.
+
+The preferred order is:
+
+1. Make the initial output deterministic.
+2. Move browser-only reads into Effects or event handlers.
+3. Provide server-known data explicitly when possible.
+4. Use an escape hatch only for a genuinely unavoidable boundary.
+
+See the [`hydrateRoot` reference](https://react.dev/reference/react-dom/client/hydrateRoot) for the API and mismatch caveats.

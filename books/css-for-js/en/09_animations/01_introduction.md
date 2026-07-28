@@ -1,40 +1,38 @@
-# Introduction
+# Motion on the Web
 
-Source: https://courses.joshwcomeau.com/css-for-js/08-animations/00-introduction
+Animation is a change that unfolds over time. Used well, motion explains cause and effect: it shows where an element came from, confirms that an action happened, and preserves spatial relationships while the interface changes.
 
-![Animations cover](../../images/09_animations_01_cover.png)
+Motion is not automatically useful. An effect that delays a task, hides state, or makes the viewport move unexpectedly can make an interface harder to understand. Every animation should have a purpose and a readable final state.
 
-The natural world we live in—the one with snowstorms and music and snakes and busses—is dynamic. Everything is constantly in motion.
+## The three layers
 
-Busses don't teleport from bus stop to bus stop*. Snakes slither around like delightfully-alien creatures. A song plays over a 3-minute interval. Snowstorms build up and pass through and fade out.
+Most interface animation combines three layers:
 
-And yet, on the web, so many of the things we do are instantaneous. When you click a button or a link, elements will appear or disappear or change in a completely artificial, unconvincing way.
+1. **State** describes what is true: a menu is open, a request is pending, or an item has moved.
+2. **Visual change** maps that state to CSS properties.
+3. **Timing** controls how the browser moves between values.
 
-Our brains aren't really built for things to just *happen*. Companies like Apple understand this, and they account for it in their products. If you have an iPhone, watch it carefully as you do things like lock/unlock it, or switch between apps. Notice how much *life* there is in every interaction and transition.
+CSS transitions are ideal when a property should follow a state change. CSS keyframe animations describe a sequence with multiple stops or repetitions. JavaScript is useful when timing depends on runtime data, cancellation, or coordination across independent elements.
 
-This sort of subtle, natural motion helps our brains make sense of things. It makes the pixels in our screens feel more real and tangible. I think it's a big part of why mobile apps feel more premium and polished than their web-app counterparts.
+## A browser rendering model
 
-Animation is a *huge* topic, one that deserves its own course, but in this module, we'll cover the fundamentals of animation in CSS. We'll build a sturdy foundation, one that you can build on top of.
+A visual update can require some or all of these stages:
 
-We'll cover:
+1. Recalculate styles.
+2. Compute layout.
+3. Paint pixels.
+4. Composite painted layers.
 
-- The magic of
-  
-  transform
-  
-  functions
-- A deep dive into how the
-  
-  transition
-  
-  property works
-- How to use
-  
-  @keyframes
-  
-  effectively
-- How to design animations, to create next-level user experiences, using principles like action-driven motion and orchestration.
-- Understanding animation performance, how to leverage hardware acceleration for smoother motion
-- Another "ecosystem world tour", this time looking at the animation landscape.
+Animating `transform` or `opacity` often avoids layout and paint after the element has been prepared for compositing, but this is an optimization opportunity rather than a guarantee. The browser decides how layers are created, and effects such as filters, clipping, large surfaces, or changing content can add work.
 
-As always, we focus on mental models to help you understand how this stuff *really* works. Learn the principles, not the properties!
+Performance therefore has two parts: choose properties that are inexpensive in the current design, and measure the real page on representative devices.
+
+## Accessibility is part of the design
+
+Some people request less non-essential motion through `prefers-reduced-motion`. A reduced-motion mode should preserve meaning while removing large movement, parallax, repeated pulsing, and other effects that may cause discomfort. It does not require removing every state change.
+
+This module treats reduced motion as a first-class branch of each pattern, not as a patch added at the end.
+
+## Reading path
+
+The module progresses from transforms, transitions, and keyframes to state-driven animation, orchestration, 3D rendering, performance, and accessibility. Each example includes the state, styles, and control logic needed to understand the pattern independently.

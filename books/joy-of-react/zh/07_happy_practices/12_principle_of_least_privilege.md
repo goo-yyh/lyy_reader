@@ -1,147 +1,176 @@
-# 最低特权原则
+# 缩小组件能力范围
 
-Source: https://courses.joshwcomeau.com/joy-of-react/05-happy-practices/06-principle-of-least-privilege
+最小权限原则要求参与者只获得完成工作所需的能力。在组件设计中，更准确的说法通常是**最小授权**：只传递足以让子组件完成职责的最窄回调或值。
 
-视频摘要
+![包含苹果、香蕉和胡萝卜的购物清单](../../images/07_happy_practices_12_01_screenshot_of_the_shopping_list_app_showing_3_items_on_the_list_apple_banana_car.png)
 
-我们再来谈谈模块2:“购物清单”的例子。
+## setter 会暴露存储机制
 
-![Screenshot of the “shopping list” app, showing 3 items on the list: apple, banana, carrot](../../images/07_happy_practices_12_01_screenshot_of_the_shopping_list_app_showing_3_items_on_the_list_apple_banana_car.png)
-
-在我的解决办法中,我创造了一个 `handleAddItem` 函数,并传递到儿童部分:
+假设表单只需添加项目。传入原始状态 setter，会让它拥有替换整个集合的能力：
 
 ```jsx
-function App() {
-  const [items, setItems] = React.useState([]);
-
-  function handleAddItem(label) {
-    const newItem = {
-      label,
-      id: Math.random(),
-    };
-
-    const nextItems = [...items, newItem];
-    setItems(nextItems);
-  }
+function ShoppingList() {
+  const [items, setItems] =
+    React.useState([]);
 
   return (
-    <div className="wrapper">
-      <div className="list-wrapper">
-        ...
-      </div>
-      <AddNewItemForm
-        handleAddItem={handleAddItem}
-      />
-    </div>
+    <AddNewItemForm
+      setItems={setItems}
+    />
   );
 }
 ```
 
-很多学生都想知道 为什么我这样安排事情 直接传递州际功能不简单吗?.
-
-```jsx
-function App() {
-  const [items, setItems] = React.useState([]);
-
-  return (
-    <div className="wrapper">
-      <div className="list-wrapper">
-        ...
-      </div>
-      <AddNewItemForm
-        setItems={setItems}
-      />
-    </div>
-  );
-}
-```
-
-这种办法 *works*但有一个原因,我 安排事情的方式。 与我所学最重要的心理模型之一有关 React编号: *principle of least privilege*.
-
-这个术语来自安全领域,它与减少一个组织的每个成员的访问/授权量有关。
-
-假设我做银行出纳 为了完成我的工作,我需要授权 去为新客户开户 或者处理存款 但我也许 *shouldn't* 能够发放抵押贷款,或买卖股票期权。 那些东西不属于我的角色范围, 所以计算机系统不应该授权我 执行那些行动。
-
-现在, **let's imagine that every component in our app is a member of our organization.**
-
-那个 `AddNewItemForm` 组件有一个任务:它需要能够将新项目推到当前项目清单的末尾。
-
-当我们给它一个状态完善的功能, 我们给予它 *so much more power than that*。例如,它可以删除所有当前项目:
+子组件现在既能追加，也能删除、重排、替换，甚至提供形状错误的值：
 
 ```js
-// Erases all previously-saved items:
 setItems([]);
-```
-
-或者,它可以完全打破应用程序, 通过设置到一个非阵列的东西:
-
-```js
 setItems(5);
+setItems((current) => [...current].reverse());
 ```
 
-相比之下,在我的最初解决方案中, `AddNewItemForm` 组件不能做任何 的东西。 它唯一能做的就是将新项目推入阵列:
+TypeScript 可以拒绝部分错误形状，但无法表达这个表单只允许追加、不能执行其他操作。
+
+## 传递领域操作
+
+让父组件继续拥有集合与项目构造逻辑：
 
 ```jsx
-function AddNewItemForm({ handleAddItem }) {
-  const [label, setLabel] = React.useState('');
-
-  return (
-    <div className="new-list-item-form">
-      <form
-        onSubmit={(event) => {
-          event.preventDefault();
-
-          handleAddItem(label);
-
-          setLabel('')
-        }}
-      >
-        ...
-      </form>
-    </div>
-  );
-}
-```
-
-此组件仍然可以断开( 例如调用 ) `handleAddItem` 以随机数字代替 `label`)),但它的力量却要小得多. 无法造成如此众多的问题.
-
-现在,你可能觉得这个概念听起来有点奇怪。 部件不灵敏! 不管是哪种方式,都是我们开发商决定要传递什么 `setItems`我们不会恶意通过一个数字! 为什么我们叫哪里就有什么关系 `setItems`?
-
-这是其中之一 真正有意义 在规模。 这个例子在整个应用中只有不到150行的代码. 但如果我们用密码库 *hundreds of thousands* 代码线? 如果我们是50个开发商中的1个呢?
-
-在这样的现实世界生产环境里, 我们经常被扔进我们根本不熟悉的密码库的角落。 你可能受命修补 `AddNewItemForm` 组件, 却不知道它是如何工作的!
-
-在那种情况下 *so so easy* 引入微妙的虫子。 所以,我们给予我们部件的特权越少, 我们就会遇到的问题就越少。
-
-> 视频跳过 。
-
-这是最初的解决方案,与 `handleAddItems` 处理器函数 :
-
-这是不推荐的替代方案 我们直接通过州议会的功能:
-
-```html
+// ShoppingList.js
 import React from 'react';
 
 import AddNewItemForm from './AddNewItemForm';
 
-function App() {
-  const [items, setItems] = React.useState([]);
-  
+function ShoppingList() {
+  const [items, setItems] =
+    React.useState([]);
+
+  function addItem(rawLabel) {
+    const label = rawLabel.trim();
+
+    if (label.length === 0) {
+      return;
+    }
+
+    const item = {
+      id: crypto.randomUUID(),
+      label,
+    };
+
+    setItems((current) => [
+      ...current,
+      item,
+    ]);
+  }
+
   return (
-    <div className="wrapper">
-      <div className="list-wrapper">
-        <ol className="shopping-list">
-          {items.map(({ id, label }) => (
-            <li key={id}>{label}</li>
-          ))}
-        </ol>
-      </div>
+    <section>
+      <h1>Shopping list</h1>
+      <ol>
+        {items.map((item) => (
+          <li key={item.id}>
+            {item.label}
+          </li>
+        ))}
+      </ol>
       <AddNewItemForm
-        setItems={setItems}
+        onAddItem={addItem}
       />
-    </div>
+    </section>
   );
 }
 
-export default App;
+export default ShoppingList;
 ```
+
+```jsx
+// AddNewItemForm.js
+import React from 'react';
+
+function AddNewItemForm({
+  onAddItem,
+}) {
+  const [label, setLabel] =
+    React.useState('');
+  const inputId = React.useId();
+  const isBlank =
+    label.trim().length === 0;
+
+  function handleSubmit(event) {
+    event.preventDefault();
+
+    if (isBlank) {
+      return;
+    }
+
+    onAddItem(label);
+    setLabel('');
+  }
+
+  return (
+    <form onSubmit={handleSubmit}>
+      <label htmlFor={inputId}>
+        New item
+      </label>
+      <input
+        id={inputId}
+        value={label}
+        required
+        onChange={(event) => {
+          setLabel(event.target.value);
+        }}
+      />
+      <button
+        type="submit"
+        disabled={isBlank}
+      >
+        Add item
+      </button>
+    </form>
+  );
+}
+
+export default AddNewItemForm;
+```
+
+表单只能请求一种操作：添加这个标签。它无法清空列表，也不依赖列表的存储形状。父组件会修剪标签、在事件期间生成 ID，并使用函数式更新，从而保护不变量。
+
+回调还建立了稳定边界。父组件日后可以增加重复检查、分析、持久化、乐观更新，或用 reducer 替换 `useState`，而无需改变表单 API。
+
+## 这不是安全边界
+
+同一 JavaScript 应用中的组件并不是互相隔离的安全主体。范围狭窄的回调无法阻止恶意代码导入其他模块或访问同一运行环境。它的价值在于架构：
+
+- 更难意外误用；
+- 调用处可以看清职责；
+- 状态表示保持私有；
+- 测试可以断言领域操作，而不是 setter 细节；
+- 重构影响的消费者更少。
+
+真正的安全保障仍然需要服务端授权与数据校验。
+
+## 何时可以传递 setter
+
+setter 并非天然错误。当子组件确实共同拥有完整值、组件紧密共置，或自定义 Hook 有意暴露同一种状态原语时，传递 setter 可能很合理。
+
+比较下面两种契约：
+
+```jsx
+<Dialog onClose={closeDialog} />
+
+<Dialog setOpen={setOpen} />
+```
+
+如果子组件只需关闭对话框，`onClose` 能更准确地表达职责，也不会赋予它打开或切换对话框的能力。如果子组件是 `open` 的完整编辑器，更宽的 setter 可能才准确。
+
+如果为每一种可能转换都创建单独回调会让 API 过于嘈杂，也不必强行拆分。一组连贯的领域操作或 reducer dispatch 更容易扩展：
+
+```jsx
+<CartEditor
+  onAddItem={addItem}
+  onRemoveItem={removeItem}
+  onChangeQuantity={changeQuantity}
+/>
+```
+
+设计判断很简单：该属性描述的是子组件负责的工作，还是暴露了与职责无关的实现能力？应优先选择能够完成真实工作的最小连贯能力。

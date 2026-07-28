@@ -1,16 +1,14 @@
 # Exercises
 
-Source: https://courses.joshwcomeau.com/joy-of-react/03-hooks/07.03-fetch-exercises
-
 ## Book search
 
 Suppose we're building a Goodreads-type site, a place for users to discover new books. Our job is to implement a search feature:
 
-In the sandbox below, you'll find you have a `<SearchResult>` component ready to be used to display the results. Your mission is to wire up the search form so that the results are fetched from the backend API. An endpoint has been provided.
+The starter code includes a `<SearchResult>` component for displaying each result. Wire the search form to the supplied backend endpoint.
 
 Here's an example request/response:
 
-```js
+```text
 // REQUEST:
 GET '/api/book-search?searchTerm=winter'
 
@@ -33,34 +31,14 @@ GET '/api/book-search?searchTerm=winter'
 
 There's quite a bit to do in this one!
 
-- Submitting the form should make a GET request to the supplied API endpoint, passing along
-  
-  searchTerm
-  
-  as a
-  
-  query parameter
-  
-  .
-- If there are search results, we should map over them, rendering a
-  
-  <SearchResult>
-  
-  element for each one.
+- Submitting the form should make a GET request to the supplied API endpoint, passing along `searchTerm` as a query parameter.
+- If there are search results, we should map over them, rendering a `<SearchResult>` element for each one.
 - We should show the text "Searching…" while the search is in progress.
 - Before the user has searched, we should show a paragraph containing the text "Welcome to Book Search!"
-- If there are
-  
-  no
-  
-  matching results, we should show a paragraph containing the text "No Results".
+- If there are no matching results, we should show a paragraph containing the text "No Results".
 - If the API returns an error, we should show a paragraph containing the text "Something went wrong!".
-  
-  - You can simulate an error by passing
-    
-    simulatedError=true
-    
-    as a query parameter.
+
+  - You can simulate an error by passing simulatedError=true as a query parameter.
 - There should be no key warnings in the console.
 
 **You don't have to use SWR for this.** SWR is primarily useful when fetching data on mount. In this case, it's easier to make the request "on-demand", when the user performs a search.
@@ -71,20 +49,12 @@ There's quite a bit to do in this one!
 >
 > Here are some terms you can use, with the expected # of results:
 >
-> - fifth
->
->   — 1 result
-> - a
->
->   — 18 results
-> - becky
->
->   — 4 results
-> - hello
->
->   — 0 results
+> - fifth — 1 result
+> - a — 18 results
+> - becky — 4 results
+> - hello — 0 results
 
-```html
+```jsx
 import React from 'react';
 
 import TextInput from './TextInput.js';
@@ -92,17 +62,17 @@ import SearchResult from './SearchResult.js';
 
 /*
   API INSTRUCTIONS
-  
+
   This endpoint expects a GET request,
   with a query parameter of `searchTerm`.
   Eg. `/api/book-search?searchTerm=winter`
-  
+
   To simulate an error, attach the following
   query parameter: `simulatedError=true`
-  
+
   To test the results, here are some suggested
   search terms:
-  
+
     • `fifth` — 1 result
     • `a` — 18 results
     • `becky` — 4 results
@@ -169,7 +139,7 @@ export default App;
 >
 > When making your request, make sure to avoid adding a trailing slash before the query parameters:
 >
-> ```js
+> ```text
 > GET '/api/book-search/?searchTerm=winter'
 > //                   ^ This little fella causes problems
 > ```
@@ -179,8 +149,6 @@ export default App;
 > In the future I hope to update the backend to allow for either URL structure. Sorry for any confusion!
 
 **Solution:**
-
-> Video skipped.
 
 > Encoding URL parameters
 >
@@ -206,11 +174,7 @@ export default App;
 >
 > The solution code below has been updated to include this encoding.
 
-> Solution code
->
-
->
-> In the video above, I explored two possible solutions. They're both listed here.
+> The two solutions below model the “no results” state in different ways.
 >
 > **Option 1 — An “empty” status:**
 >
@@ -239,15 +203,20 @@ export default App;
 >     const url = `${ENDPOINT}?searchTerm=${encodeURIComponent(
 >       searchTerm
 >     )}`;
->     const response = await fetch(url);
->     const json = await response.json();
+>     try {
+>       const response = await fetch(url);
+>       const json = await response.json();
 >
->     if (json.ok) {
+>       if (!response.ok || !json.ok) {
+>         setStatus('error');
+>         return;
+>       }
+>
 >       setSearchResults(json.results);
 >       setStatus(
 >         json.results.length > 0 ? 'success' : 'empty'
 >       );
->     } else {
+>     } catch (error) {
 >       setStatus('error');
 >     }
 >   }
@@ -265,17 +234,19 @@ export default App;
 >               setSearchTerm(event.target.value);
 >             }}
 >           />
->           <button>Go!</button>
+>           <button disabled={status === 'loading'}>
+>             Go!
+>           </button>
 >         </form>
 >       </header>
 >
 >       <main>
 >         {status === 'idle' && (
->           <p>Welcome to book search!</p>
+>           <p>Welcome to Book Search!</p>
 >         )}
->         {status === 'loading' && <p>Searching...</p>}
+>         {status === 'loading' && <p>Searching…</p>}
 >         {status === 'error' && <p>Something went wrong!</p>}
->         {status === 'empty' && <p>No results</p>}
+>         {status === 'empty' && <p>No Results</p>}
 >         {status === 'success' && (
 >           <div className="search-results">
 >             <h2>Search Results:</h2>
@@ -324,13 +295,18 @@ export default App;
 >     const url = `${ENDPOINT}?searchTerm=${encodeURIComponent(
 >       searchTerm
 >     )}`;
->     const response = await fetch(url);
->     const json = await response.json();
+>     try {
+>       const response = await fetch(url);
+>       const json = await response.json();
 >
->     if (json.ok) {
+>       if (!response.ok || !json.ok) {
+>         setStatus('error');
+>         return;
+>       }
+>
 >       setSearchResults(json.results);
 >       setStatus('success');
->     } else {
+>     } catch (error) {
 >       setStatus('error');
 >     }
 >   }
@@ -350,16 +326,18 @@ export default App;
 >               );
 >             }}
 >           />
->           <button>Go!</button>
+>           <button disabled={status === 'loading'}>
+>             Go!
+>           </button>
 >         </form>
 >       </header>
 >
 >       <main>
 >         {status === 'idle' && (
->           <p>Welcome to book search!</p>
+>           <p>Welcome to Book Search!</p>
 >         )}
 >         {status === 'loading' && (
->           <p>Searching...</p>
+>           <p>Searching…</p>
 >         )}
 >         {status === 'error' && (
 >           <p>Something went wrong!</p>
@@ -376,7 +354,7 @@ export default App;
 >
 > function SearchResultList({ searchResults }) {
 >   if (searchResults.length === 0) {
->     return <p>No results</p>;
+>     return <p>No Results</p>;
 >   }
 >
 >   return (

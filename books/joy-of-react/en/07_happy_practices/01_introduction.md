@@ -1,19 +1,19 @@
-# Introduction
-
-Source: https://courses.joshwcomeau.com/joy-of-react/05-happy-practices/00-introduction
+# Practices That Scale
 
 ![Happy Practices cover](../../images/07_happy_practices_01_cover.png)
 
-As developers, we tend to seek out the “Best Practices”, the established patterns and conventions that will make our code good and professional.
+React has firm correctness rules and flexible design choices. Components must remain pure during rendering, Hooks must follow their calling rules, and HTML semantics must stay valid. Decisions such as where state lives, whether a value is derived, or how a component exposes composition are contextual.
 
-Best practices don't really exist, though. 😅
+A useful practice is therefore a **well-reasoned default**, not a slogan. It should explain:
 
-The real world is messy and full of nuance. The exact same code snippet might be a good idea in one situation, and a bad idea in another. “Best Practices” makes it sound like there's some sort of pinnacle, something that is the absolute right approach in all circumstances. And that's just not true.
+- which problem it prevents;
+- which invariant it protects;
+- what tradeoff it introduces;
+- when another design is more appropriate;
+- how to verify the decision with tests, profiling, or accessibility checks.
 
-In this module, I'm going to share my favourite “Happy Practices”, the design patterns and good habits I've built throughout years and years of React experience. I'll show you how to apply them to familiar situations, and discuss the trade-offs.
+This chapter develops a connected mental model for those decisions. It covers element identity and keys, minimal state, controlled and uncontrolled APIs, moving state and content through the component tree, and narrow callback contracts.
 
-We'll also dig deeper into how React works, building a clearer mental model for things like keys and refs.
+The central question is always the same: **what is the smallest clear source of truth and the smallest public API that keeps the interface correct?**
 
-And we'll also explore more of the React API, things like the `useReducer` hook, portals, and error boundaries.
-
-I'm *really friggin’ excited* about this module: we'll cover a *ton* of really valuable stuff!
+As requirements change, the answer may change too. Refactoring state upward for coordination, downward for isolation, or out of state because it can be calculated is normal maintenance—not evidence that the earlier design was careless.

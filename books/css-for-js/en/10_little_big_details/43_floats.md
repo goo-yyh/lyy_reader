@@ -1,167 +1,167 @@
-# Floats
+# Floats for Text Wrapping
 
-Source: https://courses.joshwcomeau.com/css-for-js/09-little-big-details/12-floats
+Modern page layout normally belongs to Grid or Flexbox. The remaining specialty of `float` is letting inline content wrap around a figure, callout, or decorative shape.
 
-As we saw in [Module 6](https://courses.joshwcomeau.com/css-for-js/06-typography-and-media/04-print-style-text#floats), the `float` property allows us to wrap text around images and other media, Microsoft-Word-style.
+## What a float does
 
-Before we had Flexbox, floats were a critical tool for constructing layouts, even though it was never designed with layouts in mind*. We don't need to use floats for layouts anymore, but that doesn't mean it's obsolete!
-
-The CSSWG? certainly hasn't forgotten about floats. They've continued to iterate on its API, and have even added some interesting new features!
-
-In this lesson, we'll see how floats fit into the modern CSS toolkit.
-
-## Quick reminder
-
-Here's how we can use the `float` property to wrap text around an image:
-
-We can position a floated element on either side, by specifying either `float: left` or `float: right`. We can also use logical properties, `inline-start` and `inline-end`, though they have [slightly worse browser support](https://caniuse.com/mdn-css_properties_float_inline-start) (around 90% as I write this in mid-2024).
-
-## Shapes
-
-Historically, a floated element would "block out" a rectangle. Text would wrap around that rectangle.
-
-Recently, floats have gained an additional superpower: they can now specify a shape for text to wrap around!
-
-Check this out:
+A floated box is shifted toward one side of its containing block. Following inline content flows around its margin box, while later block boxes continue to participate in normal flow. Because the float does not contribute to its parent's height in the usual way, an otherwise empty parent can appear to collapse.
 
 ```html
+<article class="story">
+  <figure class="portrait">
+    <div class="portrait-art" aria-hidden="true"></div>
+    <figcaption>Project lead</figcaption>
+  </figure>
+
+  <p>
+    This paragraph wraps around the figure. Once the text reaches the
+    bottom of the figure, it resumes using the full available width.
+  </p>
+</article>
+
 <style>
-  .floated {
+  .story {
+    display: flow-root;
+    max-inline-size: 42rem;
+  }
+
+  .portrait {
     float: left;
-    shape-outside: circle();
-    margin-right: 24px;
-  
-    /* Cosmetic tweaks: */
-    width: 125px;
+    float: inline-start;
+    inline-size: 9rem;
+    margin: 0 1rem 0.75rem 0;
+    margin-inline: 0 1rem;
+  }
+
+  .portrait-art {
+    aspect-ratio: 1;
+    border-radius: 50%;
+    background: linear-gradient(135deg, coral, rebeccapurple);
   }
 </style>
-
-<div>
-  <p>
-    <img class="floated" src="https://courses.joshwcomeau.com/cfj-mats/cat-avatar-250px.jpg" alt="Yawning kitten" />
-    Lorem Ipsum is simply dummy text of the printing and typesetting industry. Lorem Ipsum has been the industry's standard dummy text ever since the 1500s, when an unknown printer took a galley of type and scrambled it to make a type specimen book.
-  </p>
-</div>
 ```
 
-With another seldom-used value, `text-align: justify`, we can create magazine-style layouts:
+The physical `left` declaration is a fallback; the later logical value `inline-start` follows the writing direction when supported. Logical margins keep the gap on the text-facing side in both left-to-right and right-to-left layouts.
+
+## Shape the wrapping contour
+
+By default, text wraps around the float's rectangular margin box. `shape-outside` can replace that contour with a circle, ellipse, polygon, or image alpha shape. It affects wrapping only; use `clip-path` or `border-radius` separately when the visual box should match.
 
 ```html
+<section class="profile">
+  <div class="avatar-shape" aria-hidden="true"></div>
+  <p>
+    The text follows a circular contour instead of the element's square
+    border box. Shape margin adds breathing room around the contour.
+  </p>
+</section>
+
 <style>
-  .floated {
+  .profile {
+    display: flow-root;
+    max-inline-size: 38rem;
+  }
+
+  .avatar-shape {
+    float: left;
+    float: inline-start;
+    inline-size: 10rem;
+    block-size: 10rem;
+    margin-inline-end: 1rem;
+    border-radius: 50%;
+    shape-outside: circle(50%);
+    shape-margin: 0.5rem;
+    background: radial-gradient(circle at 35% 30%, gold, tomato 70%);
+  }
+</style>
+```
+
+`shape-outside` applies only to floated elements and needs a determinable size. If an image supplies the shape, declare its dimensions so layout does not change after it loads.
+
+## Contain and clear floats
+
+`display: flow-root` creates a new block formatting context. It makes the container enclose its floats without clipping shadows or focus outlines, so it is the preferred containment technique for new code.
+
+Use `clear` when a following element must begin below earlier floats:
+
+```css
+.next-section {
+  clear: both;
+}
+```
+
+You may encounter a clearfix in older code. It solves the same containment problem by inserting a block after the floated content:
+
+```css
+.clearfix::after {
+  display: block;
+  clear: both;
+  content: "";
+}
+```
+
+Keep a clearfix when maintaining a legacy component, but prefer `flow-root` for a new one because it expresses the intent directly.
+
+## Reading order and responsive behavior
+
+Floating changes visual placement, not DOM order. Put the figure near the paragraph it describes so keyboard and assistive-technology reading order remains meaningful.
+
+Long words, narrow columns, and large figures can leave an unusably thin strip of text. Remove the float when space is limited:
+
+```css
+@media (max-width: 32rem) {
+  .portrait,
+  .avatar-shape {
+    float: none;
+    margin: 0 auto 1rem;
+  }
+}
+```
+
+## Practice: responsive pull quote
+
+Create a pull quote that floats at the inline end on wide screens, is contained by its article, and returns to normal flow on narrow screens.
+
+### Solution
+
+```html
+<article class="report">
+  <aside class="pull-quote">
+    Small layout details can make long text easier to scan.
+  </aside>
+  <p>
+    A float is appropriate here because the surrounding prose should wrap
+    around the quotation. The quotation remains next to the paragraph it
+    summarizes in the document order.
+  </p>
+</article>
+
+<style>
+  .report {
+    display: flow-root;
+    max-inline-size: 44rem;
+  }
+
+  .pull-quote {
     float: right;
-    shape-outside: circle();
-    margin-left: 24px;
-    width: 125px;
+    float: inline-end;
+    inline-size: min(16rem, 45%);
+    margin: 0 0 1rem 1.25rem;
+    margin-inline: 1.25rem 0;
+    padding-inline-start: 1rem;
+    border-inline-start: 0.25rem solid rebeccapurple;
+    color: rebeccapurple;
+    font: 700 1.15rem/1.4 system-ui;
   }
-  
-  p {
-    text-align: justify;
-    hyphens: auto;
-  }
-</style>
 
-<div>
-  <p>
-    <img class="floated" src="https://courses.joshwcomeau.com/cfj-mats/cat-avatar-250px.jpg" alt="Yawning kitten" />
-    Lorem Ipsum is simply dummy text of the printing and typesetting industry. Lorem Ipsum has been the industry's standard dummy text ever since the 1500s, when an unknown printer took a galley of type and scrambled it to make a type specimen book.
-  </p>
-</div>
-```
-
-`shape-outside` lets us specify a shape that text should wrap around. `circle` is the most straightforward value, but it accepts many different shapes:
-
-- clip-path
-  
-  -style polygons
-- SVG-style paths, to define complex straight and curved shapes
-- Auto-detection, by passing a URL to an image with transparency
-
-This is pretty magical. Check out how text wraps around my 3D avatar:
-
-```html
-<div class="wrapper">
-  <p>
-    <img class="floated" src="https://courses.joshwcomeau.com/cfj-mats/me-light.png" alt="3D avatar" />
-    Lorem Ipsum is simply dummy text of the printing and typesetting industry. Lorem Ipsum has been the industry's standard dummy text ever since the 1500s, when an unknown printer took a galley of type and scrambled it to make a type specimen book. It was popularised in the 1960s with the release of Letraset sheets containing Lorem Ipsum passages, and more recently with desktop publishing software like Aldus PageMaker including versions of Lorem Ipsum.
-  </p>
-</div>
-```
-
-In order to make this work, we add `shape-margin`, a special property that adds a gap between the opaque pixels in an image's shape and the surrounding content.
-
-We also need to add `margin-right`, since `shape-margin` can't push the content beyond the image's content size (try removing `margin-right` to see what I mean).
-
-`shape-outside` is a hidden gem. Most developers assume that floats aren't relevant anymore, and they miss out on some pretty cool functionality as a result! And because this effect is so rarely used, it really stands out to users.
-
-> Browser support
->
-> `shape-outside` and `shape-margin` are supported in [all major browsers](https://caniuse.com/css-shapes), but not Internet Explorer.
-
-## Clearfixing
-
-Floats have one notorious drawback—if you're not careful, they can break the heck out of your layout.
-
-Watch what happens when an image is floated without much content beside it:
-
-```html
-<div class="wrapper">
-  <p>
-    <img class="floated" src="https://courses.joshwcomeau.com/cfj-mats/me-light.png" alt="3D avatar" />
-    Lorem Ipsum is simply dummy text.
-  </p>
-</div>
-```
-
-The parent `<div class="wrapper">` isn't growing to contain this image! As a result, it's spilling out the bottom.
-
-When we float an image, we take it **out of flow.** When the parent `.wrapper` is trying to determine how tall it should be, it ignores floated elements just like it'd ignore an absolutely-positioned one.
-
-In order to fix this, we need to rely on another legacy CSS property — `clear`.
-
-The `clear` property allows us to place additional content below a floated element, in case we don't want it to wrap around it:
-
-```html
-<style>
-  .clear {
-    clear: left;
+  @media (max-width: 32rem) {
+    .pull-quote {
+      float: none;
+      inline-size: auto;
+      margin: 0 0 1rem;
+    }
   }
 </style>
-
-<div class="wrapper">
-    <img class="floated" src="https://courses.joshwcomeau.com/cfj-mats/me-light.png" alt="3D avatar" />
-  <p>
-    Lorem Ipsum is simply dummy text.
-  </p>
-  <p class="clear">
-    This paragraph appears below the image.
-  </p>
-</div>
 ```
 
-Even if we don't have another paragraph of text, we can leverage this mechanic to our advantage. An empty element that clears floats will cause the parent to grow to contain it!
-
-This is commonly called a **clearfix**. It's typically abstracted away like this:
-
-```html
-<style>
-  .clearfix::after {
-    content: '';
-    display: block;
-    clear: both;
-  }
-</style>
-
-<div class="wrapper">
-  <div class="clearfix">
-    <img
-      class="floated clearfix"
-      src="https://courses.joshwcomeau.com/cfj-mats/me-light.png"
-      alt="3D avatar"
-    />
-    <p>Lorem Ipsum is simply dummy text.</p>
-  </div>
-</div>
-```
-
-Our parent `.wrapper` element now renders a pseudo-element that applies `clear: both` (which will clear both left and right floated elements) right after the content. It doesn't actually matter that this element is empty; the fact that it exists causes the parent to grow to include the entire floated element, and the 0px-tall element below.
+The article's `flow-root` contains the quote, logical properties follow the writing direction, and the media query prevents the quote from squeezing text on small screens.

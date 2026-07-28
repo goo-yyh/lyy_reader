@@ -1,7 +1,5 @@
 # Anatomy of a Style Rule
 
-Source: https://courses.joshwcomeau.com/css-for-js/00-recap/02-anatomy
-
 Here's a sort of "Hello World" CSS snippet:
 
 ```css
@@ -10,12 +8,13 @@ Here's a sort of "Hello World" CSS snippet:
 }
 ```
 
-(If you're not sure what this snippet does, check out [this introductory article](https://developer.mozilla.org/en-US/docs/Learn/CSS/First_steps/Getting_started) on MDN. It'll get you up to speed!)
+This rule selects elements whose class is `error-text` and sets their text color to red. The same small example also introduces the terminology used in specifications, documentation, and DevTools.
 
-You may be comfortable with this code, but how comfortable are you with the terminology? Can you identify, for example, the “declaration” in this snippet?
+In the example above:
 
-Terminology isn't the most interesting thing in the world, but it's important; you'll see the terminology again and again in this course, and I'd hate for it to be confusing!
+- `.error-text` is the **selector**. It identifies the elements this rule applies to.
+- Everything between `{` and `}` is the **declaration block**.
+- `color: red` is a **declaration**.
+- `color` is the **property**, and `red` is its **value**.
 
-Rather than present you with a bunch of dull definitions, let's play a game! In just a few minutes, you should be good to go.
-
-> Interactive game skipped.
+A style rule combines a selector with a declaration block. A declaration always uses the `property: value` form and ends with a semicolon. Keeping these terms straight makes browser documentation and debugging tools much easier to follow.

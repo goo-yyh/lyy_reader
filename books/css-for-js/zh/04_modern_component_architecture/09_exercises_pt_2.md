@@ -1,88 +1,155 @@
-# 锻炼(第2款)
+# 练习：第 2 部分
 
-Source: https://courses.joshwcomeau.com/css-for-js/03-components/09-exercises-pt2
+这一组练习在前面的迁移基础上，加入全局样式和动态变体。
 
-现在,我们已经覆盖全球风格和插图,让我们得到一些更多的练习!
+## 画框
 
-这些练习与最后一组相同: 转换一些香草...CSS 要使用的片断 styled-components 完全没有。
+使用 [`createGlobalStyle`](https://styled-components.com/docs/api#createglobalstyle) 转换全局 `body` 规则，并把画框专用类转换成局部样式组件。
 
-## 框架艺术
+```jsx
+function App() {
+  return (
+    <>
+      <main className="gallery">
+        <figure className="frame">
+          <img
+            src="https://images.unsplash.com/photo-1500530855697-b586d89ba3ee"
+            alt="A quiet landscape"
+          />
+          <figcaption>
+            Evening Study
+          </figcaption>
+        </figure>
+      </main>
+    </>
+  );
+}
+```
 
-*Note:* 你需要用起来 [`createGlobalStyle`](https://styled-components.com/docs/api#createglobalstyle) 在这项工作中。 此方法已经导入给您, 在顶端 `/App.js` 文档。
+```css
+body {
+  margin: 0;
+  background: hsl(35deg 35% 90%);
+  font-family: Georgia, serif;
+}
 
-**Solution:**
+.gallery {
+  display: grid;
+  min-height: 100vh;
+  place-items: center;
+  padding: 2rem;
+}
 
-> 视频跳过 。
+.frame {
+  width: min(100%, 28rem);
+  margin: 0;
+  padding: 1rem;
+  border: 0.75rem solid hsl(30deg 25% 25%);
+  background: white;
+  box-shadow: 0 1rem 2rem
+    hsl(30deg 20% 10% / 0.2);
+}
 
-> 碎片?
->
-> 在这个解析视频中,我用一个“碎片”将多个顶级元素从我的 `App` 组件。 我从一些困惑的学生那里听说,他们指出我根本没有介绍或解释碎片!
->
-> 如果你对碎片不熟悉, 你愿意学习一点 React,可以读到:
->
+.frame img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+}
 
->
-> 是这样的 我们无法返回多个顶级元素 React。它产生语法错误:
->
-> ```jsx
-> function App() {
->   // 🚫 Syntax error:
->   return (
->     <p>Hello</p>
->     <p>World</p>
->   )
-> }
-> ```
->
-> 这不是真的 React 限制,这是一个 JavaScript 一个! 这相当于我们试图做这样的事情:
->
-> ```jsx
-> function someFunction() {
->   // 🚫 Syntax error:
->   return (
->     "hello"
->     "world"
->   )
-> }
-> ```
->
-> 过去,我们通过包扎我们 React a 中的要素 `<div>`:
->
-> ```jsx
-> function App() {
->   // ✅ Problem solved!
->   return (
->     <div>
->       <p>Hello</p>
->       <p>World</p>
->     </div>
->   )
-> }
-> ```
->
-> 这很有效 但我们污染了 DOM 带额外 `<div>`,只是为了让 React/JavaScript 快乐!
->
-> 碎片是这个问题的解决办法。 他们让我们返回多个元素 *without* 将其它内容添加到 DOM:
->
-> ```jsx
-> function App() {
->   return (
->     <>
->       <p>Hello</p>
->       <p>World</p>
->     </>
->   )
-> }
-> ```
->
-> 碎片是有用的,如果你是一个 React 开发商,他们绝对是一个工具 你应该保存在你的后口袋。 你可以多了解一下这些碎片 [official docs](https://react.dev/reference/react/Fragment).
->
-> 对不起,任何混乱! 我也许应该早点提到这个
+.frame figcaption {
+  margin-top: 0.75rem;
+  text-align: center;
+}
+```
+
+`body` 规则应放入 `GlobalStyles`，其余规则分别由 `Gallery` 和 `Frame` 拥有。`<GlobalStyles />` 只需在应用内容旁渲染一次。
+
+### Fragment 为什么有用
+
+React 组件必须返回一个表达式。Fragment 可以把多个兄弟节点组合起来，却不会额外创建 DOM 元素：
+
+```jsx
+function App() {
+  return (
+    <>
+      <GlobalStyles />
+      <Gallery />
+    </>
+  );
+}
+```
+
+当 Fragment 不需要 prop 或 key 时，可以使用简写 `<>...</>`。如果需要 key 或其他受支持的 Fragment prop，则使用显式的 [`<Fragment>` 写法](https://react.dev/reference/react/Fragment)。
 
 ## 图标按钮
 
-在此过程中,你的任务是再次转换香草 CSS 用于 styled-components.
+把下面的类转换成 styled-components。动态尺寸可以使用 transient `$size` prop，也可以使用 CSS 自定义属性；无论采用哪种方式，都要把可访问名称保留在真正的按钮元素上。
 
-**Solution:**
+```jsx
+function IconButton({
+  label,
+  size = 40,
+  children,
+  ...delegated
+}) {
+  return (
+    <button
+      {...delegated}
+      className="icon-button"
+      aria-label={label}
+      style={{ '--button-size': `${size}px` }}
+    >
+      <span
+        className="icon"
+        aria-hidden="true"
+      >
+        {children}
+      </span>
+    </button>
+  );
+}
+```
 
-> 视频跳过 。
+```css
+.icon-button {
+  display: inline-grid;
+  width: var(--button-size);
+  height: var(--button-size);
+  padding: 0;
+  place-items: center;
+  border: 0;
+  border-radius: 50%;
+  background: hsl(220deg 15% 20%);
+  color: white;
+  cursor: pointer;
+}
+
+.icon-button:hover {
+  background: hsl(220deg 15% 30%);
+}
+
+.icon-button:focus-visible {
+  outline: 3px solid hsl(210deg 90% 60%);
+  outline-offset: 3px;
+}
+
+.icon-button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.icon {
+  display: block;
+  width: 60%;
+  height: 60%;
+}
+```
+
+验收标准：
+
+- 展开 `...delegated` 后，仍应支持 `onClick`、`disabled` 等按钮 prop；
+- 底层元素必须继续使用 `<button>`；
+- `aria-label` 已提供可访问名称，因此图标应通过 `aria-hidden` 对辅助技术隐藏；
+- hover、focus-visible 和 disabled 行为应能分别测试；
+- 改变 `size` 时，不应在渲染过程中创建新的组件定义。

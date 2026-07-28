@@ -1,284 +1,164 @@
-# 网页字体
+# Web 字体
 
-Source: https://courses.joshwcomeau.com/css-for-js/06-typography-and-media/08-web-fonts
+Web 字体是由 CSS 选择并下载的字体面。它可以强化视觉识别，但也会增加网络工作，并产生首选字体暂时不可用的阶段。
 
-如果我们想要使用一个不会预先安装在用户设备上的字体,我们可以下载并使用自定义字体!
+发布字体前应完成以下检查：
 
-有很多方法可以做到这一点。 在这个课中,我们将看一看几个能有所帮助的流行服务,同时也从头看一看如何做到.
+- 确认许可证允许 Web 嵌入和计划中的子集化；
+- 从字体厂商或可信构建流程获得面向 Web 的 WOFF2 文件；
+- 明确产品真正需要的语言、字重和字形；
+- 设计易读的回退字体栈。
 
-## 使用 Google 字体
+不能假定购买桌面字体许可证之后，就可以从网站直接分发字体文件。
 
-[Google Fonts](https://fonts.google.com/) 是一个免费,开源的网络字体的在线存储器. 他们有上百种流行的选择。
+## 使用 `@font-face` 定义字体面
 
-它还有效地作为字体的CDN;它们从自己的服务器为我们服务字体.
-
-Google字体通过提供这样的片段来工作:
-
-```html
-<link rel="preconnect" href="https://fonts.gstatic.com">
-<link
-  href="https://fonts.googleapis.com/css2?family=Open+Sans:ital,wght@1,400;1,600&display=swap"
-  rel="stylesheet"
->
-```
-
-放下这个 `<head>` 你们的 HTML 文档。
-
-片段将下载下载字体的样式表 。 我们可以进入我们的字体 CSS:
-
-```css
-.thing {
-  font-family: 'Open Sans', sans-serif;
-}
-```
-
-Web 字体应该用引号包裹(`'Open Sans'`没有 `Open Sans`). 如果您的网页字体是一个单词,这并非严格要求,但这是一个有用的惯例:它表示堆栈中哪些字体是网页字体对本地字体.
-
-> 没有 HTML 档案?
->
-> 如果你使用这样的框架 Next.js你可能会因为没有 `index.html` 在项目的任何地点。
->
-> 有些框架自动生成此文件, 以便包含 JS 捆绑并进行其他优化.
->
-> 这些框架一般包括内置的网络字体工作方法. 内 Next.js比如说,这里有 [next/font module](https://nextjs.org/docs/pages/building-your-application/optimizing/fonts).
->
-> 你可能需要做一些研究 找出如何做这个 为你选择的框架。
-
-Google Fonts的主要好处在于它既优美又容易. 放下一个 HTML 在你的应用程序中片段,你可以走了!
-
-但也有一些缺点:
-
-- Google 字体上没有很多惊人的字体
-- 自动托管的网页字体可以发挥更好的效果
-
-Gatsby 创作者 Kyle Matthews 发现自宿字体可以 [save 300ms on desktop, and 1s+ on mobile 3G](https://www.bricolage.io/typefaces-easiest-way-to-self-host-fonts/).
-
-> 业绩权衡
->
-> 我起初惊讶地得知谷歌字体有点迟钝. 为什么他们的服务器这么慢?
->
-> 这其实不是关于服务器的速度,而是关于方法的不同.
->
-
->
-> 让我们探索一下当我们使用 Google 的 HTTP 片段时会发生什么:
->
-> 1. 浏览器获取和剖析我们
->
->   索引.html
->
->   文件
-> 2. 浏览器看到
->
->   <link href="https://fonts.googleapis.com/css2">
->
->   标记,并点火请求获取 CSS 文件
-> 3. 浏览器解析请求 CSS 文件,并发现需要从
->
->   https://fonts.gstatic.com
->
->   ,所以它点燃了对字体文件的请求。
->
-> 那个 CSS 文件已经打开 `fonts.googleapis.com` 而字体文件本身已打开 `fonts.gstatic.com`因为这两个都是外部域,所以需要增加一些间接费用(我不是HTTPS专家,但我相信有某种握手?).
->
-> 请求 CSS 文件被屏蔽;这意味着浏览器在等待此请求后才能开始渲染页面。
->
-> 当我们使用一个自托管的网页字体时, 相比之下, 我们可以跳过其中的一个步骤: 我们可以嵌入 CSS 以右键获取字体 HTML 文件,跳过步骤2。 而且由于字体资产在同一服务器上,我们可以跳过第三方要求的间接费用.
->
-> 在以往的时代,这可以被浏览器有全局缓存的事实所抵消;因为不同的站点从同一个CDN源出字体,所以你的用户可能已经有一个缓存版本的字体. 然而,由于隐私问题,浏览器有 [started using partitioned caches](https://wicki.io/posts/2020-11-goodbye-google-fonts/)。这意味着您的用户在第一次访问时总是需要下载您的网页字体,即使他们访问过使用同一CDN字体的其他网站。
-
-> GDPR遵守情况
->
-> 2022年,德国一家法院裁定 [Google Fonts doesn't comply with GDPR](https://www.theregister.com/2022/01/31/website_fine_google_fonts_gdpr/)欧盟隐私法。 网站主因违规被罚款100欧元.
->
-> 要保持与GDPR完全一致,应当自行托管字体. 我们会探索如何做到这一点 [the “Font Optimization” lesson](https://courses.joshwcomeau.com/css-for-js/06-typography-and-media/10-font-optimization).
-
-## 使用现代工具
-
-Vercel,公司背后的 Next.js 框架,已经发布了一个有趣的自由资源,叫做 [Fontsource](https://fontsource.org/).
-
-与Fontsource的构想是,它提供了一种易于安装和使用的方法 *self-hosted* 网页字体。 它是专门为现代建造的 JS 应用程序,允许您 NPM 安装您想要使用的字体。 他们支持所有Google字体,以及额外的开源自由对使用字体.
-
-你可以多学点 [reading their documentation](https://fontsource.org/docs/getting-started/introduction).
-
-Angular v11+对Google字体有内置支持,其配置用于直接内置字体. 你当然可以 [learn more in the Angular docs](https://angular.io/guide/workspace-config#fonts-optimization-options).
-
-## 手动方式
-
-如果您想要使用Google字体或字体源代码上没有的字体呢?
-
-其余课程显示如何从零开始添加网页字体. 如果你对另一个选项满意的话, 请跳过其余课程( 尽管了解更多网页字体如何工作可能仍然很有趣!) 。
-
-### 转换格式
-
-我们电脑上运行的字体一般会进来 `.otf` 或 `.ttf` 文件格式。 这些文件格式从未打算在网络上使用,其文件往往相对庞大.
-
-我们的第一个业务顺序是把我们的字体转换成网易格式. 您可以使用在线转换工具, 如 [Fontsquirrel's webfont generator](https://www.fontsquirrel.com/tools/webfont-generator).
-
-### 字体面标签
-
-我们如何告诉浏览器我们希望使用网页字体? 那个 `@font-face` 规则有我们覆盖:
+静态字体的每个字重与字形都是独立字体面：
 
 ```css
 @font-face {
-  font-family: 'Wotfard';
-  src: url('/fonts/wotfard-regular.woff2') format('woff2');
+  font-family: "Atlas";
+  src: url("/fonts/atlas-regular.woff2") format("woff2");
   font-weight: 400;
   font-style: normal;
+  font-display: swap;
 }
 
 @font-face {
-  font-family: 'Wotfard';
-  src: url('/fonts/wotfard-medium.woff2') format('woff2');
-  font-weight: 500;
-  font-style: normal;
-}
-
-@font-face {
-  font-family: 'Wotfard';
-  src: url('/fonts/wotfard-bold.woff2') format('woff2');
+  font-family: "Atlas";
+  src: url("/fonts/atlas-bold.woff2") format("woff2");
   font-weight: 700;
   font-style: normal;
+  font-display: swap;
 }
 
 @font-face {
-  font-family: 'Wotfard';
-  src: url('/fonts/wotfard-regular-italic.woff2') format('woff2');
+  font-family: "Atlas";
+  src: url("/fonts/atlas-italic.woff2") format("woff2");
   font-weight: 400;
+  font-style: italic;
+  font-display: swap;
+}
+
+:root {
+  font-family: "Atlas", system-ui, sans-serif;
+}
+```
+
+字体族名称把这些面组合起来。`font-weight` 与 `font-style` 描述每个文件能满足哪种请求，并不会对文件执行变形。
+
+```css
+strong {
+  font-weight: 700;
+}
+
+em {
   font-style: italic;
 }
 ```
 
-我们需要多个语句,因为每个字体的重量和样式都有自己的文件. 在这种情况下,我正在装入3种不同的字体权重(常规,中等,粗体)和一个用于常规权重的斜体变体.
+只有页面中的文字确实需要某个字体面时，浏览器才会下载它，而不是看到 `@font-face` 规则就无条件下载。如果页面从未请求粗体面，通常就不会获取粗体文件。
 
-字体文件本身没有包含任何关于它是什么重量/样式的"元数据",所以我们需要将它们链接起来. 这就是所有的声明在 `@font-face` 语句正在做。 我们指定一组字符的来源( Q)`src`),然后与该集相关的元数据(`font-family`, `font-weight`, `font-style`).
+`@font-face` 里的 URL 相对于包含该规则的样式表解析。如果打包器会给资源文件加哈希，应按构建系统要求导入或放置文件，不能想当然地认为 `/fonts/` 会自动复制。
 
-> IE 支持
->
-> 在以前,我们需要为每个字符集提供3或4个字体文件,因为不同的浏览器支持不同的格式.
->
-> 这些天,事情变得好多了。 那个 `.woff2` 格式是一种现代的,高度优化的格式,在所有主要浏览器中都有效,但在Internet Explorer中并非如此.
->
-> 我个人的看法是,网页字体是很好的。 我觉得对IE用户使用内置的倒置字体是完全不错的. 但是,如果你更希望IE用户能够访问网页字体,你需要指定一个 `.woff` 退缩
->
+描述符与匹配行为定义在 [CSS Fonts](https://www.w3.org/TR/css-fonts-4/) 中。
 
->
-> 如果您使用网页字体生成器或下载了网页字体捆绑, 您应该已经拥有了此文件的便捷性 。 他们一般会将您的字体转换成几种通用格式.
->
-> 在你身边 `@font-face` 语句,您可以包括多个来源:
->
-> ```css
-> @font-face {
->   font-family: 'Wotfard';
->   src:
->     url('/fonts/wotfard-regular-italic.woff2') format('woff2'),
->     url('/fonts/wotfard-regular-italic.woff') format('woff');
->   font-weight: 400;
->   font-style: normal;
-> }
-> ```
->
-> 一定要按顺序排列,这样 `.woff2` 首先来;浏览器将下载第一个公认的格式,我们希望现代浏览器使用 `.woff2` (它倾向于产生较小的文档集).
+## WOFF2 与交付
 
-我们的目标是尽快开始装入字体 所以我想把这些放进去 `@font-face` 语句正中 `index.html`:
+WOFF2 会为 Web 压缩字体数据，是现代浏览器的常规交付格式。获得许可的原始母版应保留在公共包之外；应通过可审计的资源步骤生成 WOFF2，或直接使用字体厂商提供的文件。
 
-```html
-<html>
-<head>
-  <style>
-    @font-face {
-      font-family: 'Wotfard';
-      src: url('/fonts/wotfard-regular.woff2') format('woff2');
-      font-weight: 400;
-      font-style: normal;
-    }
+服务器应做到：
 
-    /* Other @font-face statements omitted for brevity */
-  </style>
-</head>
-```
+- 成功响应，并返回合适的字体 MIME 类型；
+- 当字体位于另一个源时允许跨源访问；
+- 对带内容哈希的文件使用长期、不可变缓存；
+- 避免对已经压缩的 WOFF2 再做没有收益的压缩工作。
 
-当那些 `@font-face` 语句由浏览器解析, 所声明的字体文件 `src` 将被获取和加载。 您可以使用您的字体 CSS 您使用任意字体的方式 :
+应在 Network 面板中确认最终 URL、状态、传输大小、缓存策略和发起方。CSS 规则即使语法正确，实际请求仍可能因为路由、CORS 或区分大小写的文件名而失败。
+
+## 真实字体面与浏览器合成
+
+如果请求粗体或斜体，而字体族缺少对应面，浏览器可能通过加粗或倾斜另一个字体面来合成。合成字形会扭曲间距和字母形状：
+
+![真实粗体面](../../images/07_typography_and_media_08_01_screenshot_of_the_words_this_sentence_has_some_bold_words_with_true_bold_lettering.png)
+
+![合成粗体面](../../images/07_typography_and_media_08_02_screenshot_of_the_words_this_sentence_has_some_bold_words_with_emulated_bold_lettering.png)
+
+真实斜体与合成倾斜也有同样区别：
+
+| 真实斜体 | 合成倾斜 |
+| --- | --- |
+| ![真实斜体面](../../images/07_typography_and_media_08_03_screenshot_of_the_words_this_sentence_has_some_italic_words_with_true_italic_lettering.png) | ![合成斜体面](../../images/07_typography_and_media_08_04_screenshot_of_the_words_this_sentence_has_some_italic_words_with_faux_italic_lettering.png) |
+
+如果排版还原很重要，而且所需字体面都已提供，可以禁止合成：
 
 ```css
-.something {
-  font-family: 'Wotfard';
-  font-weight: 400;
+html {
+  font-synthesis: none;
 }
 ```
 
-> 静态文件 React
->
-> 一件很棘手的事 React 无法以与标准格式相同的方式访问像字体或图像这样的静态文件 HTML/CSS 项目。 它们一般需要放在一个特殊的地方 `/public` 目录,或者您需要以导入方式导入它们 。 JS 模块。
->
-> 这取决于您使用的捆绑/元框架(例如: Vite, Next.js因此我建议在您工具的文档中寻找“静态文件”,
+只有测试过文件缺失和字形缺失场景之后才应这样做。禁止合成不会凭空创建缺失字体面；浏览器会选择最接近的真实字体面或另一个字体族。
 
-## 粗体和斜体
+## 第三方托管与自托管
 
-那个 `@font-face` 语句让我们将特定的字体重值(如700)与字符集连接起来。 当我们使用两个 `font-weight: bold` 或 `font-weight: 700`,浏览器将使用更重的字符而不是默认字符。
+字体服务可以自动生成 CSS 并选择子集。自托管则能直接控制隐私、缓存、版本、响应头和网络源数量。两者都不会天然更快：
 
-但如果我们没有提供粗体字体文件时尝试使用粗体文字会怎样?
+- 额外网络源可能增加连接建立成本；
+- 未优化的自托管文件可能大得多；
+- 服务端样式表会增加一次发现步骤；
+- 应用构建可能错误地内联或预加载资源。
 
-浏览器可以创建"faux"粗体文字. 它通过扩大每个字体中每一行的厚度,将它伸展到各个方向来达到这个目的. 这往往会产生泥巴,模糊的字母.
+应在空缓存下测量完整请求链。使用第三方时，需要审查它的数据处理方式和可用性；自托管时，应把许可证说明与准确字体版本一起保存在项目中。
 
-例如,这里是一个字体的侧面 *true* 粗体,对浏览器的模仿:
+除非确实希望使用已安装字体，否则应避免 `local()`：
 
-### 真大胆
+```css
+/* The installed copy may be a different version from the tested web file. */
+@font-face {
+  font-family: "Atlas";
+  src:
+    local("Atlas"),
+    url("/fonts/atlas-regular.woff2") format("woff2");
+}
+```
 
-![Screenshot of the words “This sentence has some bold words”, with true bold lettering](../../images/07_typography_and_media_08_01_screenshot_of_the_words_this_sentence_has_some_bold_words_with_true_bold_lettering.png)
+`local()` 可以省掉一次请求，但会让字形和度量依赖未知的本地版本。
 
-### 大胆
+## 练习：双字体面家族
 
-![Screenshot of the words “This sentence has some bold words”, with emulated bold lettering](../../images/07_typography_and_media_08_02_screenshot_of_the_words_this_sentence_has_some_bold_words_with_emulated_bold_lettering.png)
+现有 `/fonts/newsreader-regular.woff2` 与 `/fonts/newsreader-bold.woff2`。请定义一个使用衬线回退、立即显示回退文字且绝不合成粗体的字体族。
 
-切换
+```html
+<article class="feature">
+  <h1>A durable font setup</h1>
+  <p>
+    The regular face renders this paragraph. <strong>The bold face renders this
+    phrase.</strong>
+  </p>
+</article>
+```
 
-扩展
+```css
+@font-face {
+  font-family: "Newsreader Local";
+  src: url("/fonts/newsreader-regular.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
 
-当字体设计师创建字体的粗体变体时,他们对于如何改变字符,优化美学和可读性,非常有谋划性和战略性. 浏览器生成的faux-bolds更不精细;它们只是使线条更厚.
+@font-face {
+  font-family: "Newsreader Local";
+  src: url("/fonts/newsreader-bold.woff2") format("woff2");
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
 
-同样,对于斜体,浏览器只是向字母倾斜,而真正的斜体则使用替代字符:
-
-### 真斜体
-
-![Screenshot of the words “This sentence has some italic words”, with true italic lettering](../../images/07_typography_and_media_08_03_screenshot_of_the_words_this_sentence_has_some_italic_words_with_true_italic_lettering.png)
-
-### 斜体
-
-![Screenshot of the words “This sentence has some italic words”, with faux italic lettering](../../images/07_typography_and_media_08_04_screenshot_of_the_words_this_sentence_has_some_italic_words_with_faux_italic_lettering.png)
-
-切换
-
-扩展
-
-公平地说,我正在使用一种高度上层化的字体([Playfair Display](https://fonts.google.com/specimen/Playfair+Display?category=Serif)在这些例子中。 差别比此更微妙. 但这种小细节能对用户看似抛光/专业网站/应用产生惊人的重大影响。
-
-> 数字四舍五入
->
-> 假设我们决定从我们的网页字体中加入两种字体样式:400重和800重.
->
-> 使用"粗体"字体重量时会发生什么?.
->
-> ```css
-> .thing {
->   font-weight: bold;
-> }
-> ```
->
-> 或者,如果你用一个数字 在你设置的数字之间?
->
-> ```css
-> .thing {
->   font-weight: 700;
-> }
-> ```
->
-
->
-> 早些时候,精度非常重要:这两个语句都会导致浏览器使用faux-bold,加厚400重而不是使用800重.
->
-> 不过在现代,浏览器有点聪明. 在我的测试中,所有主要浏览器都会使用800重的字体,用于两种语句. 它似乎"圆"到最接近可用的重量.
->
-> 我听说 `bold` 关键词的作用与 `700` 价值 *if* 网络字体在重量上是没有的, 但我一直无法发现两者有任何差异, 跨越主要浏览器。 你当然可以 [run my test](https://courses.joshwcomeau.com/demos/font-weight-bold) 看看有没有不同的结果!
->
-> 尽管浏览器处理这种情况更为优雅,但我仍然建议坚持现有的字体权重,以避免混淆. 我也建议使用数字(`700`)而不是关键词(`bold`),因为它更明确.
+.feature {
+  max-inline-size: 65ch;
+  font-family: "Newsreader Local", Georgia, serif;
+  font-synthesis: none;
+}
+```

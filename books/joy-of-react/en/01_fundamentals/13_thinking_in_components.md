@@ -1,21 +1,19 @@
 # Thinking in Components
 
-Source: https://courses.joshwcomeau.com/joy-of-react/01-fundamentals/03.01-thinking-in-components
-
 ![Paintbrush with a palette containing 4 colors. 3D illustration.](../../images/01_fundamentals_13_01_paintbrush_with_a_palette_containing_4_colors_3d_illustration.png)
 
-## Thinking in Components
+## Finding component boundaries
 
-Activity
+Breaking an interface into components is a design decision, not a mechanical rule. Look for elements that have a clear responsibility, repeat in several places, manage their own behavior, or form a meaningful unit that can be named.
 
-> Video skipped.
+There is rarely one uniquely correct decomposition. A small component tree may be easiest to understand today, while a more granular design can make reuse and testing easier as the interface grows. Avoid extracting components solely to reduce the number of lines in a file; each boundary should make the system easier to reason about.
 
-Before we get to the nitty-gritty technical stuff, let's get some practice thinking in terms of components!
+When evaluating a design, ask:
 
-In this activity, you'll be shown a screenshot of a design, and asked to draw boxes around the elements that you think should be a component.
+- Can this part be given a clear, responsibility-based name?
+- Does the same structure or behavior appear elsewhere?
+- Would it benefit from receiving a focused set of props?
+- Does it own state or behavior that the rest of the page should not manage?
+- Would extracting it clarify the parent, or merely move code around?
 
-After each exercise, I'll share my own approach, but this shouldn't be treated as a solution! There's no right/wrong answers with this stuff. Our goal today is to start *asking the right questions.* We'll learn how to answer those questions throughout the course.
-
-Have fun!
-
-> Activity content skipped.
+Practice by sketching boxes around the meaningful regions of an existing interface, naming each proposed component, and explaining what it owns. The explanation matters more than matching a predetermined component tree.

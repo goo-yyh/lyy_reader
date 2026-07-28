@@ -1,87 +1,112 @@
-# Layout Exercises
+# Exercise: Rebuild the Switch with Layout Animation
 
-Source: https://courses.joshwcomeau.com/joy-of-react/07-framer-motion/03.01-layout-exercises
+The previous switch animated an explicit `x` value. This exercise lets CSS place the thumb and asks Motion to animate the resulting layout change.
 
-## Toggle, Revisited
+## Requirements
 
-Earlier, we saw how to build a `<Toggle />` component using Motion:
+- Keep the outer control as a semantic button with `role="switch"`.
+- Use Flexbox alignment to place the thumb at either end.
+- Add `layout` to the thumb.
+- Do not use `animate`, `x`, or a CSS transition.
+- Use a spring and preserve a visible focus style.
 
-We solved it in that example using the `animate` property, but now that we know about *layout animations,* there might be a better way!
+## Starting component
 
-Your mission is to update the code below so that it uses layout animations.
+```jsx
+import { useState } from 'react';
+import styles from './Toggle.module.css';
 
-**Acceptance Criteria:**
+export default function Toggle() {
+  const [on, setOn] = useState(false);
 
-- The
-  
-  Toggle
-  
-  component should not use the
-  
-  animate
-  
-  property. Instead, the ball's position should be controlled with CSS, and it should be animated using a layout animation.
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={on}
+      aria-label="Enable compact mode"
+      className={styles.track}
+      onClick={() => setOn((current) => !current)}
+    >
+      <span className={styles.thumb} aria-hidden="true" />
+    </button>
+  );
+}
+```
 
-**Solution:**
+## Solution
 
-> Video skipped.
+```jsx
+import { useState } from 'react';
+import { motion } from 'motion/react';
+import styles from './Toggle.module.css';
 
-> Solution code
->
+const SPRING = {
+  type: 'spring',
+  stiffness: 500,
+  damping: 36,
+};
 
->
-> First, let’s make a small change to the CSS:
->
-> ```css
-> /* /Toggle.module.css */
-> .wrapper {
->   display: flex;
->   width: 200px;
->   height: 50px;
->   border-radius: 1000px;
->   border: none;
->   padding: 6px;
->   border: 3px solid white;
->   background: transparent;
->   cursor: pointer;
->   box-sizing: content-box;
->   outline-offset: 6px;
-> }
-> ```
->
-> By switching to Flexbox, we can use the `justify-content` property to flip the ball’s location, and use layout animations to animate that change:
->
-> ```jsx
-> import React from 'react';
-> import { motion } from 'motion/react';
->
-> import styles from './Toggle.module.css';
->
-> function Toggle({ value, onChange, ...delegated }) {
->   return (
->     <button
->       type="button"
->       role="switch"
->       aria-checked={value}
->       className={styles.wrapper}
->       onClick={() => onChange(!value)}
->       style={{
->         justifyContent: value ? 'flex-end' : 'flex-start'
->       }}
->       {...delegated}
->     >
->       <motion.span
->         className={styles.ball}
->         layout={true}
->         transition={{
->           type: 'spring',
->           stiffness: 500,
->           damping: 40,
->         }}
->       />
->     </button>
->   );
-> }
->
-> export default Toggle;
-> ```
+export default function Toggle() {
+  const [on, setOn] = useState(false);
+
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={on}
+      aria-label="Enable compact mode"
+      className={styles.track}
+      onClick={() => setOn((current) => !current)}
+      style={{
+        justifyContent: on ? 'flex-end' : 'flex-start',
+      }}
+    >
+      <motion.span
+        layout
+        aria-hidden="true"
+        className={styles.thumb}
+        transition={SPRING}
+      />
+    </button>
+  );
+}
+```
+
+```css
+.track {
+  display: flex;
+  width: 64px;
+  height: 36px;
+  padding: 4px;
+  border: 0;
+  border-radius: 999px;
+  background: hsl(220deg 10% 70%);
+  cursor: pointer;
+}
+
+.track[aria-checked='true'] {
+  background: hsl(250deg 70% 55%);
+}
+
+.track:focus-visible {
+  outline: 3px solid hsl(210deg 100% 45%);
+  outline-offset: 3px;
+}
+
+.thumb {
+  display: block;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: white;
+}
+```
+
+React changes `justifyContent`, Flexbox calculates the final thumb position, and Motion projects the thumb from its previous box to its new box.
+
+The explicit `x` solution and the layout solution are both valid. Prefer explicit values when the distance is a stable part of the component. Prefer layout animation when the final distance depends on responsive layout, content, or styling.
+
+Verify the switch with reduced motion enabled. It should still move immediately to the correct side and expose the correct checked state.
+
+See [layout animations](https://motion.dev/docs/react-layout-animations) for the current API.

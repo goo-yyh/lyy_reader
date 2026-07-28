@@ -1,24 +1,18 @@
 # Exercises
 
-Source: https://courses.joshwcomeau.com/joy-of-react/01-fundamentals/03.05-component-exercises
-
 ## Extract components
 
 Let's practice creating components! In the exercises below, you'll be given a chunk of JSX, and your mission is to refactor the code so that it uses a component.
 
 ### Building a CRM
 
-Let's suppose we're building CRM? software.
+Let's suppose we're building CRM software.
 
 We've written the markup to display the contact information for 3 contacts, but there's an awful lot of repetition involved. Let's create a new component, `ContactCard`, and use that component for each of the 3 contacts.
 
 **Acceptance Criteria:**
 
-- A brand-new
-  
-  ContactCard
-  
-  component should be created and used for each of the 3 contact cards
+- A brand-new `ContactCard` component should be created and used for each of the 3 contact cards
 - Props should be created for any bits of information that vary from card to card.
 
 > What the dl?
@@ -33,9 +27,7 @@ We've written the markup to display the contact information for 3 contacts, but 
 
 **Solution:**
 
-> Video skipped.
-
-In this video, we mention that there are ways to dynamically change the rendered tag. This is known as “polymorphism”, and we learn all about it in Module 4.
+The solution uses a fixed `<li>` root. More flexible components can choose their rendered tag dynamically, a technique known as *polymorphism* and covered later in the component-design module.
 
 > Solution code
 >

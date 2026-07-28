@@ -1,30 +1,83 @@
-# Accent Colors
+# Native Control Accent Colors
 
-Source: https://courses.joshwcomeau.com/css-for-js/09-little-big-details/04.03-accent-colors
+Native checkboxes, radio buttons, range inputs, and progress indicators carry platform behavior that is expensive to reproduce correctly. The `accent-color` property lets them participate in a product palette without replacing their semantics or interaction.
 
-## (Optional lesson)
+```html
+<form class="preferences">
+  <label>
+    <input type="checkbox" checked>
+    Send weekly summary
+  </label>
 
-When styling certain types of UI (eg. checkboxes, radio buttons, sliders), we've typically had two choices:
+  <fieldset>
+    <legend>Density</legend>
+    <label><input type="radio" name="density" checked> Comfortable</label>
+    <label><input type="radio" name="density"> Compact</label>
+  </fieldset>
 
-- Use the browser defaults pretty much as-is
-- Rebuilt the element from scratch, using more-flexible tags like
-  
-  <button>
-  
-  .
+  <label>
+    Text size
+    <input type="range" min="80" max="140" value="100">
+  </label>
 
-Often, designers will push for custom elements, because the browser defaults clash with the designs.
+  <progress value="72" max="100">72%</progress>
+</form>
+```
 
-Fortunately, an upcoming addition to the CSS language is going to give us a third choice: **accent colors.**
+```css
+.preferences {
+  accent-color: hsl(275deg 75% 48%);
+}
+```
 
-With the `accent-color` property, we'll be able to change the colors used in a handful of HTML elements:
+`accent-color` inherits, so one declaration can theme the controls in a region. The exact geometry, animation, and surrounding neutral colors remain under user-agent and operating-system control.
 
-![A set of UI elements with a pink accent color](../../images/10_little_big_details_18_01_a_set_of_ui_elements_with_a_pink_accent_color.png)
+## Theme integration
 
-In the image above, [courtesy of Adam Argyle and Joey Arhar](https://web.dev/accent-color/), we see how setting `accent-color: hotpink` changes a handful of form controls.
+Pair the accent with `color-scheme` so the rest of each native control also fits the surface:
 
-The specific appearance of form controls will vary by browser and operating system. The specification shows how accent-color affects [radio buttons across platforms](https://www.w3.org/TR/css-ui-4/#widget-accent)
+```css
+:root {
+  color-scheme: light dark;
+  --accent: hsl(275deg 75% 48%);
+}
 
-![A table showing radio buttons across platforms. Taken from the linked CSS Specification](../../images/10_little_big_details_18_02_a_table_showing_radio_buttons_across_platforms_taken_from_the_linked_css_specifi.png)
+[data-theme='dark'] {
+  color-scheme: dark;
+  --accent: hsl(285deg 85% 72%);
+}
 
-In terms of browser support, this property has been [supported in all major browsers](https://caniuse.com/mdn-css_properties_accent-color) since March 2022!
+form {
+  accent-color: var(--accent);
+}
+```
+
+Do not assume the authored color will be reproduced exactly. The user agent may adjust parts of a control to preserve contrast and system conventions.
+
+## Keep native semantics
+
+Changing the accent is not a reason to hide the real input and rebuild it from generic elements. Native controls already provide:
+
+- Keyboard and pointer interaction.
+- Form submission and validation behavior.
+- Checked, indeterminate, disabled, and focus states.
+- Platform accessibility mappings.
+- High-contrast and system-theme adaptation.
+
+If the design requires a completely custom control, preserve the native input when possible and test every state. A visual replacement made from a `<div>` or unrelated `<button>` does not automatically gain checkbox or radio semantics.
+
+## Accessibility and fallback
+
+Choose a color that remains distinguishable on the permitted light and dark surfaces, then test checked, unchecked, indeterminate, disabled, hover, active, and focus-visible states.
+
+In forced-color mode, let the system choose:
+
+```css
+@media (forced-colors: active) {
+  .preferences {
+    accent-color: auto;
+  }
+}
+```
+
+When `accent-color` is unsupported or ignored for a particular control, the native control still works with its default appearance. That makes the property a safe progressive enhancement. Treat any visual difference across platforms as expected unless it hides state or reduces usability.

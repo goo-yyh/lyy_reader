@@ -1,10 +1,8 @@
 # Async Effect Gotcha
 
-Source: https://courses.joshwcomeau.com/joy-of-react/03-hooks/07.04-async-await
-
 Suppose we want to fetch some data on mount, and we don't want to use SWR. We'll make a `fetch` request inside a `useEffect` hook.
 
-Using the [async/await syntax 👀](https://courses.joshwcomeau.com/joy-of-react/10-javascript-primer/15-async-await), most developers would try to do something like this:
+Using the [async/await syntax 👀](../12_javascript_primer/18_async_await.md), most developers would try to do something like this:
 
 ```jsx
 React.useEffect(async () => {
@@ -23,42 +21,68 @@ Warning: useEffect must not return anything besides a function, which is used fo
 
 It looks like you wrote useEffect(async () => ...) or returned a Promise. Instead, write the async function inside your effect and call it immediately.
 
-We're not allowed to make the effect callback async. Instead, we need to create *another* function within the effect. Here's how I typically solve this problem:
+We're not allowed to make the effect callback async. Instead, create an async function inside the effect, invoke it, and return cleanup synchronously. A direct fetch also needs cancellation or an ignore guard so that a stale request cannot update state after its effect has been cleaned up:
 
 ```jsx
 React.useEffect(() => {
-  // Create an async function within our effect:
-  async function runEffect() {
-    const response = await fetch(ENDPOINT);
-    const json = await response.json();
+  const controller = new AbortController();
+  let ignore = false;
 
-    setTemperature(json.temperature);
+  async function runEffect() {
+    try {
+      const response = await fetch(ENDPOINT, {
+        signal: controller.signal,
+      });
+
+      if (!response.ok) {
+        throw new Error(`Request failed: ${response.status}`);
+      }
+
+      const json = await response.json();
+
+      if (!ignore) {
+        setTemperature(json.temperature);
+      }
+    } catch (error) {
+      if (error.name !== 'AbortError' && !ignore) {
+        setError(error);
+      }
+    }
   }
 
-  // Immediately call this function to run the effect:
-  runEffect();
+  void runEffect();
+
+  return () => {
+    ignore = true;
+    controller.abort();
+  };
 }, []);
 ```
 
-Essentially, we move all of our effect logic into this async function. I like to use a generic name like `runEffect` instead of a specific name like `fetchTemperature`, to make it clear that we're moving *everything* related to the effect into this function.
+The `AbortController` stops work the browser no longer needs, while `ignore` prevents a late response from updating state even if the underlying async operation cannot be cancelled. This also makes the code safe when Strict Mode runs an extra development-only setup and cleanup cycle.
+
+Essentially, we move the asynchronous part of our effect into an inner function. The effect itself still returns its cleanup function immediately.
 
 If our effect has a cleanup function, that cleanup function should *not* be included in our `runEffect` function:
 
 ```js
 React.useEffect(() => {
+  let ignore = false;
+
   async function runEffect() {
-    // ... Effect logic here
+    // ... asynchronous effect logic
   }
 
-  runEffect();
+  void runEffect();
 
   return () => {
-    //  ... Cleanup logic here
-  }
+    ignore = true;
+    // ... cancel subscriptions or requests here
+  };
 }, []);
 ```
 
-**To be clear:** we don't run into this issue at all when we use a data-fetching library like SWR. This is one of many problems that those tools solve for us!
+For production data fetching, a framework loader or data-fetching library can handle caching, request deduplication, server rendering, retries, and race conditions more comprehensively. If you fetch directly in an effect, these concerns are still your responsibility.
 
 But I wanted to cover this anyway because not everyone uses data-fetching libraries. And even if you do, there may still be cases where you want to `await` some sort of async operation unrelated to data fetching.
 
@@ -128,7 +152,7 @@ But I wanted to cover this anyway because not everyone uses data-fetching librar
 >   async function runEffect() {
 >     /* Async stuff */
 >   }
->   runEffect();
+>   void runEffect();
 >
 >   // Cleanup function is returned right away:
 >   return () => {

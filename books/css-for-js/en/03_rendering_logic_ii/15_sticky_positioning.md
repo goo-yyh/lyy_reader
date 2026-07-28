@@ -1,192 +1,187 @@
 # Sticky Positioning
 
-Source: https://courses.joshwcomeau.com/css-for-js/02-rendering-logic-2/15-sticky
+`position: sticky` keeps a box in normal flow, then adjusts its visual offset to keep it within a rectangle derived from the **nearest scrollport** and its **containing block**.
 
-`position: sticky` is the newest addition to the crew. The idea is that as you scroll, an element can "stick" to the edge. At that moment, it transitions from being relatively-positioned to being fixed-positioned.
+It does not switch from `relative` to `fixed`. Sticky positioning is its own algorithm:
 
-In addition to setting `position: sticky`, you also need to pick at least one edge to stick to (top, left, right, bottom). Most commonly, this is done with `top: 0px` (or `top: 0`; the unit is optional when it's zero).
+- the box's original space remains reserved;
+- one or more non-`auto` insets define the sticky constraint on an axis;
+- the nearest ancestor scroll container supplies the scrollport;
+- the containing block prevents the sticky box from leaving its layout section;
+- the sticky box always creates a stacking context.
 
-```html
-<style>
-  .sticky-ball {
-    position: sticky;
-    top: 0;
-    width: 50px;
-    height: 50px;
-    border-radius: 50%;
-    background: deeppink;
-  }
-  /*
-    Artificially boost the size of the
-    "body", so that the frame can be
-    scrolled.
-  */
-  html, body {
-    height: 150%;
-    padding: 48px;
-  }
-</style>
-
-<div class="sticky-ball"></div>
-<p>Scroll within this white box!</p>
-```
-
-There's a lot of subtlety with `position: sticky`. Let's go through some of the details.
-
-## Stays in their box
-
-An often-overlooked aspect of `position: sticky` is that the element will never follow the scroll outside of its parent container. Sticky elements only stick while their container is in view.
-
-In the following example, scroll all the way to the bottom, and note that the pink circle never leaves the black rectangle:
+## A sticky section heading
 
 ```html
 <style>
-  .sticky-ball {
-    position: sticky;
-    top: 0;
-    width: 50px;
-    height: 50px;
-    border-radius: 50%;
-    background: deeppink;
+  .document-section {
+    min-height: 60vh;
+    border-block-start: 1px solid silver;
   }
 
-  .wrapper {
-    height: 50%;
-    margin-top: 25%;
-    margin-bottom: 100%;
-    border: 4px solid;
-  }
-  html, body {
-    height: 165%;
+  .document-section h2 {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    margin: 0;
+    padding: 8px 16px;
+    background: white;
   }
 </style>
 
-<div class="wrapper">
-  <div class="sticky-ball"></div>
-</div>
-```
-
-I used this effect years ago in a portfolio I created for myself. Notice how each section's header stays adjacent to its content:
-
-Here's an example of how this effect could be built. Note that it uses a bit of Flexbox to structure the layout. We'll cover Flexbox in depth in Module 4.
-
-```html
-<style>
-  section h2 {
-    position: sticky;
-    top: 0;
-  }
-</style>
-
-<section>
-  <h2>Section 1</h2>
-  <p>Lorem ipsum dolor sit amet, consectetur adipiscing elit. Quisque elementum scelerisque elit in convallis. In ut urna in libero venenatis facilisis ut sit amet velit. Nunc tempor arcu id orci mollis, eget ornare nisl pellentesque.</p>
+<section class="document-section">
+  <h2>Introduction</h2>
+  <p>Long section content…</p>
 </section>
-<section>
-  <h2>Section 2</h2>
-  <p>Ut mattis nunc id sem fermentum tincidunt. Nam consequat augue justo. Mauris ut magna mattis, ullamcorper massa vitae, lacinia nisl. Donec pretium non massa et tincidunt. Donec sed laoreet metus. Aliquam tincidunt ultrices libero pretium dictum. Praesent nec consequat turpis. Praesent placerat nec justo at eleifend.</p>
-</section>
-<section>
-  <h2>Section 3</h2>
-  <p>Vestibulum ut pellentesque dolor. In volutpat ultrices magna a lacinia. Nunc at leo eros. Pellentesque imperdiet, lectus vitae commodo feugiat, neque nibh iaculis risus, a eleifend neque dolor a mauris.</p>
+
+<section class="document-section">
+  <h2>Implementation</h2>
+  <p>More long section content…</p>
 </section>
 ```
 
-This effect is so cool because it convinces the eye that each heading "knows" to stop before the next one. In reality, each heading is inside a box, and can't leave that box.
+Each heading sticks to the top edge while its own section passes through the scrollport. When the section's block-end edge arrives, the heading moves away with it. This is the containing-block constraint, not awareness of the next heading.
 
-Add a border to each `section` to reveal the truth.
+## Insets define the sticky view rectangle
 
-## Offset
+At least one inset on the desired axis must be non-`auto`:
 
-As we've seen, every `position` value changes the way `top`/`left`/`right`/`bottom` work:
+```css
+.toolbar {
+  position: sticky;
+  top: 12px;
+}
+```
 
-- With relative positioning, the element is shifted from its natural, in-flow position
-- With absolute positioning, the element is distanced from its containing block's edge
-- With fixed positioning, the element is adjusted based on the viewport
+`top: 12px` means the toolbar's margin box should not move closer than 12px to the scrollport's top edge while sticky constraints apply. It is not a permanent 12px translation.
 
-With sticky positioning, these values control the “stick point”, the minimum gap.
+If both insets on an axis are `auto`, the box behaves like relative positioning on that axis. Logical properties express the same intent across writing modes:
 
-We can set it to `0px` if we want it to stick right against the edge, or we can pick a bigger number to give it a bit of breathing room. We can even use negative numbers if we want!
+```css
+.toolbar {
+  position: sticky;
+  inset-block-start: 12px;
+}
+```
+
+Negative insets are valid and can delay or partially hide the stuck state, but ensure important content and focus indicators remain visible.
+
+## The nearest scroll container wins
 
 ```html
 <style>
-  .sticky-ball {
+  .panel {
+    max-height: 240px;
+    overflow: auto;
+    border: 2px solid;
+  }
+
+  .panel-header {
     position: sticky;
-  }
-  .sticky-ball.one {
-    top: 25px;
-  }
-  .sticky-ball.two {
-    top: 0px;
-  }
-  .sticky-ball.three {
-    top: -25px;
+    top: 0;
+    background: white;
   }
 </style>
 
-<div class="wrapper">
-  <div class="sticky-ball one"></div>
-  <div class="sticky-ball two"></div>
-  <div class="sticky-ball three"></div>
-</div>
+<section class="panel">
+  <h2 class="panel-header">Activity</h2>
+  <p>Scrollable panel content…</p>
+  <p>More panel content…</p>
+</section>
 ```
 
-This does feel sorta weird to me. Typically, we imagine directions like `top` pushing an element around, affecting its position on the page. With sticky positioning, however, it's all about the “stick point”. `top` sets the minimum distance that the element will sit from the top of the viewport.
+The header sticks to `.panel`'s scrollport, not the document viewport.
 
-In many cases, we'll want to use `top: 0px` so that the element sticks right at the top of the viewport, but we can choose different values depending on the effect we're going for.
+An ancestor with `overflow: hidden` also creates a scroll container and can become the sticky reference even if the user cannot scroll it normally. `overflow: clip` does not create a scroll container.
 
-## Not incorporeal
+## Sticky remains in flow
 
-Earlier, we saw how absolute and fixed elements are “incorporeal”—they don't block out any space, like holograms. If they have any static or relative siblings, those siblings will be positioned as if the absolute/fixed elements don't exist.
-
-Sticky elements are like relative or static elements in this regard; they're laid out in-flow. They take up real space, and that space remains taken even when the element is stuck to an edge during scrolling.
-
-Toggle the `.main.box` element below between fixed and sticky, and **notice how its siblings and parent container change:**
+Compare sticky and fixed:
 
 ```html
 <style>
-  .main.box {
-    /* Change me to “fixed”! */
-    position: fixed;
+  .stack {
+    border: 2px solid;
+  }
+
+  .item {
+    min-height: 80px;
+  }
+
+  .item:first-child {
+    position: sticky;
     top: 0;
+    background: mistyrose;
   }
 </style>
 
-<div class="wrapper">
-  <div class="main box"></div>
-  <div class="box"></div>
-  <div class="box"></div>
+<div class="stack">
+  <div class="item">Sticky and still reserving space</div>
+  <div class="item">Second item</div>
+  <div class="item">Third item</div>
 </div>
 ```
 
-When we change our pink box to be `position: fixed`, the other boxes move up to fill the space, and the parent shrinks to half of its original height.
-
-Sticky elements are considered "in-flow", while fixed elements aren’t.
+The first item contributes to `.stack`'s height and the later items begin after its original position. A fixed or absolute item would be out of flow and reserve no space.
 
 ## Horizontal stickiness
 
-Sticky positioning is almost always used with vertical scrolling, but it doesn't have to be! Here's an example with both vertical and horizontal stickiness:
+Sticky constraints work on the inline axis too. A table's first column can remain visible while its wrapper scrolls horizontally:
 
-```html
-<style>
-  .main.box {
-    /* Change me to “fixed”! */
-    position: fixed;
-    top: 0;
-  }
-</style>
+```css
+.table-scroller {
+  overflow: auto;
+}
 
-<div class="wrapper">
-  <div class="main box"></div>
-  <div class="box"></div>
-  <div class="box"></div>
-</div>
+th:first-child,
+td:first-child {
+  position: sticky;
+  left: 0;
+  background: white;
+}
+
+thead th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: white;
+}
+
+thead th:first-child {
+  z-index: 3;
+}
 ```
 
-## Sticky positioning and browser support
+The corner header needs the highest local level because it overlaps both sticky rows and sticky columns. Keep table semantics intact and verify keyboard focus and zoom.
 
-Happily, `position: sticky` is [supported across all major browsers](https://caniuse.com/css-sticky).
+## Prevent sticky headers from covering targets
 
-You may have heard that sticky (or even fixed!) positioning is buggy on mobile. It is true that for a while, iOS Safari in particular had trouble with it… but those days are long over. **You can safely use sticky positioning on iOS and Android.**
+A sticky application header can obscure fragment-navigation and focused targets. Reserve scroll space:
 
-For a very long time, `position: sticky` didn't play nicely with HTML tables in Chrome: specifically, you couldn't set a `<thead>` or `<tbody>` to be sticky, you had to set individual cells (and it was kinda wonky). Fortunately, this has been addressed in Chrome 91; [sticky tables work across all major browsers now!](https://twitter.com/chriscoyier/status/1400897989842030593)
+```css
+html {
+  scroll-padding-top: var(--header-height);
+}
+
+[id] {
+  scroll-margin-top: var(--header-height);
+}
+```
+
+If header height changes with wrapping or zoom, avoid a stale hard-coded value. Prefer a stable layout, a responsive custom property, or measurement when necessary.
+
+## Conditions for visible movement
+
+A valid sticky declaration may appear not to move when:
+
+- neither inset on the desired axis is set;
+- the nearest scroll container never scrolls;
+- the containing block is too short to provide travel distance;
+- the sticky box is as large as or larger than its available sticky view rectangle;
+- Flexbox or Grid stretches the box so no movement remains;
+- another layer paints over it;
+- an unexpected ancestor created the nearest scroll container.
+
+These are constraint outcomes, not evidence that the browser “ignored” `position: sticky`.
+
+The sticky view rectangle and nearest-scrollport behavior are defined in [CSS Positioned Layout](https://www.w3.org/TR/css-position-3/#sticky-pos).

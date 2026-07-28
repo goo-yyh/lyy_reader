@@ -1,70 +1,142 @@
 # Button
 
-Source: https://courses.joshwcomeau.com/css-for-js/03-components/12-button
+A reusable button needs more than a background color. It should preserve native button semantics, expose a small and predictable variant API, show clear interaction states, and remain usable with the keyboard and high-contrast settings.
 
-Our Breadcrumbs component has some tricky elements, but ultimately it isn't a very dynamic component. Let's look at something a bit more interactive: a *button component*.
-
-![The figma specification for our Button component](../../images/04_modern_component_architecture_13_01_the_figma_specification_for_our_button_component.png)
+![Figma specification for the Button component](../../images/04_modern_component_architecture_13_01_the_figma_specification_for_our_button_component.png)
 
 ## Composition
 
-Before we start working on our `Button` component, we should talk about one more trick in the styled-components bag: **composition**.
+styled-components can extend an existing styled component:
 
-If we need multiple variants of a component, we can choose one component to serve as the base for another. For example:
+```jsx
+const BaseButton = styled.button`
+  border: 0;
+  border-radius: 0.375rem;
+  font: inherit;
+`;
 
-If you inspect that element in the devtools, you'll notice that it's applying *both* styles:
-
-```html
-<button class="iaGSPX coOzpk">Button</button>
-
-<style>
-  /* Base */
-  .iaGSPX {
-    font-size: 1.5rem;
-  }
-
-  /* PrimaryButton: */
-  .coOzpk {
-    background: #00f;
-    color: #fff;
-  }
-</style>
+const PrimaryButton = styled(BaseButton)`
+  background: royalblue;
+  color: white;
+`;
 ```
 
-(In the devtools, you should also see some additional classes that start with `sc-`. We can ignore those. They're added as labels, designed to be transformed by the [babel plugin](https://courses.joshwcomeau.com/css-for-js/03-components/04-setup) for improved debugging.)
+Rendering `<PrimaryButton>` applies both generated classes:
 
-This kind of composition is common in the CSS world, but styled-components handles a lot of the messier details for us, like ordering our class names so that conflicts are solved correctly.
+```html
+<button class="base-abc123 primary-def456">
+  Save
+</button>
+```
 
-## Mission brief
+```css
+.base-abc123 {
+  border: 0;
+  border-radius: 0.375rem;
+  font: inherit;
+}
 
-> Video skipped.
+.primary-def456 {
+  background: royalblue;
+  color: white;
+}
+```
+
+Composition is useful when variants share a stable foundation. Avoid long inheritance chains; once several variants override one another, a single component with explicit variant selectors is usually easier to understand.
+
+## A complete component
+
+```jsx
+import styled from 'styled-components';
+
+function Button({
+  variant = 'primary',
+  size = 'medium',
+  type = 'button',
+  children,
+  ...delegated
+}) {
+  return (
+    <ButtonRoot
+      {...delegated}
+      type={type}
+      data-variant={variant}
+      data-size={size}
+    >
+      {children}
+    </ButtonRoot>
+  );
+}
+
+const ButtonRoot = styled.button`
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 2.75rem;
+  padding: 0.625rem 1rem;
+  border: 2px solid transparent;
+  border-radius: 0.375rem;
+  font-family: 'Roboto', sans-serif;
+  font-size: 1rem;
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+
+  &[data-variant='primary'] {
+    background: hsl(245deg 70% 55%);
+    color: white;
+  }
+
+  &[data-variant='secondary'] {
+    border-color: currentColor;
+    background: transparent;
+    color: hsl(245deg 60% 40%);
+  }
+
+  &[data-size='small'] {
+    min-height: 2.25rem;
+    padding: 0.375rem 0.75rem;
+    font-size: 0.875rem;
+  }
+
+  &:hover:not(:disabled) {
+    filter: brightness(0.9);
+  }
+
+  &:focus-visible {
+    outline: 3px solid hsl(45deg 100% 50%);
+    outline-offset: 3px;
+  }
+
+  &:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+
+  @media (forced-colors: active) {
+    border-color: ButtonText;
+  }
+`;
+
+export default Button;
+```
+
+Important details:
+
+- the default `type="button"` prevents accidental form submission; callers can explicitly request `type="submit"`;
+- `...delegated` preserves native props such as `onClick`, `name`, `aria-*`, and `disabled`;
+- data attributes keep a finite set of variants in static CSS;
+- `:focus-visible` provides a visible keyboard focus indicator;
+- the disabled selector uses the real native state rather than a styling-only prop;
+- forced-colors mode receives a visible border even when custom backgrounds are replaced.
 
 ## Exercise
 
-Here are the resources you'll need for this exercise:
+Add an icon option while preserving the accessible name:
 
-- The starter files on CodeSandbox
-- The design file on Figma
-- My bonus lesson covering Figma
-
-This component uses the “Roboto” font. This font is already included (you can find the Google Fonts snippet [in public/index.html](https://codesandbox.io/s/jwc-button-exercise-eqm7e?file=/public/index.html:276-339)), so you can use it like so:
-
-```css
-font-family: 'Roboto', sans-serif;
-```
-
-> A note on outlines and Firefox
->
-> The Figma design includes custom “focus” styles, including a color-matched outline. Unfortunately, Firefox doesn't support tweaking the color of focus outlines.
->
-> In my opinion, custom focus styles are a “nice-to-have”, and so it's not a big deal if they aren't available for everyone. The fallback experience of Firefox's default focus styles is perfectly sufficient.
->
-> (If you're wondering *why* this doesn't work, given that the `outline-color` property is [supported in Firefox](https://caniuse.com/mdn-css_properties_outline-color), it's because interactive elements like buttons have special non-default outlines; we'll explore this distinction in [Module 9](https://courses.joshwcomeau.com/css-for-js/09-little-big-details/11.03-focus-outlines).)
-
-## Solution
-
-> Video skipped.
-
-You can access my final code on [CodeSandbox](https://codesandbox.io/s/jwc-button-exercise-solution-4dbpw?file=/src/Button.js).
-
-**Correction:** I made a few small mistakes in this video, with incorrect vertical padding and a couple of forgotten properties 😅. I have updated my solution to include these fixes.
+1. Accept `leadingIcon` and `trailingIcon` React nodes.
+2. Hide purely decorative icons from assistive technology.
+3. Keep at least a `0.5rem` gap between icon and label.
+4. Verify loading and disabled states without removing the button's text label.
+5. Test primary and secondary variants with keyboard focus and forced colors.

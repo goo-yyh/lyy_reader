@@ -1,16 +1,12 @@
-# 事件处理器
+# 事件处理函数
 
-Source: https://courses.joshwcomeau.com/joy-of-react/02-state/02-event-handlers
+在学习 React 状态的具体用法之前，需要先理解**事件**。
 
-之前,我们看 坚果和螺栓 工作与状态 React我们需要谈谈 *events*.
+用户与页面交互时，浏览器会触发大量事件，例如点击、输入、按键、聚焦和提交。
 
-由于用户与页面互动,数百个事件被作为回应发射. 浏览器就像一个入侵的私人调查员,跟踪你所做的每一个小事情.
+这些事件是动态 Web 应用的基础。应用通过监听事件来触发状态变化：用户点击“X”按钮时关闭提示，提交表单时显示加载状态。
 
-以下演示记录了众多不同的常见事件. **Try interacting with this widget,** 注意随后记录的事件流:
-
-当我们建立动态的网络应用程序时,这些事件变得超级重要. 我们将倾听这些事件, 并利用它们引发状态变化。 当用户点击"X"按钮时,我们解除了提示. 当用户提交表单时,我们会显示加载旋转器.
-
-为了应对一个事件,我们需要倾听它。 JavaScript 提供一种内在方式 做到这一点,与 `addEventListener` 方法 :
+要响应事件，首先要监听它。原生 JavaScript 提供了 `addEventListener`：
 
 ```js
 const button = document.querySelector('.btn');
@@ -22,9 +18,9 @@ function doSomething() {
 button.addEventListener('click', doSomething);
 ```
 
-在此代码中,我们正在监听针对特定元素的特定事件(点击).`.btn`). 我们有一个处理这个事件的职能, `doSomething`。当用户点击此特定按钮时,将引用我们的处理器功能,允许我们做一些回应。
+这段代码监听 `.btn` 元素上的点击事件，并把 `doSomething` 作为处理函数。用户点击该按钮时，浏览器会调用这个函数。
 
-网络平台也为此提供了另一种途径. 我们可以把处理器嵌进 HTML:
+Web 平台还允许直接把处理逻辑写进 HTML：
 
 ```html
 <button onclick="doSomething()">
@@ -32,7 +28,7 @@ button.addEventListener('click', doSomething);
 </button>
 ```
 
-React 在这个模式上,让我们通过一个事件处理器 JSX:
+React 沿用了这种“在元素上声明处理函数”的形式，但在 JSX 中传入的是 JavaScript 函数：
 
 ```jsx
 function App() {
@@ -48,73 +44,39 @@ function App() {
 }
 ```
 
-一样 `addEventListener`,此代码将履行同样的职责:当用户点击按钮时, `doSomething` 函数将调用。
+它与前面的原生监听器承担相同职责：用户点击按钮时，React 调用 `doSomething`。
 
-**This is the recommended way to handle events in React.** 虽然我们有时不得不使用 `addEventListener` 对于窗口级别事件(模块3涵盖),我们应该尝试使用“在X”道具,如 `onClick` 和 `onChange` 只要可能,就应该这样
+**这是 React 中处理元素事件的推荐方式。** 窗口级事件有时仍需要 `addEventListener`，但元素自身的点击、输入等事件应优先使用 `onClick`、`onChange` 这类 prop。
 
-有几个很好的理由:
+主要原因包括：
 
-1. 自动清理.
-  
-  每当我们添加一个活动听众, 我们也应该删除它 当我们完成,与
-  
-  删除事件聆听器
-  
-  如果我们忘记这样做,我们将引入一个
-  
-  记忆泄露?
-  
-  . React 当我们使用“在X”处理器函数时,自动删除我们的听众。
-2. 业绩得到改善。
-  
-  通过给 React 控制事件听众,它可以优化事物给我们,比如将多个事件听众一起批量,以减少内存消耗.
-3. 没有 DOM 互动。
-  
-  React 喜欢我们留在它的抽象。 我们一般尽量避免与 DOM 直接说 为了使用
-  
-  添加事件倾听器
-  
-  我们必须用
-  
-  查询选择器
-  
-  .
-  
-  这是我们应该避免的事。
-  
-  “快乐的道路” React 涉及让 React 做到这一点 DOM 操纵我们。
+1. **自动清理。** 手工添加监听器后，还应在不再需要时调用 `removeEventListener`；遗漏清理可能造成内存泄漏。通过 React 事件 prop 声明监听器时，React 会负责对应生命周期。
+2. **性能优化。** React 可以统一管理事件，并通过事件委托等机制减少监听器数量和内存开销。
+3. **避免直接操作 DOM。** 使用 `addEventListener` 往往需要先用 `querySelector` 获取元素。React 更推荐由框架负责 DOM 操作，让应用代码停留在声明式抽象中。
 
-> 停留在抽象中
+> 保持在 React 的抽象层内
 >
-> 我想再多谈一下最后一个问题, 因为它得到了一些非常重要的东西。
+> React 的核心思想之一，是替应用完成 DOM 操作。使用 React 时，业务代码通常不需要通过 `querySelector` 主动查找并修改元素。
 >
-> 背后的核心思想之一 React 这是它做的 DOM 操纵你。 使用时 React, **you shouldn't really be using `querySelector` at all**。我们希望留在里面 React抽象,而不是试图与它竞争来管理 DOM.
+> 如果同时让 React 与 jQuery 等工具管理同一片 DOM，两套机制可能互相覆盖或失去同步。即使某次直接修改看起来更简单，长期也会让界面状态更难推理。
 >
-> 当我开始学习 React 在2015年,我选择的工具是jQuery. 如果你不熟悉,jQuery是一个工具,它使得选择和修改 DOM这是一个 DOM 操作工具。
->
-> 我记得,我感到沮丧的是,我的“经过考验的真正”公约突然被认为是不良做法。 React有时,它似乎 *much simpler* 管理 DOM 与j查询,而不是试图 找出如何做到这一点 React.
->
-> 老实说,我回到了这种心态。 我试图弯曲 React 变成我熟悉的形状 React 只是没有那么灵活。 有一次我终于学会了做事 *properly*事情变得如此简单易行
->
-> 在学习新技术时,自然会尝试将其挤入熟悉的形状. 但我向你保证,你会有一个 **much better time** 学会与水流游泳 而不是试图对抗它。
+> 学习新技术时，人们自然会把它套进熟悉的模式。但 React 的声明式模型只有在让它完整管理界面时才最有效：描述目标 UI，而不是亲自编排每一步 DOM 修改。
 
-## 与 HTML
+## 与 HTML 事件属性的区别
 
-当我们看着 `onChange` 道具,它看起来与“in”非常相似。 HTML“添加事件处理器的方法。 但是,有一些关键的区别。
+JSX 的 `onChange` 很像 HTML 中的事件属性，但仍有几项关键差异。
 
-### 骆驼卡辛
+### 使用驼峰命名
 
-正如我们在最后一个模块中看到的,我们需要写 [“camelCased” attribute names in JSX](https://courses.joshwcomeau.com/joy-of-react/01-fundamentals/02.02-differences-from-HTML#case-sensitive-attributes)当心写作 `onClick`,首字母“C”,而不是 `onclick`一样 `onChange`, `onKeyDown`, `onTransitionEnd`,等编.
+JSX 事件 prop 使用驼峰命名。应写 `onClick`，其中 `C` 大写，而不是 `onclick`；`onChange`、`onKeyDown`、`onTransitionEnd` 也遵循同一规则。
 
-好消息是,如果你忘记了, 你会得到一个有用的控制台 警告你知道你的错误:
+写错时，控制台会给出类似提示：
 
-警告: 无效的事件处理器属性 `onclick`。你是说 `onClick`?
-
-这种常见的错误往往很容易发现. 让我们看看另一个共同的问题, 不幸的是, 很难发现。
+`Warning: Invalid event handler property \`onclick\`. Did you mean \`onClick\`?`
 
 ### 传递函数引用
 
-与事件处理者合作时 React我们需要通过一个 *reference* 到函数。 我们不调用功能,像我们在 HTML:
+React 事件处理函数需要接收**函数引用**，不能像 HTML 字符串属性那样立即调用函数：
 
 ```jsx
 // ✅ We want to do this:
@@ -124,9 +86,9 @@ function App() {
 <button onClick={doSomething()} />
 ```
 
-当我们加入括号时,我们立即引用函数,即刻 React 提出申请。 我们不想这样做,我们想给 React (单位:千美元) *reference* 到函数,以便 React 可以在以后用户点击按钮时调用此功能.
+加上圆括号会在 React 渲染应用、创建元素时立即调用函数。正确做法是把函数本身交给 React，让 React 在用户点击时再调用。
 
-以防万一 JSX 正在得到阻碍,这里的代码 写在编译 JavaScript:
+如果 JSX 让这一区别不够直观，可以看编译后的 JavaScript：
 
 ```js
 // ✅ Correct.

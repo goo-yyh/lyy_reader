@@ -1,37 +1,66 @@
-# Getting Started
+# Project Requirements and Build Order
 
-Source: https://courses.joshwcomeau.com/joy-of-react/project-blog/02-getting-started
+This project assumes a current App Router application with local MDX files in `content/`, reusable UI in `src/components/`, and server-only content helpers in `src/helpers/`.
 
-This project takes the same format as previous projects, like our [Word game clone](https://courses.joshwcomeau.com/joy-of-react/project-wordle) and our [Toast component](https://courses.joshwcomeau.com/joy-of-react/project-toast).
+Before implementation, confirm the runtime and scripts declared by the repository:
 
-First, you'll download the starter repository. This repo has a bunch of the less-interesting bits scaffolded out, so that we can focus on the most novel / challenging parts. The `README.md` document will guide you through the various exercises.
+```bash
+node --version
+npm install
+npm run dev
+```
 
-Here's the Github project link:
+Current Next.js releases require a modern Node.js runtime; use the exact minimum listed by the installed version rather than relying on an old project note. Run the production commands defined in `package.json` before considering the project complete.
 
-- https://github.com/joy-of-react/project-blog
+## Milestone 1: build the content index
 
-**The README is your home base.** It includes the instructions for what to do for each exercise, and some helpful pointers. It also contains the terminal commands you'll need to install dependencies, run a development server, and more.
+Read every `.mdx` file, parse and validate its frontmatter, derive the slug from the filename, and sort posts newest first. The homepage should render one summary card per post with a stable `slug` key.
 
-## Getting comfortable with the project
+## Milestone 2: render one article
 
-In addition to the code itself, it's worth taking a moment or two to familiarize yourself with what we're building!
+Create the `[postSlug]` route, validate the route parameter, load the corresponding file, and render its body through the selected MDX integration. Missing or invalid slugs must call `notFound()` rather than leak a raw file-system error.
 
-You can view the end result here:
+## Milestone 3: generate metadata
 
-- Blog homepage
+Use the same validated frontmatter for the page title and description. Add a title template in the root layout so article pages do not manually duplicate the site name.
 
-This project includes 4 blog posts. 3 of them are placeholders, created using AI. The only *real* blog post is [“Understanding the JavaScript Modulo Operator”](https://www.final-project.blog/javascript-modulo-operator). Incidentally, if you're not familiar with the Modulo operator (`%`), you should read this post! It'll help solve one of the exercises in the project.
+## Milestone 4: customize code blocks
 
-> A quick reminder about mindset
->
-> This project might very well be the greatest challenge you've faced in this course. You'll need to draw on the skills we've been building throughout the entire course, from Module 1 through Module 6.
->
-> **You should think of this project as the final boss of a notoriously-difficult video game.** Unless you have a ton of prior React experience, it's very likely that you'll hit some turbulence on some of these exercises.
->
-> **That's okay, though!** That's how we learn. It's like going to the gym: If you always stick to the really light weights, you won't get any stronger.
->
-> When you get stuck, check the README for links to helpful resources. You can revisit the content in earlier modules, and ask questions in Discord. There's also zero shame in watching the [solution videos](https://courses.joshwcomeau.com/joy-of-react/project-blog/03.01-solution), to see how I'd solve the problem, before giving it another shot.
+Map the MDX `pre` element to a server-compatible highlighted-code component. Preserve the language class emitted by fenced code, accessible text, horizontal overflow, and sufficient contrast in both themes.
 
-Here's that link to the repository one more time. Good luck, and have fun!
+## Milestone 5: embed the division model
 
-- https://github.com/joy-of-react/project-blog
+Register `DivisionGroupsDemo` in the MDX component map. Its controls should:
+
+- update the number of items and group size;
+- show complete groups and the remainder;
+- animate spatial changes without making animation necessary for comprehension;
+- namespace shared-layout identifiers so multiple demos can coexist;
+- respect the operating system's reduced-motion preference.
+
+## Milestone 6: embed the circular-colors model
+
+Build a controllable interval-driven demonstration of modulo wrapping. It needs play, pause, and reset controls; effect cleanup; functional state updates; and an accessible indication of the selected color.
+
+## Milestone 7: implement dark mode
+
+Define both themes with CSS custom properties. Initialize the theme before the first paint, let the user toggle it, persist the choice, and keep the DOM state used by CSS aligned with React state.
+
+## Optional production extensions
+
+- Generate `rss.xml` from the same content index, using an absolute canonical origin and escaped XML.
+- Add `generateStaticParams` so known local posts can be prerendered.
+- Provide a custom not-found page and ensure the existence check happens before streaming when a real HTTP 404 status matters.
+
+## Validation checklist
+
+Test the behavior, not only the appearance:
+
+1. Run lint, type checking, unit tests, and `next build`.
+2. Visit every generated slug and one invalid slug in a production server.
+3. Disable JavaScript and confirm that prose, headings, and code remain readable.
+4. Operate interactive controls with a keyboard and a screen reader.
+5. Enable reduced motion and verify that the explanation remains understandable.
+6. Reload both themes and watch the first frame for a flash or hydration warning.
+7. Validate the RSS response as XML and inspect its canonical URLs.
+8. Measure initial load and client navigation with realistic cache and network settings.

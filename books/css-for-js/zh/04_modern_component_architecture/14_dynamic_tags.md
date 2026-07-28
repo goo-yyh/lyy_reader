@@ -1,31 +1,63 @@
-# 动态标记
+# 动态标签
 
-Source: https://courses.joshwcomeau.com/css-for-js/03-components/13-link-button
+多态 `as` prop 可以改变样式组件最终渲染的元素或组件，同时保留原有样式。
 
-在这个课上,我们看看如何使用多态 `as` 要动态更改标签的道具 styled-components {\fn黑体\fs22\bord1\shad0\3aHBE\4aH00\fscx67\fscy66\2cHFFFFFF\3cH808080}让大家知道
+```jsx
+const Action = styled.button`
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  padding: 0.625rem 1rem;
+  border-radius: 0.375rem;
+  background: royalblue;
+  color: white;
+`;
 
-> 视频跳过 。
+function Example() {
+  return (
+    <>
+      <Action type="button">
+        Save changes
+      </Action>
 
-我们的解决方案是:
+      <Action as="a" href="/documentation">
+        Read documentation
+      </Action>
+    </>
+  );
+}
+```
 
-这是另一个简单的例子,这次用 React 路由器 `Link` 而非普通锚 :
+第一个 `Action` 渲染为 `<button>`，第二个渲染为 `<a>`；两者都会得到同一个生成类。
+
+## 渲染路由链接
+
+`as` 也可以接收 React 组件：
 
 ```jsx
 import { Link } from 'react-router-dom';
 
-function Button({ href, children }) {
+function NavigationAction() {
   return (
-    <Wrapper to={href} as={href ? Link : 'button'}>
-      {children}
-    </Wrapper>
+    <Action as={Link} to="/settings">
+      Open settings
+    </Action>
   );
 }
-
-const Wrapper = styled.button`
-  /* styles */
-`;
-
-render(<Button href="/">Hello</Button>);
 ```
 
-读更多 [styled-components documentation](https://styled-components.com/docs/api#as-polymorphic-prop).
+`to` 属于 React Router 的 `Link`，`href` 属于原生 `<a>` 元素。可复用多态组件必须把当前目标所需的 prop 正确转发下去。
+
+## 保留语义
+
+多态只是样式便利机制，并不意味着链接和按钮可以随意互换：
+
+- 提交、打开或切换等操作使用按钮；
+- 导航到另一个 URL 使用链接；
+- 不要给 `<a>` 元素添加 `disabled` 后就假设它拥有按钮行为；
+- 不要移除原生键盘行为，再用可点击 `<div>` 重新模拟；
+- 确认所选目标支持所有被转发的 prop。
+
+如果不同目标需要明显不同的行为，应分别创建 `Button` 和 `Link` 组件，让它们共享样式片段，而不是把差异藏进一个复杂的统一 API。
+
+更多细节参见 styled-components 文档中的 [`as` 多态 prop](https://styled-components.com/docs/api#as-polymorphic-prop)。

@@ -1,31 +1,63 @@
-# Dynamic tags
+# Dynamic Tags
 
-Source: https://courses.joshwcomeau.com/css-for-js/03-components/13-link-button
+The polymorphic `as` prop changes the element or component rendered by a styled component while preserving its styles.
 
-In this lesson, we'll see how to use the polymorphic `as` prop to dynamically change the tag that styled-components renders.
+```jsx
+const Action = styled.button`
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  padding: 0.625rem 1rem;
+  border-radius: 0.375rem;
+  background: royalblue;
+  color: white;
+`;
 
-> Video skipped.
+function Example() {
+  return (
+    <>
+      <Action type="button">
+        Save changes
+      </Action>
 
-Here's our solution, from the video:
+      <Action as="a" href="/documentation">
+        Read documentation
+      </Action>
+    </>
+  );
+}
+```
 
-Here's another quick example, this time using React Router's `Link` instead of a plain anchor:
+The first `Action` renders a `<button>`; the second renders an `<a>`. Both receive the same generated class.
+
+## Rendering a router link
+
+`as` can also receive a React component:
 
 ```jsx
 import { Link } from 'react-router-dom';
 
-function Button({ href, children }) {
+function NavigationAction() {
   return (
-    <Wrapper to={href} as={href ? Link : 'button'}>
-      {children}
-    </Wrapper>
+    <Action as={Link} to="/settings">
+      Open settings
+    </Action>
   );
 }
-
-const Wrapper = styled.button`
-  /* styles */
-`;
-
-render(<Button href="/">Hello</Button>);
 ```
 
-Learn more by reading the [styled-components documentation](https://styled-components.com/docs/api#as-polymorphic-prop).
+`to` belongs to React Router's `Link`, while `href` belongs to a native anchor. A reusable polymorphic component must forward the props required by the selected target.
+
+## Preserve semantics
+
+Polymorphism is a styling convenience, not permission to treat links and buttons as interchangeable:
+
+- use a button for an action such as submitting, opening, or toggling;
+- use a link for navigation to another URL;
+- do not attach `disabled` to an anchor and assume button behavior;
+- do not remove native keyboard behavior and recreate it with a clickable `<div>`;
+- ensure the selected target supports every prop being forwarded.
+
+If the alternatives need substantially different behavior, create separate `Button` and `Link` components that share a style fragment instead of hiding the difference behind one complicated API.
+
+See the styled-components documentation for the [`as` polymorphic prop](https://styled-components.com/docs/api#as-polymorphic-prop).

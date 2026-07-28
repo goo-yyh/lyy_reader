@@ -1,14 +1,12 @@
 # The Cascade
 
-Source: https://courses.joshwcomeau.com/css-for-js/01-rendering-logic-1/02-the-cascade
-
-Consider the following bit of CSS and HTML:
+An element can match many CSS rules at once:
 
 ```html
 <style>
   p {
-    font-weight: bold;
     color: hsl(0deg 0% 10%);
+    font-weight: 700;
   }
 
   .introduction {
@@ -21,94 +19,160 @@ Consider the following bit of CSS and HTML:
 </p>
 ```
 
-We've created two rules, one targeting a tag (`p`), another targeting a class (`introduction`). Then, we've created an HTML element that matches them both.
+The paragraph is bold and violet. There is no conflict for `font-weight`, so the declaration from `p` applies. Both rules declare `color`, so the cascade chooses one value for that property.
 
-You may already know what happens here: we wind up with a bold, violet paragraph. It plucks the `font-weight` declaration from the `p` tag, and the `color` declaration from the `.introduction` class.
+The cascade works **property by property**. It does not choose an entire rule and discard the others.
 
-This example shows the browser's *cascade algorithm* at work.
+## The decision order
 
-When the browser needs to display our introduction paragraph on the screen, it first needs to figure out which declarations apply to it. And before it can do that, it needs to collect a set of matching rules. Once it has a list of applicable rules, it works out any conflicts. I imagine this as a sort of deathmatch: if multiple selectors each apply the same property, it pits them against each other. Two fighters enter, but only one emerges.
+Specificity is only one stage of the algorithm. A useful author-facing model is:
 
-That's the main idea. The browser will take a set of applicable style rules, and whittle it down to a list of specific declarations that are applicable.
+1. **Relevance:** keep declarations whose selectors match and whose conditions, such as media queries, are true.
+2. **Origin and importance:** compare user-agent, user, and author origins, and whether a declaration is marked `!important`.
+3. **Cascade layer:** compare the priority of the `@layer` containing each declaration.
+4. **Specificity:** compare selectors that are still tied.
+5. **Scoping proximity:** for equally specific rules inside `@scope`, the rule whose scope root is closer wins.
+6. **Order of appearance:** if everything else ties, the later declaration wins.
 
-How does it determine which rules win each battle? It depends on the *specificity* of the selector.
+Only declarations still tied after one stage reach the next. A selector with enormous specificity cannot rescue a declaration that already lost to a higher-priority origin or layer.
 
-The CSS language includes many different selectors, and each selector has a relative power. For example, classes are "more specific" than tags, so if there is a conflict between a class and a tag, the class wins. IDs, however, are more specific than classes.
+Animations and transitions occupy special positions in this order. While a transition is actively producing a value, that value outranks even important declarations. Animation values outrank normal declarations but lose to important ones.
 
-## Similarities with JS merging
+### Origin and `!important`
 
-Here's a fun thought experiment: how might we implement the cascade in JavaScript?
+For ordinary declarations, author styles beat user styles, which beat user-agent defaults. Important declarations reverse the relevant origin order: important user preferences outrank important author styles, and important user-agent rules can outrank both.
 
-It turns out, JS has the perfect tool for the job: **[spread syntax](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Operators/Spread_syntax).**
+This reversal is intentional. A user may need a personal stylesheet for legibility or accessibility. Avoid using `!important` merely to win a local selector contest; it moves the declaration into a different priority group and makes later overrides harder.
 
-In principle, the cascade algorithm works something like this:
+## Specificity
 
-```js
-const appliedStyles = {
-  ...inheritedStyles,
-  ...tagStyles,
-  ...classStyles,
-  ...idStyles,
-  ...inlineStyles,
-  ...importantStyles
-};
-```
+Within the same origin, importance group, and layer, selectors are compared as a three-part weight:
 
-In our earlier example, we saw this CSS snippet:
+1. ID selectors
+2. Class selectors, attribute selectors, and pseudo-classes
+3. Type selectors and pseudo-elements
+
+Compare each column from left to right:
 
 ```css
-p {
-  font-weight: bold;
-  color: hsl(0deg 0% 10%);
+/* 0-0-1 */
+button {
+  color: navy;
 }
 
-.introduction {
-  color: violet;
+/* 0-1-0 */
+.action {
+  color: seagreen;
+}
+
+/* 1-0-0 */
+#save {
+  color: rebeccapurple;
 }
 ```
 
-This could be written in JavaScript as:
+If all three selectors match the same button, `#save` wins. If specificity ties, source order breaks the tie:
+
+```css
+.action {
+  color: seagreen;
+}
+
+.action {
+  color: darkorange;
+}
+```
+
+The button is dark orange because the second declaration appears later.
+
+Inline `style` attributes take precedence over normal author rules in the same overall origin. `!important` is not an extra specificity point; importance is decided before specificity.
+
+The `:where()` pseudo-class is useful when you want a precise match without adding specificity:
+
+```css
+/* The whole selector has specificity 0-0-1. */
+:where(.dialog, .popover) button {
+  font: inherit;
+}
+```
+
+The arguments inside `:where()` contribute zero specificity. By contrast, `:is()`, `:not()`, and `:has()` take the specificity of their most specific selector argument.
+
+## Cascade layers
+
+Layers let a project define priority explicitly instead of inflating selectors:
+
+```css
+@layer reset, base, components, utilities;
+
+@layer base {
+  #save {
+    color: navy;
+  }
+}
+
+@layer components {
+  .button {
+    color: seagreen;
+  }
+}
+
+@layer utilities {
+  :where(.danger) {
+    color: crimson;
+  }
+}
+```
+
+For **normal** declarations, a later layer outranks an earlier layer. The low-specificity utility rule therefore beats the ID rule in `base`. Normal styles that are not in any layer outrank all normal layered styles.
+
+Important declarations reverse layer order. Among layered `!important` declarations, an earlier layer wins; important declarations outside a layer have lower priority than important declarations inside layers. This reversal lets an early guardrail layer protect a small set of essential declarations without increasing selector specificity.
+
+Declare the order once, near the entry point:
+
+```css
+@layer guardrails, reset, base, components, utilities;
+```
+
+Adding rules to those named layers later does not change their established order.
+
+## A limited JavaScript analogy
+
+The final result can resemble object merging:
 
 ```js
-const tagStyles = {
-  fontWeight: 'bold',
-  color: 'hsl(0deg 0% 10%)',
-};
-const classStyles = {
-  color: 'violet',
-};
-
 const appliedStyles = {
-  ...tagStyles,
-  ...classStyles,
+  ...lowerPriorityDeclarations,
+  ...higherPriorityDeclarations,
 };
 ```
 
-The order that they're merged in is determined by *specificity*; class styles are more specific than tag styles, so they're merged in later. This way, they overwrite any conflicting styles. All non-conflicting styles are kept.
+This analogy explains why non-conflicting properties survive and conflicting properties are replaced. It does **not** model how CSS decides priority: origins, importance, layers, selector specificity, scopes, inheritance, and source order all participate before the browser obtains that final set.
 
-> Relevance in modern application development
->
-> CSS specificity gets pretty tricky pretty quickly when you dive below the surface. For example, if both of the following selectors match a button, which one has higher specificity?
->
-> - .form > button#submit
-> - #about-page button:last-of-type
->
->   ?
->
-> You can calculate it by adding up the tags, classes, and IDs, but honestly, **I don't think you need to know this stuff anymore.**
->
+Component-scoped styles reduce accidental conflicts, but they do not turn off the cascade. Global rules, third-party CSS, state selectors, inline styles, and layers can still interact. A small, predictable specificity policy is more robust than assuming a framework makes specificity irrelevant.
 
->
-> This is a *controversial opinion*, but if you work with a component-based framework like React, you shouldn't ever have selectors like this.
->
-> With the methodology we'll use in this course, styles are tied to components. We won't have gargantuan selectors reaching across an application. All of our styles will be colocated in one place, and *components* will be the mechanism of reuse, not classes.
->
-> I worked at [Khan Academy](https://www.khanacademy.org/), which was the first major non-Facebook application to use React. The codebase has been worked on by dozens and dozens of engineers since 2013! It's an *enormous*, complicated codebase. By far the most complex codebase I've worked on.
->
-> I mention it because it uses a component-based styling solution, and specificity issues **never came up.** Trust me when I say that if you follow the guidelines in this course, specificity wars will not be a problem for you.
->
-> Because of that, this course will spend much less time on the cascade than most other resources. Instead, we'll learn how to effectively use modern tooling and methodologies to solve problems for us.
->
-> We'll dig much deeper into this topic in [Module 3](https://courses.joshwcomeau.com/css-for-js/03-components).
->
-> If you do wish to go deeper into the cascade, I highly recommend this [lovely interactive article by Amelia Wattenberger](https://2019.wattenberger.com/blog/css-cascade).
+For a full precedence table, see [MDN's introduction to the cascade](https://developer.mozilla.org/en-US/docs/Web/CSS/Guides/Cascade/Introduction).
+
+## Practice
+
+Given the layered CSS above, determine the button color:
+
+```html
+<button id="save" class="button danger">
+  Delete draft
+</button>
+```
+
+Then append this unlayered rule:
+
+```css
+.button {
+  color: black;
+}
+```
+
+### Solution
+
+Before the unlayered rule is added, the button is crimson. `utilities` is the latest of the three matching normal layers, so its declaration wins before specificity is compared.
+
+After the unlayered rule is added, the button is black. Unlayered normal author styles outrank normal styles in named layers, even though `.button` is less specific than `#save`.

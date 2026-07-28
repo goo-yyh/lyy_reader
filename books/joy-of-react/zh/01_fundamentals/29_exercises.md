@@ -1,16 +1,14 @@
 # 练习
 
-Source: https://courses.joshwcomeau.com/joy-of-react/01-fundamentals/07.05-conditional-exercises
-
 ## 支持屏幕阅读器
 
-我们用过 JavaScript 操作员可以有条件地将一个绿色圆圈变成在线用户名旁边,但有一个问题:当有人使用屏幕阅读器访问我们的应用程序时会发生什么?
+我们已经使用 JavaScript 运算符，在在线用户的名字旁有条件地渲染绿色圆点。但这里存在一个问题：使用屏幕阅读器的用户访问应用时，会得到什么信息？
 
-> 什么是屏幕阅读器?
+> 什么是屏幕阅读器？
 >
-> 屏幕读取器是一款描述 DOM 用合成声音大声读出里面的内容 它是视力不佳或没有视力的人使用的重要工具(尽管屏幕阅读器被各类人更广泛使用,包括有阅读障碍或其他阅读障碍的人).
+> 屏幕阅读器是一种解析 DOM 并使用合成语音朗读其内容的软件。对于视力较弱或完全失明的人来说，它是至关重要的工具；此外，阅读障碍患者等许多其他人群也会使用屏幕阅读器。
 
-我们考虑一下 DOM 结构 :
+先看看下面的 DOM 结构：
 
 ```html
 <ul class="friends-list">
@@ -28,11 +26,11 @@ Source: https://courses.joshwcomeau.com/joy-of-react/01-fundamentals/07.05-condi
 </ul>
 ```
 
-问题在于 `<div class="green-dot">` 所以屏幕读者会忽略它。 如果有人看不到屏幕,他们就不会知道这个随机的地盘是用来表示有人在线!
+问题在于，`<div class="green-dot">` 没有任何语义，因此屏幕阅读器会忽略它。无法看到屏幕的用户不会知道，这个 `div` 表示某人当前在线。
 
-我们如何向使用屏幕阅读器的人们提供这些信息? 嗯,有很多有效的方法, 但我个人最喜欢的是使用一些 CSS 改为: **visually hide a chunk of text**.
+怎样才能把这条信息传达给屏幕阅读器用户？有效方案有很多，这里推荐使用 CSS **从视觉上隐藏一段文本**。
 
-这就是这个样子,用一种习惯 `VisuallyHidden` 组件 :
+下面通过自定义的 `VisuallyHidden` 组件演示其用法：
 
 ```jsx
 <p>
@@ -43,25 +41,17 @@ Source: https://courses.joshwcomeau.com/joy-of-react/01-fundamentals/07.05-condi
 </p>
 ```
 
-您的任务是使用此组件在在线用户名称后添加后缀“ 在线 ” 。
+你的任务是使用这个组件，在在线用户的名字后添加后缀 “(Online)”。
 
-**Acceptance Criteria:**
+**验收标准：**
 
-- 在线用户应在其名字后添加“在线”字样。
-- 那个
-  
-  视觉隐藏
-  
-  应当使用组件来确保此文本不显示在视觉上。
+- 在线用户的名字后应添加文本 “(Online)”。
+- 使用 `VisuallyHidden` 组件，确保这段文本不会显示在屏幕上。
 - 离线用户不应受到影响。
 
-**Solution:**
+**解答：**
 
-> 视频跳过 。
-
-> 解决方案代码
->
-
+> 解答代码
 >
 > ```jsx
 > function Friend({ name, isOnline }) {
@@ -77,11 +67,9 @@ Source: https://courses.joshwcomeau.com/joy-of-react/01-fundamentals/07.05-condi
 > }
 > ```
 
-如果您想更多地了解这个组件, 并看到一个“ 适应” 版本, 能够切换开发模式中的可见度, 请检查 [the VisuallyHidden snippet](https://www.joshwcomeau.com/snippets/react-components/visually-hidden/) 在我的博客上。
-
-> 视觉隐藏对 aria- label
+> VisuallyHidden 与 aria-label
 >
-> 你可能会在想:我们能否使用 `aria-label` 属性?
+> 你可能会想：能否改用 `aria-label` 属性解决这个问题？
 >
 > ```jsx
 > function Friend({ name, isOnline }) {
@@ -99,10 +87,10 @@ Source: https://courses.joshwcomeau.com/joy-of-react/01-fundamentals/07.05-condi
 > }
 > ```
 >
-> 那个 `aria-label` 属性是将额外的语义数据添加到我们的标记中的一种方法。 完全不影响视觉呈现,但屏幕阅读器等辅助工具会大声读取.
+> `aria-label` 属性可以为标记添加额外的语义信息。它完全不会改变视觉呈现，但屏幕阅读器等辅助工具会朗读它的值。
 >
-> **In this particular case, however, we can't use `aria-label`.** 这是因为 `aria-label` 只对某些类型的元素起作用,如按钮和图像. 屏幕阅读器会忽略 `aria-label` 非语义元素如 `div`.
+> **不过，在这个具体场景中不能使用 `aria-label`。** `aria-label` 只适用于按钮和图像等特定类型的元素；屏幕阅读器会忽略 `div` 这类非语义元素上的 `aria-label`。
 >
-> 也使用隐形文字 [works better with auto-translation tools](https://adrianroselli.com/2019/11/aria-label-does-not-translate.html);这些工具将永远翻译页面上的文本(无论它是否与 CSS 但并非总能翻译, `aria-label` 数值。
+> 视觉隐藏文本还[更适合自动翻译工具](https://adrianroselli.com/2019/11/aria-label-does-not-translate.html)：这些工具总会翻译页面中的文本，无论它是否被 CSS 隐藏，却不一定会翻译 `aria-label` 的值。
 >
-> 据我所知,没有发生 `aria-label` 优于无障碍专家的隐形文字。 我很久没有使用过 `aria-label`我鼓励你们也不要这样!
+> 据作者了解，无障碍专家并不会在任何场景中优先推荐 `aria-label`，而不是视觉隐藏文本。作者已经很久没有使用 `aria-label`，也建议你尽量避免使用它。

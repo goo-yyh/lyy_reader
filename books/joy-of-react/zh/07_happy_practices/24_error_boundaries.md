@@ -1,143 +1,80 @@
 # 错误边界
 
-Source: https://courses.joshwcomeau.com/joy-of-react/05-happy-practices/11-error-boundaries
+默认情况下，未捕获的渲染错误可能会移除受影响的 React 根节点。错误边界可以把故障限制在一棵子树中，并渲染后备界面，让其他界面仍然可用。
 
-视频摘要
-
-以这个例子来看,
-
-![Screenshot of the default output](../../images/07_happy_practices_24_01_screenshot_of_the_default_output.png)
-
-我们有一个 `Ticker` 使用 SWR 库从测试 API 获取假数据的组件 :
+错误边界用于处理**意外故障**。请求被拒绝、表单输入无效或记录不存在等预期状态，通常应该显式表示：
 
 ```jsx
-import React from 'react';
-import useSWR from 'swr';
-
-const ENDPOINT =
-  'https://jor-test-api.vercel.app/api/get-stock-quotes';
-
-async function fetcher(endpoint) {
-  const response = await fetch(endpoint);
-  const json = await response.json();
-
-  return json.data;
-}
-
-function Ticker() {
-  const { data, isLoading } = useSWR(
-    ENDPOINT,
-    fetcher
-  );
-
+function Ticker({ quotes, error, isLoading }) {
   if (isLoading) {
-    return null;
+    return <p>Loading market data…</p>;
+  }
+
+  if (error) {
+    return (
+      <p role="status">
+        Market data is temporarily unavailable.
+      </p>
+    );
+  }
+
+  if (!Array.isArray(quotes)) {
+    throw new Error(
+      'Ticker expected quotes to be an array'
+    );
   }
 
   return (
-    <section className="ticker">
-      <dl>
-        {data.map(
-          ({ id, title, value, change }) => (
-            <React.Fragment key={id}>
-              {/* ✂️ UI stuff */}
-            </React.Fragment>
-          )
-        )}
-      </dl>
-    </section>
+    <ul>
+      {quotes.map((quote) => (
+        <li key={quote.symbol}>
+          {quote.symbol}: {quote.price}
+        </li>
+      ))}
+    </ul>
   );
 }
 ```
 
-这个代码在“幸福的道路上”是行得通的,但如果出了问题怎么办? 如果服务器不能提供我们要求的数据呢?
+请求失败是预料之中的分支。无效的数据形状则意味着某项假设已被破坏，可以由外层错误边界处理。
 
-我们可以用这个测试 `simulatedError` 查询参数 :
+## 可复用的 class 错误边界
 
-```js
-const ENDPOINT =
-  'https://jor-test-api.vercel.app/api/get-stock-quotes?simulatedError=true';
-```
-
-当我们这样做时,我们得到一个错误消息:
-
-TypeError: 无法读取未定义的属性( 正在读取“ 地图 ”)
-
-问题是我们没有 *have* 任何数据,因为服务器返回错误 。 我们的组件还没有执行任何错误处理。
-
-我们可以而且应该增加错误处理, 但说实话, *it's hard to anticipate all possible errors*。几乎从定义上讲,错误是罕见的事件,边缘案例很难预测。
-
-本部分, `<Ticker>` 显示股票价格,是本页相对不重要的部分。 访问此页面的大多数人可能都在这里,
-
-因此,一个无关紧要的问题 打破了整个经验,这似乎是个耻辱。 如果我们能"分割"这里的问题, 这样这个错误只会影响 `<Ticker>` 组件?
-
-**This is what Error Boundaries allow us to do.**
-
-我创造了一个习惯 `ErrorBoundary` 组件。 我们很快会查清楚,但首先,我们是如何执行的:
+React 仍然没有提供用于定义错误边界的函数组件 API。手写边界会使用 `static getDerivedStateFromError` 选择后备界面，并使用 `componentDidCatch` 上报详细信息：
 
 ```jsx
-import React from 'react';
+// ErrorBoundary.js
+import { Component } from 'react';
 
-import Header from './Header';
-import Ticker from './Ticker';
-import Stories from './Stories';
-import ErrorBoundary from './ErrorBoundary';
+class ErrorBoundary extends Component {
+  state = {
+    error: null,
+  };
 
-function App() {
-  return (
-    <>
-      <Header />
-      <ErrorBoundary
-        fallback={
-          <div className="error">
-            Stock ticker couldn't load
-          </div>
-        }
-      >
-        <Ticker />
-      </ErrorBoundary>
-      <main>
-        <h1>Top Stories</h1>
-        <Stories />
-      </main>
-    </>
-  );
-}
-```
-
-我们正在包装 `<Ticker>` 我们内部的元素 `ErrorBoundary`因此,如果 `Ticker` 组件爆炸:
-
-![Screenshot of the default output](../../images/07_happy_practices_24_02_screenshot_of_the_default_output.png)
-
-不幸的是,错误边界是少数未被迁移到钩子的特性之一. 我们仍然需要使用类组件来计算我们的错误界限.
-
-好消息是,我一般只创造一个 `ErrorBoundary` 每个代码库的组件, 当我需要新的错误边界时, 重复使用此组件。 因此,我们不需要实际的工作 与课堂组件, 一旦我们设置了这一点。
-
-这是代码:
-
-```jsx
-import React from 'react';
-
-class ErrorBoundary extends React.Component {
-  // Equivalent to:
-  // const [hasError, setHasError] = useState(false);
-  constructor(props) {
-    super(props);
-    this.state = { hasError: false };
+  static getDerivedStateFromError(error) {
+    return { error };
   }
 
-  static getDerivedStateFromError() {
-    return { hasError: true };
+  componentDidCatch(error, info) {
+    this.props.onError?.(error, info);
   }
 
-  componentDidCatch(error, errorInfo) {
-    console.error(error);
-    console.info({ errorInfo });
-  }
+  reset = () => {
+    this.setState({ error: null });
+  };
 
   render() {
-    if (this.state.hasError) {
-      return this.props.fallback || null;
+    const { error } = this.state;
+
+    if (error !== null) {
+      if (this.props.fallbackRender) {
+        return this.props.fallbackRender({
+          error,
+          reset: this.reset,
+        });
+      }
+
+      return this.props.fallback ?? null;
     }
 
     return this.props.children;
@@ -147,151 +84,162 @@ class ErrorBoundary extends React.Component {
 export default ErrorBoundary;
 ```
 
-我们不会太深入地研究这个问题, 因为了解阶级成分并不重要。 但这里的简短总结:
-
-- 构造器
-  
-  用于初始化状态变量。
-- 提交
-  
-  是所有的东西去的地方。 这个方法相当于我们功能组成部分内的一切
-  
-  除外
-  
-  钩子
-- 组件DidCatch
-  
-  允许我们在错误发生时登录
-- 从错误中获取已生效状态
-  
-  执行错误边界。
-
-当任何子元件发生错误时, `getDerivedStateFromError` 方法拦截它。 与其炸掉整页 不如翻翻我们的状态变量 `hasError`从假到真
-
-在渲染方法中,我们制造 `children` 默认道具( `<Ticker>` ),但如果 `hasError` 确实,如果提供的话,我们提供反面内容。
-
-这个手动组件可以用来"壁起来"我们应用的不同部分,保证一个部分的问题不会影响另一个部分. 因此,我们代码中的小问题不会引起 *big* 给用户带来麻烦!
-
-> 视频跳过 。
-
-这是录像里的沙盒:
-
-> 开发中的错误边界
->
-> 自从拍摄了上面的视频, React其开发“ 错误覆盖” 已被更新, 这样它仍然会显示标准错误屏幕, 即使一个错误边界成功发生错误 。 你可以多读读这个变化 [on Github](https://github.com/facebook/create-react-app/issues/6530#issuecomment-662914362)如果你好奇的话
->
-> 令人沮丧的是,这意味着我们无法分辨出错误边界是否在开发中起作用(至少是在使用我代码操场使用的特定构建工具时).
->
-> **The good news is that things still work correctly in production.** 从用户的角度来看,没有什么变化。 所以我们的应用中仍应使用错误边界。 只是无法在这个课程平台上测试它们.
->
-> 抱歉弄错了!
-
-```html
-import React from 'react';
-
-import Header from './Header';
-import Ticker from './Ticker';
-import Stories from './Stories';
+```jsx
+// MarketPanel.js
 import ErrorBoundary from './ErrorBoundary';
+import Ticker from './Ticker';
 
-function App() {
+function MarketPanel(props) {
   return (
-    <>
-      <Header />
-      
-      <ErrorBoundary
-        fallback={
-          <div className="error">
-            Stock ticker couldn't load
-          </div>
-        }
-      >
-        <Ticker />
-      </ErrorBoundary>
-      
-      <main>
-        <h1>Top Stories</h1>
-        <Stories />
-      </main>
-    </>
+    <ErrorBoundary
+      fallbackRender={({ reset }) => (
+        <section role="alert">
+          <h2>Market panel unavailable</h2>
+          <p>
+            This section encountered an unexpected
+            problem.
+          </p>
+          <button type="button" onClick={reset}>
+            Try again
+          </button>
+        </section>
+      )}
+      onError={(error, info) => {
+        console.error(
+          'Market panel render failed',
+          error,
+          info.componentStack
+        );
+      }}
+    >
+      <Ticker {...props} />
+    </ErrorBoundary>
   );
 }
 
-export default App;
+export default MarketPanel;
 ```
 
-## 跟踪错误
+重置操作会清除边界状态，并尝试重新渲染子节点。只有当原因已经消失时，它才会成功，例如无效缓存数据已被清除，或者变化后的路由提供了有效输入。也可以通过修改错误边界的 React `key` 来重置它。
 
-错误边界允许我们缓冲意外代码故障的打击,但是如果我们想要得到有关它们的通知,这样我们就可以完全为未来的用户解决问题?
+不要在面向用户的后备界面中暴露原始堆栈或敏感错误详情。应把诊断信息发送到受控的错误上报系统，并为用户提供稳定的恢复路径。
 
-喜欢的错误跟踪器 [Sentry](https://sentry.io/) 和 [LogRocket](https://logrocket.com/) 可以帮助我们整理这些出乎意料的问题 他们会让我们看看问题是如何频繁发生的, 并提供一堆元数据来帮助我们理解和解决问题。
+## 错误边界能捕获什么
 
-哨兵SDK甚至有一个 [ErrorBoundary component](https://docs.sentry.io/platforms/javascript/guides/react/features/error-boundary/)它有点像我们在这个课上看到的, 但它也收集了我们失败的数据。
+错误边界会捕获 React 在渲染后代组件及执行其生命周期工作时遇到的错误。它不会捕获：
 
-错误追踪超出了这个课程的范围,但是如果你对这个话题感兴趣,你可以随意去挖掘!
+- 边界自身抛出的错误；
+- 事件处理函数中的错误；
+- `setTimeout` 或渲染结束后 Promise 被拒绝等普通异步回调错误；
+- 服务端渲染错误。
 
-## 绘制逻辑边界
+预期的事件和请求失败应在发生位置处理。如果异步故障需要有意传递给错误边界，组件库可以提供命令式桥接。在 React 19 中，传给 `startTransition` 的函数所抛出的错误会由最近的错误边界捕获。
 
-错误界限的其中一件酷事是 它们绕着 *entire slice* 会 议 日 程 和 议 程 React 树。 他们会发现错误 扔在孩子,孙子,曾孙... 一路下关.
+开发工具仍然可能记录已捕获错误或显示错误覆盖层。这不代表边界失效；应确认后备界面已经渲染，并测试生产构建，因为不同框架和构建工具的开发覆盖层行为不同。
 
-例如,假设我们重构我们的新闻阅读器应用软件,现在有多个组件参与显示实时市场价格:
+## 使用 `react-error-boundary`
+
+仍在维护的 [`react-error-boundary`](https://github.com/bvaughn/react-error-boundary) 包提供可复用的客户端错误边界、重置行为和 `useErrorBoundary` 桥接：
+
+```bash
+npm install react-error-boundary
+```
 
 ```jsx
-function App() {
+import {
+  ErrorBoundary,
+} from 'react-error-boundary';
+
+function MarketRoute({
+  market,
+  quotes,
+  error,
+  isLoading,
+  onResetMarket,
+}) {
   return (
-    <>
-      <Header />
-
-      <ErrorBoundary>
-        <RealTimeInfo />
-      </ErrorBoundary>
-
-      <Stories />
-    </>
+    <ErrorBoundary
+      fallbackRender={({
+        resetErrorBoundary,
+      }) => (
+        <section role="alert">
+          <h2>Market data unavailable</h2>
+          <button
+            type="button"
+            onClick={resetErrorBoundary}
+          >
+            Try again
+          </button>
+        </section>
+      )}
+      onError={(error, info) => {
+        console.error(
+          'Market route render failed',
+          error,
+          info.componentStack
+        );
+      }}
+      onReset={() => {
+        onResetMarket(market);
+      }}
+      resetKeys={[market]}
+    >
+      <Ticker
+        error={error}
+        isLoading={isLoading}
+        quotes={quotes}
+      />
+    </ErrorBoundary>
   );
-}
-
-function RealTimeInfo() {
-  return (
-    <Ticker />
-  );
-}
-
-function Ticker() {
-  const { data, isLoading } = useSWR(ENDPOINT, fetcher);
-
-  return data.map(item => (
-    <Price key={item.id} item={item} />
-  ));
-}
-
-function Price({ item }) {
-  // ✂️ Display the item info
 }
 ```
 
-`RealTimeInfo` 是在 `<ErrorBoundary>`,但边界也包围 `Ticker` 和 `Price`. **If an error is thrown in *任何* of these components, it'll be caught by the error boundary.**
+许多路由器和应用框架也提供路由级错误边界。可以用它们处理路由和数据加载故障，再在内部添加组件级边界，让相互独立的区域能够分别失败。
 
-如果我们画出我们的 React 树,边界环绕着整个应用程序:
+## React 19 根节点错误回调
 
-![Diagram showing an error boundary drawn around part of an element tree](../../images/07_happy_practices_24_03_diagram_showing_an_error_boundary_drawn_around_part_of_an_element_tree.svg)
+React 19 增加了用于集中上报的根节点级回调：
 
-我喜欢把它想成一个强力场 保护其余的应用程序 免受这棵树的爆炸影响
+```jsx
+import { createRoot } from 'react-dom/client';
 
-我们甚至被允许 *nest* 错误边界 。 当一个错误被抛出时,它会从树上泡出,直到它到达最近的边界:
+const container =
+  document.getElementById('root');
 
-![Diagram showing nested error boundaries](../../images/07_happy_practices_24_04_diagram_showing_nested_error_boundaries.svg)
+function logRootError(kind, error, errorInfo) {
+  console.error(
+    kind,
+    error,
+    errorInfo.componentStack
+  );
+}
 
-如果里面有错误 `<Comment />`。它会泡到最近的误差边界,它会包围 `<Discussion />`. 我们会做一些倒置的UI代替评论部分,但文章本身仍然可以访问.
+const root = createRoot(container, {
+  onCaughtError(error, errorInfo) {
+    logRootError('caught', error, errorInfo);
+  },
+  onUncaughtError(error, errorInfo) {
+    logRootError('uncaught', error, errorInfo);
+  },
+  onRecoverableError(error, errorInfo) {
+    logRootError('recoverable', error, errorInfo);
+  },
+});
 
-这是我们如何使用错误边界的好例子 *strategically*我们的目标是当事情出问题时尽量减少损失。
+root.render(<App />);
+```
 
-Brandon Dail的博客文章很精彩: [“Fault Tolerance”](https://www.brandondail.com/posts/fault-tolerance-react)。这个博客文章深入挖掘了这个问题的准确性,研究了在几个现实世界情景中应用错误边界的地方. 页:1 *highly* 建议检查出来,现在。
+`onCaughtError` 观察已被错误边界处理的错误，`onUncaughtError` 观察没有错误边界处理的错误，`onRecoverableError` 观察 React 自动恢复的故障。应协调根节点和边界的上报逻辑，避免重复记录同一个故障。
 
-为了提供我自己的现实世界的例子,我用一些方法在这个课程平台上使用错误边界:
+## 选择边界位置
 
-- 每个游乐场被包在一个错误的边界上,这样一个游乐场的爆炸就不会打破整个课.
-- “创造注释”抽屉用错误边界包裹,以防该注释功能出现意想不到的问题。
-- 有些课程有多个"页". 每页被包在一个错误的边界上,这样一个断开的课段就不会点燃整个课程.
+应该围绕有意义的恢复单元放置错误边界：
 
-关于错误边界的更多信息,请查看 [official docs](https://react.dev/reference/react/Component#catching-rendering-errors-with-an-error-boundary).
+- 一条路由或主要页面区域；
+- 独立的仪表盘面板；
+- 编辑器、预览或第三方集成；
+- 可以独立失败的用户生成内容或插件内容。
+
+不要包裹每一个小组件。后备界面应该替代一块完整连贯的 UI，并保留足够的周围上下文，让用户能够恢复。错误边界可以嵌套；错误会由能够成功渲染后备界面的最近边界处理。
+
+更多信息参见 React 官方的[使用错误边界捕获渲染错误](https://react.dev/reference/react/Component#catching-rendering-errors-with-an-error-boundary)和当前的 [`createRoot` 错误回调](https://react.dev/reference/react-dom/client/createRoot#error-logging-in-production)。

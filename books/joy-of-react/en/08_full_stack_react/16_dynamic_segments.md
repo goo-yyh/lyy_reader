@@ -1,157 +1,145 @@
 # Dynamic Segments
 
-Source: https://courses.joshwcomeau.com/joy-of-react/06-full-stack-react/04.03-dynamic-segments
+A dynamic segment lets one route structure render many resources. Instead of creating a separate file for every profile, a bracketed folder captures part of the URL as data.
 
-Video Summary
+For `/profiles/ada`, use this route:
 
-A common convention on the web is to embed unique IDs within the URL. For example, on Twitter, the format is `twitter.com/[handle]`, where `handle` is a unique ID for each user.
+![A profileId dynamic segment directory](../../images/08_full_stack_react_16_01_profile_id_directory.png)
 
-No matter what their handle is, we render the same layout, the same components. But the handle is used to pull all of the data we need, to serve as content for that view.
-
-How might we do something like this in Next?
-
-I created my own mini social network, with the following component:
-
-```jsx
-// /src/app/profiles/1/page.js
-import React from 'react';
-import { Globe } from 'react-feather';
-
-import { getProfileInfo } from '../../../helpers';
-
-async function ProfilePage() {
-  const profile = await getProfileInfo('1');
-
-  return (
-    <main>
-      {/* UI stuff here */}
-    </main>
-  );
-}
-
-export default ProfilePage;
+```text
+src/app/
+└── profiles/
+    └── [profileId]/
+        └── page.tsx
 ```
 
-In a real app, `getProfileInfo` would perform a database call. In this app, it's an async function that waits ~500ms and then plucks a value off a JS object.
+The name inside brackets becomes the parameter key.
 
-This is a Server Component, and so none of this JS will run on the client.
+## Awaiting route parameters
 
-As it stands, I've hardcoded two things:
+In current Next.js App Router page APIs, both `params` and `searchParams` are Promises:
 
-- The page's directory is
-  
-  /profiles/1
-  
-  .
-- We're calling
-  
-  getProfileInfo
-  
-  with the string
-  
-  "1"
-  
-  .
+```tsx
+import { notFound } from 'next/navigation';
+import { getProfile } from '@/lib/profiles';
 
-In order to make this work for *any* profile ID, we'll use a Next feature called *Dynamic Segments*.
+type Props = {
+  params: Promise<{ profileId: string }>;
+  searchParams: Promise<{
+    campaign?: string | string[];
+  }>;
+};
 
-First, I'll update the directory name to `[profileId]`:
-
-![](../../images/08_full_stack_react_16_01_profile_id_directory.png)
-
-By adding square brackets, we're telling Next that this is a dynamic segment. Essentially, a catch-all route that will match any string, and capture it in a variable called `profileId`.
-
-Then, inside our component, we'll add a `params` prop:
-
-```jsx
-async function ProfilePage({ params }) {
-  const profile = await getProfileInfo(params.profileId);
-
-  return (
-    <main>
-      {/* UI stuff here */}
-    </main>
-  );
-}
-```
-
-Remember, when it comes to page components in Next, we're not the ones rendering them. We haven't added a `<ProfilePage />` element anywhere! It's the framework that renders this component for us. And when it does, it includes some helpful props.
-
-`params` is an object that collects all dynamic segments. If we log it out, we'll see:
-
-```json
-// When visiting localhost:3001/profiles/josh
-{
-  "profileId": "josh"
-}
-```
-
-We can have as many dynamic segments as we want. For example, I can add another subdirectory:
-
-![](../../images/08_full_stack_react_16_02_directory_with_mood.png)
-
-Now I can visit `/profiles/josh/happy`, and our `params` object will collect both key/value pairs:
-
-```json
-{
-  "profileId": "josh",
-  "mood": "happy"
-}
-```
-
-Finally, we can also access *query params* using the `searchParams` prop:
-
-```jsx
-async function ProfilePage({
+export default async function ProfilePage({
   params,
   searchParams,
-}) {
-  const profile = await getProfileInfo(params.profileId);
+}: Props) {
+  const { profileId } = await params;
+  const query = await searchParams;
+
+  if (!/^[a-z0-9-]+$/i.test(profileId)) {
+    notFound();
+  }
+
+  const profile = await getProfile(profileId);
+
+  if (!profile) {
+    notFound();
+  }
+
+  const campaign = Array.isArray(query.campaign)
+    ? query.campaign[0]
+    : query.campaign;
 
   return (
     <main>
-      {/* UI stuff here */}
+      <h1>{profile.displayName}</h1>
+      {campaign && <p>Campaign: {campaign}</p>}
     </main>
   );
 }
 ```
 
-When we visit `/profiles/josh?campaign=halloween`, for example, `searchParams` will contain this query parameter:
+Visiting `/profiles/ada?campaign=summer` gives:
 
-```json
-{
-  "campaign": "halloween",
+- `profileId`: `"ada"`
+- `campaign`: `"summer"`
+
+Path parameters identify route segments. Search parameters represent optional query data and can appear more than once, which is why a value may be a string or an array.
+
+Next.js 15 temporarily allowed some synchronous access for migration. Current code should await these APIs; do not use the transitional behavior as a design pattern.
+
+## Multiple dynamic segments
+
+Dynamic folders can be nested:
+
+![Two dynamic segments for profile and mood](../../images/08_full_stack_react_16_02_directory_with_mood.png)
+
+```text
+src/app/profiles/[profileId]/[mood]/page.tsx
+```
+
+For `/profiles/ada/focused`, the type is:
+
+```ts
+type Params = Promise<{
+  profileId: string;
+  mood: string;
+}>;
+```
+
+Use stable, URL-safe identifiers. If a display name can change, a permanent ID or immutable slug usually makes a better route key.
+
+## Catch-all segments
+
+Bracket variants control how many path segments are captured:
+
+- `[slug]` captures exactly one segment as a string.
+- `[...slug]` captures one or more segments as a string array.
+- `[[...slug]]` captures zero or more segments; the value is `undefined` when no segment exists.
+
+For example, `app/docs/[...parts]/page.tsx` maps `/docs/react/rendering` to `{ parts: ['react', 'rendering'] }`.
+
+Catch-all routes are useful for hierarchical documentation, but a deeply permissive route still needs validation and a clear not-found result.
+
+## Prerendering known values
+
+`generateStaticParams` enumerates values that can be prerendered:
+
+```tsx
+export async function generateStaticParams() {
+  const profiles = await listPublicProfiles();
+
+  return profiles.map((profile) => ({
+    profileId: profile.id,
+  }));
 }
 ```
 
-Being able to access route and query params is a critical part of any full-stack web framework. I've seen many, many different implementations, across frameworks and languages. And I have to say, I think Next's solution is my favourite. It's incredibly powerful, while also being quite straightforward and relatively easy to understand.
+The returned objects use the same key names as the dynamic folders. The page still awaits `params`.
 
-As I mentioned, the Next routing rabbit hole goes deep, but even if you never learn anything else about routing in Next, we've covered enough that you can build some *really* cool stuff!
+With the optional Next.js 16 Cache Components model enabled, runtime parameters that were not supplied by `generateStaticParams` belong to request-time work and must be handled with the appropriate Suspense boundary. Without that option, follow the default rendering and caching model for the project.
 
-> Video skipped.
+## Reading parameters in a Client Component
 
-The code from this video can be found on Github:
+Use `useParams` when client interaction genuinely needs the current dynamic values:
 
-- github.com/joy-of-react/next-routing-demo
+```tsx
+'use client';
 
-You can also learn more about Dynamic Segments in [the Next.js documentation](https://nextjs.org/docs/app/building-your-application/routing/dynamic-routes).
+import { useParams } from 'next/navigation';
 
-> Update in Next 15
->
-> As of Next 15, `params` and `searchParams` need to be `await`-ed:
->
-> ```jsx
-> async function ProfilePage({
->   params,
->   searchParams,
-> }) {
->   const { profileId } = await params;
->   const { campaign } = await searchParams;
->
->   const profile = await getProfileInfo(profileId);
-> }
-> ```
->
-> This change has been made to the [next-routing-demo repo](https://github.com/joy-of-react/next-routing-demo).
->
-> If you have older projects that don’t use the `await` keyword, you can [use the official codemod](https://nextjs.org/docs/messages/sync-dynamic-apis#possible-ways-to-fix-it) to automatically update your code. I used it on my blog, and it works surprisingly well!
+export default function ProfileControls() {
+  const { profileId } = useParams<{ profileId: string }>();
+
+  return <button type="button">Follow {profileId}</button>;
+}
+```
+
+Prefer the page’s server `params` prop for data fetching. This avoids waiting for hydration and keeps trusted data access off the client.
+
+## Treat parameters as untrusted input
+
+Route parameters come from the URL. Validate their syntax, authorize access to the referenced resource, use parameterized database queries, and return `notFound()` for absent public resources. A valid identifier is not proof that the current user may read it.
+
+The current Promise-based API and catch-all behavior are documented in [Dynamic Segments](https://nextjs.org/docs/app/api-reference/file-conventions/dynamic-routes).

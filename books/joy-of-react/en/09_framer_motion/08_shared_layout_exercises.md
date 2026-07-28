@@ -1,176 +1,194 @@
-# Shared Layout Exercises
+# Exercise: Complete a Widget Processor
 
-Source: https://courses.joshwcomeau.com/joy-of-react/07-framer-motion/04.02-shared-layout-exercises
+Build a two-column processor in which every widget has a stable identity and can move between an inbox and an outbox.
 
-## Finishing our non-fungible WidgetProcessor
+## Behavior
 
-In the previous lesson, we saw how to use a “non-fungible” approach, so that each widget has a unique identity. This allows us to process individual widgets:
+- Clicking a widget moves it to the end of the other column.
+- “Process next” moves the final inbox widget to the end of the outbox.
+- “Revert first” moves the first outbox widget to the end of the inbox.
+- A bulk control does nothing when its source column is empty.
+- Movement between columns and reordering within a column use layout animation.
+- Multiple processor instances can appear on one page without sharing layout identities.
+- The DOM order matches the visible order.
 
-The solution I came up with isn't fully complete. Your mission in this exercise is to finish this implementation!
+## State model
 
-This (short!) video explains what you need to do:
+Store ordered IDs for each column. One state object keeps the move atomic:
 
-Video Summary
+```jsx
+const INITIAL_COLUMNS = {
+  inbox: ['A1', 'B2', 'C3', 'D4', 'E5', 'F6'],
+  outbox: [],
+};
+```
 
-This exercise has two parts:
+## Complete solution
 
-1. Wiring up the up/down arrow.
-2. When a widget is moved between boxes, it should be placed at the end of its new group.
+```jsx
+import { useId, useState } from 'react';
+import { LayoutGroup, motion } from 'motion/react';
+import styles from './WidgetProcessor.module.css';
 
-For #1, the goal is to match what the behaviour was in the original fungible solution. The "Down" arrow should process the last unprocessed widget. The "Up" arrow should unprocess the first processed widget.
+const INITIAL_COLUMNS = {
+  inbox: ['A1', 'B2', 'C3', 'D4', 'E5', 'F6'],
+  outbox: [],
+};
 
-For #2, it's a bit tough to explain. It'll hopefully be clearer in the video.
+const SPRING = {
+  type: 'spring',
+  stiffness: 360,
+  damping: 32,
+};
 
-When we click a widget in the outbox, it jumps back to the inbox, but it *remembers its original position*:
+export default function WidgetProcessor() {
+  const groupId = useId();
+  const [columns, setColumns] = useState(INITIAL_COLUMNS);
 
-This feels weird to me. Instead, when a widget is processed and reverted, it should go to the *end* of the group:
+  function move(widgetId, from, to) {
+    setColumns((current) => {
+      if (!current[from].includes(widgetId)) {
+        return current;
+      }
 
-More specifically, the logic is:
+      return {
+        ...current,
+        [from]: current[from].filter((id) => id !== widgetId),
+        [to]: [
+          ...current[to].filter((id) => id !== widgetId),
+          widgetId,
+        ],
+      };
+    });
+  }
 
-- When a widget is processed, it should be pulled to the
-  
-  start
-  
-  of the group.
-- When a widget is unprocessed / reverted, it should be pushed to the end of the group.
+  function processNext() {
+    const widgetId = columns.inbox.at(-1);
 
-> Video skipped.
+    if (widgetId) {
+      move(widgetId, 'inbox', 'outbox');
+    }
+  }
 
-**Acceptance Criteria:**
+  function revertFirst() {
+    const widgetId = columns.outbox[0];
 
-- Clicking the "Down" button should mark a single widget as
-  
-  processed
-  
-  . It should select the final unprocessed widget in the inbox.
-- Clicking the "Up" button should mark the very first processed widget as
-  
-  unprocessed
-  
-  .
-- If there are no widgets in the relevant box when the Up/Down buttons are clicked, it should have no effect. No error should be thrown.
-- When widgets are processed, they should stack at the
-  
-  start
-  
-  of the
-  
-  .outbox
-  
-  .
-- When widgets are reverted, they should stack at the
-  
-  end
-  
-  of the
-  
-  .inbox
-  
-  .
-- This start/end stack logic should apply both when clicking individual widgets, and when using the "Up"/"Down" buttons.
+    if (widgetId) {
+      move(widgetId, 'outbox', 'inbox');
+    }
+  }
 
-**Solution:**
+  return (
+    <LayoutGroup id={groupId}>
+      <div className={styles.processor}>
+        <WidgetColumn
+          heading="Inbox"
+          widgetIds={columns.inbox}
+          onMove={(widgetId) =>
+            move(widgetId, 'inbox', 'outbox')
+          }
+        />
 
-> Video skipped.
+        <div className={styles.actions}>
+          <button
+            type="button"
+            disabled={columns.inbox.length === 0}
+            onClick={processNext}
+          >
+            Process next
+          </button>
+          <button
+            type="button"
+            disabled={columns.outbox.length === 0}
+            onClick={revertFirst}
+          >
+            Revert first
+          </button>
+        </div>
 
-In this video, I briefly mention the [“Principle of Least Privilege”](https://courses.joshwcomeau.com/joy-of-react/05-happy-practices/06-principle-of-least-privilege). You can hop over to that lesson if you'd like a quick refresher.
+        <WidgetColumn
+          heading="Outbox"
+          widgetIds={columns.outbox}
+          onMove={(widgetId) =>
+            move(widgetId, 'outbox', 'inbox')
+          }
+        />
+      </div>
+    </LayoutGroup>
+  );
+}
 
-> Solution code
->
+function WidgetColumn({ heading, widgetIds, onMove }) {
+  return (
+    <section className={styles.column}>
+      <h2>{heading}</h2>
+      <div className={styles.grid}>
+        {widgetIds.map((widgetId) => (
+          <motion.button
+            layout
+            layoutId={`widget-${widgetId}`}
+            key={widgetId}
+            type="button"
+            className={styles.widget}
+            transition={SPRING}
+            onClick={() => onMove(widgetId)}
+            aria-label={`Move widget ${widgetId}`}
+          >
+            {widgetId}
+          </motion.button>
+        ))}
+      </div>
+    </section>
+  );
+}
+```
 
->
-> Because this solution involves multiple files, here it is in an interactive playground:
+```css
+.processor {
+  display: grid;
+  grid-template-columns: minmax(12rem, 1fr) auto minmax(12rem, 1fr);
+  gap: 1rem;
+  align-items: center;
+}
 
-> Making it reusable
->
-> Community member *Siddharth* noticed that the solution we wind up with breaks if we try and render multiple `WidgetProcessor` instances:
->
-> If you'd like, spend a moment or two seeing if you can make sense of why this is happening, and come up with a possible solution. We'll discuss below.
->
+.column {
+  min-height: 14rem;
+  padding: 1rem;
+  border: 1px solid hsl(220deg 15% 75%);
+  border-radius: 1rem;
+}
 
->
-> This happens because there are multiple DOM nodes on the page with the same `layoutId`. This is a problem: Motion relies on this prop to know when it should pretend that two different DOM nodes are actually the same node, to animate from one to another!
->
-> One possible solution is to use the `useId` hook within `WidgetProcessor`:
->
-> ```jsx
-> function WidgetProcessor({ widgets, processWidget }) {
->   const id = React.useId();
->
->   const unprocessedWidgets = widgets.filter(
->     (widget) => widget.status === 'unprocessed'
->   );
->   const processedWidgets = widgets.filter(
->     (widget) => widget.status === 'processed'
->   );
->
->   return (
->     <LayoutGroup>
->       <div className="wrapper">
->         <div className="inbox">
->           {unprocessedWidgets.map((widget) => {
->             const layoutId = `${id}-${widget.id}`;
->
->             return (
->               <motion.button
->                 layoutId={layoutId}
->                 key={layoutId}
->                 className="widget"
->                 onClick={() =>
->                   processWidget(widget.id, 'processed')
->                 }
->               />
->             );
->           })}
->         </div>
->
->         {/* ✂️ */}
->
->         <div className="outbox">
->           {processedWidgets.map((widget) => {
->             const layoutId = `${id}-${widget.id}`;
->
->             return (
->               <motion.button
->                 layoutId={layoutId}
->                 key={layoutId}
->                 className="widget"
->                 onClick={() =>
->                   processWidget(widget.id, 'unprocessed')
->                 }
->               />
->             );
->           })}
->         </div>
->       </div>
->     </LayoutGroup>
->   );
-> }
-> ```
->
-> With this change, both `WidgetProcessor` instances share the same processed / unprocessed state, but *not* the same `layoutId`:
->
-> This solves our problem, but it does make the code a bit more complicated. I don't love that we have two separate IDs to manage inside these code blocks:
->
-> ```jsx
-> processedWidgets.map((widget) => {
->   const layoutId = `${id}-${widget.id}`;
->
->   return (
->     <motion.button
->       // 1️⃣ — ID for animation:
->       layoutId={layoutId}
->       key={layoutId}
->       className="widget"
->       onClick={() =>
->         // 2️⃣ — ID for business logic:
->         processWidget(widget.id, 'unprocessed')
->       }
->     />
->   );
-> })
-> ```
->
-> In general, I strive to make all of my components reusable by default, so that they can be duplicated without causing problems. But this is more of a nice-to-have than a hard requirement.
->
-> In cases like this, I'd take a moment to consider how likely it is that this `WidgetProcessor` component will ever actually be used multiple times on the same page. If it's even a little bit likely, I'd make this optimization. But if I know for sure that it'll never happen, I'd probably keep my original solution as-is.
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(4rem, 1fr));
+  gap: 0.75rem;
+}
+
+.actions {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.widget {
+  min-height: 4rem;
+}
+```
+
+## Why this state shape works
+
+The `move` function is the only operation that changes membership. It removes the ID from the source and appends it to the destination in one state update. Every caller receives the narrower capability it needs rather than the raw state setter.
+
+The group ID namespaces local layout IDs. Each widget’s data ID remains the React key and the stable portion of its `layoutId`, so Motion connects the correct nodes.
+
+## Verification
+
+Test:
+
+- Empty-column controls.
+- Rapid alternating moves.
+- Clicking an individual item after bulk moves.
+- Two processors rendered side by side.
+- Tab order after every move.
+- Reduced-motion mode.
+
+Animation is correct only when the ordered state and accessible interaction remain correct without it.

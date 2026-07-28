@@ -1,138 +1,160 @@
-# Containing Blocks
+# 包含块
 
-Source: https://courses.joshwcomeau.com/css-for-js/02-rendering-logic-2/04-containing-blocks
+**包含块**是布局计算使用的一个矩形。它不一定由元素的直接父元素建立，也不同于层叠上下文、格式化上下文或滚动容器。
 
-在 CSS 中，每个 HTML 元素都有一个“containing block”。Containing block 是一个矩形，它构成元素容器的边界。
+“这个百分比或 inset 是相对什么测量的？”往往需要通过找到对应的包含块来回答。
 
-在 Flow layout 中，元素由父元素包含。例如，这个段落由它的父级 `<section>` 包含：
+![包含块定义了布局计算使用的矩形](../../images/03_rendering_logic_ii_04_01_diagram_showing_the_containing_block.svg)
+
+## 常规流盒子
+
+静态定位、相对定位和粘性定位盒子的包含块由周围的格式化上下文决定。在普通块布局中，一个块的包含块通常由最近块容器祖先的 content box 形成。
 
 ```html
 <style>
   .container {
-    width: 200px;
-    border: 5px solid;
-    padding: 16px;
+    width: 320px;
+    padding: 24px;
+    border: 4px solid;
+  }
+
+  .child {
+    width: 50%;
+    background: lavender;
   }
 </style>
 
 <section class="container">
-  <p>Hello World!</p>
+  <div class="child">Half of the containing block's width</div>
 </section>
 ```
 
-准确地说：这个段落由一个“containing block”包含，其大小和形状等于父元素的*内容盒子*：
+这里恰好由父元素建立包含块，但“父元素”和“包含块”并不是同义词。
 
-![diagram showing the containing block](../../images/03_rendering_logic_ii_04_01_diagram_showing_the_containing_block.svg)
+## 绝对定位包含块
 
-Flow layout 使用 containing block 来确定元素应该放在屏幕上的什么位置。
+绝对定位盒子使用最近一个能够建立**绝对定位包含块**的祖先。常见触发条件包括：
 
-不过说到绝对定位时，containing block 的工作方式会稍有不同。
+- 祖先的 `position` 不是 `static`；
+- `transform: translate(...)` 等变换；
+- 非 `none` 的 `perspective`；
+- 布局包含或绘制包含，包括 `contain: layout`、`contain: paint`、`contain: content` 和 `contain: strict`；
+- 能预告相关属性变化的 `will-change`；
+- 其他在各自规范中明确会建立包含块的属性。
 
-当我们使用 `top` / `left` / `right` / `bottom` 设置元素位置时，我们是在**基于元素的 containing block** 来定位元素。如果元素设置了 `top: 0; left: 0`，它就会贴在 containing block 的左上角。
-
-关键问题是：*绝对定位元素的 containing block 是如何计算的？*
-
-和 Flow layout 不同，绝对定位元素并不一定由它的直接父元素包含。在这方面，它们有点像**叛逆的青少年**。它们不一定会理会自己的父母。
-
-下面是一个 absolute 元素忽略父元素的例子：
+对于非行内祖先，包含块通常由它的 padding 边缘形成：
 
 ```html
 <style>
-  .parent {
-    width: 200px;
-    height: 150px;
+  .card {
+    position: relative;
+    width: 260px;
+    height: 160px;
+    padding: 20px;
     border: 5px solid;
   }
 
-  .rebellious-teenager {
+  .marker {
     position: absolute;
-    bottom: 0px;
-    left: 0px;
+    right: 0;
+    bottom: 0;
+    width: 32px;
+    height: 32px;
     background: deeppink;
-    width: 50px;
-    height: 50px;
-    border-radius: 50%;
   }
 </style>
 
-<div class="parent">
-  <div class="rebellious-teenager"></div>
+<div class="card">
+  <div class="marker"></div>
 </div>
 ```
 
-这里发生的事情是：**Absolute 元素只能由使用 Positioned layout 的*其他*元素包含。** 这是一个非常重要的点，也是非常常见的困惑来源。
+标记会贴在边框内边缘，也就是 padding 边缘，而不是 content 边缘。卡片的 padding 位于包含块矩形内部。
 
-如果我们给 `.parent` 类添加 `position: relative`，它就会切换子元素的 containing block。现在子元素会由父元素包含：
+如果没有祖先建立绝对定位包含块，盒子会使用**初始包含块**。
 
-```html
-<style>
-  .parent {
-    /* The magic property: */
-    position: relative;
-
-    width: 200px;
-    height: 150px;
-    border: 5px solid;
-  }
-
-  .rebellious-teenager {
-    position: absolute;
-    bottom: 0px;
-    left: 0px;
-    background: deeppink;
-    width: 50px;
-    height: 50px;
-    border-radius: 50%;
-  }
-</style>
-
-<div class="parent">
-  <div class="rebellious-teenager"></div>
-</div>
-```
-
-算法是这样工作的：在决定把一个绝对定位元素放在哪里时，它会沿着树向上爬，寻找一个 Positioned 祖先。它找到的第一个祖先会提供 containing block。
-
-**如果找不到怎么办？** 到目前为止，我们见过的许多例子都没有任何 Positioned 祖先。
-
-在这种情况下，元素会根据**“initial containing block”** 来定位。这是一个和视口一样大的盒子，位于文档的最顶部。
-
-再看另一个例子。我们的盒子被放在一组俄罗斯套娃式的盒子中。它只会关注最近的 `relative` 祖先：
+## 最近的合格祖先优先
 
 ```html
 <style>
-  .block {
-    padding: 16px;
-    border: 2px solid silver;
-  }
-
-  .relative.block {
+  .outer {
     position: relative;
-    border-color: black;
+    padding: 40px;
+    border: 3px solid navy;
   }
 
-  .pink-box {
+  .inner {
+    transform: translateZ(0);
+    min-height: 120px;
+    padding: 24px;
+    border: 3px solid silver;
+  }
+
+  .marker {
     position: absolute;
-    top: 0px;
-    right: 0px;
-    background: deeppink;
-    width: 50px;
-    height: 50px;
+    top: 0;
+    right: 0;
+    width: 24px;
+    height: 24px;
+    background: tomato;
   }
 </style>
 
-<div class="block">
-  <div class="relative block">
-    <div class="block">
-      <div class="block">
-        <div class="pink-box"></div>
-      </div>
-    </div>
+<div class="outer">
+  <div class="inner">
+    <div class="marker"></div>
   </div>
 </div>
 ```
 
-不管有多少父元素包住这个子元素，它都会忽略它们，直到找到一个 `position`。它不一定非要是 `relative`，如这里所示，但必须使用 Positioned layout。`absolute`、`fixed` 和 `sticky` 也都可以。
+虽然 `.outer` 是定位元素，但 `.inner` 上的 transform 也会建立包含块，而且它离 `.marker` 更近。因此标记会锚定到 `.inner`。
 
-最后再补充一点：**粉色盒子会忽略 containing block 的 padding。** 它紧贴着边框，尽管每个盒子都有 `16px` 的 padding。可以这样理解：padding 用在 Flow layout 的计算中，而 absolute 元素已经被拿出了 flow。这些规则并不适用。
+不要随意把 `translateZ(0)` 当作性能提示使用。即使变换在视觉上等同于没有变化，它仍会改变包含块和层叠行为。
 
+## 固定定位包含块
+
+固定定位盒子**并不总是**以 viewport 为参照。它会使用最近一个能够建立固定定位包含块的祖先。transform、perspective、布局或绘制包含，以及某些相关属性都可能产生这个效果：
+
+```html
+<style>
+  .panel {
+    transform: translateX(0);
+    height: 240px;
+    overflow: auto;
+  }
+
+  .actions {
+    position: fixed;
+    right: 0;
+    bottom: 0;
+  }
+</style>
+
+<section class="panel">
+  <button class="actions">Save</button>
+</section>
+```
+
+这里 `.actions` 固定在 `.panel` 的坐标系中，并可能随 `.panel` 的滚动而移动。只有在没有祖先建立固定定位包含块时，固定定位盒子才会回退到初始固定包含块；在连续媒体中，它以布局 viewport 为基础。
+
+相比之下，单独的 `position: relative` 会为绝对定位后代建立包含块，但不会为固定定位后代建立包含块。
+
+## 容易混淆的四个概念
+
+| 概念 | 它主要回答的问题 |
+| --- | --- |
+| 包含块 | 尺寸与位置根据哪个矩形解析？ |
+| 格式化上下文 | 哪套布局规则排列参与其中的盒子？ |
+| 层叠上下文 | 哪些盒子会作为一个原子绘制组参与比较？ |
+| 滚动容器与滚动口 | 哪些溢出可以滚动，又通过哪个视口查看？ |
+
+一条声明可能同时创建其中多个概念。例如，`transform` 会建立包含块和层叠上下文；`overflow: auto` 可能创建滚动容器和独立格式化上下文，但它本身不会建立常见徽标模式所依赖的绝对定位包含块。
+
+排查定位元素位置错误时：
+
+1. 检查所有祖先，而不只是父元素。
+2. 找到最近一个能建立对应*绝对*或*固定*定位包含块的祖先。
+3. 确认由哪条 box 边缘定义矩形。
+4. 在修改 inset 之前，检查 transform、containment、filter 和 `will-change`。
+
+规范定义见 [CSS Positioned Layout 的包含块规则](https://www.w3.org/TR/css-position-3/#def-cb)。

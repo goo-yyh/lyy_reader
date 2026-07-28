@@ -1,14 +1,10 @@
-# 参考文献
+# Refs
 
-Source: https://courses.joshwcomeau.com/joy-of-react/03-hooks/04-refs
+大多数 React 界面都可以通过声明式数据流完成：根据 props 与 state 返回元素，让 React 更新 DOM。不过，聚焦输入框、控制媒体、读取尺寸或使用 Canvas 等命令式浏览器 API 时，我们确实需要拿到真实 DOM 节点。
 
-因此,通常作为网络开发者,我们用一套标准软件构建用户界面。 DOM 原始语:divs,按钮,形式等.
+## 从 Canvas 开始
 
-但网络上也有完全不同的绘制UI的方法: *HTML Canvas*.
-
-如果你不熟悉的话, HTML Canvas提供一种“微软绘画”风格的能力,通过绘画形状来创造图形。 我在博客上用它来创造这个有趣的小“磁剃须”效果:
-
-为了配合 HTML 帆布,我们从制造 `<canvas>` 标记,然后使用 JavaScript可能是这样的:
+HTML Canvas 通过 JavaScript 命令绘制图形。脱离 React 时，代码可能先查询元素，再取得二维绘图上下文：
 
 ```js
 const canvas = document.querySelector('canvas');
@@ -18,34 +14,11 @@ const ctx = canvas.getContext('2d');
 ctx.fillRect(0, 0, 200, 100);
 ```
 
-`ctx` 是绘图表面。 我们可以选择在2D或3D中绘制(通过webgl).
+`ctx` 是绘图表面。选择 `'2d'` 会得到二维上下文；WebGL 则用于三维或 GPU 图形。
 
-**Here's the question:** 我们如何与这一要素合作? React?
+在 React 中，不建议用全局 `document.querySelector` 猜测某个组件对应的节点。页面可能同时存在多个 Canvas，组件也可能挂载、更新或卸载。React 的 `ref` 属性提供了与组件生命周期一致的节点引用。
 
-我们讨论一下:
-
-视频摘要
-
-- 当我们写的时候 JSX我们没有写 HTML我们创建 JS,以及 React 转过来 JS 变为真实 DOM.
-- 距离通常是一件美妙的事情 因为这意味着 React 为我们管理一切难事 但有时,它会妨碍, 当我们真的需要 进入 DOM 节点。 使用
-  
-  <canvas>
-  
-  标记。
-- 现在,我们
-  
-  能够
-  
-  使用情况
-  
-  文档.query 选择器
-  
-  来获取元素的参考,但这是一个坏做法 React我们不想“接触”周围 React抽象,我们想与它合作!
-- React 为这类情况提供逃生舱:
-  
-  参考
-  
-  属性!
+callback ref 接收底层 DOM 节点：
 
 ```jsx
 <canvas
@@ -57,33 +30,27 @@ ctx.fillRect(0, 0, 200, 100);
 />
 ```
 
-- 无论何时 React 它将援引
-  
-  参考
-  
-  函数和提供基础 DOM 节点。
-- 在手边的例子中,我用一组帆布命令画一个Pokéball. 如果我重写我的
-  
-  绘图
-  
-  函数将画布引用作为参数,我可以这样称呼函数:
+节点提交到 DOM 后，React 会调用这个函数并传入节点。ref 分离时，旧回调还会收到 `null`；因此实际回调需要在使用节点前处理空值。
+
+如果绘图函数接收 Canvas 参数，可以在节点连接后调用它：
 
 ```jsx
 <canvas
   width={200}
   height={200}
   ref={function (canvas) {
-    draw(canvas);
+    if (canvas) {
+      draw(canvas);
+    }
   }}
 />
 ```
 
-- 这种方法行之有效,但这不是我想要的用户体验. 相反,我希望用户点击"Draw!"按钮触发动画.
-- 为了在按钮内访问这个帆布参考器
-  
-  点击
-  
-  处理器,我需要用变数
+条件判断会在 ref 分离、参数变为 `null` 时跳过绘图。更常见的需求是由用户点击按钮后开始绘制，这要求事件处理函数也能访问节点。
+
+## 为什么普通局部变量不理想
+
+下面的写法让 callback ref 把节点赋给局部变量，再由点击处理函数读取：
 
 ```jsx
 function ArtGallery() {
@@ -116,30 +83,16 @@ function draw(canvas) {
 }
 ```
 
-- 这个有用
-  
-  没想到
-  
-  但它确实遇到一个小问题:
-  
-  参考
-  
-  函数将在
-  
-  每一次渲染
-  
-  意思是我们会不停地寻找这个 DOM 节点。
-- 我们最好能完成这项工作一次,首先完成这项工作。 然后我们就可以把画布的参考材料 通过之后的每一个渲染。
-- 我们可以用我们还没有遇到的钩子来做
-  
-  参考文献
-  
-  :
+它在这个简单场景中可能工作，但每次渲染都会创建新的局部变量和新的内联 ref 回调。由于回调身份改变，React 会分离旧 ref，再连接新 ref，即使实际 DOM 节点没有变化。局部变量也不是 React 为跨渲染持久数据提供的正式容器。
+
+## 使用 `useRef`
+
+`useRef` 返回一个稳定对象。组件实例存在期间，这个对象保持同一引用，其可变值存放在 `current` 属性中：
 
 ```jsx
 function ArtGallery() {
   // 1. Create a “ref”, a box that holds a value.
-  const canvasRef = React.useRef(); // { current: undefined }
+  const canvasRef = React.useRef(null); // { current: null }
 
   return (
     <main>
@@ -168,37 +121,25 @@ function ArtGallery() {
 }
 ```
 
-- 当我们打电话
-  
-  React参考文献
-  
-  我们被赋予一个有
-  
-  当前
-  
-  属性。
-- 如果我们把这个形状的物体传递到
-  
-  参考
-  
-  属性, React 将更改此对象, 设置
-  
-  当前
-  
-  等于画布引用。
-- 这只有在组件首次产生时才运行,从而导致业绩的改善。
-- 这是传统的合作方式 DOM 节点引用 React!
+生命周期如下：
 
-> 视频跳过 。
+1. 渲染期间，初始 `canvasRef.current` 是 `null`。
+2. React 把 `<canvas>` 提交到 DOM 后，将节点写入 `canvasRef.current`。
+3. 目标节点变化时，React 更新 `current`。
+4. 节点移除时，React 把 `current` 恢复为 `null`。
 
-这是最后的沙盒 从视频:
+因此，事件处理函数可以在用户交互时读取当前节点。ref 是逃生舱口，不应在渲染期间依赖可变的 `current` 来决定 JSX；需要影响界面的数据仍应放进 state。修改 `current` 本身也不会触发重新渲染。
 
-```html
+## 完整绘图示例
+
+下面的按钮会通过 Canvas API 清空画布并绘制一个精灵球：
+
+```jsx
 import React from 'react';
 
 function ArtGallery() {
   // 1. Create a “ref”, a box that holds a value.
-  const canvasRef = React.useRef(); // { current: undefined }
+  const canvasRef = React.useRef(null); // { current: null }
 
   return (
     <main>
@@ -249,7 +190,7 @@ function draw(canvas) {
   ctx.fillStyle = 'white';
   ctx.fill();
   ctx.closePath();
-  
+
   ctx.beginPath();
   ctx.arc(100, 100, 25, 0, 2 * Math.PI);
   ctx.fillStyle = 'black';
@@ -265,8 +206,8 @@ function draw(canvas) {
 export default ArtGallery;
 ```
 
-> 不只是因为 DOM 节点!
+> ref 不只用于 DOM
 >
-> 参考对象由 `useRef` 钩子应该被认为是一个盒子。 我们可以在这个盒子里储存我们想要的东西: DOM 节点,数字,数组,对象,函数等.
+> `useRef` 创建的是一个可跨渲染保留的可变容器，因此也能保存定时器 ID、外部库实例或不参与渲染的最新值。
 >
-> 这么说, *primary* 参考文献的使用大小写要存储 DOM 节点。 我很少需要把其他东西 存放在裁判室里
+> 判断标准是：如果值改变后界面需要更新，应使用 state；如果值只供命令式代码读取，并且改变时不需要渲染，ref 才可能合适。DOM 节点仍是 ref 最常见的用途。

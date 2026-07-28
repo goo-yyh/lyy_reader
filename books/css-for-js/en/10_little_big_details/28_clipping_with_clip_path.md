@@ -1,33 +1,115 @@
-# Clipping With clip-path
+# Clipping With `clip-path`
 
-Source: https://courses.joshwcomeau.com/css-for-js/09-little-big-details/08-clip-path
+`clip-path` defines which part of an element may be painted. Pixels outside the clipping region are hidden, but the element keeps its original layout box.
 
-One of the most underrated CSS properties is `clip-path`. It's *incredible*.
+A triangle can be described with three points:
 
-`clip-path` allows us to trim a DOM node into a specific shape. For example, here we can use it to create a triangle:
+```css
+.triangle {
+  inline-size: 12rem;
+  aspect-ratio: 1;
+  background: linear-gradient(135deg, coral, rebeccapurple);
+  clip-path: polygon(
+    50% 0%,
+    100% 100%,
+    0% 100%
+  );
+}
+```
 
-Like the `transform` property, `clip-path` has no effect on layout. An element with `clip-path` applied will still take up the same amount of space in the DOM.
+For a basic shape on a CSS box, percentages are normally measured within the selected reference box. `0% 0%` is the top-left corner and `100% 100%` is the bottom-right corner. Polygon points are connected in the order listed, and the last point connects back to the first.
 
-For a long time, we had to rely on hacky tricks like using transparent borders to create shapes in CSS. These days, it's *way easier* with `clip-path`.
+## Basic shapes
 
-There are several ways to use `clip-path`, but for now we'll focus on the `polygon()` function.
+Choose the function that expresses the shape most directly:
 
-This function relies on a coordinate system. We'll explore that system in this video:
+```css
+.avatar {
+  clip-path: circle(50% at 50% 50%);
+}
 
-> Video skipped.
+.spotlight {
+  clip-path: ellipse(45% 35% at 50% 45%);
+}
 
-**Correction:** When drawing the diagonal hourglass shape, I draw the points in the wrong order, based on how I added the dots 🙈 It should go from left to right to *top* to bottom.
+.cut-corners {
+  clip-path: polygon(
+    1rem 0,
+    calc(100% - 1rem) 0,
+    100% 1rem,
+    100% calc(100% - 1rem),
+    calc(100% - 1rem) 100%,
+    1rem 100%,
+    0 calc(100% - 1rem),
+    0 1rem
+  );
+}
 
-> Clippy
->
-> Using the `polygon` function, we can manually come up with the values for simple shapes like triangles or hourglasses. But what if we want something more complex?
->
-> A wonderful tool created by Bennett Feely lets us create `clip-path` strings using a dynamic, interactive UI.
->
-> [Learn more in the Treasure Trove](https://courses.joshwcomeau.com/css-for-js/treasure-trove/001-clippy)
+.cropped {
+  clip-path: inset(1rem round 0.75rem);
+}
+```
 
-> Browser support
->
-> `clip-path` is supported across [all major browsers](https://caniuse.com/css-clip-path). Like so many nice things, though, it isn't supported in Internet Explorer.
->
-> Technically, the property is only partially supported in Chrome and Safari, but all of the stuff in this lesson is supported by all browsers. "Partial support" refers to the fact that we can't reference paths defined in external SVGs, an edge-case we don't need to worry about.
+`circle()`, `ellipse()`, `polygon()`, and `inset()` cover many interface shapes. SVG clipping references and path-based shapes are useful for more complex artwork, but introduce a coordinate system and compatibility surface that should be tested separately.
+
+## Layout, hit testing, and semantics
+
+Clipping changes painting, not document flow. The unclipped box still determines surrounding layout:
+
+```css
+.badge {
+  inline-size: 10rem;
+  block-size: 10rem;
+  clip-path: circle(40%);
+}
+```
+
+The badge still occupies a 10-by-10-rem layout box. Pointer hit testing is limited by the clip, so the invisible corners are not dependable click targets.
+
+Clipping is not a semantic hiding mechanism. Text removed visually by a clip can still exist in the accessibility tree, search, and copy behavior. Do not use it to conceal content that should be unavailable. Also test keyboard focus indicators: an outline or shadow can be clipped along with the control.
+
+## Animation
+
+Compatible shapes can interpolate:
+
+```css
+.menu-icon {
+  clip-path: polygon(
+    0 15%,
+    100% 15%,
+    100% 85%,
+    0 85%
+  );
+  transition: clip-path 200ms ease-out;
+}
+
+.menu-icon[data-state='open'] {
+  clip-path: polygon(
+    15% 0,
+    100% 85%,
+    85% 100%,
+    0 15%
+  );
+}
+```
+
+For predictable interpolation, both polygons should contain the same number of points in corresponding order. Respect reduced-motion preferences when the shape change is large or attention-grabbing.
+
+## Progressive enhancement
+
+Start with a usable rectangle, then apply the decorative clip:
+
+```css
+.feature-image {
+  border-radius: 1rem;
+}
+
+@supports (clip-path: polygon(0 0, 100% 0, 100% 100%)) {
+  .feature-image {
+    border-radius: 0;
+    clip-path: polygon(0 0, 100% 8%, 92% 100%, 6% 92%);
+  }
+}
+```
+
+The [`clip-path` reference on MDN](https://developer.mozilla.org/en-US/docs/Web/CSS/clip-path) documents reference boxes, basic-shape grammar, SVG sources, and current compatibility details.

@@ -1,42 +1,24 @@
 # 练习
 
-Source: https://courses.joshwcomeau.com/joy-of-react/01-fundamentals/02.05-jsx-exercises
+## 搜索表单
 
-## 搜索窗体
+这项练习要构建一个行内搜索表单：
 
-在此练习中,我们将构建内置搜索表:
+![最终效果示意图](../../images/01_fundamentals_10_01_mockup_of_the_final_product.png)
 
-![Mockup of the final product](../../images/01_fundamentals_10_01_mockup_of_the_final_product.png)
+起始代码提供了生成目标界面的原始 HTML。请把它转换为 JSX，以便在 React 中使用。
 
-下面,你会发现原始的 HTML 生成我们想要的UI的代码. 你的工作是把它转换成 JSX,使其可用于 React.
+**验收条件：**
 
-**Acceptance Criteria:**
+- 界面应与上方截图一致。
+- 页面应正常渲染，不出现运行时错误。
+- 浏览器控制台不应出现 React 警告。
 
-- UI应该符合上面的截图.
-- 不得在
-  
-  结果
-  
-  窗关。
-- 警告不应记录在
-  
-  控制台
-  
-  窗关。
-  
-  - 说明:
-    
-    当警告确定后,控制台不会自动清除。 您可以刷新预览窗格
-    
-    图标。
+  - 修复后应重新加载页面再检查，因为此前的控制台消息可能仍然保留。
 
-**Solution:**
+**解答：**
 
-> 视频跳过 。
-
-> 解决方案代码
->
-
+> 解答代码
 >
 > ```jsx
 > import React from 'react';

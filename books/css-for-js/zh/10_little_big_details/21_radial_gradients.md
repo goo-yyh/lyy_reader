@@ -1,74 +1,87 @@
-# 辐射梯度
+# 径向渐变
 
-Source: https://courses.joshwcomeau.com/css-for-js/09-little-big-details/05.02-radial-gradients
+`radial-gradient()` 从一个中心点开始，以同心圆或同心椭圆向外扩展。它与其他 CSS 渐变一样接受色标，并生成一幅图像。
 
-光圈梯度从一个点向外流出
+## 形状、尺寸与位置
 
-渐变函数
+第一个逗号之前的前导部分可以指定：
 
-线性梯度
-
-射线级
-
-这是代码:
-
-在某些方面,不同的梯度函数在 CSS 相当相似。 它们都致力于接受多个颜色停止和提示,并在它们之间插上颜色的原则.
-
-他们确实有些不同!
-
-射线梯度的可选第一个参数有点怪异. 这是某种位置,一种大小。
-
-以下是一个例子:
+- `circle` 或 `ellipse`；
+- `closest-side`、`farthest-corner` 或明确半径等尺寸；
+- 以及 `at` 关键字之后的中心位置。
 
 ```html
+<div class="spotlight" aria-hidden="true"></div>
+
 <style>
-  .box {
-    width: 200px;
-    height: 200px;
-    border: 3px solid;
+  .spotlight {
+    inline-size: min(28rem, 100%);
+    aspect-ratio: 16 / 9;
     background-image: radial-gradient(
-      50% 100%,
-      deeppink,
-      gold
+      circle 8rem at 30% 35%,
+      hsl(48deg 100% 92%) 0%,
+      hsl(42deg 100% 65%) 35%,
+      hsl(260deg 55% 28%) 100%
     );
   }
 </style>
-
-<div class="box"></div>
 ```
 
-我们说的是,梯度的"核心"应该横跨可用宽度的一半,和全高. 这创造了一个高大的,瘦的椭圆.
+该示例创建一个半径为 `8rem` 的圆，圆心位于 `30% 35%`。百分比相对于渐变盒计算。
 
-渐渐的椭圆变得非常复杂 非常迅速, 说实话,我从未发现我需要去 兔子洞。 相反,让我们专注于循环射线梯度.
+## 圆形与椭圆
 
-我们可以"锁定" 形状使用 `circle at` 前缀。 我们用它来创造日落效应:
+未指定形状时，默认值是椭圆，适合填满矩形表面：
 
-```html
-<style>
-  .box {
-    width: 200px;
-    height: 200px;
-    border: 3px solid;
-    background-image: radial-gradient(
-      circle at 50% 100%,
-      white 0%,
-      yellow 10%,
-      gold 20%,
-      coral 30%,
-      skyblue
-    );
-  }
-</style>
-
-<div class="box"></div>
+```css
+.soft-vignette {
+  background-image: radial-gradient(
+    ellipse at center,
+    transparent 45%,
+    hsl(220deg 30% 10% / 0.75) 100%
+  );
+}
 ```
 
-这是如何运作的: 我们创建一个圆形梯度 以 `(50%, 100%)` ——沿底边的中点. 颜色从这里向外辐射, 我用颜色停止百分比来定义我想要的形状。
+如果水平和垂直半径必须相等，则使用 `circle`：
 
-> 渐渐的日落
->
-> 代码用户 [Marty](https://codepen.io/msaetre) 创建了 *ridiculously beautiful* 使用线性梯度和射线梯度进行交互日落:
->
-> 自己看看,你看看,你看看 [on Codepen](https://codepen.io/msaetre/pen/nlsJL)!
+```css
+.sunset {
+  background-image: radial-gradient(
+    circle at 50% 100%,
+    white 0%,
+    yellow 8%,
+    gold 18%,
+    coral 32%,
+    skyblue 70%
+  );
+}
+```
 
-如果你有兴趣去更深 学习射线梯度的出入 MDN 有个很棒的 [in-depth article on the subject](https://developer.mozilla.org/en-US/docs/Web/CSS/gradient/radial-gradient()).
+这里的中心位于底边中点，因此颜色会向上、向外辐射。
+
+## 控制结束形状
+
+尺寸关键字说明最终渐变形状延伸到哪里：
+
+```css
+.near-edge {
+  background: radial-gradient(
+    circle closest-side at 25% 40%,
+    white,
+    royalblue
+  );
+}
+
+.far-corner {
+  background: radial-gradient(
+    circle farthest-corner at 25% 40%,
+    white,
+    royalblue
+  );
+}
+```
+
+`closest-side` 延伸到盒子最近的边，`farthest-corner` 延伸到最远的角。两个组件必须精确一致时，明确尺寸更合适；需要自然适应尺寸变化时，关键字更方便。
+
+多个径向渐变可以用逗号分层，形成高光、圆点或光照效果。要记住，背景列表中最先写出的图像绘制在最上层。

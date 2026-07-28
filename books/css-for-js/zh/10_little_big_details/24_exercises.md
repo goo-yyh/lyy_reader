@@ -1,191 +1,175 @@
-# 练习
+# 渐变练习
 
-Source: https://courses.joshwcomeau.com/css-for-js/09-little-big-details/05.05-gradient-exercises
+这些练习会把渐变与定位、尺寸和对比度结合起来。先独立完成每项任务，再打开解答；比较重点应放在推理过程，而不只是最终数值。
 
-## 图像叠加梯度
+## 1. 可读的图片标题
 
-稍早,我们看到一个缓和梯度如何可以去除图像覆盖上的严酷线条:
+重现下面的构图：标题覆盖在照片底部，深色遮罩逐渐淡出，不出现明显的水平分界线。
 
-![Two dogs floating near the top, with a text overlay: “Dogs from Above”](../../images/10_little_big_details_24_01_two_dogs_floating_near_the_top_with_a_text_overlay_dogs_from_above.png)
+![两只狗位于画面上方，底部覆盖“Dogs from Above”文字](../../images/10_little_big_details_24_01_two_dogs_floating_near_the_top_with_a_text_overlay_dogs_from_above.png)
 
-让我们从零开始创造这个UI,使用一个宽松的梯度来平缓严酷的过渡.
+要求：
 
-为了产生缓和梯度,你可以使用Andreas Larson的 [Easing Gradients tool](https://larsenwork.com/easing-gradients/#editor).
+- 裁切图片内容时保持宽高比。
+- 把标题固定在底边。
+- 使用多个中间透明度色标形成缓动式渐变。
+- 保持文字对比度充足。
 
-**Solution:**
+### 解答
 
-> 视频跳过 。
+```html
+<figure class="photo-card">
+  <img src="dogs.jpg" alt="Two dogs photographed from above">
+  <figcaption>Dogs from Above</figcaption>
+</figure>
 
-> 解决方案代码
->
+<style>
+  .photo-card {
+    position: relative;
+    inline-size: min(24rem, 100%);
+    margin: 0;
+    overflow: hidden;
+    border-radius: 1rem;
+    color: white;
+  }
 
->
-> ```css
-> figure {
->   position: relative;
->   margin: 0;
->   width: min-content;
-> }
-> figure .photo {
->   display: block;
->   width: 300px;
->   height: 200px;
->   object-fit: cover;
-> }
-> figcaption {
->   position: absolute;
->   bottom: 0;
->   left: 0;
->   right: 0;
->   height: 50%;
->   padding: 16px;
->   color: white;
->   display: flex;
->   align-items: flex-end;
->   text-shadow: 0px 0px 3px hsl(0deg 0% 0% / 0.5);
->   background: linear-gradient(
->     to bottom,
->     hsla(0, 0%, 0%, 0) 0%,
->     hsla(0, 0%, 0%, 0.011) 10.8%,
->     hsla(0, 0%, 0%, 0.041) 20.6%,
->     hsla(0, 0%, 0%, 0.088) 29.5%,
->     hsla(0, 0%, 0%, 0.149) 37.5%,
->     hsla(0, 0%, 0%, 0.22) 44.8%,
->     hsla(0, 0%, 0%, 0.299) 51.5%,
->     hsla(0, 0%, 0%, 0.383) 57.6%,
->     hsla(0, 0%, 0%, 0.467) 63.3%,
->     hsla(0, 0%, 0%, 0.551) 68.7%,
->     hsla(0, 0%, 0%, 0.63) 73.9%,
->     hsla(0, 0%, 0%, 0.701) 78.9%,
->     hsla(0, 0%, 0%, 0.762) 83.9%,
->     hsla(0, 0%, 0%, 0.809) 89.1%,
->     hsla(0, 0%, 0%, 0.839) 94.4%,
->     hsla(0, 0%, 0%, 0.85) 100%
->   )
-> }
-> ```
+  .photo-card img {
+    display: block;
+    inline-size: 100%;
+    aspect-ratio: 3 / 2;
+    object-fit: cover;
+  }
 
-## 重叠形状
+  .photo-card figcaption {
+    position: absolute;
+    inset: auto 0 0;
+    display: flex;
+    align-items: end;
+    min-block-size: 62%;
+    padding: 3rem 1rem 1rem;
+    font: 700 1.4rem/1.2 system-ui;
+    text-shadow: 0 1px 3px hsl(0deg 0% 0% / 0.8);
+    background: linear-gradient(
+      to bottom,
+      hsl(0deg 0% 0% / 0) 0%,
+      hsl(0deg 0% 0% / 0.03) 18%,
+      hsl(0deg 0% 0% / 0.12) 38%,
+      hsl(0deg 0% 0% / 0.32) 60%,
+      hsl(0deg 0% 0% / 0.62) 82%,
+      hsl(0deg 0% 0% / 0.82) 100%
+    );
+  }
+</style>
+```
 
-渐变可以用来创造一些漂亮的细小的图案.
+额外色标近似了一条缓动曲线。对比度仍取决于允许出现的照片，因此应使用内容集合中最亮的图片测试，而不能假定遮罩永远足够。
 
-例如,与 `linear-gradient`,我们可以创建这些重叠的三角形:
+## 2. 分层几何图案
 
-![Decorative background](../../images/10_little_big_details_24_02_decorative_background.png)
+用两个 `linear-gradient()` 图层创建一块对角线面板，再用两个 `radial-gradient()` 图层创建一块圆形面板。
 
-我们可以用 `radial-gradient` 创建重叠的圆:
+![由对角线图层组成的装饰背景](../../images/10_little_big_details_24_02_decorative_background.png)
 
-![Decorative background](../../images/10_little_big_details_24_03_decorative_background.png)
+![由圆形图层组成的装饰背景](../../images/10_little_big_details_24_03_decorative_background.png)
 
-你的任务是重现这两种效果! 每个背景(如: `.linear-slopes`, `.radial-slopes`).
+### 解答
 
-**Solution:**
+```html
+<div class="pattern linear-slopes" aria-hidden="true"></div>
+<div class="pattern radial-slopes" aria-hidden="true"></div>
 
-> 视频跳过 。
+<style>
+  :root {
+    --blue-base: hsl(230deg 40% 20%);
+    --blue-middle: hsl(230deg 40% 25%);
+    --blue-light: hsl(230deg 40% 30%);
+  }
 
-> 解决方案代码
->
+  .pattern {
+    inline-size: min(32rem, 100%);
+    aspect-ratio: 16 / 7;
+    background-color: var(--blue-base);
+  }
 
->
-> ```html
-> <style>
->   html {
->     --blue-bg: hsl(230deg 40% 20%);
->     --blue-darker: hsl(230deg 40% 24%);
->     --blue-dark: hsl(230deg 40% 28%);
->   }
->
->   .linear-slopes {
->     background: linear-gradient(
->       calc(180deg - 20deg),
->       transparent 0%,
->       transparent 49.99%,
->       var(--blue-dark) 50%,
->       var(--blue-dark) 100%
->     ),
->     linear-gradient(
->       calc(180deg + 20deg),
->       transparent 0%,
->       transparent 49.99%,
->       var(--blue-darker) 50%,
->       var(--blue-darker) 100%
->     );
->   }
->
->   .radial-slopes {
->     background: radial-gradient(
->       circle at 100% 120%,
->       var(--blue-dark) 0%,
->       var(--blue-dark) 49.99%,
->       transparent 50%,
->       transparent 100%
->     ), radial-gradient(
->       circle at 20% 100%,
->       var(--blue-darker) 0%,
->       var(--blue-darker) 49.99%,
->       transparent 50%,
->       transparent 100%
->     )
->   }
-> </style>
->
-> <div class="background radial-slopes"></div>
-> ```
+  .linear-slopes {
+    background-image:
+      linear-gradient(
+        160deg,
+        transparent 49.8%,
+        var(--blue-light) 50%
+      ),
+      linear-gradient(
+        200deg,
+        transparent 49.8%,
+        var(--blue-middle) 50%
+      );
+  }
 
-感谢学生 `spk265` 和 `Erik André` 帮助 [come up with this exercise](https://discord.com/channels/783425607492304947/785629663929958420/835053957423562772)!
+  .radial-slopes {
+    background-image:
+      radial-gradient(
+        circle at 100% 120%,
+        var(--blue-light) 0 50%,
+        transparent 50.2%
+      ),
+      radial-gradient(
+        circle at 20% 110%,
+        var(--blue-middle) 0 48%,
+        transparent 48.2%
+      );
+  }
+</style>
+```
 
-## Trophy 显示
+多个背景会按列表从前到后绘制：最先列出的渐变位于视觉最上层。交换顺序，就会改变哪一个形状遮住另一个。
 
-如我们所见,锥形梯度可以用来产生发光/聚光效应. 我用这个效果 [course marketing page](https://css-for-js.dev/) 作为装饰性的繁荣, 对于最高层:
+## 3. 奖杯聚光灯
 
-![A gold trophy in front of a conic gradient](../../images/10_little_big_details_24_04_a_gold_trophy_in_front_of_a_conic_gradient.png)
+使用锥形渐变在奖杯后方创建扇形光束。聚光灯应从底部中心附近发散，并保持为纯装饰。
 
-你的目标是更新下面的代码游乐场,以创造类似的效果. 这里的模型:
+![锥形渐变前方的金色奖杯](../../images/10_little_big_details_24_04_a_gold_trophy_in_front_of_a_conic_gradient.png)
 
-![Solution preview](../../images/10_little_big_details_24_05_solution_preview.png)
+![奖杯聚光灯练习的解答预览](../../images/10_little_big_details_24_05_solution_preview.png)
 
-**Solution:**
+### 解答
 
-> 视频跳过 。
+```html
+<div class="trophy-stage">
+  <span class="trophy" role="img" aria-label="Gold trophy">🏆</span>
+</div>
 
-> 解决方案代码
->
+<style>
+  :root {
+    --gold-dark: hsl(34deg 90% 42%);
+    --gold: hsl(44deg 82% 68%);
+    --gold-light: hsl(48deg 100% 88%);
+  }
 
->
-> ```css
-> html {
->   --dark-gold: hsl(34deg 90% 45%);
->   --gold: hsl(44deg 80% 70%);
->   --light-gold: hsl(44deg 100% 85%);
-> }
-> .wrapper {
->   position: relative;
->   height: 325px;
->   max-width: 550px;
->   display: flex;
->   justify-content: center;
->   margin: auto;
->   background-color: var(--gold);
->   border-radius: 10000px 10000px 1000px 1000px;
->   background-image: conic-gradient(
->     from 90deg at 50% 100%,
->     var(--dark-gold) 50%,
->     var(--gold) 62.5%,
->     var(--light-gold) 75%,
->     var(--gold) 87.5%,
->     var(--dark-gold) 100%
->   )
-> }
-> .trophy {
->   transform-origin: center bottom;
->   transform: scale(1.4) translateY(16px);
-> }
-> ```
->
-> 我拍了这个解答视频 之前,我知道 [100vmax radius trick](https://courses.joshwcomeau.com/css-for-js/09-little-big-details/02.02-circular-radius#using-vmax-instead)。我们也可以利用这些值来解决这个问题:
->
-> ```css
-> .wrapper {
->   border-radius: 100vmax 100vmax 10vmax 10vmax;
-> }
-> ```
+  .trophy-stage {
+    display: grid;
+    place-items: end center;
+    inline-size: min(34rem, 100%);
+    block-size: 20rem;
+    overflow: hidden;
+    border-radius: 100vmax 100vmax 8vmax 8vmax;
+    background:
+      conic-gradient(
+        from 90deg at 50% 100%,
+        var(--gold-dark) 0 50%,
+        var(--gold) 62.5%,
+        var(--gold-light) 75%,
+        var(--gold) 87.5%,
+        var(--gold-dark) 100%
+      );
+  }
+
+  .trophy {
+    font-size: 8rem;
+    line-height: 1;
+    transform: translateY(0.25em);
+    filter: drop-shadow(0 0.2em 0.2em hsl(30deg 60% 20% / 0.3));
+  }
+</style>
+```
+
+锥形渐变会围绕 `at` 后声明的点旋转。把该点放在 `50% 100%`，色彩扇区就会从舞台底部中心向上展开。即使元素尺寸变化，`100vmax` 也能可靠地产生胶囊形的上部圆角。

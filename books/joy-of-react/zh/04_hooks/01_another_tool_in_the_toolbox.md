@@ -1,12 +1,8 @@
-# 工具箱中的另一个工具
+# 工具箱里的另一种工具
 
-Source: https://courses.joshwcomeau.com/joy-of-react/03-hooks/00-introduction
+![Hooks 章节封面](../../images/04_hooks_01_cover.png)
 
-![Hooks cover](../../images/04_hooks_01_cover.png)
-
-视频摘要
-
-当我开始使用 React 2015年,组件看起来相当不同:
+React 的组件写法经历过几次明显变化。早期项目常用 `React.createClass`：
 
 ```jsx
 const Button = React.createClass({
@@ -29,7 +25,7 @@ const Button = React.createClass({
 });
 ```
 
-几年后,我们有了“类组件”,看起来是这样的:
+后来，类组件成为主流：
 
 ```jsx
 class Button extends React.Component {
@@ -52,11 +48,9 @@ class Button extends React.Component {
 }
 ```
 
-在这两个时代,组件是工具箱中唯一的工具. 所有的问题 React 以组件解决。
+在这两个时期，组件几乎是 React 中复用能力的唯一载体。组件很擅长把标记、样式和交互逻辑封装成可重复使用的 UI 单元，但有些需求只想复用逻辑，并不需要额外生成一层界面。
 
-现在,组件是伟大的。 能够将一些标记、样式和逻辑包装成一个单一的可重复使用的捆绑,这真是太好了。 但是没有 *every* 应该用这种方式解决问题。
-
-例如动画. 当时流行的库,反应-运动,使用一种被称为 *render props*。看起来是这样的:
+动画库 `react-motion` 曾使用一种叫作 **render props** 的模式。组件接收函数形式的 `children`，计算数据后再调用这个函数：
 
 ```jsx
 import { Motion, spring } from 'react-motion';
@@ -79,26 +73,13 @@ class App extends React.Component {
 }
 ```
 
-怎么会这样? 为什么这样 `Motion` 构成部分a *function* 小时候?
+这里的 `Motion` 不直接决定最终标记。它根据动画进度算出当前 `opacity`，再把结果传给调用方提供的函数。这个模式能够复用有状态逻辑，但嵌套较深，阅读数据来源和渲染层次都比较费力。
 
-因此,这是一个组件被用作数据处理器的方法。 它不是直接生产一些UI,而是产生一个值. 我们给出一些数据,说明我们在不同的时间点想要的不透明度,它计算出当前值。
+类似问题还出现在读取 context、发起网络请求、挂载后滚动页面和延迟加载组件等场景。为了共享非 UI 逻辑，应用往往需要层层嵌套高阶组件或 render-prop 组件，最终形成难以追踪的“包装器地狱”：
 
-(如果你以前没看过这个模式,它可能没有任何意义... 不过没关系,这个模式现在大多无关紧要)
+![大量嵌套的 React 元素](../../images/04_hooks_01_01_lots_and_lots_of_nested_react_elements.png)
 
-这不仅仅是动画 由于组件是工具箱中唯一的工具,我们需要将组件用于各种事物,包括:
-
-- 从上下文提取数据(模块4讨论)
-- 网络请求
-- 滚动到挂载页面顶端的行为
-- 懒散装其他部件
-
-所有这些非UI的用例都导致了一种常见的情景,叫做 *Wrapper Hell*:
-
-![Lots and lots of nested React elements](../../images/04_hooks_01_01_lots_and_lots_of_nested_react_elements.png)
-
-为了帮助解决这些问题, React 团队开发a *second* 工具箱工具: **hooks.**
-
-我们已经看到如何 `useState` 钩子让我们“进入” React 状态 :
+Hooks 为 React 工具箱增加了第二种复用单元。`useState` 就是已经用过的 Hook：它让函数组件接入当前组件实例的状态。
 
 ```jsx
 function Button({ children }) {
@@ -117,17 +98,11 @@ function Button({ children }) {
 }
 ```
 
-在这个模块中,我们将学习其他几种解决不同离散问题的手钩.
+组件仍然负责复用 UI，Hook 则负责复用有状态逻辑。我们可以把鼠标位置、动画状态或数据订阅封装成 `useMousePosition`、`useSpringAnimation` 一类自定义 Hook，再由多个组件组合使用，而不必为了传递数据额外增加 DOM 或包装组件。
 
-那个 *really* 钩子的酷点是 它们让我们可以包装 重新使用商业逻辑 就像一个 `Button` 组件可以围绕我们的应用程序, 我们可以创建自定义捆绑的商业逻辑, 如 `useMousePosition` 或 `useSpringAnimation`,可以在组件之间共享。
+Hooks 并不会让所有问题自动变简单。它们有严格的调用规则，副作用和依赖关系也需要谨慎处理。不过，它们让“界面结构”和“可复用逻辑”拥有各自合适的抽象，这正是现代 React 组件组合能力的重要基础。
 
-**Hooks are an incredible addition to React.** 尽管我是制造道具和老方法的大力支持者,但我必须承认,用钩子更好。
-
-所有东西都有权衡 *some* 现在事情比以前复杂了 但总的来说 钩子是现代的 React 如此兴奋和有趣。
-
-> 视频跳过 。
-
-**Correction:** 这段视频的最后片段被误用 `this` 在函数组件内。 抱歉弄错了! 代码 *should* 已经:
+最后，再给出完整的函数组件版本。事件处理函数直接使用当前渲染中的 `hi`，不需要类组件的 `this`：
 
 ```jsx
 function Button({ children }) {

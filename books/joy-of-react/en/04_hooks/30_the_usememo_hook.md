@@ -1,8 +1,6 @@
 # The useMemo Hook
 
-Source: https://courses.joshwcomeau.com/joy-of-react/03-hooks/08.03-use-memo
-
-In the last lesson, we saw how the `React.memo` helper lets us memoize a component, so that it only re-renders when its props/state changes.
+In the last lesson, we saw how `React.memo` can skip a parent-driven render when a component's props are unchanged.
 
 In this lesson, we're going to learn about *another* tool that lets us do a different sort of memoization: **the `useMemo` hook.**
 
@@ -27,9 +25,9 @@ In this code, we have a single piece of state, `selectedNum`. Using a *for* loop
 
 Now, we can't avoid this work altogether. We *need* to do all this work at least once, and again whenever the user picks a new number. But if we wind up doing this work *gratuitously*, we can run into performance problems.
 
-For example, let's suppose our example also features a digital clock, using the [useTime hook](https://courses.joshwcomeau.com/joy-of-react/03-hooks/06-custom-hooks) we created.
+For example, let's suppose our example also features a digital clock, using the [useTime hook](../04_hooks/20_custom_hooks.md) we created.
 
-```html
+```jsx
 import React from 'react';
 import format from 'date-fns/format';
 
@@ -38,7 +36,7 @@ import useTime from './use-time';
 function App() {
   const [selectedNum, setSelectedNum] = React.useState(100);
   const time = useTime();
-  
+
   // Calculate all of the prime numbers.
   // (Unchanged from the earlier example.)
   const allPrimes = [];
@@ -47,7 +45,7 @@ function App() {
       allPrimes.push(counter);
     }
   }
-  
+
   return (
     <>
       <p className="clock">
@@ -66,7 +64,7 @@ function App() {
               100_000,
               Number(event.target.value)
             );
-            
+
             setSelectedNum(num);
           }}
         />
@@ -84,11 +82,11 @@ function App() {
 
 function isPrime(n){
   const max = Math.ceil(Math.sqrt(n));
-  
+
   if (n === 2) {
     return true;
   }
-  
+
   for (let counter = 2; counter <= max; counter++) {
     if (n % counter === 0) {
       return false;
@@ -137,17 +135,15 @@ During mount, when this component is rendered for the very first time, React wil
 For every subsequent render, however, **React has a choice to make.** Should it:
 
 1. Invoke the function again, to re-calculate the value, or
-2. Re-use the data it already has, from the
-  
-  last
-  
-  time it did this work.
+2. Re-use the data it already has, from the last time it did this work.
 
-To answer this question, React looks at the supplied list of dependencies. Have any of them changed since the previous render? If so, React will rerun the supplied function, to calculate a new value. Otherwise, it'll skip all that work and reuse the previously-calculated value.
+To answer this question, React compares each dependency with its previous value using `Object.is`. If any dependency changed, React reruns the calculation. Otherwise, it can reuse the previously calculated value.
 
 **`useMemo` is essentially like a lil’ cache, and the dependencies are the cache invalidation strategy.**
 
-In this case, we're essentially saying “recalculate the list of primes *only when* `selectedNum` changes”. When the component re-renders for *other* reasons (eg. the `time` state variable changing), `useMemo` ignores the function and passes along the cached value.
+In this case, we're essentially saying “recalculate the list of primes when `selectedNum` changes”. When the component re-renders for another reason, such as the `time` state changing, React can reuse the cached value.
+
+Use `useMemo` only as a performance optimization. React may discard its cache in specific situations, so application correctness must never depend on the calculation running only when the listed dependencies change.
 
 > Similarities to other stuff
 >
@@ -155,38 +151,18 @@ In this case, we're essentially saying “recalculate the list of primes *only w
 >
 > The main difference is that `useMemo` is used to calculate a value *during render*. Effects, meanwhile, invoke the callback function *after* the render, to synchronize React state with some sort of external system.
 >
-> You might also have noticed: the `useMemo` hook has a similar name to the `React.memo` helper we saw in the [previous lesson](https://courses.joshwcomeau.com/joy-of-react/03-hooks/08.02-pure-components).
+> You might also have noticed: the `useMemo` hook has a similar name to the `React.memo` helper we saw in the [previous lesson](../04_hooks/29_pure_components.md).
 >
 > This is no coincidence! In fact, they both do similar things:
 >
-> - React.memo
->
->   memoizes the result of
->
->   rendering a component
->
->   , only re-running when the
->
->   props
->
->   change.
-> - React.useMemo
->
->   memoizes the result of a
->
->   computation
->
->   , only re-running when the
->
->   dependencies
->
->   change.
+> - `React.memo` can reuse a component's previous result when its props compare equal.
+> - `React.useMemo` can reuse a calculation result while its dependencies compare equal.
 >
 > We'll talk more about how they interact later in this lesson.
 
 Here's the live version of our solution, implementing the `useMemo` hook:
 
-```html
+```jsx
 import React from 'react';
 import format from 'date-fns/format';
 
@@ -195,19 +171,19 @@ import useTime from './use-time';
 function App() {
   const [selectedNum, setSelectedNum] = React.useState(100);
   const time = useTime();
-  
+
   const allPrimes = React.useMemo(() => {
     const result = [];
-    
+
     for (let counter = 2; counter < selectedNum; counter++) {
       if (isPrime(counter)) {
         result.push(counter);
       }
     }
-    
+
     return result;
   }, [selectedNum]);
-  
+
   return (
     <>
       <p className="clock">
@@ -223,7 +199,7 @@ function App() {
             // To prevent computers from exploding,
             // we'll max out at 100k
             let num = Math.min(100_000, Number(event.target.value));
-            
+
             setSelectedNum(num);
           }}
         />
@@ -241,11 +217,11 @@ function App() {
 
 function isPrime(n){
   const max = Math.ceil(Math.sqrt(n));
-  
+
   if (n === 2) {
     return true;
   }
-  
+
   for (let counter = 2; counter <= max; counter++) {
     if (n % counter === 0) {
       return false;
@@ -266,7 +242,7 @@ In the example below, I've created a `Boxes` component. It displays a set of col
 
 I also have a bit of unrelated state, the user's name.
 
-```html
+```jsx
 import React from 'react';
 
 import Boxes from './Boxes';
@@ -276,20 +252,20 @@ const PureBoxes = React.memo(Boxes);
 function App() {
   const [name, setName] = React.useState('');
   const [boxWidth, setBoxWidth] = React.useState(1);
-  
+
   const id = React.useId();
-  
+
   // Try changing some of these values!
   const boxes = [
     { flex: boxWidth, background: 'hsl(345deg 100% 50%)' },
     { flex: 3, background: 'hsl(260deg 100% 40%)' },
     { flex: 1, background: 'hsl(50deg 100% 60%)' },
   ];
-  
+
   return (
     <>
       <PureBoxes boxes={boxes} />
-      
+
       <section>
         <label htmlFor={`${id}-name`}>
           Name:
@@ -324,23 +300,11 @@ function App() {
 export default App;
 ```
 
-Our `Boxes` component has been made pure by `React.memo()`. This means that it should only re-render whenever its props change.
+Our `Boxes` component is wrapped in `React.memo()`, so React can skip parent-driven renders while its props are unchanged. Its own state or context could still trigger a render; this example uses neither.
 
 *And yet,* whenever the user changes their name, `PureBoxes` re-renders as well!
 
-Here's a graph showing this dynamic. Try typing in the text input, and notice how both components re-render:
-
-App
-
-name
-
-:
-
-Boxes
-
-Props: { boxes }
-
-Pure Component
+Typing in the name input re-renders `App`, which also causes the memoized `Boxes` component to re-render even though the box values appear unchanged.
 
 What the heck?! Why isn't our `React.memo()` force field protecting us here??
 
@@ -367,7 +331,7 @@ In a sense, they are. Both variables hold an identical structure, `[1, 2, 3]`. B
 
 Instead, `===` is checking whether two expressions *are the same thing.*
 
-This is something we talked about in the [“Immutability Revisited” lesson](https://courses.joshwcomeau.com/joy-of-react/03-hooks/03-immutability). When it comes to objects and arrays, it's not enough for them to *look* the same. They have to *be* the same. Both variables need to point to the same entity held in the computer's memory.
+This is something we talked about in the [“Immutability Revisited” lesson](../04_hooks/05_immutability_revisited.md). When it comes to objects and arrays, it's not enough for them to *look* the same. They have to *be* the same. Both variables need to point to the same entity held in the computer's memory.
 
 Every time we invoke the `getNumbers` function, we create a brand-new array, a distinct thing held in the computer's memory. If we invoke it multiple times, we'll store multiple copies of this array in-memory.
 
@@ -420,13 +384,13 @@ I think a quick sketch will help illustrate. Before, we were creating a brand ne
 
 With `useMemo`, however, we're re-using a previously-created `boxes` array:
 
-![Diagram showing how each snapshot builds a brand new “boxes” array](../../images/04_hooks_30_03_diagram_showing_how_each_snapshot_builds_a_brand_new_boxes_array.png)
+![Diagram showing multiple snapshots reusing the same memoized “boxes” array](../../images/04_hooks_30_03_diagram_showing_how_each_snapshot_builds_a_brand_new_boxes_array.png)
 
-By preserving the same reference across multiple renders, we allow pure components to function the way we want them to, ignoring renders that don't affect the UI.
+By preserving the same reference across renders, we allow the memoized child to skip parent-driven work when no relevant input changed.
 
-Here's an updated sandbox, including the `useMemo` fix. Try typing in the “Name” field, and keep an eye on the console:
+Here is the updated example with the `useMemo` fix. Changing the “Name” field lets you compare the console output:
 
-```html
+```jsx
 import React from 'react';
 
 import Boxes from './Boxes';
@@ -436,9 +400,9 @@ const PureBoxes = React.memo(Boxes);
 function App() {
   const [name, setName] = React.useState('');
   const [boxWidth, setBoxWidth] = React.useState(1);
-  
+
   const id = React.useId();
-  
+
   const boxes = React.useMemo(() => {
     return [
       { flex: boxWidth, background: 'hsl(345deg 100% 50%)' },
@@ -446,11 +410,11 @@ function App() {
       { flex: 1, background: 'hsl(50deg 100% 60%)' },
     ];
   }, [boxWidth]);
-  
+
   return (
     <>
       <PureBoxes boxes={boxes} />
-      
+
       <section>
         <label htmlFor={`${id}-name`}>
           Name:
@@ -484,3 +448,5 @@ function App() {
 
 export default App;
 ```
+
+React Compiler can apply many value and component memoizations automatically. Without the compiler, add `useMemo` when profiling shows that a calculation or unstable reference causes meaningful extra work—not as a correctness mechanism or a default wrapper for every value.

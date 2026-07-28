@@ -1,30 +1,83 @@
-# 调色器
+# 原生控件强调色
 
-Source: https://courses.joshwcomeau.com/css-for-js/09-little-big-details/04.03-accent-colors
+原生复选框、单选按钮、范围输入和进度指示器包含大量难以正确重建的平台行为。`accent-color` 属性可以让它们融入产品调色板，同时保留原有语义和交互。
 
-## (备选课程)
+```html
+<form class="preferences">
+  <label>
+    <input type="checkbox" checked>
+    Send weekly summary
+  </label>
 
-当设计某些类型的UI(如复选框,无线电按钮,滑动器)时,我们通常有两个选择:
+  <fieldset>
+    <legend>Density</legend>
+    <label><input type="radio" name="density" checked> Comfortable</label>
+    <label><input type="radio" name="density"> Compact</label>
+  </fieldset>
 
-- 使用浏览器默认为- is
-- 从零开始重建元素,使用更灵活的标记,如
-  
-  <button>
-  
-  .
+  <label>
+    Text size
+    <input type="range" min="80" max="140" value="100">
+  </label>
 
-通常,设计者会推动定制元素,因为浏览器默认与设计相冲突.
+  <progress value="72" max="100">72%</progress>
+</form>
+```
 
-幸运的是,一个即将增加的 CSS 语言将给我们第三个选择: **accent colors.**
+```css
+.preferences {
+  accent-color: hsl(275deg 75% 48%);
+}
+```
 
-带着 `accent-color` 我们就能改变其中少数 HTML 要素:
+`accent-color` 会继承，因此一条声明就能设置某个区域中的控件主题。具体几何、动画和周围的中性色仍由用户代理与操作系统控制。
 
-![A set of UI elements with a pink accent color](../../images/10_little_big_details_18_01_a_set_of_ui_elements_with_a_pink_accent_color.png)
+## 集成主题
 
-上面的画面 [courtesy of Adam Argyle and Joey Arhar](https://web.dev/accent-color/),我们看到如何设置 `accent-color: hotpink` 改变少数形式控件。
+把强调色与 `color-scheme` 配合使用，让原生控件的其余部分也适应所在表面：
 
-形式控制的具体外观会因浏览器和操作系统而异. 规格显示重音- 颜色如何影响 [radio buttons across platforms](https://www.w3.org/TR/css-ui-4/#widget-accent)
+```css
+:root {
+  color-scheme: light dark;
+  --accent: hsl(275deg 75% 48%);
+}
 
-![A table showing radio buttons across platforms. Taken from the linked CSS Specification](../../images/10_little_big_details_18_02_a_table_showing_radio_buttons_across_platforms_taken_from_the_linked_css_specifi.png)
+[data-theme='dark'] {
+  color-scheme: dark;
+  --accent: hsl(285deg 85% 72%);
+}
 
-在浏览器支持方面,这个属性一直是 [supported in all major browsers](https://caniuse.com/mdn-css_properties_accent-color) 从2022年3月起!
+form {
+  accent-color: var(--accent);
+}
+```
+
+不要假定作者颜色会被精确还原。用户代理可能调整控件的部分颜色，以保持对比度和系统惯例。
+
+## 保留原生语义
+
+修改强调色并不意味着应该隐藏真实输入框，再用通用元素重建。原生控件已经提供：
+
+- 键盘和指针交互。
+- 表单提交与校验行为。
+- 选中、不确定、禁用和焦点状态。
+- 平台无障碍映射。
+- 高对比度和系统主题适配。
+
+如果设计确实需要完全自定义的控件，应尽可能保留原生输入框，并测试每种状态。用 `<div>` 或无关 `<button>` 制作的视觉替代品，并不会自动获得复选框或单选按钮语义。
+
+## 无障碍与回退
+
+选择一种能在允许的浅色和深色表面上保持可辨认的颜色，再测试选中、未选中、不确定、禁用、悬停、激活和 focus-visible 状态。
+
+在强制颜色模式中交还给系统：
+
+```css
+@media (forced-colors: active) {
+  .preferences {
+    accent-color: auto;
+  }
+}
+```
+
+当 `accent-color` 不受支持，或某种控件忽略它时，原生控件仍会以默认外观正常工作，因此它是一种安全的渐进增强。不同平台的视觉差异本来就是预期行为，除非它隐藏状态或降低可用性。

@@ -1,126 +1,106 @@
 # Putting It All Together
 
-Source: https://courses.joshwcomeau.com/joy-of-react/06-full-stack-react/09.04-the-whole-toolkit
+Modern server rendering combines several independent ideas:
 
-In the previous lesson, we learned about Suspense's origin story, and dug into the fundamental mechanism that makes it work: we create *Suspense boundaries* that wrap around slices of our React application, *suspending* rendering until all of the components within have fetched their data. Our goal was to avoid a bunch of janky layout shifts caused by “lone wolf” components, each operating on their own schedule.
+- **Server rendering** produces HTML outside the browser.
+- **Streaming** sends the response in chunks.
+- **Suspense** defines where a fallback can replace unfinished work.
+- **Server Components** keep server-only modules and data access out of the client bundle.
+- **Selective hydration** lets React prioritize interactive Client Components as code and streamed content become available.
 
-This was the original vision for Suspense, back when it was exclusively used on the client. To get to the *true* potential of Suspense, we have to talk about how it works in a server-side rendering context. It turns out, **Suspense is useful for *so much more* than avoiding Spinner Hell!**
+Understanding the boundaries between these ideas prevents misleading claims such as “Suspense makes a query faster” or “Server Components do not use JavaScript.”
 
-Let's take another look at the Suspense boundary we drew in the previous lesson:
+## One request, several stages
 
-![Diagram showing a box drawn around the elements within the Suspense boundary](../../images/08_full_stack_react_31_01_diagram_showing_a_box_drawn_around_the_elements_within_the_suspense_boundary.svg)
+Consider a product page with a fast header and slow recommendations:
 
-We set up this boundary in order to avoid duplicate loading states, but we've actually done something much more fundamental: **we've drawn a circle around the slowest part of our application.**
+```tsx
+import { Suspense } from 'react';
 
-Essentially, we've split the page into two logical “chunks”:
+export default function ProductPage() {
+  return (
+    <>
+      <ProductHeader />
+      <Suspense fallback={<RecommendationSkeleton />}>
+        <Recommendations />
+      </Suspense>
+    </>
+  );
+}
+```
 
-![Diagram showing two separate chunks, drawn along the Suspense boundary](../../images/08_full_stack_react_31_02_diagram_showing_two_separate_chunks_drawn_along_the_suspense_boundary.svg)
+The server can:
 
-Let's consider the implications in a server-side rendering context. In a “classic” SSR setup, without Suspense, everything happens sequentially:
+1. Render the header and fallback.
+2. Send that shell without closing the response.
+3. Continue the recommendation query.
+4. Render the finished boundary.
+5. Stream the later chunk.
 
-0
+Meanwhile, the browser can paint the shell, download Client Component code, and hydrate interactive areas. The slow query overlaps work that would otherwise wait behind it.
 
-10
+## Server and Client Components
 
-20
+Server Components execute on the server and send a serialized representation of their output. Their implementation code is not included in the browser bundle.
 
-30
+Client Components still participate in the initial server-rendered result by default, but their JavaScript must reach the browser before they become interactive.
 
-Server
+This produces an important optimization order:
 
-Client
+1. Keep non-interactive data and formatting in Server Components when practical.
+2. Make Client Component boundaries as narrow as the interaction requires.
+3. Lazy-load heavy Client Components that are not immediately needed.
+4. Stream slow server work behind meaningful Suspense boundaries.
 
-Render App
+Streaming reduces server-render blocking; lazy loading reduces or postpones client JavaScript. They target different sides of the request.
 
-Hydrate
+## Parallelize independent sections
 
-Download JS
+Sibling boundaries allow independent work to complete independently:
 
-Database Query
+```tsx
+export default function Dashboard() {
+  return (
+    <main>
+      <Suspense fallback={<SalesSkeleton />}>
+        <Sales />
+      </Suspense>
+      <Suspense fallback={<InventorySkeleton />}>
+        <Inventory />
+      </Suspense>
+    </main>
+  );
+}
+```
 
-In this setup, each step is blocking:
+If both sections should appear as one coherent view, use one boundary instead. The fastest technical reveal is not always the clearest visual experience.
 
-- We need to retrieve
-  
-  all
-  
-  of the data from the database before we can start rendering.
-- We need to generate
-  
-  all
-  
-  of the HTML before we can send anything to the browser.
-- In the browser, we need to download
-  
-  all
-  
-  of the JavaScript before we can start hydrating.
-- We need to hydrate
-  
-  all
-  
-  of the components before anything is interactive.
+Avoid accidentally serializing work inside a parent:
 
-**But with Suspense, our app has been broken into multiple chunks.** We can work on these chunks in parallel.
+```tsx
+// Sequential
+const sales = await getSales();
+const inventory = await getInventory();
+```
 
-First, we'll generate and send the HTML for the first chunk. This happens quickly, since we don't have to wait on any database queries. This HTML includes the `fallback` loading state for the Suspense boundary:
+Start independent operations together or let independent async components begin behind sibling boundaries.
 
-![diagram showing all of the elements except the stuff in the Suspense boundary, with a spinner replacing the Suspense elements](../../images/08_full_stack_react_31_03_diagram_showing_all_of_the_elements_except_the_stuff_in_the_suspense_boundary_wi.svg)
+## Include error recovery
 
-Then, once the database query is completed, we generate and send the rest of the HTML:
+Every slow boundary should have a failure plan:
 
-![diagram showing the 2nd half of the element tree, everything inside the Suspense boundary](../../images/08_full_stack_react_31_04_diagram_showing_the_2nd_half_of_the_element_tree_everything_inside_the_suspense.svg)
+```text
+pending -> Suspense fallback
+fulfilled -> real content
+rejected -> error boundary
+```
 
-This is how we achieve the incredible performance we saw with Sole&Ankle:
+Reserve stable fallback space, provide a retry when retrying is safe, and log the original server error. Do not expose database or credential details to the client.
 
-Streaming SSR with Suspense
+## Infrastructure is part of the feature
 
-SSR
+Streaming works only if the runtime, adapter, proxy, compression layer, and browser all preserve progressive delivery. Test a production deployment over a throttled connection.
 
-SWR
+Some crawlers or static consumers may wait for complete HTML. That does not prevent browsers from benefiting, but it means performance should be evaluated with the intended client.
 
-Streaming SSR
-
-0
-
-10
-
-20
-
-30
-
-40
-
-Server
-
-Client
-
-Render Skeleton
-
-Hydrate
-
-Render Shoes
-
-Hydrate
-
-Download JS
-
-Database Query
-
-We're able to send the HTML in chunks like this thanks to a super-power that web servers have: the ability to *stream the response*.
-
-We see this all the time with videos. When you watch a video on this course platform, for example, you don't have to wait for the *entire* video to be received before you can start watching it. Instead, the server sends it in chunks.
-
-And so, the modern system we've been building has a few parts:
-
-- Server Side Rendering
-  
-  allows us to generate HTML on the server.
-- Streaming SSR
-  
-  allows us to break the response into chunks, for faster performance.
-- Suspense
-  
-  lets us define what those chunks are, by drawing boundaries around parts of the React application.
-
-There's one more part as well: *React Server Components.* We'll see how they fit into this toolkit in the next lesson.
+The final goal is not the maximum number of boundaries. It is a deliberate critical path: useful structure arrives early, independent work overlaps, errors stay contained, and only necessary JavaScript hydrates.

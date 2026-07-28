@@ -1,208 +1,177 @@
 # 高度算法
 
-Source: https://courses.joshwcomeau.com/css-for-js/01-rendering-logic-1/11-height
+常规流中的自动宽度和自动高度并不使用同一套算法。
 
-我们已经看过 Flow layout 中宽度是如何计算的，那么高度呢？
+非替换块的 `width: auto` 通常会沿行内轴伸展。它的初始 `height` 同样是 `auto`，但自动块尺寸通常会增长到足以容纳参与常规流的内容。它**不等于** `height: min-content`；`auto` 是一条由当前布局模式决定具体行为的上下文指令。
 
-在某些方面，它的工作方式是一样的。把一个元素的 `height` 设置为 `50%`，会强制该元素占据父元素内容区域的一半：不多也不少。
-
-在另一些方面，它们又相当不同。块级元素默认的“宽度”行为是填满所有可用宽度，而默认的“高度”行为则是在容纳所有内容的前提下尽可能*小*；它更接近 `width: min-content`，而不是 `width: auto`！
-
-另外，我们往往会把高度视为比宽度“更动态”。我们可能很自然地把主内容容器设置为最大宽度 750px，但通常不会用同样的方式处理高度；我们希望设计能同时适配 200 个词和 20,000 个词的内容。即使页面内容完全相同，我们也会预期容器在手机屏幕上更高，在桌面显示器上更矮。
-
-一般来说，我们要避免设置固定高度，否则可能会遇到这样的情况：
+这种由内容驱动的行为通常正是页面所需的。文字可能换行，翻译可能变长，用户选择的字号也可能改变：
 
 ```html
 <style>
   section {
     height: 100px;
     max-width: 300px;
-    border: solid;
+    border: 2px solid;
   }
 </style>
 
 <section>
-  <p>
-    Constraining height is generally a bad idea, because we usually don't know how much space the element's content will take up! This paragraph is breaking out of its box, because we've constrained its height to just 100 pixels.
-  </p>
+  A fixed height cannot guarantee that an unknown amount of content will fit.
+  More text, a narrower screen, or larger fonts can make this content overflow.
 </section>
 ```
 
-对于这类布局容器来说，设置固定高度通常不是好主意。但如果我们想设置一个*最小*高度呢？
+显式高度约束的是盒子，而不是它的内容。溢出内容默认仍然可见，并可能与后续内容重叠。
 
-例如，假设我们有一个包住整个应用的元素。如果某个页面内容不多，整个应用可能不到窗口高度的 100%。如果我们希望它*至少*占据 100% 的可用空间，该怎么办？
+如果需要一个仍可增长的下限，应优先使用 `min-height` 或对应的逻辑属性：
 
-![Illustration of a website with a lot of content and a footer stuck to the bottom of the screen](../../images/02_rendering_logic_i_10_01_illustration_of_a_website_with_a_lot_of_content_and_a_footer_stuck_to_the_bottom_of_the_screen.png)
-
-![Illustration of a website with a bit of content and a footer stuck to the bottom of the screen](../../images/02_rendering_logic_i_10_02_illustration_of_a_website_with_a_bit_of_content_and_a_footer_stuck_to_the_bottom_of_the_screen.png)
-
-我们的目标是让 `.wrapper` 元素不小于可用高度的 100%。但 `min-height: 100%` 并不起作用：
-
-```html
-<style>
-  .wrapper {
-    min-height: 100%;
-    border: solid;
-  }
-</style>
-
-<section class="wrapper">
-  <p>
-    I'm not very tall!
-  </p>
-</section>
+```css
+.card {
+  min-block-size: 8rem;
+}
 ```
 
-**你是否试过使用基于百分比的高度，却发现它似乎完全没有效果？** 在这一课里，我们会看看为什么会发生这种情况。
+只有当尺寸本身就是需求时才使用固定高度，例如尺寸已知的媒体视口；不要用它猜测文本需要多少空间。
 
-如前所述，元素在高度方面的默认行为是尽可能*小*，只要能容纳子元素即可。
+## 百分比高度需要确定的参照
 
-我们的 `section` 位于 `<body>` 标签内部，因此当我们设置基于百分比的 height 或 min-height 时，这个百分比会基于父元素的高度。`<body>` 并没有设置具体高度，这意味着它会使用默认行为：尽可能保持较短，同时仍然容纳所有子元素。
-
-换句话说，我们有一个无法满足的条件：我们告诉 `<section>` 要成为 `<body>` 的某个百分比，而 `<body>` 又想根据 `<section>` 来确定自身尺寸。它们都在看向彼此寻找依据。
-
-**这是一个非常常见的困惑来源。** Flexbox 或 Grid 也不会修复它；这些工具帮助我们控制容器里的内容，但容器本身仍然需要从某处获得高度！
-
-修复方法如下：
-
-- 在主元素之前的每一个元素上设置
-  
-  height: 100%
-  
-  （包括
-  
-  html
-  
-  和
-  
-  body
-  
-  ）
-- 在那个 wrapper 上设置
-  
-  min-height: 100%
-  
-- 不要试图在这个 wrapper 内继续使用基于百分比的高度
-
-当 `html` 被赋予 `height: 100%` 时，它会占据视口的高度。这就是我们的基准。`body` 标签的 100% 会基于这个基准尺寸。
-
-到了 wrapper 时，我们想使用 `min-height`。这样，最小尺寸等于视口高度，但如果内容需要，它仍然可以溢出并占据更多空间。
-
-代码如下：
+百分比宽度通常可以解析，因为普通块的包含块往往有确定的行内尺寸。块尺寸经常由内容决定，所以百分比高度多了一项要求。
 
 ```html
 <style>
-  html, body {
-    height: 100%;
+  .parent {
+    height: 400px;
   }
-  .wrapper {
-    min-height: 100%;
-    border: solid;
+
+  .child {
+    height: 50%;
   }
 </style>
 
-<div class="wrapper">
-  <p>
-    I fill the viewport now!
-  </p>
+<div class="parent">
+  <div class="child">I am 200px tall.</div>
 </div>
 ```
 
-> App wrapper 注意点
->
-> React 这类 JavaScript 框架会把我们的应用渲染到一个容器元素里。为了让基于百分比的高度生效，我们需要给这个 wrapper 添加 `height: 100%`！
->
-> 如果你使用 create-react-app，这个 wrapper 的 ID 是 `root`。在 Next.js 中，它是 `__next`。
->
-> 下面是这两个框架中可以如何解决这个问题的示例：
->
-> ```css
-> html,
-> body,
-> #root, /* for create-react-app */
-> #__next /* for Next.js */ {
->   height: 100%;
-> }
-> ```
->
-> 注意，这并不是 React 专属的问题。我们需要为根 `html` 标签和想拉伸到屏幕 100% 高度的元素之间的*每一个*元素都包含对应选择器。
+父元素提供了确定的 400px 高度，因此子元素的 50% 可以解析为 200px。
 
-不过，我不想让这些细节分散你对核心结论的注意力，因为它非常重要：**默认情况下，宽度会沿树向*上*看，而高度会沿树向*下*看。** 一个元素的宽度根据其*父元素尺寸*计算，而元素的*高度*根据其*子元素*计算。
+如果包含块高度为 `auto`，并且依赖自身内容，常规流中的百分比高度就无法把它当作参照。这个百分比会表现为 `auto`：
 
-说到高度时，父元素会像真空包装的食物袋一样，围着子元素“收缩包裹”起来。
+```css
+.parent {
+  height: auto;
+}
 
-我们可以通过指定显式值来覆盖这个默认行为。例如，`width: 300px` 和 `height: 500px` 不会沿树向上或向下看；它们不需要计算任何东西，因为我们给了它一个具体值！所以，我这里特指的是我们*没有*设置 `width`/`height` 的情况。
+.child {
+  height: 50%; /* behaves as auto in this context */
+}
+```
 
-> vh 单位又如何？
->
-> 你可能熟悉 `vh` 单位，这是一个正是为这个目的设计的单位。如果你设置 `height: 100vh`，你的元素会从视口尺寸继承高度。
->
-> 不幸的是，由于移动设备的存在，这个单位并不*完全*按我们通常希望的方式工作。
->
+这样可以避免循环计算：子元素向父元素询问百分比高度，父元素又向子元素询问自己应该多高。
 
->
-> 当你在移动设备上滚动时，地址栏和底部控制栏会滑走，把空间让给内容。这意味着在移动设备上滚动会改变视口高度。
->
-> 为了避免 UI 闪烁问题，iOS Safari 和 Chrome Android 这类浏览器会把 `vh` 设为滚动后的*最大视口高度*。这意味着页面首次加载时，`100vh` 实际上会比可视区域高出不少。
->
-> 如果你想亲自看看，这里有一些 demo。可以在手机上试试！
->
-> - courses.joshwcomeau.com/demos/full-height-vh
-> - courses.joshwcomeau.com/demos/full-height-percentage
->
-> **如今，我们可以使用一些没有这个问题的新单位。** 尤其是 `svh` 单位（“Small Viewport Height”）始终对应*较短*的视口尺寸，也就是初始压缩视口。
->
-> 在你希望元素高度等于视口的场景中，我的建议是这样写：
->
-> ```css
-> .element {
->   height: 100vh; /* Fallback for older browsers */
->   height: 100svh;
-> }
-> ```
->
-> 这个单位已经在[所有现代浏览器](https://caniuse.com/viewport-unit-variants)中可用，但为旧版浏览器提供 fallback 仍然是好习惯。
->
-> 了解基于百分比的高度如何工作仍然很有价值，因为有些时候你想使用的是父容器尺寸，而不是视口尺寸。但希望这个新的 `svh` 单位能派上用场！
+### 建立百分比高度链
 
-## 那页脚怎么办？
+确实需要百分比尺寸时，从当前元素一直到某个确定基准之间，每个相关包含块都必须有可解析的高度：
 
-前面我们谈过一种常见 UI 挑战：让页脚停在底部：
+```css
+html,
+body,
+#app {
+  height: 100%;
+}
 
-![Illustration of a website with a lot of content and a footer stuck to the bottom of the screen](../../images/02_rendering_logic_i_10_03_illustration_of_a_website_with_a_lot_of_content_and_a_footer_stuck_to_the_bottom_of_the_screen.png)
+body {
+  margin: 0;
+}
 
-![Illustration of a website with a bit of content and a footer stuck to the bottom of the screen](../../images/02_rendering_logic_i_10_04_illustration_of_a_website_with_a_bit_of_content_and_a_footer_stuck_to_the_bottom_of_the_screen.png)
+.app-shell {
+  min-height: 100%;
+}
+```
 
-拥有一个满高容器是一个重要的*前置条件*，但我们还没有看到完成这个问题所需的工具。归根结底，本模块的目标是让你熟悉 Flow layout 中的高度算法，理解为什么 `height` 和 `min-height` 有时不会按预期工作。
+根元素的百分比高度以初始包含块为基准；`body` 根据 `html` 解析，`#app` 根据 `body` 解析，最终 `.app-shell` 才能根据 `#app` 解析。
 
-具体来说，为了解决这个问题，我们需要使用 Flexbox。Flexbox 是[后续模块](https://courses.joshwcomeau.com/css-for-js/04-flexbox)的主题，我们会看到如何用它解决这个问题以及许多其他问题。
+这里的 ID 只是示例；实际代码应只包含应用真正渲染的包装元素。链条中漏掉任何一层，后代的百分比块尺寸都会再次变成不确定值。
 
-我知道悬念并不好玩，所以这里直接给出解决方案。如果现在看不懂也不用担心：过不了多久，你就会成为 Flexbox 高手 😄
+## 视口单位
+
+如果目标参照本来就是视口，使用视口单位可以绕开祖先高度链：
+
+```css
+.page {
+  min-height: 100vh;
+  min-height: 100svh;
+}
+```
+
+现代 CSS 区分了几种视口高度：
+
+- `100lvh` 使用**大视口**，相当于可收起的浏览器控件已经隐藏。
+- `100svh` 使用**小视口**，相当于这些控件仍然显示。
+- `100dvh` 使用**动态视口**，会随控件展开或收起而变化。
+- `100vh` 是传统/默认视口单位，现代规范把它定义为相对于大视口。
+
+`svh` 稳定，而且有助于避免内容被展开的浏览器控件遮住，但控件收起后可能留下额外空间。`dvh` 更贴近当前可见视口，却可能在用户滚动时触发尺寸变化。应根据“稳定”与“精确跟随可见高度”哪一个更重要来选择。
+
+示例中较早的 `100vh` 声明用于兼容不认识新单位的浏览器；浏览器支持后一个声明时，后者会胜出。
+
+[CSS Values 规范](https://www.w3.org/TR/css-values-4/#viewport-relative-lengths) 定义了大、小和动态视口变体。
+
+## 不固定内容高度的页脚贴底
+
+常见的页面外壳需要在内容较少时把页脚保持在视口底部附近，在内容较多时又让页脚自然排到页面末尾：
+
+![A page with plenty of content and a footer after it.](../../images/02_rendering_logic_i_10_01_illustration_of_a_website_with_a_lot_of_content_and_a_footer_stuck_to_the_bottom_of_the_screen.png)
+
+![A short page whose footer still reaches the bottom of the viewport.](../../images/02_rendering_logic_i_10_02_illustration_of_a_website_with_a_bit_of_content_and_a_footer_stuck_to_the_bottom_of_the_screen.png)
+
+可以结合最小视口高度与 Flexbox：
 
 ```html
 <style>
-  html, body {
-    height: 100%;
-  }
-  .wrapper {
+  body {
     display: flex;
     flex-direction: column;
-    min-height: 100%;
+    min-height: 100vh;
+    min-height: 100dvh;
+    margin: 0;
   }
-  footer {
-    border: solid hotpink;
-    padding: 8px;
-    margin-top: auto;
+
+  main {
+    flex: 1;
   }
 </style>
 
-<div class="wrapper">
-  <p>
-    I fill the viewport!
-  </p>
-  <footer>I'm at the bottom</footer>
-</div>
+<header>Site header</header>
+<main>Page content</main>
+<footer>Site footer</footer>
 ```
 
-这个问题也可以用*绝对定位*解决，我们会在第 2 模块看到它。不过我不推荐这种方法：除非你*非常*小心并使用一些 hacky workaround，否则页脚可能会“覆盖”其他内容。
+`min-height` 至少提供一屏空间，同时仍允许 body 继续增长。`main` 会消耗 Flex 列中的空闲空间，只在确实存在空闲空间时把页脚推到底部；长内容仍参与常规流，并把页脚自然推到后面。
 
+绝对定位不适合作为这个模式的默认方案，因为它会把页脚移出常规流，并可能让页脚覆盖内容。
+
+## 练习
+
+判断每种情况下子元素的高度：
+
+```css
+.parent {
+  height: auto;
+}
+
+.child {
+  height: 50%;
+  min-height: 120px;
+}
+```
+
+1. 子元素内容自然需要 80px。
+2. 父元素改为 `height: 400px`。
+3. 在第二种情况下，子元素又改为 `height: 75%` 和 `max-height: 240px`。
+
+### 解答
+
+1. 父元素没有确定高度，所以 50% 表现为 `auto`。自动得到的 80px 随后被 `min-height` 提高到 120px。
+2. 百分比解析为 200px。它高于 120px 最小值，因此实际高度为 200px。
+3. 400px 的 75% 是 300px，但 `max-height` 会把它限制为 240px。

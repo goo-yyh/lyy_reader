@@ -1,208 +1,108 @@
-# “弹性”简称
+# flex 简写
 
-Source: https://courses.joshwcomeau.com/css-for-js/04-flexbox/05-flex-shorthand
+`flex` 属性按以下顺序设置三个子属性：
 
-> 视频跳过 。
+```css
+.item {
+  flex: <flex-grow> <flex-shrink> <flex-basis>;
+}
+```
 
-以下是影片中的Flex演示:
+使用简写的价值在于：每条声明都会明确设置或重置完整的伸缩策略。
 
-哈罗,世界!
+## 常见写法
 
-Lorem Ipsum只是印刷和排字行业的假文本。 Lorem Ipsum从1500年代开始就成为业界的标准假文字,当时一个未知的打印机取了一种型号,并拼凑成一个型号标本书.
+| 声明 | 展开结果 | 行为 |
+| --- | --- | --- |
+| `flex: initial` | `0 1 auto` | 使用自动基准尺寸，允许收缩，不增长 |
+| `flex: auto` | `1 1 auto` | 使用自动基准尺寸，随后可以增长或收缩 |
+| `flex: none` | `0 0 auto` | 使用自动基准尺寸，并保持不可伸缩 |
+| `flex: 2 1 12rem` | `2 1 12rem` | 从 `12rem` 开始，增长速度是因子 1 兄弟项目的两倍，收缩因子为 1 |
 
-主轴
+单个正数属于特殊写法：
 
-横轴
+```css
+.item {
+  flex: 1;
+}
+```
 
-弹性方向:行
+浏览器会把它展开为 `flex: 1 1 0%`。规范描述的是不带百分比的零基准尺寸，但现有实现使用 `0%`。如果 Flex 列的容器高度不确定，两者可能产生差异，因为无法解析的百分比基准尺寸会回退到内容尺寸。
 
-弹性方向:列
+当这项差异会影响布局时，应明确写出三个值。
 
-弹性方向:行
+[MDN `flex` 参考](https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/Properties/flex)记录了简写语法与展开结果。
 
-显示轴标签
+## 零基准尺寸与自动基准尺寸
 
-参数内容: 弹性启动
+`flex: 1 1 0` 要求算法先把每个项目的起点设为零，再分配自由空间。如果兄弟项目的约束没有介入，相同增长因子会得到相同的最终主轴尺寸。
 
-参数内容: 弹性结束
+`flex: 1 1 auto` 则从每个项目相应的 `width`、`height` 或内容尺寸开始。相同增长因子只会给可能并不相同的基准尺寸增加相同份额，因此最终尺寸仍可能不同。
 
-参数内容: 中
+这项差异往往比增长因子本身更重要。
 
-参数内容: 间距
+![内容基准与零基准下的 Flexbox 空间分配对比](../../images/05_flexbox_05_01_flex_distributions.jpg)
 
-参数内容: 绕行
+默认的自动最小尺寸仍然生效。长内容可能阻止设置了相同 `flex: 1` 的列真正等宽；此时需要用 `min-width: 0` 或 `min-height: 0` 明确允许项目小于自动内容最小值。
 
-参数内容:空间均匀
+## 练习：猫咪报纸
 
-参数内容: 弹性启动
+创建三个填满整行的等宽栏目，并允许图片和文字随栏目缩小，不要让内容强制产生溢出。
 
-对齐项目:长度
-
-对齐项目:灵活启动
-
-对齐项目:弹性终端
-
-对齐项目: 中
-
-对齐项目:基准
-
-对齐项目:长度
-
-为了让事情直截了当,这些演示单元对每一个可能的Flex属性都没有控制(例如: `flex`),但你可以在视频中效仿我的榜样,使用devtools添加自定义属性!
-
-## 外卖
-
-- 弹性
-  
-  需要3个个体值:
-  
-  - 弹性成形
-    
-    ,作为无单位值(例如:
-    
-    1
-    
-    )
-  - 弹性收缩
-    
-    ,作为无单位值(例如:
-    
-    5
-    
-    )
-  - 弹性基数
-    
-    ,作为长度单位(例如:
-    
-    200px 
-    
-    )
-- 默认
-  
-  弹性成形
-  
-  将分发任何
-  
-  额外
-  
-  空间没有被元素占据。
-- 弹性:1
-  
-  将指定
-  
-  弹性斜展: 1
-  
-  但它会
-  
-  (单位:千美元)
-  
-  设定
-  
-  弹性基数: 0
-  
-  的默认值。
-  
-  弹性收缩
-  
-  ,这是
-  
-  1
-  
-  .
-- 从
-  
-  弹性基数
-  
-  是一个同义词
-  
-  宽度
-  
-  在弹性行中,我们实际上正在缩小每个孩子的长度,使其具有0px的“假宽度”,然后在每个孩子之间分配所有空间。
-
-这最后的外卖由W3C的这幅图纸,
-
-![](../../images/05_flexbox_05_01_flex_distributions.jpg)
-
-## 练习
-
-### 猫报
-
-想象一下我们在为猫造报纸
-
-![](../../images/05_flexbox_05_02_cat_newspaper.png)
-
-它应由宽度和高度相等的3列组成。 随着视门收缩,图像应该缩小:
-
-**Note:** 当风景点是 *really* 小的,就像它在非全屏游乐场,你可能会发现柱子溢出/变得不对称. *You can ignore this problem for now* 并专注于更大的景点;我们将讨论下面真正狭小的景点问题.
+![三栏猫咪报纸](../../images/05_flexbox_05_02_cat_newspaper.png)
 
 ```html
-<style>
-  img {
-    width: 100%;
-  }
-
-  main {
-    display:flex;
-  }
-
-  article {
-    flex: 1 1 auto;
-  }
-</style>
-
-<main>
+<main class="newspaper">
   <article>
-    <img
-      src="https://courses.joshwcomeau.com/cfj-mats/cat-300px.jpg"
-    />
-    <section>
-      <h2>Study: Catnip is GOOD</h2>
-      <p>
-        The number-crunching mousers have good news for us
-        all: catnip is as good for us as it feels!
-      </p>
-    </section>
+    <img src="/images/cat-1.jpg" alt="A tabby cat" />
+    <h2>Study: Catnip is good</h2>
+    <p>The latest research is excellent news for cats.</p>
   </article>
   <article>
-    <img
-      src="https://courses.joshwcomeau.com/cfj-mats/cat-two-300px.jpg"
-    />
-    <section>
-      <h2>My journey from the city to the exurbs</h2>
-      <p>
-        When the human said we'd be moving to rural
-        Wisconsin, I was indifferent; who cares where we
-        live, as long as they keep the wet food coming,
-        right? But I soon discovered: Wisconsin has an
-        incredible bounty of mice and cheese.
-      </p>
-    </section>
+    <img src="/images/cat-2.jpg" alt="A cat near a window" />
+    <h2>My journey from the city</h2>
+    <p>Rural life offers a remarkable supply of mice.</p>
   </article>
   <article>
-    <img
-      src="https://courses.joshwcomeau.com/cfj-mats/cat-three-300px.jpg"
-    />
-    <section>
-      <h2>Their trinkets deserve to fall.</h2>
-      <p>
-        Fellow felines, I trust that you know my
-        frustration well. Humans are constantly running
-        around doing unimportant things. Going out without
-        bringing us anything back. It boggles the mind!
-        But I found One Neat Trick to get them to pay us
-        more attention…
-      </p>
-    </section>
+    <img src="/images/cat-3.jpg" alt="A cat beside a shelf" />
+    <h2>Their trinkets deserve to fall</h2>
+    <p>A practical guide to getting a human's attention.</p>
   </article>
 </main>
 ```
 
-**Solution:**
+```css
+* {
+  box-sizing: border-box;
+}
 
-> 视频跳过 。
+.newspaper {
+  display: flex;
+  gap: 1rem;
+}
 
-**Addendum:**
+.newspaper article {
+  flex: 1 1 0;
+  min-width: 0;
+}
 
-在较小的屏幕上,这个解决方案不太有效... 在这份增编中,我们将谈论 *why* 它不起作用, 并学习一个重要 Flexbox 原则:
+.newspaper img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+```
 
-> 视频跳过 。
+零基准尺寸让全部可用主轴空间都参与分配；`min-width: 0` 允许文章小于自动内容最小值。响应式图片则会跟随最终栏目宽度。
+
+三个栏目最终会窄到无法顺畅阅读。此时应添加明确的小屏策略，而不是忽略溢出：
+
+```css
+@media (max-width: 36rem) {
+  .newspaper {
+    flex-direction: column;
+  }
+}
+```
+
+等宽栏目并不等于内部内容区域等高。同一 Flex 行中的项目默认会沿交叉轴拉伸到行高，但图片和内部区块如果需要保持一致的视觉区域，仍要有各自的尺寸规则。

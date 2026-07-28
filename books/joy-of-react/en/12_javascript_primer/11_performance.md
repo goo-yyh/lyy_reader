@@ -1,37 +1,108 @@
-# Performance
+# Reasoning About JavaScript Performance
 
-Source: https://courses.joshwcomeau.com/joy-of-react/10-javascript-primer/08.01-performance
+There is no universally fastest syntax. JavaScript engines optimize code differently, and a microbenchmark may measure behavior that is irrelevant to a real interface.
 
-When learning about array iteration methods like `forEach` and `map`, you might hear that they're slow. For example, some will say that a `for` loop performs the same task much more quickly:
+Choose the clearest correct implementation first. Optimize only after measuring a representative workload on representative devices.
+
+## Cost grows with input
+
+Big-O notation describes how work grows. A single pass is generally `O(n)`:
 
 ```js
-const students = [
-  { name: 'Aisha', grade: 89 },
-  { name: 'Bruno', grade: 55 },
-  { name: 'Carlos', grade: 68 },
-  { name: 'Dacian', grade: 71 },
-  { name: 'Esther', grade: 40 },
-];
+const activeUsers = users.filter((user) => user.active);
+```
 
-const passedStudentNames = [];
+Nesting a full search inside another pass can become `O(n × m)`:
 
-for (let i = 0; i < students.length; i++) {
-  const student = students[i];
+```js
+const rows = users.map((user) => {
+  const userOrders = orders.filter(
+    (order) => order.userId === user.id
+  );
 
-  if (student.grade >= 60) {
-    passedStudentNames.push(student.name);
+  return { user, userOrders };
+});
+```
+
+For small lists this may be perfectly adequate. For large lists or frequent reruns, index the orders once with a `Map`.
+
+## Allocation and passes
+
+Chaining `filter` and `map` creates an intermediate array:
+
+```js
+const labels = users
+  .filter((user) => user.active)
+  .map((user) => user.name);
+```
+
+That allocation is normally a good trade for readable code. A single loop can avoid it when profiling proves this path is hot:
+
+```js
+const labels = [];
+
+for (const user of users) {
+  if (user.active) {
+    labels.push(user.name);
   }
 }
 ```
 
-Is this method faster? Well, it's hard to say; JavaScript engines are always being optimized, and it can be really surprising which methods are slow and which methods are fast. The answer is always changing, and it probably varies between browsers. **But, honestly, it doesn't matter.**
+Do not sacrifice clarity to save an imperceptible fraction of a millisecond.
 
-When people say that `for` loops are faster than array method equivalents, they generally share some benchmarks that prove it. Those benchmarks typically iterate over *tens of millions of items*. If your data set is only 1000 or 10,000 items long, both approaches will round to zero milliseconds.
+## Front-end bottlenecks
 
-And when we work on the front-end, **we're never working with millions of items.** Let's say we're building a search results page. We might show 10 or 20 or 100 items, but we're never going to show *millions*. In order for us to show an item to the user, we need to fetch it from the backend API. And if we tried to fetch *millions* of items from the API, the request would take forever, and we'd probably run out of local memory.
+In user interfaces, larger costs often come from:
 
-Let's be generous, and say that the API sends data on 1000 items. Even a 10-year-old budget smartphone can iterate over 1000 items in less than a millisecond, no matter which method you choose. JavaScript is an optimized language, and even low-end devices should be able to manage millions of operations a second.
+- network latency and oversized responses;
+- parsing and executing large JavaScript bundles;
+- rendering too many DOM nodes;
+- repeated layout, style calculation, or paint;
+- expensive work repeated on every render;
+- images, fonts, and other static assets.
 
-The `for` loop approach might be twice as fast, but if both options finish in less than a millisecond, it really doesn't matter. **Humans can't perceive time differences at this scale.**
+For a long list, pagination or virtualization usually matters more than choosing `for` over `map`. For repeated calculations, first ask why they rerun and whether the data can be indexed or the result reused.
 
-When it comes to front-end web performance, we have other concerns that affect the user experience to a *much* larger degree. This is things like making sure our CSS animations are well-optimized, shrinking the size of our static assets, lazy-loading JS code that isn't needed right away, using virtualization, things like that.
+## Measure the real operation
+
+The Performance API can time a synchronous operation:
+
+```js
+const start = performance.now();
+const result = transformLargeDataset(data);
+const duration = performance.now() - start;
+
+console.log({ duration, resultSize: result.length });
+```
+
+Warm-up, garbage collection, browser extensions, development tooling, and background work can distort one measurement. Collect multiple samples, test a production build, and inspect the browser profiler before drawing conclusions.
+
+## Practice
+
+The following code scans all orders once per user. Rewrite it so orders are grouped in one pass and each user lookup is direct.
+
+```js
+const rows = users.map((user) => ({
+  user,
+  orders: orders.filter((order) => order.userId === user.id),
+}));
+```
+
+## Solution
+
+```js
+const ordersByUserId = new Map();
+
+for (const order of orders) {
+  const userOrders = ordersByUserId.get(order.userId) ?? [];
+  userOrders.push(order);
+  ordersByUserId.set(order.userId, userOrders);
+}
+
+const rows = users.map((user) => ({
+  user,
+  orders: ordersByUserId.get(user.id) ?? [],
+}));
+```
+
+Building the map is `O(m)` and creating rows is `O(n)`, instead of repeatedly scanning `m` orders for each of `n` users. This optimization is worthwhile only when the data size or execution frequency makes the original version measurable.

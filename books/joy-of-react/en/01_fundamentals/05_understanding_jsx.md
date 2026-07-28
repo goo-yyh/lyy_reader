@@ -1,7 +1,5 @@
 # Understanding JSX
 
-Source: https://courses.joshwcomeau.com/joy-of-react/01-fundamentals/02-jsx
-
 In the last lesson, we saw how to create a React element using plain, everyday JavaScript.
 
 In reality, very few developers create elements this way. It's much more common to use a specialized syntax called *JSX*.
@@ -111,9 +109,9 @@ For whatever reason, HTML-like syntax is easier for our brains to process. It's 
 
 If we try to run this JSX code in the browser, we'll get an error. JavaScript engines don't understand JSX, they only understand JavaScript. And so we need to "compile" our code into plain JS.
 
-This is most commonly done as part of a build step, using a tool like Babel; we'll talk much more about this later in the course.
+This is commonly done during a build step by a compiler such as Babel, SWC, or TypeScript.
 
-**Here's the important thing to understand for now:** The JSX we write gets converted into `React.createElement`. By the time our code is running in the user's browser, all of the JSX has been zapped out, and we're left with a JS file full of nested `React.createElement` calls.
+**The important point:** JSX is converted into JavaScript function calls that create React elements. A classic JSX transform emits `React.createElement`; the modern automatic transform imports helpers from `react/jsx-runtime`. The browser receives JavaScript rather than JSX.
 
 > “transpiled” vs. “compiled”
 >
@@ -129,7 +127,7 @@ This is most commonly done as part of a build step, using a tool like Babel; we'
 >
 > For example, a compiler might take a high-level language like Python and convert it into “machine code”, low-level instructions that appear like gibberish to us:
 >
-> ```
+> ```text
 > // An example of machine code, courtesy of Wikipedia:
 >    6      5     5     5     5      6 bits
 > [  op  |  rs |  rt |  rd |shamt| funct]  R-type
@@ -151,15 +149,15 @@ This is most commonly done as part of a build step, using a tool like Babel; we'
 
 > File extensions and JSX
 >
-> In the playground above, the file is named `index.js`. Several students have asked: shouldn't the file be named `index.*jsx*`, since it's not a “pure” JS file?
+> The example file is named `index.js`, even though it contains JSX. Should it instead be named `index.jsx`?
 >
 > To provide a bit of context: in the early days of React, any file that included JSX had to use the `.jsx` file extension. This was how we told the compiler: “Hey! This file has some JSX in it, and needs to be compiled to JS.”
 >
 > This turned out to be a bit annoying. It was one more thing to think about, one more bit of friction in the development process. Having to rename a file whenever we add/remove JSX is a bit of a pain!
 >
-> And so, the rules were loosened. These days, we can include JSX in a `.js` file, and everything will work perfectly*. Compilers assume that any `.js` file can contain JSX.
+> Tooling conventions now vary. Some build tools parse JSX in `.js` files, while others require `.jsx` or explicit configuration. Follow the convention supported by the project's compiler, linter, and editor.
 >
-> Now, some developers *prefer* to continue using the `.jsx` extension, to make it clear which files actually contain JSX. And you're absolutely welcome to do this, if you'd like! Either approach is just fine. 👍
+> Using `.jsx` can make JSX-bearing files explicit. Using `.js` can reduce renames when JSX is added or removed. Either convention is reasonable when the toolchain supports it and the project applies it consistently.
 
 ## Skipping the React import?
 
@@ -201,7 +199,7 @@ const root = createRoot(container);
 root.render(element);
 ```
 
-When the JSX is compiled into plain JS, the dependency makes itself clear. That `<p>` tag becomes a `React.createElement` call! It's obfuscated? by the JSX.
+When the JSX is compiled into plain JS, the dependency makes itself clear. That `<p>` tag becomes a `React.createElement` call; the JSX syntax simply obscures the dependency.
 
 In earlier versions of React, you'd get an error if you forgot to include the React import:
 
@@ -230,15 +228,15 @@ import { jsx as _jsx } from 'react/jsx-runtime';
 
 const element = _jsx(
   'p',
-  { id: 'hello' },
-  'Hello World!'
+  {
+    id: 'hello',
+    children: 'Hello World!',
+  }
 );
 ```
 
 Note that our original code *didn't* include that import statement. It was included automatically by the compiler.
 
-`_jsx` is a fancy optimized version of `React.createElement`. It includes some shortcuts when we use certain React features like Fragments or Portals. Otherwise, it does the exact same thing as `React.createElement`: it creates a React element.
+`_jsx` is a compiler-oriented helper that creates a React element. Notice that the element's contents become the `children` property inside the props object; an optional third argument is reserved for the element key.
 
-And so, these days, we *don't* have to import React. The JSX compiler will solve this problem for us.
-
-Personally, though, I continue to import React whenever I work with JSX. It's partially that old habits are hard to break, and partially that we still *do* need to import React in order to use many React features, like hooks (covered in depth in Module 2 and Module 3). By always importing React, I know that it'll be there whenever I need it.
+With an automatic JSX transform, JSX alone does not require a `React` binding in source code. React APIs still need imports: either `import { useState } from 'react'` or `import React from 'react'` followed by `React.useState`. Follow the compiler configuration and import style used by the project.

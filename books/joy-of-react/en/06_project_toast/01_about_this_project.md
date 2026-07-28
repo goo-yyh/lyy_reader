@@ -1,95 +1,40 @@
 # About This Project
 
-Source: https://courses.joshwcomeau.com/joy-of-react/project-toast/01-introduction
-
 ![Project Toast cover](../../images/06_project_toast_01_cover.png)
 
-In this project, we'll build our very own “Toast” component!
+This project builds an accessible Toast notification system from scratch. It combines controlled forms, immutable collection updates, component composition, Context, Effects, custom Hooks, keyboard behavior, and live-region semantics.
 
-Like so much in front-end development, Toast components are deceptively complex. If we want to build an accessible, production-ready component, we'll need to be really thoughtful about the decisions we make!
+## What a toast is
 
-This is also a fantastic chance to review what we've learned so far in the course. We'll get to leverage the skills we've been building in every module!
+A toast is a short, non-blocking status message that appears near the edge of an interface. It differs from a dialog in two important ways:
 
-I'm *so* excited about this one. Let's get into it!
+1. A dialog requests immediate attention and may move or trap focus. A toast reports a status without interrupting the user's current task.
+2. Several toasts may coexist in a queue or stack, while applications generally present one modal dialog at a time.
 
-## Introduction to the Toast UI component
+Use a toast for information that is safe to ignore temporarily, such as “File uploaded” or “Settings saved”. If a decision or response is required, use a persistent interface such as an alert dialog instead. Time-limited content must not be the only way to complete an important action.
 
-A toast message is a common UI pattern used to deliver notifications. A toast message pops up, like a piece of toast popping out of a toaster.
+## Project progression
 
-Semantically, they're a bit like dialogs/modals, but with 2 big differences:
+The starter repository contains the layout and CSS. Six exercises add the behavior:
 
-1. Dialogs should be used when
-  
-  immediate attention
-  
-  is required. They generally block the user from what they were doing, trapping focus within the dialog. Toast messages, by contrast, should be used for
-  
-  non-urgent status updates
-  
-  . They shouldn't interfere with what the user is doing.
-2. Multiple toasts can be present at once. We aren't limited to one at a time.
+1. Bind the message and variant controls to React state.
+2. Turn the static markup into a configurable `Toast` component.
+3. Model multiple notifications as an immutable collection.
+4. Move application-wide toast state into a Provider.
+5. Add keyboard and screen-reader support.
+6. Extract the keyboard listener into a reusable custom Hook.
 
-In our implementation, toasts will stack up in the bottom corner.
+Each exercise has acceptance criteria, focused hints, and a written solution. Try the exercise first, use a hint to narrow the problem, and then compare your implementation with the solution. When two implementations differ, explain which state owner, component boundary, or accessibility requirement motivated each choice.
 
-## Project format
+## Building from scratch versus using a library
 
-Like the [“Word Game” project](https://courses.joshwcomeau.com/joy-of-react/project-wordle/01-introduction), you've been given a good chunk of starter code, using Parcel. Over the course of 6 exercises, you'll finish implementing this component, adding new features and refactoring the code.
+Implementing the component manually is valuable for learning, but production teams should evaluate maintained primitives before shipping their own. Libraries such as [Radix Toast](https://www.radix-ui.com/primitives/docs/components/toast) already handle details including announcement sensitivity, focusable actions, pause behavior, swipe gestures, and keyboard access.
 
-All of the required CSS has been provided as well (though you should feel free to change or tweak things, if you want!).
+Whether the final product uses a library or a custom implementation, the same principles apply:
 
-Each exercise has a set of hints, as well as a solution video.
-
-### Choose your own adventure
-
-**So, I'll be honest with you:** This is a *hard project*. Unless you have previously worked in a production React codebase, it is *very likely* that you won't be able to complete the last few exercises without some guidance.
-
-**Why would I make the project so difficult?** Because I believe it's the most effective way to learn something new! You learn so much more from struggling and failing than you do from effortless success.
-
-That said, you should never feel stranded! There are three resources that you can take advantage of:
-
-1. I've assembled
-  
-  several hints per exercise
-  
-  , designed to give you just enough information to get you “unstuck”.
-2. There are
-  
-  solution videos
-  
-  that walk you through exactly how I'd solve the problem.
-3. You can always ask questions in our
-  
-  community Discord
-  
-  !
-
-If you have a good amount of React experience and/or a high tolerance for frustration, I think the most effective approach looks like this:
-
-- Give each exercise a solid attempt.
-- If you're not sure where to start, or you get stuck on something, check out the hints.
-- If they don't help, watch the solution video.
-- If you're still confused, ask questions in Discord.
-
-If you're brand new to React and/or you don't want to feel frustrated, you might prefer a different flow:
-
-- Watch the solution videos
-  
-  first
-  
-  , to see how I'd solve the problem. Ask questions in Discord if the solution video doesn't make sense.
-- See if you can reproduce my solution, without checking the video.
-- Consult the hints if you get stuck, and re-watch the solution video if the hints don't help.
-
-Ultimately, *this course is for you.* There is no right/wrong way to go through this material. The most important thing is that you don't give up on it!
-
-## No third-party components
-
-In this project, we'll build a `Toast` component from scratch. We won't use a pre-built component from an unstyled component library.
-
-This might seem like a curious decision; after all, we just learned about [all these awesome libraries!](https://courses.joshwcomeau.com/joy-of-react/04-component-design/10-unstyled-libraries) Radix Primitives, for example, has a [solid Toast component](https://www.radix-ui.com/docs/primitives/components/toast). Why *wouldn't* we take advantage of these tools, to make our life easier?
-
-**Here's the deal:** I want to help you develop a core set of React skills. Libraries are great, but I don't want you to become *overly dependent* on them.
-
-There will be times where you won't be able to rely on a library. Maybe you have a specialized use case that isn't covered by any of them. Or, maybe the library you depend on becomes unmaintained, and grows incompatible with newer versions of React (this is happening with Reach UI *right now!*).
-
-**Ideally, we shouldn't depend on any component we couldn't build ourselves.** I use a handful of helpful third-party components, but if they disappeared tomorrow, I could build them myself. It would be inconvenient, but it wouldn't be catastrophic. And so this project is a great opportunity for us to build those foundational skills, to practice what we've been learning throughout all 4 modules of this course.
+- notifications should not steal focus;
+- screen-reader announcements must match urgency;
+- every dismiss or action control needs an accessible name;
+- queued items need stable identity;
+- timers and global listeners require cleanup;
+- critical actions must not disappear before users can complete them.

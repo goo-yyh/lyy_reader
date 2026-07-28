@@ -1,160 +1,154 @@
 # Managing Overflow
 
-Source: https://courses.joshwcomeau.com/css-for-js/07-css-grid/16-managing-overflow
+Grid overflow is usually not caused by `fr` failing. It is caused by a minimum-size constraint that prevents a track or item from shrinking.
 
-Let's suppose that we have a grid child that will hold a list of images. On smaller screens, we want to add a horizontal scrollbar:
+## Why a flexible track can still overflow
 
-When we implement it, however, our `overflow: auto` appears not to work:
-
-We've given our `image-list` a max-width of `100%`, and set `overflow: auto`, so why isn't it truncating the size??
-
-We tend to think of the `fr` unit as a way to divvy up leftover space, but there's another crucial aspect of this unit: it reacts *based on its contents*.
-
-If we put a really-large child in this column, the `fr` unit will grow to contain it.
-
-Here's an example showing this behaviour more clearly:
-
-If you inspect this in the grid devtools, you'll notice that the second column has grown to be 1000px wide. It has to do this, since the column wants to contain the child, and the child is quite large.
-
-There are two ways to solve this problem.
-
-## Solution 1: Moving the overflow
-
-We can solve this problem by moving our `overflow: auto` to the grid child directly:
+Outside `minmax()`, `1fr` behaves like a flexible maximum with an automatic minimum. That minimum is often influenced by the min-content contribution of items in the track.
 
 ```html
+<div class="layout">
+  <main>
+    <pre>an_extremely_long_unbroken_line_of_code...</pre>
+  </main>
+  <aside>Inspector</aside>
+</div>
+
 <style>
-  .grid {
+  .layout {
     display: grid;
-    grid-template-columns: 175px 1fr;
-    gap: 16px;
-  }
-  
-  .box-container {
-    overflow: auto;
-  }
-  
-  .box {
-    width: 1000px;
-    height: 200px;
-    background-color: peachpuff;
+    grid-template-columns: 1fr 16rem;
+    gap: 1rem;
   }
 </style>
-
-<div class="grid">
-  <div class="intro">
-    <h2>My Photos</h2>
-    <p>Here are some animals I saw on holiday:</p>
-  </div>
-  <div class="box-container">
-    <div class="box"></div>
-  </div>
-</div>
 ```
 
-Coming back to our original problem, we can solve the issue **by moving the `overflow: auto` up to the direct grid child:**
+The code line's min-content width may force the first track wider than the available space.
+
+## Fix the track minimum
+
+```css
+.layout {
+  grid-template-columns: minmax(0, 1fr) 16rem;
+}
+```
+
+`minmax(0, 1fr)` says that the track may shrink to zero before receiving its share of free space. It removes the track-level automatic minimum.
+
+This is a sizing decision, not an instruction to hide content. The wide descendant may now overflow its grid item, so the next step is to assign overflow to the right owner.
+
+## Fix the item minimum
+
+Grid items have `min-width: auto` and `min-height: auto` by default. Under specific conditions, the used automatic minimum is content-based.
+
+```css
+.layout > main {
+  min-width: 0;
+}
+```
+
+This tells the grid item that it may become narrower than its contents. In the block axis, a scrolling item in a finite-height grid often needs `min-height: 0`.
+
+```css
+.app {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  height: 100dvh;
+}
+
+.app main {
+  min-height: 0;
+  overflow: auto;
+}
+```
+
+Track and item fixes address different constraints. In a reusable layout, using both can make the intent explicit.
+
+## Move overflow to the content that owns it
+
+```css
+.layout pre {
+  max-width: 100%;
+  overflow-x: auto;
+}
+```
+
+The code sample is genuinely wider than its reading area, so it should own the horizontal scrollbar. Putting `overflow-x: auto` on the whole page would make unrelated content scroll and conceal the source of the problem.
+
+For text that may wrap, permit breaking instead:
+
+```css
+.user-content {
+  overflow-wrap: anywhere;
+}
+```
+
+Choose wrapping or scrolling based on the content. Code, tables, and timelines often need local scrolling; prose and user-generated identifiers can usually wrap.
+
+## A horizontal media shelf
+
+Sometimes overflow is intentional:
 
 ```html
-<style>
-  .grid {
-    display: grid;
-    grid-template-columns: 175px 1fr;
-    gap: 16px;
-  }
-  
-  .image-container {
-    overflow: auto;
-  }
-  
-  .image-list {
-    display: flex;
-    gap: 16px;
-    /*
-      No more 'overflow: auto' or
-      'max-width: 100%' here.
-    */
-  }
-</style>
-
-<div class="grid">
-  <div class="intro">
-    <h2>My Photos</h2>
-    <p>Here are some animals I saw on holiday:</p>
-  </div>
-  <div class="image-container">
-    <ul class="image-list">
-       <li>
-        <img src="https://courses.joshwcomeau.com/cfj-mats/cat-four-300px.jpg" />
-      </li>
-      <li>
-        <img src="https://courses.joshwcomeau.com/cfj-mats/otter.jpg" />
-      </li>
-       <li>
-        <img src="https://courses.joshwcomeau.com/cfj-mats/dog-three-300px.jpg" />
-      </li>
-       <li>
-        <img src="https://courses.joshwcomeau.com/cfj-mats/meerkat.jpg" />
-      </li>
-    </ul>
-  </div>
-</div>
+<section class="shelf" aria-label="Recent projects">
+  <article>Project A</article>
+  <article>Project B</article>
+  <article>Project C</article>
+  <article>Project D</article>
+</section>
 ```
 
-Why does this work? My hunch is that the `fr` has an exception built-in: if the grid child has `overflow: auto`, it gives the column permission to shrink below the natural width of that element. But this doesn't work recursively: **it has to be on the direct grid child, not a descendant.**
+```css
+.shelf {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: min(85%, 18rem);
+  gap: 1rem;
+  overflow-x: auto;
+  overscroll-behavior-inline: contain;
+  scroll-snap-type: inline proximity;
+}
 
-## Solution 2: Setting a minimum width
-
-We've specified that our second column should have a width of `1fr`. With a clever use of `minmax`, we can specify that we're OK with the column shrinking below the child's width:
-
-```html
-<style>
-  .grid {
-    display: grid;
-    gap: 16px;
-    
-    /* This is the changed line: */
-    grid-template-columns:
-      175px 1fr;
-  }
-
-  .image-container {
-    overflow: hidden;
-    background: red;
-  }
-  
-  /* This stuff is unchanged: */
-  .image-list {
-    display: flex;
-    gap: 16px;
-    max-width: 100%;
-    overflow: auto;
-  }
-</style>
-
-<div class="grid">
-  <div class="intro">
-    <h2>My Photos</h2>
-    <p>Here are some animals I saw on holiday:</p>
-  </div>
-  <div class="image-container">
-    <ul class="image-list">
-       <li>
-        <img src="https://courses.joshwcomeau.com/cfj-mats/cat-four-300px.jpg" />
-      </li>
-      <li>
-        <img src="https://courses.joshwcomeau.com/cfj-mats/otter.jpg" />
-      </li>
-       <li>
-        <img src="https://courses.joshwcomeau.com/cfj-mats/dog-three-300px.jpg" />
-      </li>
-       <li>
-        <img src="https://courses.joshwcomeau.com/cfj-mats/meerkat.jpg" />
-      </li>
-    </ul>
-  </div>
-</div>
+.shelf > * {
+  scroll-snap-align: start;
+}
 ```
 
-By changing `1fr` to `minmax(0, 1fr)`, we're telling the column that it can be as small as it wants. It shouldn't worry about trying to stretch around the children.
+The shelf owns its overflow, and every auto-created column receives a container-aware fixed track size. This is deliberate horizontal browsing rather than an accidental page blowout.
 
-CSS Tricks has a wonderful article on this approach: [“Preventing a Grid Blowout”](https://css-tricks.com/preventing-a-grid-blowout/).
+## Diagnose before patching
+
+When the page is unexpectedly wide:
+
+1. Find the element whose right edge exceeds its containing block.
+2. Inspect the grid's computed track sizes.
+3. Check for long unbreakable content, replaced elements, fixed widths, and `white-space: nowrap`.
+4. Decide whether the track, grid item, or descendant is refusing to shrink.
+5. Decide whether the content should wrap, clip, or scroll.
+
+Avoid a global `overflow-x: hidden`. It can hide focus rings, popovers, and the real bug while leaving the sizing constraint untouched.
+
+## A durable two-column pattern
+
+```css
+.page {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(12rem, 18rem);
+  gap: clamp(1rem, 3vw, 2rem);
+}
+
+.page > main,
+.page > aside {
+  min-width: 0;
+}
+
+.page :is(img, svg, iframe) {
+  max-width: 100%;
+}
+
+.page :is(pre, .data-table-wrapper) {
+  overflow-x: auto;
+}
+```
+
+The pattern defines shrinkable tracks and items, constrains ordinary media, and delegates genuine wide content to local scrollers.

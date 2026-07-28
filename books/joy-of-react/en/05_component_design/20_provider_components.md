@@ -1,317 +1,174 @@
 # Provider Components
 
-Source: https://courses.joshwcomeau.com/joy-of-react/04-component-design/08.04-provider-component
-
-Video Summary
-
-Let's suppose we have 3 different pieces of state we want to pass through context. We set it up with 3 different context providers, like so:
+An application often has several unrelated values that belong in Context:
 
 ```jsx
-export const UserContext = React.createContext();
-export const ThemeContext = React.createContext();
-export const PlaybackRateContext = React.createContext();
+import { createContext, useState } from 'react';
+
+export const UserContext = createContext(null);
+export const ThemeContext = createContext(null);
+export const PlaybackRateContext = createContext(null);
 
 function App() {
-  const [user, setUser] = React.useState(null);
-  const [theme, setTheme] = React.useState('light');
-  const [playbackRate, setPlaybackRate] = React.useState(1);
+  const [user, setUser] = useState(null);
+  const [theme, setTheme] = useState('light');
+  const [playbackRate, setPlaybackRate] = useState(1);
 
   return (
-    <UserContext.Provider value={user}>
-      <ThemeContext.Provider value={theme}>
-        <PlaybackRateContext.Provider value={playbackRate}>
+    <UserContext value={user}>
+      <ThemeContext value={theme}>
+        <PlaybackRateContext value={playbackRate}>
           <Homepage />
-        </PlaybackRateContext.Provider>
-      </ThemeContext.Provider>
-    </UserContext.Provider>
+        </PlaybackRateContext>
+      </ThemeContext>
+    </UserContext>
   );
 }
 ```
 
-It often surprises developers that we'd *want* to use multiple contexts. Wouldn't it be simpler to group them all together, like this?
+It may be tempting to combine everything:
 
 ```jsx
-export const AppContext = React.createContext();
+export const AppContext = createContext(null);
 
 function App() {
-  const [user, setUser] = React.useState(null);
-  const [theme, setTheme] = React.useState('light');
-  const [playbackRate, setPlaybackRate] = React.useState(1);
+  const [user, setUser] = useState(null);
+  const [theme, setTheme] = useState('light');
+  const [playbackRate, setPlaybackRate] = useState(1);
 
   return (
-    <AppContext.Provider value={{ user, theme, playbackRate }}>
+    <AppContext value={{ user, theme, playbackRate }}>
       <Homepage />
-    </AppContext.Provider>
+    </AppContext>
   );
 }
 ```
 
-While this might look simpler at first glance, there are two reasons why it's an established best practice to create individual contexts for each discrete concern:
+One large context is shorter in a toy example, but it couples unrelated concerns. Any change creates a new overall value and can update consumers that only care about another field. It also makes the context API grow indefinitely.
 
-1. There are potential performance benefits (we'll learn more about this later in the course).
-2. It can improve code readability.
+Prefer contexts organized around cohesive concerns:
 
-That second point might be surprising: after all, the code seems more readable with a single `AppContext`, doesn't it?
+- user identity, permissions, and account actions;
+- theme name, tokens, and theme actions;
+- playback rate and playback controls.
 
-Well, here's the thing: **this example is *wildly* unrealistic.** In reality, each concern often has a bunch of other *stuff*.
+Splitting contexts improves readability and gives each concern its own update boundary. Do not split mechanically into one context per primitive value; group values that change together and form one coherent API.
 
-Let's look at a more realistic example:
+## Extracting a provider component
+
+As a concern grows, `App` can become crowded with its state, effects, data fetching, and action functions. A **provider component** moves that implementation behind a small component boundary.
+
+Here is a complete user provider:
 
 ```jsx
-import React from 'react';
-import useSWR from 'swr';
+// UserProvider.js
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useMemo,
+  useState,
+} from 'react';
 
-import { COLORS } from './constants';
-import Homepage from './Homepage';
+const UserContext = createContext(null);
 
-export const UserContext = React.createContext();
-export const ThemeContext = React.createContext();
-export const PlaybackRateContext = React.createContext();
+export function UserProvider({
+  initialUser = null,
+  children,
+}) {
+  const [user, setUser] = useState(initialUser);
 
-const ENDPOINT =
-  'https://jor-test-api.vercel.app/api/get-current-user';
+  const logOut = useCallback(() => {
+    setUser(null);
+  }, []);
 
-async function fetcher(endpoint) {
-  const response = await fetch(endpoint);
-  const json = await response.json();
+  const editProfile = useCallback((updates) => {
+    setUser((currentUser) => {
+      if (currentUser === null) {
+        return currentUser;
+      }
 
-  if (!json.ok) {
-    throw json;
-  }
-
-  return json.user;
-}
-
-function App() {
-  const {
-    data: user,
-    error: userError,
-    mutate: mutateUser,
-  } = useSWR(ENDPOINT, fetcher);
-
-  const [theme, setTheme] = React.useState(() => {
-    return window.localStorage.getItem('color-theme') || 'light';
-  });
-
-  const [playbackRate, setPlaybackRate] = React.useState(1);
-
-  React.useEffect(() => {
-    window.localStorage.setItem('color-theme', theme);
-  }, [theme]);
-
-  const toggleTheme = React.useCallback(() => {
-    setTheme((currentTheme) => {
-      return currentTheme === 'light' ? 'dark' : 'light';
+      return {
+        ...currentUser,
+        ...updates,
+      };
     });
   }, []);
 
-  const colors = COLORS[theme];
-
-  const logOut = React.useCallback(() => {
-    mutateUser({
-      user: null,
-    });
-  }, [mutateUser]);
-
-  const editProfile = React.useCallback((newData) => {
-    mutateUser({
-      user: {
-        ...user,
-        ...newData
-      },
-    });
-  }, [user, mutateUser]);
-
-  const resetPlaybackRate = React.useCallback(() => {
-    setPlaybackRate(1);
-  }, []);
+  const value = useMemo(() => {
+    return {
+      user,
+      logOut,
+      editProfile,
+    };
+  }, [user, logOut, editProfile]);
 
   return (
-    <UserContext.Provider value={{ user, logOut, editProfile }}>
-      <ThemeContext.Provider value={{
-        theme,
-        toggleTheme,
-        colors,
-      }}>
-        <PlaybackRateContext.Provider
-          value={{
-            playbackRate,
-            setPlaybackRate,
-            resetPlaybackRate,
-          }}
-        >
-          <Homepage />
-        </PlaybackRateContext.Provider>
-      </ThemeContext.Provider>
-    </UserContext.Provider>
-  );
-}
-
-export default App;
-```
-
-This is *a lot* to take in, but essentially, each of our 3 concerns has additional stuff:
-
-- The
-  
-  user
-  
-  object is now being fetched with SWR, like we learned
-  
-  in the last module
-  
-  . We also have some helper functions for common actions, like logging out or editing the user
-- The
-  
-  theme
-  
-  state is being persisted in localStorage, like we saw in the
-  
-  Effect exercises
-  
-  . It also has a derived
-  
-  colors
-  
-  variable, and a
-  
-  toggleTheme
-  
-  helper function
-- The
-  
-  playbackRate
-  
-  state has a
-  
-  resetPlaybackRate
-  
-  helper function.
-
-As a result, `App.js` feels *really* cluttered, and it's hard to understand what's going on here.
-
-To improve this situation, we're going to use the *provider component pattern*.
-
-First, we'll create a new component, `UserProvider`, in a new file. This component will manage everything related to the “user” concern.
-
-Everything related to the user gets moved over:
-
-```jsx
-import React from 'react';
-import useSWR from 'swr';
-
-export const UserContext = React.createContext();
-
-const ENDPOINT =
-  'https://jor-test-api.vercel.app/api/get-current-user';
-
-async function fetcher(endpoint) {
-  const response = await fetch(endpoint);
-  const json = await response.json();
-
-  if (!json.ok) {
-    throw json;
-  }
-
-  return json.user;
-}
-
-function UserProvider({ children }) {
-  const { data: user, error: userError, mutate: mutateUser } = useSWR(
-    ENDPOINT,
-    fetcher
-  );
-
-  const logOut = React.useCallback(() => {
-    mutateUser({
-      user: null,
-    });
-  }, [mutateUser]);
-
-  const editProfile = React.useCallback(
-    (newData) => {
-      mutateUser({
-        user: {
-          ...user,
-          ...newData,
-        },
-      });
-    },
-    [user, mutateUser]
-  );
-
-  return (
-    <UserContext.Provider
-      value={{ user, logOut, editProfile }}
-    >
+    <UserContext value={value}>
       {children}
-    </UserContext.Provider>
+    </UserContext>
   );
 }
 
-export default UserProvider;
+export function useUser() {
+  const context = useContext(UserContext);
+
+  if (context === null) {
+    throw new Error(
+      'useUser must be used inside UserProvider'
+    );
+  }
+
+  return context;
+}
 ```
 
-We'll export the context itself as a named export, and the component as the default export.
-
-This component is ultimately a wrapper around `UserContext.Provider`, a component we get *from* React (by calling `React.createContext()`).
-
-Inside `App`, we'd use `UserProvider` in the same spot we'd have used `UserContext.Provider`:
+The provider owns the state and account actions. In a real application it could also own a query Hook, authentication subscription, or persistence effect. Consumers do not need to know how those details are implemented:
 
 ```jsx
-// App.js
-function App() {
-  // Theme and playbackRate stuff unchanged
+// AccountDropdown.js
+import { useUser } from './UserProvider';
+
+function AccountDropdown() {
+  const {
+    user,
+    logOut,
+  } = useUser();
+
+  if (user === null) {
+    return <a href="/login">Log in</a>;
+  }
 
   return (
-    <UserProvider>
-      <ThemeContext.Provider value={{
-        theme,
-        toggleTheme,
-        colors,
-      }}>
-        <PlaybackRateContext.Provider
-          value={{
-            playbackRate,
-            setPlaybackRate,
-            resetPlaybackRate,
-          }}
-        >
-          <Homepage />
-        </PlaybackRateContext.Provider>
-      </ThemeContext.Provider>
-    </UserProvider>
+    <div>
+      <span>{user.email}</span>
+      <button type="button" onClick={logOut}>
+        Log out
+      </button>
+    </div>
   );
 }
+
+export default AccountDropdown;
 ```
 
-We also need to update the components that *consume* the context, so that we're updating it from this new file:
+`UserContext` stays private to the module. Exporting a focused `useUser` Hook gives consumers a stable API and produces a useful error when the provider is missing.
 
-```jsx
-// Homepage.js
-import { UserContext } from './UserProvider';
-```
+## Composing providers in the application root
 
-There are two benefits to using this pattern:
-
-1. Everything related to the
-  
-  user
-  
-  concern—including the state, the data-fetching, and the context—is grouped in 1 spot.
-2. The
-  
-  App
-  
-  component is decluttered, letting us quickly understand how the application is structured, without drowning in the details.
-
-Here's how our `App` component would look if we created provider components for all 3 concerns:
+`App` now describes structure rather than implementation details:
 
 ```jsx
 import Homepage from './Homepage';
-import UserProvider from './UserProvider';
-import ThemeProvider from './ThemeProvider';
-import PlaybackRateProvider from './PlaybackRateProvider';
+import {
+  UserProvider,
+} from './UserProvider';
+import {
+  ThemeProvider,
+} from './ThemeProvider';
+import {
+  PlaybackRateProvider,
+} from './PlaybackRateProvider';
 
 function App() {
   return (
@@ -324,8 +181,20 @@ function App() {
     </UserProvider>
   );
 }
+
+export default App;
 ```
 
-This pattern can be difficult to parse, but hopefully it'll make more sense once you try it for yourself, below!
+Provider nesting is normal. The order only matters when one provider reads another context. If `ThemeProvider` needs user preferences, for example, `UserProvider` must be above it.
 
-> Video skipped.
+This pattern offers three practical benefits:
+
+1. State, effects, actions, and Context for one concern live together.
+2. Consumers depend on a small custom Hook instead of internal wiring.
+3. The application root exposes the major capabilities available to its subtree.
+
+## Choosing context boundaries
+
+Context is not automatically “global”. A provider can wrap the entire application, one route, one form, or a single compound component. Place it at the lowest ancestor that covers every real consumer.
+
+If one context contains frequently changing state and stable actions, consumers that only need the actions will still update when the combined value changes. In performance-sensitive cases, splitting state and actions into separate contexts can create a more useful subscription boundary. Measure first; the next lesson explains how Context updates interact with memoization.

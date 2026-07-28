@@ -1,68 +1,24 @@
 # Props
 
-Source: https://courses.joshwcomeau.com/joy-of-react/01-fundamentals/03.03-props
-
 So far, our `FriendlyGreeting` component is kinda cool, but it isn't terribly useful. Every time we render `<FriendlyGreeting />`, we get the exact same result. It isn't flexible at all!
 
 Thankfully, components have a thing called *props*. Props are like arguments to a function: they allow us to pass data to our components, so that the components can include customizations based on the data.
 
-When I taught React at a local coding bootcamp, props were a common stumbling block. It can take a while for the concept to “click”. If you feel discouraged for not getting it right away, please know that **it's normal to feel that way,** and you can always ask questions in our community Discord!
+Props are a common stumbling block when learning React, so it is normal for the concept to take a while to “click”.
 
 Alright, so let's suppose we want to tweak our greeting to take a person's name, so that we can greet them!
 
-Video Summary
+- Using expression slots, we can change the content to `Greetings, {name}`. But where do we get the `name` value from?
+- React piggybacks on the HTML pattern of passing data to elements. If we wanted to add an ID to an element, we'd write `<div id="some-div">`. We can do the same thing with React elements: `<FriendlyGreeting name="Alex" />`.
+- When React renders, it'll collect all of the props into a `props` object. So, we can access the `name` value by specifying `{props.name}` in the JSX.
+- It's much more common in the React community to use destructuring assignment.
+- React can feel magical because a prop applied to an element somehow reaches the component function. The explanation below unpacks how React takes the data passed to `render()` and supplies it to the component.
 
-- Using expression slots, we can change the content to
-  
-  Greetings, {name}
-  
-  . But where do we get the
-  
-  name
-  
-  value from?
-- React piggybacks on the HTML pattern of passing data to elements. If we wanted to add an ID to an element, we'd say
-  
-  <div id="some-div">
-  
-  . We can do the same thing with our React elements!
-  
-  <FriendlyGreeting name="Josh">
-- When React renders, it'll collect all of the props into a
-  
-  props
-  
-  object. So, we can access the
-  
-  name
-  
-  value by specifying
-  
-  {props.name}
-  
-  in the JSX.
-- It's much more common in the React community to use
-  
-  destructuring assignment
-  
-  .
-- Often, React feels pretty magical. We take for granted that we can apply a prop to an element and it somehow gets provided to the function. In the second half of this video, we unpack what's
-  
-  actually
-  
-  happening here. How does React take the data we write in the
-  
-  render()
-  
-  statement and apply it to the component?
+In the example, we use *destructuring assignment* to extract props from the function parameter. If you haven't seen this syntax before, it looks pretty wild. You can learn more about it in the [Object Destructuring 👀](../12_javascript_primer/06_object_destructuring.md) lesson from the JavaScript Primer reference module.
 
-> Video skipped.
+Here is the complete example:
 
-In the video, we use *destructuring assignment* to extract props from the function parameter. If you haven't seen this syntax before, it looks pretty wild. You can learn more about it in the [Object Destructuring 👀](https://courses.joshwcomeau.com/joy-of-react/10-javascript-primer/05-object-destructuring) lesson from the JavaScript Primer reference module.
-
-Here's the sandbox from the video:
-
-```html
+```jsx
 import React from 'react';
 import { createRoot } from 'react-dom/client';
 
@@ -80,13 +36,12 @@ function FriendlyGreeting({ name }) {
   );
 }
 
-// The video was filmed using React 17, but this code
-// has been updated for React 19:
+// This example uses the React 19 API:
 const root = createRoot(document.querySelector('#root'));
 
 root.render(
   <div>
-    <FriendlyGreeting name="Josh" />
+    <FriendlyGreeting name="Alex" />
     <FriendlyGreeting name="Anita" />
     <FriendlyGreeting name="Rahul" />
   </div>
@@ -97,11 +52,11 @@ root.render(
 
 Let's suppose we're working on our `FriendlyGreeting` component. We want to greet the user, but there's a problem: **We don't know everyone's name.**
 
-I ran into this exact problem when I was building a tool to generate newsletter issues. I didn't know the name of every subscriber. If I didn't know their name, I wanted to render a “fallback” value:
+An application may know a subscriber's address but not their preferred name. In that case, the greeting needs a fallback value:
 
-```
+```text
 // If I know their name:
-Hey Josh!
+Hey Alex!
 
 // If not:
 Hey there!
@@ -136,26 +91,8 @@ function FriendlyGreeting({ name = 'there' }) {
 There are a couple of benefits to this approach:
 
 - If we have multiple props with default values, we can see all of the defaults in the same place, rather than having them sprinkled around the component
-- The default value is “locked in”. We don't have to remember to add the fallback check everywhere we reference the
-  
-  name
-  
-  prop.
-- The
-  
-  ||
-  
-  operator will occasionally surprise us by using the default value
-  
-  even when we've supplied a value!
-  
-  This can happen when the supplied value is
-  
-  falsy
-  
-  👀
-  
-  .
+- The default value is “locked in”. We don't have to remember to add the fallback check everywhere we reference the `name` prop.
+- The `||` operator will occasionally surprise us by using the default value even when we've supplied a value! This can happen when the supplied value is falsy 👀.
 
 As a result, it's become a well-established convention to specify default values within the prop object.
 
@@ -176,7 +113,7 @@ function HorizontalRule({ size = '100px' }) {
 
 > Nullish Coalescing operator
 >
-> Another option for setting fallback values is with the [Nullish Coalescing operator](https://www.joshwcomeau.com/operator-lookup?match=nullish-coalescing):
+> Another option for setting fallback values is the [nullish coalescing operator](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Operators/Nullish_coalescing):
 >
 > ```jsx
 > function FriendlyGreeting({ name }) {
@@ -190,9 +127,7 @@ function HorizontalRule({ size = '100px' }) {
 >
 > If you haven't seen this curious fella, it's very similar to `||`, but it only guards against *nullish* values (`null` and `undefined`). It means we don't have to worry about “surprising” falsy values like `0`.
 >
-> Ultimately, though, I prefer to use the “default values” approach when it comes to React props. I like being able to see the fallback values all in 1 place, and to make sure that the same fallback value is being used consistently, whenever the prop is referenced.
->
-> You can learn more about this operator on my [JavaScript Operator Lookup tool](https://www.joshwcomeau.com/operator-lookup?match=nullish-coalescing).
+> For React props, a parameter default often makes the contract easier to scan because all fallback values are defined in one place. Use `??` when the fallback belongs at a specific expression instead.
 
 > “defaultProps” property
 >

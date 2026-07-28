@@ -1,141 +1,134 @@
-# Disabling Motion in Next
+# Motion in the Next.js App Router
 
-Source: https://courses.joshwcomeau.com/joy-of-react/07-framer-motion/05.01-disabling-in-next-js
+The Next.js App Router uses Server Components by default. Motion’s components can participate in server-rendered HTML, but stateful animation, Hooks, `AnimatePresence`, and `MotionConfig` need a client boundary.
 
-In the previous lesson, I mentioned that it's a good idea to wrap the `<MotionConfig>` element around the *entirety* of our React application, to ensure that all `motion` elements respect the “Reduce motion” preference:
+Keep that boundary small so the root layout can remain a Server Component and continue exporting metadata.
 
-```jsx
-import React from 'react';
-import { MotionConfig } from 'motion/react';
+## Install Motion
 
-function App() {
-  return (
-    <MotionConfig reducedMotion="user">
-      {/* The entire application here */}
-    </MotionConfig>
-  );
-}
-
-export default App;
+```bash
+npm install motion
 ```
 
-This works for a client-side build tool like Parcel, but how does it work in the context of Next.js? We don't have an `App.js` in Next.
+## Create a client provider
 
-The closest thing we have to an `App` component is the root layout, in `/src/app/layout.js`. Here's my initial attempt at a solution:
+`MotionConfig` uses client-side context and preference detection. Wrap it in a dedicated Client Component:
 
-```jsx
-// /src/app/layout.js
-import React from 'react';
-import { MotionConfig } from 'motion/react';
-
-function RootLayout({ children }) {
-  return (
-    <MotionConfig reducedMotion="user">
-      <html lang="en">
-        <body>
-          {children}
-        </body>
-      </html>
-    </MotionConfig>
-  );
-}
-
-export default RootLayout;
-```
-
-If we do this, though, we'll get an error:
-
-You're importing a component that needs useEffect. It only works in a Client Component but none of its parents are marked with "use client", so they're Server Components by default.
-
-We're not using `useEffect` anywhere, but `MotionConfig` does. And, unfortunately, the maintainers of Motion haven't added `"use client"` directives.
-
-This is quite common; there are lots of third-party libraries that have not yet been updated to work with React Server Components.
-
-> 2026 Update
->
-> Since I first created this lesson, Motion *has* added the `"use client"` directive! Unfortunately, this hasn’t solved our issue. We run into a new related issue now:
->
-> Error: It's currently unsupported to use "export *" in a client boundary. Please use named exports instead.
->
-> This issue shares the same root cause, as well as the same solution, described below.
-
-**So, how should we fix this?** Spend a few moments and consider the problem. We'll dig into the possible solutions below.
-
-The easiest thing would be to add the `"use client"` directive to our `layout.js` file:
-
-```jsx
-// /src/app/layout.js
-"use client";
-
-import React from 'react';
-import { MotionConfig } from 'motion/react';
-
-function RootLayout({ children }) {
-  return (
-    <MotionConfig reducedMotion="user">
-      <html lang="en">
-        <body>
-          {children}
-        </body>
-      </html>
-    </MotionConfig>
-  );
-}
-
-export default RootLayout;
-```
-
-This works because marking a component as a Client Component affects *all components imported* by that file. It has the effect of treating `MotionConfig` as a Client Component, regardless of whether it includes the `"use client"` directive or not.
-
-But this isn’t a *great* solution. In a real app, our root layout probably has a bunch of stuff that we don’t need to include in our JS bundles! Plus, we typically want to use the Metadata API in this file to set up meta tags, and we can’t use the Metadata API in Client Components.
-
-Instead, what if we create a *client wrapper component*? For example:
-
-```jsx
-// src/components/RespectMotionPreferences.js
+```tsx
+// src/components/MotionProvider.tsx
 'use client';
 
-import React from 'react';
+import type { ReactNode } from 'react';
 import { MotionConfig } from 'motion/react';
 
-function RespectMotionPreferences({ children }) {
+export default function MotionProvider({
+  children,
+}: {
+  children: ReactNode;
+}) {
   return (
     <MotionConfig reducedMotion="user">
       {children}
     </MotionConfig>
   );
 }
-
-export default RespectMotionPreferences;
 ```
 
-I've created a small component with 1 job: to “wrap around” the `MotionConfig` component, locking in the `reducedMotion` prop and setting the `"use client"` directive.
+Render the provider inside the root document:
 
-We then use this component instead of `MotionConfig`:
+```tsx
+// src/app/layout.tsx
+import type { Metadata } from 'next';
+import type { ReactNode } from 'react';
+import MotionProvider from '@/components/MotionProvider';
 
-```jsx
-// /src/app/layout.js
-import React from 'react';
+export const metadata: Metadata = {
+  title: 'Motion Notes',
+  description: 'Accessible interface animation examples.',
+};
 
-import RespectMotionPreferences from '@/components/RespectMotionPreferences';
-
-function RootLayout({ children }) {
+export default function RootLayout({
+  children,
+}: {
+  children: ReactNode;
+}) {
   return (
-    <RespectMotionPreferences>
-      <html lang="en">
-        <body>
-          {children}
-        </body>
-      </html>
-    </RespectMotionPreferences>
+    <html lang="en">
+      <body>
+        <MotionProvider>{children}</MotionProvider>
+      </body>
+    </html>
   );
 }
-
-export default RootLayout;
 ```
 
-With this approach, `layout.js` remains a Server Component. We import `RespectMotionPreferences`, a Client Component, and pass through all of the UI through the `children` prop.
+The layout stays on the server. Passing `children` through a Client Component does not turn the Server Components that produced those children into client modules.
 
-Essentially, we're doing the same thing we did in the [“Server Components and styled-components” exercise](https://courses.joshwcomeau.com/joy-of-react/06-full-stack-react/03.04-client-components-exercises). We create a new Client Component that wraps around the chunk of code that requires client-side React. That way, we reduce the amount of stuff that has to run on the client.
+Do not mark the root layout `'use client'` merely to import Motion. That would remove access to server-only layout capabilities such as the Metadata API and broaden the client module graph.
 
-As I mentioned in Module 6, it takes a while to get used to the “React Server Components” paradigm, so please don't feel bad if it doesn't make much sense to you yet! Intuition will come with practice. ❤️
+## Motion elements in a Server Component
+
+When a component only needs declarative Motion props and no client Hook or event-driven state, the App Router can use the client entry designed for server imports:
+
+```tsx
+// src/app/page.tsx — a Server Component
+import * as motion from 'motion/react-client';
+
+export default function HomePage() {
+  return (
+    <main>
+      <motion.h1
+        initial={{ opacity: 0 }}
+        animate={{ opacity: 1 }}
+      >
+        Motion Notes
+      </motion.h1>
+    </main>
+  );
+}
+```
+
+The Motion element still needs client JavaScript to animate. The special entry lets the importing file remain a Server Component.
+
+If the component needs `useState`, `useReducedMotion`, gesture-driven application logic, or `AnimatePresence`, create a normal Client Component and import from `motion/react`:
+
+```tsx
+// src/components/ExpandableCard.tsx
+'use client';
+
+import { useState } from 'react';
+import { motion } from 'motion/react';
+
+export default function ExpandableCard() {
+  const [open, setOpen] = useState(false);
+
+  return (
+    <motion.button
+      layout
+      type="button"
+      aria-expanded={open}
+      onClick={() => setOpen((current) => !current)}
+    >
+      {open ? 'Collapse details' : 'Expand details'}
+    </motion.button>
+  );
+}
+```
+
+## Hydration and reduced motion
+
+Do not read `window.matchMedia` during a server render to choose different initial markup. That can cause a hydration mismatch.
+
+`MotionConfig reducedMotion="user"` applies the preference within Motion’s client behavior. If your own component uses `useReducedMotion`, ensure both preference paths render compatible initial structure and differ only in presentation where possible.
+
+Test a production build:
+
+```bash
+npx eslint .
+npm run build
+npm run start
+```
+
+Verify the normal and reduced-motion paths on a direct page visit and a client navigation. Development mode can hide bundle, timing, and hydration differences.
+
+The current framework entry points are documented in the [Motion installation guide](https://motion.dev/docs/react-installation).

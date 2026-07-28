@@ -1,51 +1,51 @@
-# 贝贝
+# Babel
 
-Source: https://courses.joshwcomeau.com/joy-of-react/11-tools-of-the-trade/06-babel
+Babel 是可编程的 JavaScript 编译器。它把源码解析为语法树，应用已配置的转换，再生成 JavaScript。React 工具链曾广泛用它转换 JSX、较新的 JavaScript 语法和 TypeScript 语法。
 
-在第一个模块中,我们看到 [JSX is transformed into plain ol’ browser-friendly JavaScript](https://courses.joshwcomeau.com/joy-of-react/01-fundamentals/02-jsx)Babel是这种转变的工具。
-
-像你或我这样的开发者很少直接使用Babel;一般使用under [boilerplates and meta-frameworks](https://courses.joshwcomeau.com/joy-of-react/11-tools-of-the-trade/08-boilerplates-and-meta-frameworks)也就是说,我们从高层次了解这些工具如何构建我们的应用是有用的. 在此课中,我们要研究巴贝尔是什么,为什么有必要.
-
-2014年巴贝尔创建时. JavaScript 正在一个 *huge* 更新,添加许多美妙的语言特性,如 [arrow functions 👀](https://courses.joshwcomeau.com/joy-of-react/10-javascript-primer/04-arrow-functions) 和 [rest/spread 👀](https://courses.joshwcomeau.com/joy-of-react/10-javascript-primer/12-rest-spread). 然而,当时很少有浏览器支持这些功能,因此不能真正负责任地使用它们;它们会对大多数用户造成语法错误!
-
-核心思想是巴贝尔会采取 漂亮的现代 JavaScript 并把它变成“老学校” JavaScript所有浏览器都会正常工作
-
-作为 React Babel的责任越来越大, 除了改造新的 JS 变成旧 JS也开始改变 JSX 进入平原 JS也能够转动 TypeScript 进入平原 JavaScript.
-
-举个例子 假设我们写了以下代码:
+例如，JSX 转换可以把：
 
 ```jsx
-function RedP({ children }) {
-  return (
-    <p>
-      {children}
-    </p>
-  );
+function Greeting({ name }) {
+  return <p>Hello, {name}!</p>;
 }
 ```
 
-Babel会把它变成这样:
+转换为概念上类似的输出：
 
 ```js
-"use strict";
+import { jsxs as _jsxs } from 'react/jsx-runtime';
 
-function RedP(_ref) {
-  var children = _ref.children;
-  return React.createElement("p", null, children);
+function Greeting({ name }) {
+  return _jsxs('p', { children: ['Hello, ', name, '!'] });
 }
 ```
 
-在这个例子中,Babel汇编了 JSX `<p>` 标记为 `React.createElement` 打电话 也拆了那个 [object destructuring 👀](https://courses.joshwcomeau.com/joy-of-react/10-javascript-primer/05-object-destructuring),因为并非所有浏览器都支持此功能。
+具体生成代码属于实现细节，会随编译器版本、JSX runtime、优化模式和目标配置而变化。React 元素应被视为不透明值，不应与这份输出耦合。
 
-这常常被称为: *transpiling*我们正在编集我们的现代 JSX 代码为旧 JavaScript 可以在宽的浏览器中运行的代码.
+## 转换必须有目标
 
-## 现代替代办法
+不存在一套通用的“浏览器友好 JavaScript”。项目需要声明支持哪些运行时，工具再只转换这些目标需要转换的内容。减少不必要的转换可以降低构建开销，也能保留现代引擎更容易优化的语法。
 
-这些天,巴贝尔不是唯一的 JavaScript 那边的转机 您也可以在网上看到其中一些工具:
+常见 Babel preset 会组合多项转换：
 
-- SWC( SWC)
-  
-  是一种注重业绩的备选办法。 2022年(明治10年),,号,. Next.js 从Babel转到SWC under Parcel也使用SWC.  Par.
-- 那个 TypeScript 编译器 tsc服务于许多与bayl相同的功能.
+- `@babel/preset-env` 根据已声明目标选择 JavaScript 转换。
+- `@babel/preset-react` 转换 JSX，并支持自动 JSX runtime。
+- `@babel/preset-typescript` 移除 TypeScript 语法。
 
-最终,这些工具都具有相同的目的: 将我们所写的代码转换成更古老、更方便浏览器的代码 JavaScript。由于它们“被捆绑”到 Parcel 和 Next 这样的工具上,你不需要知道正在使用哪个编译器。
+移除 TypeScript 语法不等于类型检查。如果项目需要类型安全，必须单独运行 TypeScript 检查器。
+
+语法转换也不会自动提供目标环境缺失的运行时 API，例如新的数组方法。这类能力需要根据目标环境选择合适的 polyfill 或替代实现。Polyfill 策略应保持明确，避免代码悄悄修改全局对象或发送不必要的体积。
+
+## Babel 在现代工具链中的位置
+
+Babel 还可以承载自定义插件、测试转换和框架专属编译。许多项目会在某些阶段改用 SWC、esbuild、TypeScript 编译器或其他转换器；同一个框架也可能组合多种工具。
+
+真正重要的不是每次转换由哪个品牌完成，而是：
+
+1. 该阶段接收什么语法？
+2. 输出需要在哪些运行时执行？
+3. 类型得到了检查，还是仅仅被删除？
+4. 所需运行时 API 从哪里获得？
+5. 在正确性要求一致的地方，开发与生产转换是否等价？
+
+应优先使用框架或构建工具正式支持的配置。只有存在明确转换或兼容需求时，才值得增加自定义编译层及其维护成本。

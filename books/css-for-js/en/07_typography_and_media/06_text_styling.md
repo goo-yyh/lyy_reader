@@ -1,131 +1,158 @@
-# Text Styling
+# Readable Text Styling
 
-Source: https://courses.joshwcomeau.com/css-for-js/06-typography-and-media/06-text-styling
+Typography is layout. Font metrics determine line boxes, line length controls eye movement, and alignment changes how readers find the start of the next line.
 
-In the first module of this course, we covered the [fundamentals of typography](https://courses.joshwcomeau.com/css-for-js/00-recap/07-typography), things like creating bold/italic text, font sizes, and text alignment.
+## Control the measure
 
-In this lesson, we're gonna expand on that knowledge. We'll learn a few more tricks, and see how text layout intersects with some of the stuff we've learned in the other modules.
+Very wide prose is tiring to scan:
 
-## Line length
+![An article with excessively wide lines](../../images/07_typography_and_media_06_01_screenshot_of_a_wikipedia_article_about_orange_shirt_day_a_canadian_event_raising_awareness_about_the_indian_residential_school_system_the_text_is_very_wide_since_it_was_taken_on_a_large_screen.png)
 
-Have you ever tried to read Wikipedia on a very large screen? Until recently, it looked like this:
+Use a maximum measure while allowing the column to shrink:
 
-![Screenshot of a wikipedia article about Orange Shirt Day, a Canadian event raising awareness about the Indian residential school system. The text is very wide, since it was taken on a large screen.](../../images/07_typography_and_media_06_01_screenshot_of_a_wikipedia_article_about_orange_shirt_day_a_canadian_event_raising_awareness_about_the_indian_residential_school_system_the_text_is_very_wide_since_it_was_taken_on_a_large_screen.png)
-
-Until a design refresh in 2026 (which introduced narrow/wide mode), Wikipedia didn’t constrain the maximum width. It used to grow as wide as it could.
-
-This might seem like a good thing, since it makes use of all available space, but it makes the text much harder to read. Having to scan such wide lines tends to fatigue our eyes. And when we reach the end of a line, it's hard to figure out which line is next.
-
-When I encounter text like this on the web, I wind up needing to use text selection in order to track where the line wraps:
-
-Research on the ideal line length is a bit mixed, but most sources agree that the acceptable range is [between 50 and 75 characters per line](https://baymard.com/blog/line-length-readability).
-
-Fortunately, CSS has a built-in unit for this purpose—the `ch` unit:
-
-```html
-<style>
-  p {
-    max-width: 50ch;
-    margin-bottom: 1em;
-  }
-</style>
-
-<p>
-  Many poor golf courses are made in a futile attempt to eliminate the element of luck. You can no more eliminate luck in golf than in cricket, and in neither case is it possible to punish every bad shot. If you succeeded you would only make both games uninteresting.
-</p>
-<p>
-  It is an important thing in golf to make holes look much more difficult than they really are. People get more pleasure in doing a hole which looks almost impossible, and yet is not so difficult as it appears.
-</p>
-<p>
-  Excerpt taken from <cite>GOLF ARCHITECTURE</cite> by Dr. A Mackenzie, published 1920.
-</p>
+```css
+.prose {
+  inline-size: min(100%, 68ch);
+  margin-inline: auto;
+  padding-inline: 1rem;
+}
 ```
 
-`1ch` is equal to the width of the `0` character, at the current font size.
+`1ch` is based on the advance width of the `0` glyph in the current font. It is a useful approximation, not a literal character count: proportional letters have different widths, and the result changes with the font.
 
-Does setting a width of `50ch` mean that we'll get an average of 50 characters per line? Not exactly. Depending on your font, the `0` character might be significantly thinner or thicker than average.
+Start around `60ch` to `70ch` for long Latin-script prose, then test the actual language, font, size, and reading context. CJK text and compact interface labels need their own judgment rather than an English character-count rule.
 
-On this platform, I use a font called [Wotfard](https://www.atipofoundry.com/fonts/wotfard). Wotfard's “0” is chunky: I've found that 50ch creates line lengths around 70 characters long.
+## Size and line height
 
-Ultimately, we don't need to be *too* precise here. As long as we're somewhere near the sweet spot of 50-75 characters, our users will have a pleasant reading experience.
+Use a unitless line height so descendants inherit a ratio rather than a fixed length:
 
-## Text alignment
+```css
+html {
+  font-size: 100%;
+}
 
-In [Module 4](https://courses.joshwcomeau.com/css-for-js/04-flexbox/02-cardinality), we saw how Flexbox can be used to precisely control the distribution of elements, including paragraphs.
+body {
+  line-height: 1.55;
+}
 
-You may wonder: does `text-align` still have a role to play, in a Flexbox / Grid world?
-
-It does seem like the two approaches can be used interchangeably, within a Flex column:
-
-```html
-<style>
-  .with-text-align {
-    text-align: center;
-  }
-
-  .with-flexbox {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-  }
-
-  p {
-    padding: 16px;
-  }
-</style>
-
-<div class="with-text-align">
-  <p>Hello there!</p>
-  <p>These paragraphs are centered</p>
-</div>
-
-<hr />
-
-<div class="with-flexbox">
-  <p>Hello there!</p>
-  <p>These paragraphs are centered</p>
-</div>
+h1 {
+  font-size: clamp(2rem, 1.25rem + 3vw, 4rem);
+  line-height: 1.05;
+  text-wrap: balance;
+}
 ```
 
-In fact, though, they do very different things. Check out this example:
+Body text generally needs more leading than a large heading. Avoid fixed-height text containers: zoom, translated copy, fallback fonts, and user font settings can all add lines.
+
+`rem` keeps component sizing connected to the root text size. `clamp()` can make display type responsive, but its minimum and maximum still need to remain readable.
+
+## Text alignment is not box alignment
+
+`text-align` positions inline content inside each line box. Flexbox and Grid alignment position boxes inside a layout container.
 
 ```html
-<style>
-  .with-text-align {
-    text-align: center;
-  }
+<section class="text-centered">
+  <p>A paragraph whose individual lines are centered.</p>
+</section>
 
-  .with-flexbox {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-  }
-
-  p {
-    max-width: 50ch;
-    padding: 16px;
-  }
-</style>
-
-<div class="with-text-align">
-  <p>
-    It is advisable to drain golfing land much more thoroughly and efficiently than ordinary farm land, but, on the other hand, by exercising a little thought it can be done much more cheaply. For the purpose of golf it is not only unnecessary to drain as deeply as is customary for agricultural purposes, but it is much cheaper and more satisfactory to adopt a system of shallow drains.
-  </p>
-</div>
-
-<hr />
-
-<div class="with-flexbox">
-  <p>
-    It is advisable to drain golfing land much more thoroughly and efficiently than ordinary farm land, but, on the other hand, by exercising a little thought it can be done much more cheaply. For the purpose of golf it is not only unnecessary to drain as deeply as is customary for agricultural purposes, but it is much cheaper and more satisfactory to adopt a system of shallow drains.
-  </p>
-</div>
+<section class="box-centered">
+  <p>A start-aligned paragraph whose box is centered.</p>
+</section>
 ```
 
-What's going on here? Well, `text-align: center` moves all of the individual characters to the middle of each line, the way you'd expect centering to work in a rich text editor.
+```css
+.text-centered {
+  text-align: center;
+}
 
-`align-items`, though, is more about layout alignment. It positions *the paragraph as a block*. It doesn't affect the individual characters within that block.
+.box-centered {
+  display: grid;
+  justify-items: center;
+}
 
-We can see what's going on more clearly by adding a pink border to each paragraph:
+.box-centered p {
+  max-inline-size: 35ch;
+  text-align: start;
+}
+```
 
-![The code playground result from above, with a pink border around each paragraph](../../images/07_typography_and_media_06_02_the_code_playground_result_from_above_with_a_pink_border_around_each_paragraph.png)
+Adding borders makes the difference visible:
+
+![Text alignment compared with box alignment](../../images/07_typography_and_media_06_02_the_code_playground_result_from_above_with_a_pink_border_around_each_paragraph.png)
+
+Prefer `text-align: start` and `end` to physical `left` and `right` when the interface can use right-to-left or vertical writing modes. Centered prose is harder to scan because every line starts at a different position; reserve it for short headings, labels, or brief invitations.
+
+## Preserve hierarchy without over-formatting
+
+A dependable prose rhythm can be small:
+
+```css
+.prose {
+  color: hsl(220deg 15% 18%);
+  font-size: 1rem;
+  line-height: 1.65;
+}
+
+.prose :is(h2, h3) {
+  margin-block: 2em 0.6em;
+  line-height: 1.2;
+  text-wrap: balance;
+}
+
+.prose p,
+.prose ul,
+.prose ol,
+.prose blockquote {
+  margin-block: 0 1em;
+}
+
+.prose :where(a) {
+  color: hsl(220deg 75% 40%);
+  text-decoration-thickness: 0.1em;
+  text-underline-offset: 0.16em;
+}
+```
+
+Color must not be the only way to identify links. Underlines provide a shape cue, and `currentColor`-based decoration continues to work in high-contrast themes.
+
+## Practice: a robust reading panel
+
+The panel should remain readable from `320px` to a wide desktop, center the article box without centering its prose, and let the title scale within limits.
+
+```html
+<main class="reading-panel">
+  <article>
+    <h1>Small decisions make durable interfaces</h1>
+    <p>
+      A readable measure, an honest line height, and predictable alignment do
+      more for comprehension than decorative complexity.
+    </p>
+    <p>
+      Resize the viewport and increase browser text size. No sentence should be
+      clipped, and the reading column should never become uncomfortably wide.
+    </p>
+  </article>
+</main>
+```
+
+```css
+.reading-panel {
+  padding: clamp(1rem, 5vw, 4rem);
+  background: hsl(210deg 30% 96%);
+}
+
+.reading-panel article {
+  inline-size: min(100%, 65ch);
+  margin-inline: auto;
+  font-size: clamp(1rem, 0.94rem + 0.25vw, 1.125rem);
+  line-height: 1.65;
+  text-align: start;
+}
+
+.reading-panel h1 {
+  max-inline-size: 18ch;
+  font-size: clamp(2rem, 1.4rem + 3vw, 3.75rem);
+  line-height: 1.05;
+  text-wrap: balance;
+}
+```

@@ -1,23 +1,20 @@
 # Exercises
 
-Source: https://courses.joshwcomeau.com/joy-of-react/03-hooks/06.01-custom-hook-exercises
-
 ## useMousePosition
 
-In another earlier exercise, we tracked the user's mouse position to display it in a `MouseCoords` component.
+The earlier `MouseCoords` component subscribes to `window.mousemove` in an Effect and stores the latest coordinates in state. Extract that responsibility into a reusable `useMousePosition` Hook.
 
-Let's pull this logic into a generic, reusable hook called `useMousePosition`.
+**Acceptance criteria:**
 
-**Solution:**
+- The UI component no longer registers or removes the global listener.
+- `useMousePosition` returns an object with the current `x` and `y` coordinates.
+- The custom Hook adds the listener during setup and removes the same listener during cleanup.
+- The Hook and its caller both follow the top-level Rules of Hooks.
 
-> Video skipped.
+## Solution
 
-(If you're curious how the "Magnetic lines" effect works from my blog, I did a walkthrough on some of the basic concepts on the [Frontend Horse Holiday Snowtacular](https://youtu.be/_tbgg8-q5pY?t=12026) in 2021. It uses this exact custom hook!)
+`App` calls the Hook and renders its return value:
 
-> Solution code
->
-
->
 > ```jsx
 > // App.js
 > import React from 'react';
@@ -38,7 +35,9 @@ Let's pull this logic into a generic, reusable hook called `useMousePosition`.
 >
 > export default App;
 > ```
->
+
+The custom Hook owns the state and subscription:
+
 > ```jsx
 > // hooks/use-mouse-position.js
 > import React from 'react';
@@ -69,3 +68,7 @@ Let's pull this logic into a generic, reusable hook called `useMousePosition`.
 >
 > export default useMousePosition;
 > ```
+
+The component no longer needs to know which browser event supplies the coordinates or how cleanup works. Any other component can reuse the same Hook.
+
+Each call still creates independent state and an independent subscription. If many components need the same mouse position, a more efficient architecture may establish one subscription in a common owner and distribute the result through props, context, or an external store. A custom Hook shares logic; it does not automatically merge resources.

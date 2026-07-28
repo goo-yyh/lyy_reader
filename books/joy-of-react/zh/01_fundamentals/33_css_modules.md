@@ -1,16 +1,8 @@
 # CSS Modules
 
-Source: https://courses.joshwcomeau.com/joy-of-react/01-fundamentals/09.01-intro-to-css-modules
+CSS Modules 会把类名限制在声明它的文件内。它是构建工具提供的能力，不是浏览器原生 CSS 功能。
 
-在这个课程平台上,我有一个“Sidenote”部分,用来增加简略的信息。 你可能已经注意到了, 他们看起来像这样:
-
-> 我是副笔记!
->
-> 我有些话要说!
-
-让我们构建一个简化版本 这个组件!
-
-以下是一个粗略的草图,在道具和标记方面:
+假设 `Sidenote` 组件使用下面的标记：
 
 ```jsx
 function Sidenote({ title, children }) {
@@ -23,41 +15,36 @@ function Sidenote({ title, children }) {
 }
 ```
 
-我们的风格是这样的 CSS Modules:
+对应样式表可以使用简短、聚焦于职责的名称：
 
-**There's a lot of weird stuff going on here.** 我会解释这一切是如何运作的,但首先,我建议 花一些时间去调查这件事!
+```css
+/* Sidenote.module.css */
+.wrapper {
+  padding: 1rem;
+  border-inline-start: 4px solid hsl(250deg 80% 60%);
+}
 
-比如,你认为什么 `styles` 导入是? 猜猜看,然后看你是否对 通过记录它,与 `console.log(styles)`.
+.title {
+  margin-block: 0 0.5rem;
+}
+```
 
-观察这段影片,
+导入模块后，会得到从源码局部名称到生成名称的映射：
 
-视频摘要
+```jsx
+import styles from './Sidenote.module.css';
 
-- React 应用程序一般需要编译,以便转换 JSX 输入方便浏览器
-  
-  React创建元素
-  
-  函数调用。
-- 在同一汇编步骤中,我们也可以做其他事情! Webpack等现代捆绑器支持导入非JS 类似文件 CSS 模块。
-- 当我们 CSS 文件结束于
-  
-  模块.css
-  
-  ,我们输入它像一个 JS 模块,三件事发生:
-  
-  1. 生成较长、有保证的独特类名 CSS 模块中的类
-  2. 生下来的 CSS,使用更长生成的类名,附于文档
-    
-    <head>
-    
-    .
-  3. 页:1
-    
-    样式
-    
-    生成对象,将短类映射到生成的替代品。
+function Sidenote({ title, children }) {
+  return (
+    <aside className={styles.wrapper}>
+      <h3 className={styles.title}>{title}</h3>
+      <p>{children}</p>
+    </aside>
+  );
+}
+```
 
-我们最终会发现这样的东西:
+从概念上看，`styles` 类似：
 
 ```js
 {
@@ -66,37 +53,34 @@ function Sidenote({ title, children }) {
 }
 ```
 
-键(例如. `wrapper`是那些我们写在 CSS 文档。 数值(例如: `_components_Sidenote_module__wrapper`)是生成、保证-唯一值,实际用于 CSS.
+具体生成的字符串属于实现细节。开发构建通常保留可读的文件名和类名；生产构建可能使用哈希或更短的标识符。构建工具会同时改写 CSS 选择器和导入映射，使两者始终一致。
 
-在我们 JSX我们写:
+## 局部作用域的价值
 
-```jsx
-<aside className={styles.wrapper}>
+两个文件可以都声明 `.wrapper`，而不会意外为对方的元素添加样式：
+
+```text
+Sidenote.module.css  ->  .Sidenote_wrapper_a1b2
+Dialog.module.css    ->  .Dialog_wrapper_c3d4
 ```
 
-...相当于:
+局部作用域能消除大多数全局命名冲突，但不会自动解决所有 CSS 架构问题：
 
-```jsx
-<aside className="_components_Sidenote_module__wrapper">
+- 一个元素同时接收多个生成类时，层叠规则仍然生效。
+- 全局选择器、reset、自定义属性和 `:global(...)` 规则仍需明确归属。
+- 源码类名仍应向维护者说明它在当前组件中的职责。
+- 生成名称只在当前工具配置下稳定；应用逻辑和测试不应硬编码它们。
+
+## 导入变量的命名
+
+`styles` 只是本地 JavaScript 变量，也可以命名为 `classes`、`css` 或其他名称：
+
+```js
+import classes from './Sidenote.module.css';
 ```
 
-- 这意味着我们得到了像BEM这样的命名方法的所有好处,但没有任何缺点! 我们不需要手动提出聪明的独特名字,我们不污染我们的代码与gargantuan课程,我们不需要超人学科来记住使用系统. 这对我们来说都是自动发生的。
-- 它怎么知道每个名字都会得到独一无二的保证?
-  
-  它使用文件系统! 每个 CSS 类会有文件的完整路径作为前缀,由于两个文件不可能在同一空间存在,我们可以100%确定每个类将是独一无二的.
+项目内保持一种约定即可。模块导出的键来自局部类名，值则是构建工具生成的选择器。
 
-> 视频跳过 。
+## 工具链边界
 
-你可以更多地了解Webpack [Webpack “Tools of the Trade” bonus lesson 👀](https://courses.joshwcomeau.com/joy-of-react/11-tools-of-the-trade/07-webpack).
-
-> 命名“ 样式” 导入
->
-> 在一些辅导中 CSS Modules,该输入被命名为“类”而不是“型号”:
->
-> ```js
-> import classes from './Sidenote.module.css';
-> ```
->
-> **Ultimately, this is the same thing.** 网络包装处理 CSS 作为“默认导出”的模块,因此我们可以将其命名。
->
-> 详情请查看 [“JavaScript Modules” lesson 👀](https://courses.joshwcomeau.com/joy-of-react/10-javascript-primer/07-javascript-modules) 输入 JS 初标.
+CSS 最终如何送入浏览器取决于框架和构建模式。开发服务器可能注入 `<style>` 元素，生产构建则可能把 CSS 提取成独立文件。应把“模块导入”和“局部作用域”视为稳定契约；若要依赖输出文件名、哈希规则、组合语法或服务端渲染行为，应查阅当前工具的文档。

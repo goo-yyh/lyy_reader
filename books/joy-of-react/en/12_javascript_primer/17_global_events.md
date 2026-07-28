@@ -1,79 +1,139 @@
 # Global Events
 
-Source: https://courses.joshwcomeau.com/joy-of-react/10-javascript-primer/14-global-events
-
-In React, we can listen for events on a specific element by passing an attribute:
+React event props are the normal choice for elements rendered by React:
 
 ```jsx
-<form
-  onSubmit={event => {
-    // Do something on submit!
-  }}
->
+function Form() {
+  return (
+    <form onSubmit={(event) => event.preventDefault()}>
+      <button type="submit">Save</button>
+    </form>
+  );
+}
 ```
 
-This is the preferred way to handle events on DOM elements that React produces.
+Use `addEventListener` when the event target is outside that element tree, such as `window`, `document`, a media query, or a third-party event target.
 
-But what if we want to listen to a *global* event? For example, a scroll event on the window object? For that, we'll need to use the vanilla JS method, `addEventListener`.
+## Registering a listener
 
-Here's a quick example:
+Specify the target, event type, and callback:
 
 ```js
-function handleScroll(event) {
-  console.info('Scroll position:', window.scrollY);
+function handleResize() {
+  console.log(window.innerWidth);
 }
 
-window.addEventListener('scroll', handleScroll);
+window.addEventListener('resize', handleResize);
 ```
 
-`addEventListener` takes two arguments:
-
-1. The event to listen for, as a string.
-2. A function to call when the event occurs.
-
-There are lots of different events we can listen for, including:
-
-- scroll
-- resize
-- mousemove
-  
-  (and
-  
-  touchmove
-  
-  for touch events)
-- keydown
-  
-  and
-  
-  keyup
-
-## De-registering event listeners
-
-When we no longer need to listen for events (eg. when the component unmounts), we can remove the event listener using `removeEventListener`:
+The callback receives an event object. Its exact properties depend on the event type:
 
 ```js
-function handleScroll(event) {
-  console.info('Scroll position:', window.scrollY);
+function handleKeyDown(event) {
+  if (event.key === 'Escape') {
+    closeDialog();
+  }
 }
 
-// Start listening:
-window.addEventListener('scroll', handleScroll);
-
-// Stop listening:
-window.removeEventListener('scroll', handleScroll);
+window.addEventListener('keydown', handleKeyDown);
 ```
 
-It takes the exact same shape as `addEventListener`.
+## Removing listeners
 
-**Note that we need to specify a reference to the same function.** For this reason, we can't use an anonymous function:
+Manual removal needs the same target, type, callback reference, and capture setting:
 
 ```js
-window.addEventListener('scroll', function(event) {
-  console.info('Scroll position:', window.scrollY);
+window.addEventListener('keydown', handleKeyDown);
+window.removeEventListener('keydown', handleKeyDown);
+```
+
+These inline functions are different objects, so the second call does not remove the first listener:
+
+```js
+window.addEventListener('click', () => console.log('click'));
+window.removeEventListener('click', () => console.log('click'));
+```
+
+Store the callback or define it with a name when manual cleanup is required.
+
+## Listener options
+
+Options can describe lifecycle and browser behavior:
+
+```js
+const controller = new AbortController();
+
+window.addEventListener('scroll', handleScroll, {
+  passive: true,
+  signal: controller.signal,
 });
 
-window.removeEventListener('scroll', ???)
+controller.abort();
 ```
 
-When using an "inline" anonymous or arrow function, we can't reference it later when we need to remove the event listener.
+- `once: true` removes the listener after its first invocation.
+- `passive: true` promises not to call `preventDefault`, which helps the browser handle scrolling.
+- `signal` removes the listener when the associated controller aborts.
+- `capture: true` listens during the capture phase rather than the default bubble phase.
+
+Use `passive` only when cancellation is not needed.
+
+## Global listeners in React
+
+An effect should mirror setup with cleanup:
+
+```jsx
+import { useEffect } from 'react';
+
+function EscapeListener({ onEscape }) {
+  useEffect(() => {
+    function handleKeyDown(event) {
+      if (event.key === 'Escape') {
+        onEscape();
+      }
+    }
+
+    window.addEventListener('keydown', handleKeyDown);
+
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [onEscape]);
+
+  return null;
+}
+```
+
+If `onEscape` changes identity, React removes the old listener before installing the new one. A component that owns a dialog can often keep this logic near the dialog rather than mounting a permanent application-wide listener.
+
+High-frequency events such as `scroll`, `resize`, and `pointermove` can fire often. Keep handlers small, avoid forced layout, and use `requestAnimationFrame`, throttling, or debouncing only when measurement shows a need.
+
+## Practice
+
+Implement `subscribeToEscape(onEscape)`. It should call `onEscape` only for an unmodified Escape key press and return a function that removes the subscription.
+
+## Solution
+
+```js
+function subscribeToEscape(onEscape) {
+  function handleKeyDown(event) {
+    const hasModifier =
+      event.altKey ||
+      event.ctrlKey ||
+      event.metaKey ||
+      event.shiftKey;
+
+    if (event.key === 'Escape' && !hasModifier) {
+      onEscape();
+    }
+  }
+
+  window.addEventListener('keydown', handleKeyDown);
+
+  return () => {
+    window.removeEventListener('keydown', handleKeyDown);
+  };
+}
+```
+
+The cleanup closes over the exact callback reference used for registration.

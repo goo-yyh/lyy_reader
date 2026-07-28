@@ -1,133 +1,142 @@
 # Select
 
-Source: https://courses.joshwcomeau.com/css-for-js/03-components/19-workshop-select
+A custom-looking select should preserve the behavior of the native `<select>` whenever possible. Native controls already provide keyboard interaction, mobile pickers, form participation, and accessibility semantics that are expensive to recreate correctly.
 
-Next up in the roster, a `Select` component.
+![A select control with a custom chevron](../../images/04_modern_component_architecture_18_02_screenshot_of_a_stylized_select_tag.png)
 
-> A helpful hint
->
-> The most challenging part of this exercise is that `<select>` tags have a built-in chevron. In order to use the `<Icon>` that has been provided, we need to somehow hide this default character!
->
-> Read on for a hint:
->
+## Keep the native control
 
->
-> As we learned [in Module 2](https://courses.joshwcomeau.com/css-for-js/02-rendering-logic-2/18-hidden-content#opacity), the `opacity` property allows us to make an element invisible. Unlike `display: none`, however, the element isn't removed from the DOM. We can still focus and click the element, as if it was visible!
->
-> And so: one possible solution is to make the native `<select>` element invisible with `opacity`, and stack it in front of our custom UI, so that it still receives clicks.
-
-> Video skipped.
-
-[View the solution code on Github](https://github.com/css-for-js/mini-component-library/blob/solution/src/components/Select/Select.js)
-
-> An important correction
->
-> In the video, I left out a pretty important declaration:
->
-> ```js
-> const NativeSelect = styled.select`
->   position: absolute;
->   top: 0;
->   left: 0;
->   width: 100%;
->   height: 100%;
->   opacity: 0;
->   appearance: none;
-> `;
-> ```
->
-> In Safari, `<select>` tags have a default height, one which can't be overridden with the `height` property. The `appearance` property removes this restriction.
->
-> If not using a CSS preprocessor, you may wish to use `-webkit-appearance` instead of `appearance`. The `appearance` property is [supported in Safari 15.4+](https://caniuse.com/css-appearance), but there's still lots of folks on older versions of Safari.
-
-Some important highlights from this video:
-
-## The sweet spot
-
-Generally, developers pick one of two strategies when it comes to styling the `<select>` element / creating a single-select input:
-
-1. Take the native
-  
-  <select>
-  
-  element and style it, acknowledging that certain things (eg. the icon) can't be customized and will vary by platform
-2. Build it entirely from scratch, a daunting challenge when considering mobile devices and accessibility
-
-For inputs like `<select>` and `<input type="file">`, a third option exists: we can keep the native input, but set it to be invisible. We can create whatever presentation we want, and when the user clicks the form control, the real input will become activated, preserving the great cross-platform, accessible UX that these elements bring.
-
-## The adjacent sibling combinator
-
-CSS offers a method to style elements based on their siblings: [the adjacent sibling combinator](https://developer.mozilla.org/en-US/docs/Web/CSS/Adjacent_sibling_combinator).
-
-This allows us to style our presentational element when the real element is focused:
+The most practical strategy is to remove the platform-specific presentation with `appearance: none`, then add a decorative chevron:
 
 ```jsx
-const NativeSelect = styled.select`
-  /* styles */
+import { useId } from 'react';
+import styled from 'styled-components';
+
+function Select({
+  id,
+  label,
+  children,
+  ...delegated
+}) {
+  const generatedId = useId();
+  const selectId = id ?? generatedId;
+
+  return (
+    <Field>
+      <Label htmlFor={selectId}>{label}</Label>
+      <Control>
+        <NativeSelect id={selectId} {...delegated}>
+          {children}
+        </NativeSelect>
+        <Chevron viewBox="0 0 20 20" aria-hidden="true">
+          <path d="m5 7.5 5 5 5-5" />
+        </Chevron>
+      </Control>
+    </Field>
+  );
+}
+
+const Field = styled.div`
+  display: grid;
+  gap: 0.375rem;
+  width: min(100%, 20rem);
 `;
 
-const PresentationalBit = styled.div`
-  ${NativeSelect}:focus + & {
-    outline: 1px dotted #212121;
-    outline: 5px auto -webkit-focus-ring-color;
+const Label = styled.label`
+  font-weight: 600;
+`;
+
+const Control = styled.div`
+  position: relative;
+  color: hsl(220deg 20% 20%);
+`;
+
+const Chevron = styled.svg`
+  position: absolute;
+  top: 50%;
+  inset-inline-end: 0.75rem;
+  width: 1.25rem;
+  height: 1.25rem;
+  pointer-events: none;
+  transform: translateY(-50%);
+
+  path {
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+`;
+
+const NativeSelect = styled.select`
+  box-sizing: border-box;
+  display: block;
+  width: 100%;
+  min-height: 2.75rem;
+  padding-block: 0.625rem;
+  padding-inline: 0.75rem 2.75rem;
+  border: 1px solid hsl(220deg 15% 65%);
+  border-radius: 0.5rem;
+  appearance: none;
+  background: white;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+
+  &:focus-visible {
+    outline: 3px solid hsl(245deg 80% 70%);
+    outline-offset: 2px;
   }
 
-  ${NativeSelect}:hover + & {
-    color: ${COLORS.black};
+  &:disabled {
+    cursor: not-allowed;
+    opacity: 0.6;
+  }
+
+  &:disabled + ${Chevron} {
+    opacity: 0.6;
   }
 `;
 ```
 
-Note that we still follow the same best practices when it comes to keeping a single source of styles; all of the styles that affect `PresentationalBit` are still stored within the relevant styled element.
+Example usage keeps the label and options in ordinary HTML:
 
-There is also the [*general* sibling combinator (~)](https://developer.mozilla.org/en-US/docs/Web/CSS/General_sibling_combinator), which works much the same way but doesn't require elements be directly adjacent.
+```jsx
+<Select label="Sort by" name="sort" defaultValue="popular">
+  <option value="popular">Most popular</option>
+  <option value="newest">Newest</option>
+  <option value="price-low">Price: low to high</option>
+</Select>
+```
 
-(Lastly, the order matters: `div ~ p` will only affect `p` tags coming *after* `div` tags.)
+The native [`<select>` element](https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/select) remains the interactive surface. The SVG is only decoration, so `aria-hidden="true"` keeps it out of the accessibility tree and `pointer-events: none` prevents it from blocking clicks.
 
-> Restyling the native select
->
-> Several students have written in, saying they found a way to achieve the design without hiding the native `<select>`.
->
-> By applying `appearance: none`, the default chevron is stripped away. We can then include our own `<Icon>` component, and make it absolutely-positioned to sit in front of the `<select>`.
->
-> This approach works, but there are some gotchas to be aware of:
->
-> - Because the
->
->   <Icon>
->
->   is sitting
->
->   in front
->
->   of the
->
->   <select>
->
->   , it has the potential to block clicks, if the user happens to click right where the icon is. We can fix this by applying
->
->   pointer-events: none
->
->   . We'll learn more about this property in
->
->   Module 9
->
->   .
-> - Because the
->
->   <select>
->
->   is being used for layout calculations, it will stretch based on the length of the longest option (rather than dynamically resizing based on the currently-selected option). This isn't necessarily a problem, but it's something to be aware of.
-> - appearance
->
->   has pretty good browser support, though it's missing Internet Explorer. If you're not using a preprocessor, you'll want to include the
->
->   -webkit-appearance
->
->   property as well, to pull the browser support
->
->   from ~88% to ~98%
->
->   .
->
-> But yeah, this is an absolutely valid solution to the problem!
+## Adjacent sibling selectors
+
+The rule `&:disabled + ${Chevron}` uses the [adjacent sibling combinator](https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/Selectors/Next-sibling_combinator). It selects the `Chevron` immediately after a disabled `NativeSelect`.
+
+Element order is part of this selector's contract:
+
+```html
+<select disabled></select>
+<svg></svg>
+```
+
+The `+` combinator only matches the next sibling and only in the forward direction. The general sibling combinator `~` can match any later sibling, but it still cannot select an earlier one.
+
+## Why not replace the control?
+
+A select rebuilt from generic `div` elements must reproduce opening and closing behavior, keyboard navigation, type-ahead selection, focus management, mobile behavior, form values, disabled states, and accessible relationships. That can be justified for a product with requirements the native control cannot meet, but it is a separate interaction-component project rather than a styling shortcut.
+
+Another option is to make the native select transparent and place it over a custom visual layer. That preserves native interaction, but it duplicates the displayed value and state across two layers. Styling the native control directly is simpler when the design permits it.
+
+## Exercise
+
+Extend the component with required, disabled, invalid, and help-text states. Verify all of the following:
+
+1. Clicking the chevron opens the native picker.
+2. The control can be operated with a keyboard and retains a visible focus indicator.
+3. The label is announced with the selected value.
+4. The value is included in a submitted form.
+5. Long option text does not overlap the decorative chevron.

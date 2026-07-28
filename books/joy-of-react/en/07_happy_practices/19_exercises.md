@@ -1,78 +1,209 @@
 # Exercises
 
-Source: https://courses.joshwcomeau.com/joy-of-react/05-happy-practices/08.02-immer-exercises
+## Refactor a gradient generator to Immer
 
-Alright, let's get some practice with Immer!
+The following component uses a hand-written immutable reducer. Refactor only `gradientReducer` so it uses Immer while preserving the component's behavior.
 
-## Gradient Generator
+### Acceptance criteria
 
-Below, you'll find our previous solution for the Gradient Generator, using `useReducer`. Your job is to update it to use Immer.
+- Import the named `produce` export from `immer`.
+- Call `produce` inside the reducer.
+- Add, remove, and edit colors by mutating the draft.
+- Keep at least two colors and at most five.
+- Do not mutate the draft and return a replacement value in the same branch.
+- Throw for unknown action types.
 
-**Acceptance Criteria:**
+### Starting point
 
-- You should use the
-  
-  produce
-  
-  function from Immer to produce the new state, within the
-  
-  reducer
-  
-  function
-- Tweak the state-updating logic to edit the draft state using mutation, instead of returning a new state object.
-- The import has already been provided for you, just under the
-  
-  React
-  
-  import.
+```jsx
+import { useReducer } from 'react';
+import { produce } from 'immer';
 
-**Solution:**
+const initialState = {
+  colors: [
+    { id: 'start', value: '#ff6b6b' },
+    { id: 'end', value: '#4dabf7' },
+  ],
+};
 
-> Video skipped.
+function gradientReducer(state, action) {
+  switch (action.type) {
+    case 'color_added': {
+      if (state.colors.length >= 5) {
+        return state;
+      }
 
-> Named vs. default export
->
-> In this video, I'm importing the `produce` function as if it was a *default* export:
->
-> ```js
-> import produce from 'immer';
-> ```
->
-> In the previous lesson, however, we import a *named* export:
->
-> ```js
-> import { produce } from 'immer';
-> ```
->
-> In a recent version of Immer (v 10.0), the `produce` function was switched from the default export to a named export. I've updated all of the lessons / playgrounds, but the solution videos still show the old import style.
->
-> Fortunately, this is the only substantial difference; the `produce` function itself works the same way (with some edge-case exceptions, you can [check out the release notes](https://github.com/immerjs/immer/releases/tag/v10.0.0) if you're curious).
->
-> Sorry for any confusion!
+      return {
+        ...state,
+        colors: [...state.colors, action.color],
+      };
+    }
 
-> Solution code
->
+    case 'color_removed': {
+      if (state.colors.length <= 2) {
+        return state;
+      }
 
->
-> ```jsx
-> function reducer(state, action) {
->   return produce(state, (draftState) => {
->     switch (action.type) {
->       case 'add-color': {
->         draftState.numOfVisibleColors += 1;
->         break;
->       }
->
->       case 'remove-color': {
->         draftState.numOfVisibleColors -= 1;
->         break;
->       }
->
->       case 'change-color': {
->         draftState.colors[action.index] = action.value;
->         break;
->       }
->     }
->   });
-> }
-> ```
+      return {
+        ...state,
+        colors: state.colors.filter(
+          (color) => color.id !== action.id
+        ),
+      };
+    }
+
+    case 'color_changed': {
+      return {
+        ...state,
+        colors: state.colors.map((color) => {
+          if (color.id !== action.id) {
+            return color;
+          }
+
+          return {
+            ...color,
+            value: action.value,
+          };
+        }),
+      };
+    }
+  }
+
+  throw new Error(
+    `Unknown action: ${action.type}`
+  );
+}
+
+function GradientGenerator() {
+  const [state, dispatch] = useReducer(
+    gradientReducer,
+    initialState
+  );
+
+  const gradient = `linear-gradient(
+    90deg,
+    ${state.colors
+      .map((color) => color.value)
+      .join(', ')}
+  )`;
+
+  return (
+    <main>
+      <h1>Gradient generator</h1>
+
+      <div
+        aria-label="Gradient preview"
+        role="img"
+        style={{
+          width: '100%',
+          minHeight: 160,
+          background: gradient,
+        }}
+      />
+
+      <ul>
+        {state.colors.map((color, index) => (
+          <li key={color.id}>
+            <label>
+              Color {index + 1}
+              <input
+                type="color"
+                value={color.value}
+                onChange={(event) => {
+                  dispatch({
+                    type: 'color_changed',
+                    id: color.id,
+                    value: event.target.value,
+                  });
+                }}
+              />
+            </label>
+            <button
+              disabled={state.colors.length <= 2}
+              type="button"
+              onClick={() => {
+                dispatch({
+                  type: 'color_removed',
+                  id: color.id,
+                });
+              }}
+            >
+              Remove
+            </button>
+          </li>
+        ))}
+      </ul>
+
+      <button
+        disabled={state.colors.length >= 5}
+        type="button"
+        onClick={() => {
+          dispatch({
+            type: 'color_added',
+            color: {
+              id: crypto.randomUUID(),
+              value: '#51cf66',
+            },
+          });
+        }}
+      >
+        Add color
+      </button>
+    </main>
+  );
+}
+
+export default GradientGenerator;
+```
+
+## Solution
+
+Replace the starting reducer with this version:
+
+```js
+function gradientReducer(state, action) {
+  return produce(state, (draft) => {
+    switch (action.type) {
+      case 'color_added': {
+        if (draft.colors.length < 5) {
+          draft.colors.push(action.color);
+        }
+        return;
+      }
+
+      case 'color_removed': {
+        if (draft.colors.length <= 2) {
+          return;
+        }
+
+        const index = draft.colors.findIndex(
+          (color) => color.id === action.id
+        );
+
+        if (index !== -1) {
+          draft.colors.splice(index, 1);
+        }
+        return;
+      }
+
+      case 'color_changed': {
+        const color = draft.colors.find(
+          (candidate) =>
+            candidate.id === action.id
+        );
+
+        if (color) {
+          color.value = action.value;
+        }
+        return;
+      }
+    }
+
+    throw new Error(
+      `Unknown action: ${action.type}`
+    );
+  });
+}
+```
+
+Each matching branch edits the draft and returns without a replacement value. Immer then finalizes the draft into the immutable next state.

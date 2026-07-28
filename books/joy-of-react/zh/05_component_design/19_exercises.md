@@ -1,92 +1,84 @@
 # 练习
 
-Source: https://courses.joshwcomeau.com/joy-of-react/04-component-design/08.03-syntax-exercises
+## 用 Context 替换逐层传递
 
-## 通过用户对象
+修改上一节的组件树，让 `ModuleList` 直接从 Context 读取当前用户，不再通过 `DashboardLayout` 和 `DashboardPage` 接收。
 
-让我们更新来自 [a couple lessons ago](https://courses.joshwcomeau.com/joy-of-react/04-component-design/08.01-prop-drilling) 这样它就用上下文了!
+### 验收标准
 
-**Acceptance Criteria:**
+- 在独立模块中创建 `UserContext`，并使用 `null` 作为后备值。
+- `App` 提供当前 `user`。
+- `ModuleList` 从 Context 读取用户。
+- 删除中间布局组件不再使用的 `user` prop。
+- `AccountDropdown` 可以继续直接接收 `user`，因为它就是 `App` 的直接子组件。
+- 消费者 Hook 在 Provider 之外使用时，应抛出清晰错误。
 
-- 在 App.js 中创建新的上下文,使
-  
-  用户
-  
-  所有其他组件可用的状态变量
-- 那个
-  
-  模块课程
-  
-  组件应提取
-  
-  用户
-  
-  而不是通过道具接收
-- 无需更新
-  
-  账户降级
-  
-  ,它可以继续收到
-  
-  用户
-  
-  通过道具。
+### 解答
 
-**Solution:**
+```jsx
+// user-context.js
+import {
+  createContext,
+  useContext,
+} from 'react';
 
-> 视频跳过 。
+export const UserContext = createContext(null);
 
-> 解决方案代码
->
+export function useCurrentUser() {
+  const context = useContext(UserContext);
 
->
-> ```jsx
-> // App.js
-> import React from 'react';
->
-> import useUser from './use-user.hook';
-> import AccountDropdown from './AccountDropdown';
-> import CourseIndexLayout from './CourseIndexLayout';
->
-> export const UserContext = React.createContext();
->
-> function App() {
->   const user = useUser();
->
->   return (
->     <UserContext.Provider value={user}>
->       <AccountDropdown user={user} />
->       <CourseIndexLayout />
->     </UserContext.Provider>
->   );
-> }
->
-> export default App;
-> ```
->
-> ```jsx
-> // ModuleLessons.js
-> import React from 'react';
->
-> import { UserContext } from './App'
->
-> function ModuleLessons() {
->   const user = React.useContext(UserContext);
->
->   return (
->     <>
->       User email: {user?.email || 'Not provided'}
->     </>
->   );
-> }
->
-> export default ModuleLessons;
-> ```
+  if (context === null) {
+    throw new Error(
+      'useCurrentUser must be used inside UserContext'
+    );
+  }
 
-> 为什么不使用上下文 `AccountDropdown`?
->
-> 几个学生问道: 现在我们建立了 `UserContext`我们不应该更新 `AccountDropdown` 组件,这样它也能从上下文中吸引用户?
->
-> 当然 *could* 这样做,但从我的观点来看, 这会使代码 变得更复杂一些 没有任何真正的好处。
->
-> 不管怎样 `AccountDropdown` 将获得完全相同的 `user` 对象。 唯一的区别在于它是否被直接传递,或者它是否通过我们的秘密隧道系统漏出. 在数据没有通过几层组件钻孔的情况下, 我宁愿通过道具传递, 即使通过上下文已经提供了同样的数据。
+  return context.user;
+}
+```
+
+```jsx
+// App.js
+import React from 'react';
+
+import AccountDropdown from './AccountDropdown';
+import DashboardLayout from './DashboardLayout';
+import { UserContext } from './user-context';
+import useUser from './use-user';
+
+function App() {
+  const user = useUser();
+
+  return (
+    <UserContext value={{ user }}>
+      <AccountDropdown user={user} />
+      <DashboardLayout />
+    </UserContext>
+  );
+}
+
+export default App;
+```
+
+```jsx
+// ModuleList.js
+import React from 'react';
+
+import { useCurrentUser } from './user-context';
+
+function ModuleList() {
+  const user = useCurrentUser();
+
+  return (
+    <p>
+      User email: {user?.email || 'Not provided'}
+    </p>
+  );
+}
+
+export default ModuleList;
+```
+
+没有必要因为 Context 已经存在，就强制让 `AccountDropdown` 也改用 Context。直接 prop 能明确表达依赖，而且不需要额外订阅。深层路径中的中间组件并不使用 `user`，Context 在这里才真正消除了机械转发。
+
+Context 值用对象包裹 `user`，因此内部的 `user` 仍可以用 `null` 表示未登录或加载中。外层 Context 的 `null` 后备值则继续用于检测 Provider 缺失。

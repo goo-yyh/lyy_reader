@@ -1,43 +1,21 @@
-# 虎克规则
+# Hooks 的调用规则
 
-Source: https://courses.joshwcomeau.com/joy-of-react/03-hooks/02-rules-of-hooks
+Hook 是普通 JavaScript 函数，但调用它会接入 React 为当前组件实例维护的内部数据。`useState` 读取某个状态槽位，`useId` 读取当前实例的稳定标识。React 必须知道这次调用属于哪个组件、对应哪个槽位，因此 Hook 不能在任意位置执行。
 
-所以,我们谈论了钩子是如何 特殊功能,让我们“进入” React 内经. `useState` 允许我们连接到组件实例 *state*例如,当 `useId` 允许我们在组件实例上创建和存储一个独特的标识符。
+如果在普通函数或组件外部调用 Hook，lint 通常会提前报错，运行时也可能显示 “Invalid hook call” 警告。常见原因包括：
 
-如果我们试图将这些功能称为 React 语境?
+1. React 与渲染器（例如 React DOM）的版本不匹配。
+2. 代码违反了 Hooks 的调用规则。
+3. 应用中加载了多份 React。
 
-好吧,让我们试试:
+## 两条核心规则
 
-除了擦拭错误之外,我们得到一个控制台信息,它看起来像:
+1. 只在 React 函数组件或自定义 Hook 中调用 Hook，不要在普通 JavaScript 函数中调用。
+2. 始终在组件或自定义 Hook 的顶层、所有提前返回之前调用 Hook；不要放进条件、循环、嵌套函数或事件处理函数。
 
-**Warning:** 无效的钩子呼叫 。 钩子只能在一个函数组件的正体内调用. 这可能是出于以下原因之一:
+第二条最容易在看似合理的代码中被破坏。下面的 `TextInput` 接受可选 `id`，没有传入时才调用 `useId`：
 
-1. 你可能会有不匹配的版本 React 和铸造者, React DOM)
-2. 你可能会违反虎克规则
-3. 你可能有一个以上的副本 React 在同一应用程序中
-
-这表明有些事情发生了可怕的错误, 提供了3种可能性。 错误1和3提到罕见的边缘问题,但 **that second bullet point is interesting.** 什么是“钩子规则”?
-
-首先,让我们明白 钩子很老 JavaScript 函数。 他们不像看上去那么神奇
-
-但是,当我们调用这些功能时,它们"进入" React 内经. 我们可以抓住 React 戒备不严. 它期望这些钩子功能以非常具体的方式使用,如果我们违反这些期望,坏的事情就会发生.
-
-我们应当学习两条“钩子规则”,以确保我们始终把钩子当作 React 等着吧
-
-1. 钩子必须被调用在一个范围 React 应用。 我们不能叫他们出去 React 组件。
-  
-  *
-2. 我们必须叫我们的钩子在
-  
-  组件的顶级。
-
-第二项规则是 将大多数人送上门 师便打.
-
-视频摘要
-
-假设我们有以下代码:
-
-```js
+```jsx
 function TextInput({ id, label, type }) {
   let appliedId = id;
 
@@ -59,50 +37,38 @@ function TextInput({ id, label, type }) {
 }
 ```
 
-那个 `TextInput` 组件选择 `id` 螺旋桨。 如果不提供,我们将自动生成一个.
+问题不在 `useId` 本身，而在它有时调用、有时不调用。如果某次渲染有 `id`，下一次渲染没有，当前组件执行的 Hook 序列就发生了变化。
 
-这个 *seems* 像世界上最合理的事情, 但有一个大问题在这里: 我们违反了其中之一 **rules of hooks.**
+## 为什么调用顺序必须稳定
 
-规则说,我们 **not allowed to use the hook conditionally.** 我们从不把钩子放进去 `if` 条件,或 a `switch` 语句,或 `for` 循环,甚至内召回。
+假设组件拥有两个状态：
 
-这似乎很武断,不是吗?
-
-解释 *why* 这个规则的存在需要潜入一个兔子洞, 我并不想去那么深 刚刚,但让我们快速讨论 总体的想法。
-
-假设我们建了一个有两块状态的组件:
-
-```js
+```jsx
 function TextInput({ id, label, type }) {
   const [x, setX] = React.useState();
   const [y, setY] = React.useState();
 }
 ```
 
-我们叫 `useState()` 两次,因为我们有两个不同的状态变量。
+调用 `useState` 时没有传入状态名称。代码并不是这样写的：
 
-**Here's the question:** 怎么样 React *know* 我们要求哪个州?
-
-注意,我们不给 React 每个州都有独一无二的身份证 我们不这样做:
-
-```js
+```jsx
 const [x, setX] = React.useState({ id: 'x' });
 const [y, setY] = React.useState({ id: 'y' });
 ```
 
-React 使用 **order of the function calls** 以计算每个钩子的状态。
+React 通过 Hook 在组件中的**调用顺序**把每次调用与内部槽位关联：第一个 `useState` 对应第一个状态，第二个对应第二个状态。只要每次渲染都按相同顺序调用相同 Hooks，这种对应关系就稳定。
 
-如果我们使一个组件100倍, 它应该叫完全相同的钩子 完全相同的顺序。 当我们有条件地制造钩子时, 钩子有可能从一个变形到另一个变形!
+若把 Hook 放进条件，某次渲染可能跳过一个槽位，后面的调用就会整体错位。结果可能是 `y` 读到原本属于 `x` 的状态，或 React 直接报告 Hook 数量与上次不同。因此，普通 Hooks 都应遵守同一规则，而不仅仅是 `useState`。React 的特殊 `use` API 有自己的规则，不要把它的例外推广到 `useState`、`useId` 等常规 Hooks。
 
-这会导致 *very* 混淆错误, 其中 `y` 可指定变量为 `x` 状态。
+## 正确处理可选值
 
-本规则适用于: *all* 钩子,不只是 `useState`.
+解决方式是无条件生成 ID，再决定使用 prop 还是生成值：
 
-**So how do we solve our original problem?** 解决办法如下:
-
-```js
+```jsx
 function TextInput({ id, label, type }) {
-  let generatedId = React.useId();
-  let appliedId = id || generatedId;
+  const generatedId = React.useId();
+  const appliedId = id ?? generatedId;
 
   return (
     <div className="text-input">
@@ -118,15 +84,11 @@ function TextInput({ id, label, type }) {
 }
 ```
 
-在这个修订版中,我们 *always* 电话 `React.useId()`不管他们有没有提供身份证
+无论调用方是否提供 `id`，`useId` 都处于同一调用位置。生成一个最终没有使用的 ID 成本很低，正确且稳定的 Hook 顺序更重要。这里使用空值合并运算符 `??`，只在 `id` 为 `null` 或 `undefined` 时回退，不会误把其他值当成缺失。
 
-即使我们不需要身份证, 生成身份证似乎也太浪费了, 但幸运的是,这是一个非常快速的过程。 这对业绩没有显著影响。
+完整组件如下：
 
-> 视频跳过 。
-
-这是录像里的沙盒:
-
-```html
+```jsx
 import React from 'react';
 
 function TextInput({ id, label, type }) {
@@ -139,7 +101,7 @@ function TextInput({ id, label, type }) {
   //
   // ...and here's the fixed code:
   const generatedId = React.useId();
-  const appliedId = id || generatedId;
+  const appliedId = id ?? generatedId;
 
   return (
     <div className="text-input">
@@ -157,18 +119,14 @@ function TextInput({ id, label, type }) {
 export default TextInput;
 ```
 
-> 有东西不见了
+> 受控输入所需的 props
 >
-> 在这个例子中,我们 `TextInput` 缺少一些相当重要的道具: `value` 和 `onChange`没有这些道具,就不可能用 React 状态。
->
-> 因为他们与这个课无关,
->
-> 以下是更完整的执行:
+> 上面的示例专注于 ID，因此只展示了 `id`、`label` 与 `type`。如果组件需要由 React 状态驱动，还应接收 `value` 和 `onChange`：
 >
 > ```jsx
 > function TextInput({ id, label, type, value, onChange }) {
->   let generatedId = React.useId();
->   let appliedId = id || generatedId;
+>   const generatedId = React.useId();
+>   const appliedId = id ?? generatedId;
 >
 >   return (
 >     <div className="text-input">
@@ -186,4 +144,4 @@ export default TextInput;
 > }
 > ```
 >
-> 后期,我们学习如何 [automatically delegate props](https://courses.joshwcomeau.com/joy-of-react/04-component-design/03-delegating-props) 在这样的情况下
+> 后面的[自动转交 props](../05_component_design/05_prop_delegation.md)会介绍如何在这类组件中继续传递标准输入属性。

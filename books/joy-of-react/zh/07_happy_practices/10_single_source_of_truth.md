@@ -1,326 +1,178 @@
-# 单一真相来源
+# 每个事实只有一个来源
 
-Source: https://courses.joshwcomeau.com/joy-of-react/05-happy-practices/05-single-source-of-truth
+单一事实来源并不意味着把所有应用状态都放进一个全局对象，而是每个独立事实都有一个权威负责人。其他组件应接收该值或从中派生信息，而不是维护需要同步的副本。
 
-[Earlier in this course](https://courses.joshwcomeau.com/joy-of-react/02-state/04.01-data-binding#controlled-vs-uncontrolled-inputs)当我们谈论与表格合作时,我们看到了表格输入可以如何是 *controlled* 或 *uncontrolled*.
+## 受控与非受控输入框
 
-受控输入与一块 React 状态 :
+受控输入框从 React 状态获取当前值：
 
 ```jsx
-function App() {
-  const [name, setName] = React.useState('');
+function NameField() {
+  const [name, setName] =
+    React.useState('');
 
   return (
-    <>
-      <label htmlFor="name-input">
-        Name:
-      </label>
+    <label>
+      Name
       <input
-        id="name-input"
         value={name}
         onChange={(event) => {
-          setName(event);
+          setName(event.target.value);
         }}
       />
-    </>
+    </label>
   );
 }
 ```
 
-相比之下, *uncontrolled* 输入可以自由做自己的事。 我们也许可以说明 *initial* 值,但我们不会用 React 状态 :
+React 状态是权威来源。每次变化都会更新状态，下一次渲染再把值提供给输入框。
+
+非受控输入框则让 DOM 拥有当前值：
 
 ```jsx
-function App() {
+function NameField() {
   return (
-    <>
-      <label htmlFor="name-input">
-        Name:
-      </label>
-      <input
-        id="name-input"
-        defaultValue="Enzo Matrix"
+    <label>
+      Name
+      <input defaultValue="Ada" />
+    </label>
+  );
+}
+```
+
+`defaultValue` 会初始化 DOM 值，但不控制后续编辑。一个输入框在同一生命周期内应选择一种模式；在受控与非受控模式之间切换会造成职责模糊，并触发 React 警告。
+
+## 同一模型也适用于自定义组件
+
+假设外部重置按钮与恒温器都需要改变温度，它们最近的公共父组件就应拥有该状态：
+
+```jsx
+function TemperatureSettings() {
+  const [temperature, setTemperature] =
+    React.useState(25);
+
+  return (
+    <section>
+      <button
+        type="button"
+        onClick={() => {
+          setTemperature(25);
+        }}
+      >
+        Reset temperature
+      </button>
+
+      <Thermostat
+        value={temperature}
+        min={10}
+        max={32}
+        onChange={setTemperature}
       />
-    </>
-  );
-}
-```
-
-当我们考虑这个问题时,我们在这里真正要做的就是为这个输入设定“真理的来源”:
-
-- 控制的投入使用
-  
-  React 状态
-  
-  作为真理的来源。
-- 非控制输入使用
-  
-  内部 DOM 状态
-  
-  作为真理的来源。
-
-我不是浏览器工程师,所以我不知道 *exactly* 如何运作,但形成控制像 `<input>` 必须有某种内部状态,由浏览器管理,以跟踪用户输入的内容.
-
-**A few years ago, my mind was blown by a realization:** 我们可以把同样的控制/非控制思想应用到 *components* 我们创造了它。
-
-让我们考虑一下 `Counter` 我们刚才看到的组件:
-
-```jsx
-function Counter() {
-  const [count, setCount] = React.useState(0);
-
-  return (
-    <button onClick={() => setCount(count + 1)}>
-      {count}
-    </button>
-  );
-}
-```
-
-然后我们把这个部件 没有任何道具,像这样:
-
-```jsx
-function App() {
-  return (
-    <Counter />
-  );
-}
-```
-
-从 *consumer* ,这个元素是完全自成一体的。 它有自己的内部状态, 我不能访问它。 **It's like an uncontrolled input!**
-
-现在,假设我们重写这个代码:
-
-```jsx
-function App() {
-  const [count, setCount] = React.useState(0);
-
-  return (
-    <Counter
-      count={count}
-      onIncrement={() => setCount(count + 1)}
-    />
+    </section>
   );
 }
 
-function Counter({ count, onIncrement }) {
+function Thermostat({
+  value,
+  min,
+  max,
+  onChange,
+}) {
   return (
-    <button onClick={onIncrement}>
-      {count}
-    </button>
-  );
-}
-```
-
-在这个新版本中, `Counter` 由消费者控制。 那个 *consumer* 拥有国家,我们实际上 数据绑定 `Counter` 元素到状态变量。 像一个可控的文本输入!
-
-现在不是了 *exactly* 同样,因为无论哪种方式, 我们正在使用一个 React 状态变量作为真理的来源,而不是 DOM但从消费者的角度来看 假装 `Counter` 是个黑匣子,很相似!
-
-**Which approach is better?** 那要看情况 如果消费者需要访问/改变状态,一个受控制的组件就有可能这样做. 否则,使用不受控制的组件更方便.
-
-**The most important thing is that there should always be a single source of truth.** 当我们开始把一个部件 都当作控制器时 我们就会遇到麻烦 *and* 无控制。
-
-花几分钟考虑这个安排。 你能明白这是怎么回事吗?
-
-我们讨论一下:
-
-视频摘要
-
-这和我们看到的一样热度 [earlier](https://courses.joshwcomeau.com/joy-of-react/05-happy-practices/03.01-deriving-exercises),有两个不同之处:
-
-1. 我们已经移除了摄氏/华氏的切换(这与我们今天所说的无关).
-2. 我们增加了一个“重置温度”控制器。
-  
-  旋转
-  
-  组件
-
-此代码结构不全. 让我们谈谈问题所在,以及如何解决这些问题。
-
-而且,让我们假设 我们已经有一个工作, 自足 `Thermostat` 当产品/设计小组告诉我们我们需要增加一个 *external* 按钮可以重置到预定义的初始值,25°。
-
-最简单的可能是移动 `<button>` 输入 `Thermostat` 但让我们假设我们不能做到这一点。 那个 `<button>` 应该是代表某种 *external* control;在真实的app中,它可能位于页面中完全独立的部分(如页眉,设置模式,.
-
-**The problem is that we have two sources of truth for the temperature.** 我们有 `value` 状态变量在 `App`,则 `temperature` 状态变量在 `Thermostat`。它们都跟踪同样的“东西”,即目前的温度。
-
-为了保持一切运转,我们需要确保这两个变量保持同步:
-
-- 我们需要给孩子一个效果
-  
-  旋转
-  
-  同步组件
-  
-  温度
-  
-  改为:
-  
-  价值
-  
-  当它改变时(单击“重置温度”按钮时)
-- 当我们增/减时
-  
-  温度
-  
-  ,我们把新值上移,这样
-  
-  价值
-  
-  还更新
-
-这使我们的代码更加复杂 也使它更容易被窃听!
-
-如果我们评论 `onChange` 电话 :
-
-```js
-function incrementTemperature() {
-  const nextTemperature = temperature + 1;
-  setTemperature(nextTemperature);
-
-  // onChange(nextTemperature);
-}
-```
-
-这以非常特殊的方式打破了应用程序:现在,“重置温度”按钮行不通!
-
-(请查看该视频,请在 *why* 评论 `onChange` 打破“重置温度”按钮,以视频格式解释比较容易。 )
-
-React 并不期望我们像这样“同步”多个状态变量。 当我们尝试这样做的时候,我们遇到了很多问题。
-
-**Alright, so what's the solution?** 我们需要删除一个状态变量,要么 `value` 或 `temperature`因为我们需要知道温度 `App`,对于“重置温度”按钮,我们将保留 `value`.
-
-这是如何影响 `Thermostat` 组件 :
-
-```diff
-function Thermostat({ value, onChange }) {
-- const [temperature, setTemperature] = React.useState(value);
-
-- // Sync the `temperature` state variable
-- // with the `value` prop:
-- React.useEffect(() => {
--   setTemperature(value);
-- }, [value])
-
-  function incrementTemperature() {
-+   const nextTemperature = value + 1;
--   const nextTemperature = temperature + 1;
--   setTemperature(nextTemperature);
-
-    onChange(nextTemperature);
-  }
-
-  function decrementTemperature() {
-+   const nextTemperature = value - 1;
--   const nextTemperature = temperature - 1;
--   setTemperature(nextTemperature);
-
-    onChange(nextTemperature);
-  }
-
-  return (
-    <div className={styles.wrapper}>
-      <div className={styles.logo}>
-        Sugarfine
-      </div>
-      <div className={styles.digitalScreen}>
-+       {value}°
--       {temperature}°
-      </div>
-      <div className={styles.controls}>
-        <div className={styles.tempAdjustButtons}>
-          <button
-            className={styles.iconButton}
-            onClick={decrementTemperature}
-          >
-            <ChevronDown size={32} />
-            <VisuallyHidden>
-              Decrease temperature
-            </VisuallyHidden>
-          </button>
-          <button
-            className={styles.iconButton}
-            onClick={incrementTemperature}
-          >
-            <ChevronUp size={32} />
-            <VisuallyHidden>
-              Increase temperature
-            </VisuallyHidden>
-          </button>
-        </div>
+    <div className="thermostat">
+      <output aria-live="polite">
+        {value}°
+      </output>
+      <div className="temperature-controls">
+        <button
+          type="button"
+          aria-label="Decrease temperature"
+          disabled={value <= min}
+          onClick={() => {
+            onChange(
+              Math.max(min, value - 1)
+            );
+          }}
+        >
+          −
+        </button>
+        <button
+          type="button"
+          aria-label="Increase temperature"
+          disabled={value >= max}
+          onClick={() => {
+            onChange(
+              Math.min(max, value + 1)
+            );
+          }}
+        >
+          +
+        </button>
       </div>
     </div>
   );
 }
-
-export default Thermostat;
 ```
 
-少了很多密码!
+`Thermostat` 的温度是受控的：它显示 `value`，并通过 `onChange` 请求变化，不会再保存另一份温度状态。
 
-基本上,这里的决定是: `Temperature` 应该是一个 *controlled* 或 *uncontrolled* 组件。 被控制的组件从母体获得其真实的来源,而不受控制的组件管理自己的内部状态.
+## 同步陷阱
 
-我们所写的组件应该总是被控制或不受控制,我们应该根据它们是否完全自成一体来决定.
+下面这种混合设计为同一个事实创建了两个负责人：
 
-> 视频跳过 。
+```jsx
+function Thermostat({
+  value,
+  onChange,
+}) {
+  const [
+    internalValue,
+    setInternalValue,
+  ] = React.useState(value);
 
-这是录像的最后密码:
+  React.useEffect(() => {
+    setInternalValue(value);
+  }, [value]);
 
-> 解决方案代码
->
+  function increment() {
+    const nextValue = internalValue + 1;
+    setInternalValue(nextValue);
+    onChange(nextValue);
+  }
 
->
-> ```jsx
-> import React from 'react';
-> import {
->   ChevronUp,
->   ChevronDown,
-> } from 'react-feather';
->
-> import VisuallyHidden from './VisuallyHidden';
-> import styles from './Thermostat.module.css';
->
-> function Thermostat({ value, onChange }) {
->   function incrementTemperature() {
->     const nextTemperature = value + 1;
->
->     onChange(nextTemperature);
->   }
->   function decrementTemperature() {
->     const nextTemperature = value - 1;
->
->     onChange(nextTemperature);
->   }
->
->   return (
->     <div className={styles.wrapper}>
->       <div className={styles.logo}>Sugarfine</div>
->       <div className={styles.digitalScreen}>
->         {value}°
->       </div>
->       <div className={styles.controls}>
->         <div className={styles.tempAdjustButtons}>
->           <button
->             className={styles.iconButton}
->             onClick={decrementTemperature}
->           >
->             <ChevronDown size={32} />
->             <VisuallyHidden>
->               Decrease temperature
->             </VisuallyHidden>
->           </button>
->           <button
->             className={styles.iconButton}
->             onClick={incrementTemperature}
->           >
->             <ChevronUp size={32} />
->             <VisuallyHidden>
->               Increase temperature
->             </VisuallyHidden>
->           </button>
->         </div>
->       </div>
->     </div>
->   );
-> }
->
-> export default Thermostat;
-> ```
+  return (
+    <button
+      type="button"
+      onClick={increment}
+    >
+      {internalValue}°
+    </button>
+  );
+}
+```
+
+父组件属性与子组件状态可能不一致。Effect 只会在一次渲染提交后运行，每次更新还需要协调两个 setter；遗漏任一更新都会产生隐蔽的重置错误。解决办法是移除一个负责人，而不是增加更多同步逻辑。
+
+## 受控与非受控是 API 维度
+
+这些标签不是对整个组件的绝对分类。对话框可以通过受控 `open` 属性控制可见性，同时把悬停状态保留在本地。应针对每一项有意义的信息分别决定负责人。
+
+可复用组件可以同时提供两套 API：
+
+- 使用 `value` 与 `onChange` 的受控用法；
+- 使用 `defaultValue` 与可选 `onChange` 的非受控用法。
+
+实现必须让每个已挂载实例只选择一种模式，记录优先级，并在模式改变时警告或拒绝。`defaultValue` 是初始化器，后续变化会被有意忽略。
+
+## 只把状态移动到必要位置
+
+多个组件需要协调同一事实时，应把状态提升到最近的公共负责人，再向下传递值与事件回调。React 的[在组件间共享状态](https://react.dev/learn/sharing-state-between-components)指南介绍了这一模式。
+
+如果只有一个叶子组件需要某项状态，就应把它保留或下推到该叶子。状态位置过高会增加耦合，也会扩大更新影响的组件树范围。状态位置应服从协调需求：
+
+- 本地交互状态留在本地；
+- 共享状态移动到最近的公共负责人；
+- 被广泛消费的环境数据可以使用 Context；
+- 服务端状态或 URL 状态可以交给外部存储或框架。
+
+目标是让每个事实只有一个负责人，并把它放在仍能协调所有消费者的最低层级。

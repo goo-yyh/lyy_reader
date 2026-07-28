@@ -1,7 +1,5 @@
 # Forms
 
-Source: https://courses.joshwcomeau.com/joy-of-react/02-state/04-forms
-
 So, forms are one of the *most-disliked* aspects of front-end development. We hate building them.
 
 And yet, forms are super important! They're everywhere. The world's most popular website, Google.com, is literally just a form.

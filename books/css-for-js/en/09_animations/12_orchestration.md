@@ -1,214 +1,181 @@
-# Orchestration
+# Animation Orchestration
 
-Source: https://courses.joshwcomeau.com/css-for-js/08-animations/11-orchestration
+Orchestration coordinates several effects so they read as one state change. The goal is hierarchy and causality, not making every element move.
 
-In the last lesson, we saw how we can improve a modal animation by differentiating between enter and exit actions.
+## Parallel, sequential, and staggered work
 
-We can improve that animation even more by *sequencing it*.
+Three timing relationships cover most interfaces:
 
-Take another look at this animation:
+- **Parallel** effects begin together, such as a backdrop fading while a dialog rises.
+- **Sequential** effects wait for a meaningful predecessor, such as content appearing after a container opens.
+- **Staggered** effects share one pattern with small offset starts.
 
-Open Modal
+Choose relationships from the information structure. If child items already belong to a visible container, a large decorative delay makes the interface feel slower without explaining anything.
 
-# Hello World
+## CSS staggering with an index
 
-This is a modal!
+A custom property can assign an offset without duplicating keyframes:
 
-Enter Duration
+```html
+<ul class="results" aria-label="Search results">
+  <li style="--item-index: 0">Alpha</li>
+  <li style="--item-index: 1">Beta</li>
+  <li style="--item-index: 2">Gamma</li>
+</ul>
+```
 
-Enter Timing Function
+```css
+@keyframes result-enter {
+  from {
+    opacity: 0;
+    transform: translateY(0.4rem);
+  }
+}
 
-linear
+.results > li {
+  animation: result-enter 200ms ease-out both;
+  animation-delay:
+    calc(min(var(--item-index), 6) * 35ms);
+}
 
-ease
-
-ease-in
-
-ease-out
-
-ease-in-out
-
-ease-out
-
-Exit Duration
-
-Exit Timing Function
-
-linear
-
-ease
-
-ease-in
-
-ease-out
-
-ease-in-out
-
-ease-in
-
-It looks OK, but it feels a bit mechanical, a bit stilted. We can vastly improve this animation by *orchestrating* the different elements:
-
-Instead of everything happening all at once, the individual elements are staggered:
-
-- The backdrop starts fading in right away, and lasts a long time (1000ms).
-- The modal waits for 250ms, and then slides in over 400ms
-- The close button is now hidden by default, and is given its own unique transition. It starts animating after 600ms, and lasts 250ms.
-
-We can visualize this on a timeline, showing when each element starts and finishes. Here's the enter animation:
-
-![A timeline showing the 3 moving elements, and when they start/stop](../../images/09_animations_12_01_a_timeline_showing_the_3_moving_elements_and_when_they_start_stop.svg)
-
-And here's the sequence for the exit animation:
-
-![A timeline showing the 3 moving elements, and when they start/stop](../../images/09_animations_12_02_a_timeline_showing_the_3_moving_elements_and_when_they_start_stop.svg)
-
-It may seem like overkill, but this level of attention-to-detail is key for creating next-level animations. This is the secret sauce.
-
-Companies like Apple understand this. Their animations have *so many little orchestrated details*. As an example, here's what happens when you focus the search bar on [apple.com](https://www.apple.com/ca/mac/):
-
-Here's a list of the details I've spotted:
-
-1. A backdrop fades in
-2. The header navigation fades out, staggering outwards from the icon that was clicked
-3. A dropdown fades in
-4. The dropdown items slide in, separately, once the dropdown is visible
-5. The search input and close button slide in, above the dropdown
-
-## Implementing orchestration
-
-So, how do we take advantage of orchestration? With a lot of ternaries. 😬
-
-Here's a high-level sketch of our sequenced modal animation, using React:
-
-```jsx
-function Modal({ isOpen, handleDismiss, children }) {
-  return (
-    <Wrapper>
-      <Backdrop
-        style={{
-          opacity: isOpen ? 0.75 : 0,
-          transition: 'opacity',
-          transitionDuration: isOpen
-            ? '1000ms'
-            : '500ms',
-          transitionDelay: isOpen
-            ? '0ms'
-            : '100ms',
-          transitionTimingFunction: isOpen
-            ? 'ease-out'
-            : 'ease-in',
-        }}
-        onClick={handleDismiss}
-      />
-      <DialogContent
-        style={{
-          transform: isOpen
-            ? 'translateY(0vh)'
-            : 'translateY(100vh)',
-          transition: 'transform',
-          transitionDuration: isOpen
-            ? '400ms'
-            : '250ms',
-          transitionDelay: isOpen
-            ? '250ms'
-            : '0ms',
-          transitionTimingFunction: isOpen
-            ? 'ease-out'
-            : 'ease-in',
-        }}
-      >
-        <ButtonWrapper>
-          <CloseButton
-            onClick={handleDismiss}
-            style={{
-              opacity: isOpen ? 1 : 0,
-              transform: isOpen
-                ? 'translateY(0)'
-                : 'translateY(25%)',
-              transition: 'opacity, transform',
-              transitionDuration: '250ms',
-              transitionDelay: isOpen ? '600ms' : '0ms',
-            }}
-          />
-        </ButtonWrapper>
-        {children}
-      </DialogContent>
-    </Wrapper>
-  )
+@media (prefers-reduced-motion: reduce) {
+  .results > li {
+    animation: none;
+  }
 }
 ```
 
-Because we want separate enter/exit animations, we need to set different values for a bunch of stuff based on whether `isOpen` is set to true.
+The `min()` cap prevents a long list from accumulating an excessive wait. For virtualized or frequently updated lists, animating only newly inserted visible items is usually clearer.
 
-There's no denying it: this stuff can get messy. When I have this many properties, I like to tuck them into a helper function, so that the animation settings don't get in the way of understanding the overall structure / business logic:
+## Coordinate from real completion
 
-```jsx
-function Modal({ isOpen, handleDismiss, children }) {
-  const {
-    backdropStyles,
-    modalStyles,
-    closeButtonStyles
-  } = getTransitionStyles(isOpen);
+Avoid a JavaScript timeout that merely guesses when CSS should finish. Durations can change through media queries, themes, browser settings, or interruption. Observe the actual animation object when one phase truly depends on another.
 
-  return (
-    <Wrapper>
-      <Backdrop
-        style={{
-          opacity: isOpen ? 0.75 : 0,
-          ...backdropStyles,
-        }}
-        onClick={handleDismiss}
-      />
-      <DialogContent
-        style={{
-          transform: isOpen
-            ? 'translateY(0vh)'
-            : 'translateY(100vh)',
-          ...modalStyles,
-        }}
-      >
-        <ButtonWrapper>
-          <CloseButton
-            onClick={handleDismiss}
-            style={{
-              opacity: isOpen ? 1 : 0,
-              transform: isOpen
-                ? 'translateY(0)'
-                : 'translateY(25%)',
-              ...closeButtonStyles,
-            }}
-          />
-        </ButtonWrapper>
-        {children}
-      </DialogContent>
-    </Wrapper>
+```js
+async function waitForAnimations(element, options = {}) {
+  const animations = element.getAnimations(options);
+  await Promise.allSettled(
+    animations.map((animation) => animation.finished)
   );
 }
+```
 
-function getTransitionStyles(isOpen) {
-  /* Return 3 objects, one for each animated element */
+`Promise.allSettled` handles cancellation without rejecting the entire group. The application still needs a cancellation token or state check so an old sequence cannot commit after a newer action.
+
+Many phases do not need a hard dependency. Starting the backdrop and panel together is more responsive than waiting for one to finish before the other starts.
+
+## Imperative orchestration
+
+The Web Animations API can build a coordinated group while retaining explicit cancellation:
+
+```js
+function createEntrance(root) {
+  const reduceMotion = window.matchMedia(
+    '(prefers-reduced-motion: reduce)'
+  ).matches;
+
+  if (reduceMotion) {
+    return {
+      finished: Promise.resolve(),
+      cancel() {},
+    };
+  }
+
+  const backdrop = root.querySelector('.modal__backdrop');
+  const panel = root.querySelector('.modal__panel');
+  const items = root.querySelectorAll('.modal__item');
+
+  const animations = [
+    backdrop.animate(
+      [{ opacity: 0 }, { opacity: 1 }],
+      { duration: 160, easing: 'linear' }
+    ),
+    panel.animate(
+      [
+        { opacity: 0, transform: 'translateY(0.75rem)' },
+        { opacity: 1, transform: 'translateY(0)' },
+      ],
+      {
+        duration: 220,
+        easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)',
+      }
+    ),
+    ...Array.from(items, (item, index) =>
+      item.animate(
+        [
+          { opacity: 0, transform: 'translateY(0.25rem)' },
+          { opacity: 1, transform: 'translateY(0)' },
+        ],
+        {
+          duration: 160,
+          delay: 80 + Math.min(index, 5) * 30,
+          easing: 'ease-out',
+          fill: 'backwards',
+        }
+      )
+    ),
+  ];
+
+  return {
+    finished: Promise.allSettled(
+      animations.map((animation) => animation.finished)
+    ),
+    cancel() {
+      for (const animation of animations) {
+        animation.cancel();
+      }
+    },
+  };
 }
 ```
 
-I've omitted the contents of that `getTransitionStyles` function for brevity. [View the complete, live demo](https://courses.joshwcomeau.com/playground/modal-orchestrations).
+The underlying DOM and CSS should already represent the final open state. These effects begin from temporary visual values and release control after finishing. If the modal closes early, call `cancel()` before starting the exit sequence.
 
-It's beyond the scope of this course, but animation libraries like [React Spring](https://react-spring.io/) and [GSAP](https://greensock.com/gsap/) can also make it easier to coordinate multiple moving elements.
+## Orchestration in component systems
 
-> The transitionEnd event
->
-> Another way to manage orchestration is to use the `transitionEnd` event.
->
-> We can bind event listeners to it like any other event:
->
-> ```js
-> element.addEventListener('onTransitionEnd', () => {
->   // Whenever a transition completes on the target element,
->   // this function will be called.
-> });
-> ```
->
-> Instead of fiddling with delays, we instruct one animation to start the moment another one ends. This can clean up our code, and make it easier to reason about the relationship between elements.
->
-> The drawback is that it's less flexible. I don't always want to wait for one element to stop moving before another one starts! In the example above, our modal starts sliding up while the backdrop is still fading in. There's no way to do this with `transitionEnd`.
->
-> If you're interested in developing your animation skillset, it's worth having this tool in your toolbelt, but it certainly can't replace transition delays.
+Keep ownership clear:
+
+- The parent owns the phase: entering, open, or exiting.
+- Children receive an index or delay token.
+- One cleanup path cancels every effect created for that phase.
+- Stable state is committed independently of animation completion.
+
+Avoid a chain where each child owns a timer that starts the next child. That structure is difficult to cancel and produces stale callbacks when the tree changes.
+
+## Practice
+
+Animate a navigation list with four items. The list should fade in immediately; items should follow at `30ms` intervals, capped so future items never wait more than `90ms`. Remove all travel in reduced-motion mode.
+
+## Solution
+
+```css
+@keyframes nav-list-enter {
+  from { opacity: 0; }
+}
+
+@keyframes nav-item-enter {
+  from {
+    opacity: 0;
+    transform: translateX(-0.35rem);
+  }
+}
+
+.nav-list {
+  animation: nav-list-enter 140ms linear;
+}
+
+.nav-list > li {
+  animation: nav-item-enter 180ms ease-out both;
+  animation-delay:
+    calc(min(var(--item-index), 3) * 30ms);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nav-list,
+  .nav-list > li {
+    animation: none;
+  }
+}
+```
+
+The container establishes the primary state immediately. The short, capped child stagger adds hierarchy without making later content wait indefinitely.

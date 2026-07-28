@@ -1,51 +1,51 @@
 # Babel
 
-Source: https://courses.joshwcomeau.com/joy-of-react/11-tools-of-the-trade/06-babel
+Babel is a programmable JavaScript compiler. It parses source code into a syntax tree, applies configured transformations, and generates JavaScript. React toolchains have used it to transform JSX, newer JavaScript syntax, and TypeScript syntax.
 
-In the first module, we saw how [JSX is transformed into plain ol’ browser-friendly JavaScript](https://courses.joshwcomeau.com/joy-of-react/01-fundamentals/02-jsx). Babel is the tool responsible for this transformation.
-
-It's rare for developers like you or me to use Babel directly; it's generally used under-the-hood by [boilerplates and meta-frameworks](https://courses.joshwcomeau.com/joy-of-react/11-tools-of-the-trade/08-boilerplates-and-meta-frameworks). That said, it's useful for us to understand at a high level how these tools build our application. In this lesson, we're going to look at what Babel is and why it's necessary.
-
-When Babel was created in 2014, JavaScript was in the midst of a *huge* update, adding many wonderful language features like [arrow functions 👀](https://courses.joshwcomeau.com/joy-of-react/10-javascript-primer/04-arrow-functions) and [rest/spread 👀](https://courses.joshwcomeau.com/joy-of-react/10-javascript-primer/12-rest-spread). At the time, though, very few browsers supported these features, and so they couldn't really be used responsibly; they'd cause syntax errors for most users!
-
-The core idea was that Babel would take fancy modern JavaScript and turn it into “oldschool” JavaScript, stuff that would work properly across all browsers.
-
-As React became more popular, Babel's responsibility grew. In addition to transforming new JS into old JS, it also began transforming JSX into plain JS. It's also able to turn TypeScript into plain JavaScript.
-
-Let's look at an example. Suppose we've written the following code:
+For example, a JSX transform can turn:
 
 ```jsx
-function RedP({ children }) {
-  return (
-    <p>
-      {children}
-    </p>
-  );
+function Greeting({ name }) {
+  return <p>Hello, {name}!</p>;
 }
 ```
 
-Babel will transform it into this:
+into output conceptually similar to:
 
 ```js
-"use strict";
+import { jsxs as _jsxs } from 'react/jsx-runtime';
 
-function RedP(_ref) {
-  var children = _ref.children;
-  return React.createElement("p", null, children);
+function Greeting({ name }) {
+  return _jsxs('p', { children: ['Hello, ', name, '!'] });
 }
 ```
 
-In this example, Babel has compiled the JSX `<p>` tag into a `React.createElement` call. It's also removed the [object destructuring 👀](https://courses.joshwcomeau.com/joy-of-react/10-javascript-primer/05-object-destructuring), since not all browsers support this functionality.
+The exact generated code is an implementation detail that changes with compiler version, JSX runtime, optimization mode, and target configuration. React elements should be treated as opaque values rather than coupled to this output.
 
-This is often referred to as *transpiling*. We're compiling our modern JSX code into older JavaScript code that can run in a wide set of browsers.
+## Transformations need a target
 
-## Modern alternatives
+There is no universally “browser-friendly JavaScript.” A project declares which runtimes it supports, and tools transform only what those targets need. Transforming fewer features can reduce build work and preserve syntax that modern engines optimize well.
 
-These days, Babel isn't the only JavaScript transpiler out there. You might also see some of these tools referenced online:
+Common Babel presets group transformations:
 
-- SWC
-  
-  is a performance-focused alternative. In 2022, Next.js switched from Babel to SWC under-the-hood. Parcel also uses SWC.
-- The TypeScript compiler, tsc, serves many of the same functions as babel.
+- `@babel/preset-env` selects JavaScript transforms for declared targets.
+- `@babel/preset-react` transforms JSX and supports the automatic JSX runtime.
+- `@babel/preset-typescript` removes TypeScript syntax.
 
-Ultimately, though, these tools all serve the same purpose: transforming the code we write into older, browser-friendly JavaScript. And because they come "baked in" to tools like Parcel and Next, you don't really need to know which compiler is being used.
+Removing TypeScript syntax is not type checking. Run the TypeScript checker separately when type safety is part of the project.
+
+Syntax transformation also does not automatically provide missing runtime APIs such as a new array method. Those require an appropriate polyfill or an alternative implementation selected according to the target environment. Keep polyfill strategy explicit so code does not silently modify globals or ship unnecessary bytes.
+
+## Babel's place in a modern toolchain
+
+Babel can also power custom plugins, test transforms, and framework-specific compilation. Many projects instead use SWC, esbuild, a TypeScript compiler, or another transformer for some stages. A single framework may combine several tools.
+
+The important questions are not which brand performs every transformation, but:
+
+1. What syntax enters the stage?
+2. Which runtimes must execute the output?
+3. Are types checked or merely erased?
+4. Where do required runtime APIs come from?
+5. Are development and production transformations equivalent where correctness requires it?
+
+Use the framework or build tool's supported configuration first. Add a custom compiler layer only when a concrete transformation or compatibility need justifies the extra maintenance.

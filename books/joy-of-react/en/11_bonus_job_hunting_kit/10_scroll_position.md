@@ -1,85 +1,79 @@
-# Scroll Position
+# Challenge: Scroll Position Hook
 
-Source: https://courses.joshwcomeau.com/joy-of-react/bonus-job-hunting-kit/05.02-scroll-position
+Build a reusable React hook that reports the document's horizontal and vertical scroll position.
 
-One of the more common playful elements on the web is having things move based on scroll position.
+## Acceptance criteria
 
-For example, the [Remix homepage](https://remix.run/) has a *bunch* of fun scroll-based effects. Notice how the page changes based on the scroll position:
+- Return an object with numeric `x` and `y` properties.
+- Read the current position when the component mounts; do not wait for the first scroll.
+- Update after horizontal or vertical scrolling.
+- Remove listeners and cancel scheduled work on unmount.
+- Avoid a React state update for every raw scroll event.
+- Return `{ x: 0, y: 0 }` when rendered where `window` is unavailable.
 
-In order to build effects like this, we need to know what the user's current scroll position is. This is the core piece of data upon which all such effects are built.
+## Hints
 
-In this challenge, you'll build a way to track the current scroll position within React. We won't be building any scroll-based animations here, this challenge is all about the lower-level task of creating a reusable abstraction.
+1. A scroll listener is an external subscription, so install and remove it in an effect.
+2. Mark the listener as passive because it never calls `preventDefault()`.
+3. Use `requestAnimationFrame` to combine many events into at most one update per painted frame.
 
-## Difficulty
+## Reference solution
 
-This challenge is similar in difficulty to some of the exercises in Module 3.
+```jsx
+import * as React from 'react';
 
-## Rules
+function readScrollPosition() {
+  return {
+    x: Math.round(window.scrollX),
+    y: Math.round(window.scrollY),
+  };
+}
 
-- This playground comes with
-  
-  lodash
-  
-  installed, in case you wish to use it. Otherwise, you're not allowed to use any third-party libraries.
-- Feel free to google anything you'd like.
+function useScrollPosition() {
+  const [position, setPosition] = React.useState(() => {
+    if (typeof window === 'undefined') {
+      return { x: 0, y: 0 };
+    }
 
-## Playground
+    return readScrollPosition();
+  });
 
-> Hint
->
-> Fundamentally, this challenge is quite a bit like the [“useMousePosition” exercise](https://courses.joshwcomeau.com/joy-of-react/03-hooks/06.01-custom-hook-exercises) from Module 3.
->
-> You can follow the same approach, except instead of listening for `mousemove` events, we're listening for `scroll` events.
+  React.useEffect(() => {
+    let frameId = 0;
 
-## My attempt
+    function updatePosition() {
+      frameId = 0;
+      setPosition(readScrollPosition());
+    }
 
-> Video skipped.
+    function handleScroll() {
+      if (frameId === 0) {
+        frameId = window.requestAnimationFrame(updatePosition);
+      }
+    }
 
-> Attempt code
->
+    updatePosition();
+    window.addEventListener('scroll', handleScroll, {
+      passive: true,
+    });
 
->
-> ```jsx
-> import React from 'react';
->
-> function App() {
->   const { x: scrollX, y: scrollY } = useScrollPosition();
->
->   return (
->     <>
->       {/*
->         Adding a large width so that we can test
->         X-axis scrolling:
->       */}
->       <h1 style={{ width: '200vw'}}>
->         Scroll position:
->       </h1>
->       {scrollX} - {scrollY}
->     </>
->   );
-> }
->
-> function useScrollPosition() {
->   const [scrollPosition, setScrollPosition] =
->     React.useState({ x: 0, y: 0 });
->
->   React.useEffect(() => {
->     function handleScroll() {
->       setScrollPosition({
->         y: Math.round(window.scrollY),
->         x: Math.round(window.scrollX),
->       });
->     }
->
->     window.addEventListener('scroll', handleScroll);
->
->     return () => {
->       window.removeEventListener('scroll', handleScroll);
->     };
->   }, []);
->
->   return scrollPosition;
-> }
->
-> export default App;
-> ```
+    return () => {
+      window.removeEventListener('scroll', handleScroll);
+
+      if (frameId !== 0) {
+        window.cancelAnimationFrame(frameId);
+      }
+    };
+  }, []);
+
+  return position;
+}
+
+export default useScrollPosition;
+```
+
+## Edge cases and tests
+
+Test the initial value after loading a page at a restored scroll position, then test both axes with content wider and taller than the viewport. Fire several scroll events before the next animation frame and confirm that only the final position is committed. Unmount while an update is scheduled and check that no state update follows.
+
+The hook reports document scrolling. A scrollable panel needs a different API: pass a ref, subscribe to that element, and read its `scrollLeft` and `scrollTop`. For visual effects, consider whether CSS scroll-driven animations can avoid JavaScript entirely.

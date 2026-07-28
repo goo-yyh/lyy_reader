@@ -1,308 +1,186 @@
-# Scroll Containers
+# 滚动容器与滚动口
 
-Source: https://courses.joshwcomeau.com/css-for-js/02-rendering-logic-2/14.1-scroll-containers
+滚动容器不是“藏在小盒子里的更大空间”。它是一个具有以下组成部分的盒子：
 
-在 CSS 中，有一些“隐藏机制”：存在于语言内部、但对大多数开发者完全不可见的装置和概念。如果我们想*真正*理解 CSS 的工作方式，就必须学习这些机制。
+- 包含可达溢出的**可滚动溢出区域**；
+- 用来观察该区域的视觉 viewport，即**滚动口**；
+- 决定当前可见部分的**滚动位置**。
 
-其中一个机制就是 *scroll container*。
+对于元素滚动容器，滚动口通常与它的 padding box 重合。
 
-假设我们想实现类似这样的效果：
+```html
+<style>
+  .messages {
+    max-height: 12rem;
+    overflow: auto;
+    padding: 12px;
+    border: 2px solid;
+  }
+</style>
 
-![Two decorative circles are cropped at the right edge of the container](../../images/03_rendering_logic_ii_12_01_two_decorative_circles_are_cropped_at_the_right_edge_of_the_container.png)
+<section
+  class="messages"
+  tabindex="0"
+  aria-label="Recent messages"
+>
+  <p>Message one…</p>
+  <p>Message two…</p>
+  <p>Message three…</p>
+  <p>Message four…</p>
+</section>
+```
 
-注意，这些圆在水平方向被裁剪，但允许在垂直方向溢出。
+受约束的高度让内容有可能溢出。`overflow: auto` 使盒子成为滚动容器；滚动条或触摸手势会改变它的滚动位置。
 
-应该如何解决？也许我们可以利用 `overflow-x`，沿 X 轴隐藏 overflow？比如这样？
+给重要滚动区域提供名称和键盘焦点路径，可以让用户无需指针也能操作。不要因此添加大量无意义的焦点停靠点。
+
+## 滚动容器、BFC、包含块与裁剪并不相同
+
+这些概念回答不同问题：
+
+| 概念 | 它回答的问题 |
+| --- | --- |
+| 滚动容器 | 被裁剪的可滚动溢出能否移动到可视区域？ |
+| 滚动口 | 通过哪个矩形观察它？ |
+| 块格式化上下文 | 块布局、浮动和 margin 交互是否被隔离？ |
+| 包含块 | 定位盒子的尺寸和 inset 根据哪个矩形解析？ |
+| 溢出裁剪边缘 | 溢出到哪里停止绘制？ |
+
+对于块容器，`overflow: auto`、`scroll` 和 `hidden` 通常会同时创建滚动容器与独立块格式化上下文。它们**不会**自动让该元素成为绝对定位包含块。只有确实需要这种坐标关系时，才添加 `position: relative`。
+
+`overflow: clip` 会创建裁剪，但不会创建滚动容器或格式化上下文。需要格式化上下文副作用时，应添加 `display: flow-root`。
+
+## `hidden` 仍然可以滚动
+
+```html
+<style>
+  .viewport {
+    height: 80px;
+    overflow: hidden;
+    border: 2px solid;
+  }
+
+  .target {
+    margin-block-start: 120px;
+  }
+</style>
+
+<div class="viewport" id="viewport">
+  <button class="target" type="button">Target</button>
+</div>
+
+<button id="reveal" type="button">Reveal target</button>
+
+<script>
+  const viewport = document.querySelector('#viewport');
+  const reveal = document.querySelector('#reveal');
+
+  reveal.addEventListener('click', () => {
+    viewport.scrollTop = 120;
+  });
+</script>
+```
+
+这里没有普通滚动条，但设置 `scrollTop` 仍然有效。焦点导航和 `scrollIntoView()` 也能移动隐藏溢出的滚动容器。因此，把 `hidden` 描述成仅仅“去掉滚动条的 `scroll`”并不准确：二者都会创建滚动容器，但用户滚动机制和规范行为不同。
+
+## `clip` 完全不能滚动
+
+把上例改为 `overflow: clip` 后，给 `scrollTop` 赋值不会产生效果。盒子不是滚动容器，被裁剪内容也无法通过滚动显示。
+
+这很适合装饰性裁剪：
+
+![两个装饰圆在右边缘被裁剪](../../images/03_rendering_logic_ii_12_01_two_decorative_circles_are_cropped_at_the_right_edge_of_the_container.png)
+
+```html
+<style>
+  .banner {
+    overflow-x: clip;
+    overflow-y: visible;
+    position: relative;
+    min-height: 8rem;
+    background: mistyrose;
+  }
+
+  .circle {
+    position: absolute;
+    right: -3rem;
+    width: 7rem;
+    height: 7rem;
+    border-radius: 50%;
+    background: hotpink;
+  }
+
+  .circle.second {
+    top: 5rem;
+    right: -1rem;
+  }
+</style>
+
+<section class="banner">
+  <span class="circle" aria-hidden="true"></span>
+  <span class="circle second" aria-hidden="true"></span>
+  <h2>Decorative clipping</h2>
+</section>
+```
+
+由于 `clip` 和 `visible` 都是不可滚动值，这组取值可以裁剪一条轴，同时让另一条轴的溢出保持可见：
+
+![横向裁剪时纵向溢出仍可见](../../images/03_rendering_logic_ii_12_02_two_decorative_circles_are_cropped_at_the_right_edge_of_the_container.png)
+
+不要把控件或必要文字放到被裁剪区域。由于不存在可用于揭示它们的滚动位置，聚焦后的后代仍可能不可见。
+
+## 为什么 `hidden` 加 `visible` 不能分离两条轴
 
 ```css
-.wrapper {
-  /* Hide overflow in the X axis: */
+.does-not-compute-as-written {
   overflow-x: hidden;
-  /* ...but allow it in the Y axis: */
   overflow-y: visible;
 }
 ```
 
-遗憾的是，这不起作用：
+因为 `hidden` 是可滚动的 overflow 值，另一条轴上的 `visible` 会计算为 `auto`。元素会管理两条轴上的溢出，并建立滚动容器。
+
+同理，把 `clip` 与 `auto`、`scroll` 或 `hidden` 配对时，`clip` 那一侧会计算为 `hidden`。应检查**计算值**，而不只是源码声明。
+
+## 最近滚动口会影响粘性定位
+
+粘性定位盒子会使用最近祖先滚动容器的滚动口作为粘附参照：
 
 ```html
 <style>
-  .wrapper {
-    overflow-x: hidden;
-    overflow-y: scroll;
-    background: pink;
+  .table-wrap {
+    max-height: 14rem;
+    overflow: auto;
+  }
+
+  thead th {
+    position: sticky;
+    top: 0;
+    background: white;
   }
 </style>
 
-<div class="wrapper">
-  <div class="flourish one"></div>
-  <div class="flourish two"></div>
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr><th>Item</th><th>Status</th></tr>
+    </thead>
+    <tbody>
+      <!-- rows -->
+    </tbody>
+  </table>
 </div>
 ```
 
-嗯，看起来就像我们设置了 `overflow-y: scroll`。这里发生了什么？
+表头会粘在 `.table-wrap` 内，而不是文档 viewport 上。即使 `overflow: hidden` 也可能成为最近滚动容器，所以一个看似无害的祖先声明可能改变 sticky 行为；`overflow: clip` 不会创建这种参照。
 
-**要理解这里发生了什么，我们需要学习 *scroll containers***
+## 设计复查清单
 
-我喜欢把 scroll containers 想成英国科幻剧 *Dr. Who* 里的 *TARDIS*：外面看起来是普通大小的电话亭，里面却是一艘大飞船，以某种方式违背了物理规则。
+- 在期待溢出滚动之前，先约束相应轴。
+- 保证滚动区域足够大、易于操作，并在需要时提供键盘访问。
+- 除非明确需要始终保留滚动机制，否则优先使用 `auto`。
+- 只有在接受程序化或焦点驱动滚动时才使用 `hidden`。
+- 只有被裁剪内容确实可以舍弃时才使用 `clip`。
+- 排障时始终区分“滚动容器”“滚动口”“格式化上下文”和“包含块”。
 
-当我们把 `overflow` 属性设置为 `scroll`、`hidden` 或 `auto` 时，就会创建一个这种“内部比外部更大”的神奇飞船空间。
-
-例如，这个 `.wrapper` 元素是一个 150px 高的盒子，但它却以某种方式包含了一张大得多的图片，就像通往另一个维度的 portal：
-
-```html
-<style>
-  .wrapper {
-    height: 150px;
-    overflow-y: auto;
-  }
-  .photo {
-    display: block;
-    width: 100%;
-  }
-</style>
-
-<div class="wrapper">
-  <img
-    class="photo"
-    alt="artistic shot of a building"
-    src="https://courses.joshwcomeau.com/cfj-mats/architecture-julien-moreau.jpg"
-  />
-</div>
-```
-
-**问题在于：** 当容器变成 scroll container 时，它会管理*两个方向*上的 overflow。只要我们设置 `overflow-x` *或* `overflow-y`，它就会变成通往另一个维度的 portal，所有子元素/后代都会受到影响。
-
-当一个子元素被放进 scroll container 中时，它*保证*这个子元素永远不会溢出它。它在 portal 的另一侧！一个子元素要么*在* scroll container 中，要么*不在*。我们不能在垂直/水平之间混搭。
-
-**关键是，不管我们设置的是 `scroll`、`auto` 还是 `hidden`，这都成立。** 这 3 个值效果相同：都会创建 scroll container。
-
-但等等……为什么 `hidden` 会创建 scroll container？`scroll` 和 `auto` 创建 scroll container 很合理，但 `overflow: hidden` 元素内部不能滚动啊！
-
-**技巧在这里：** `overflow: hidden` 和 `overflow: scroll` 完全相同，*只是移除了滚动条。*
-
-我不确定为什么它是这样实现的，但带有 `overflow: hidden` 的元素字面意义上就是一个禁用了默认滚动机制的 scroll container。
-
-我可以证明。试着在这个 scroll container 中通过 Tab 键遍历链接：
-
-```html
-<style>
-  .wrapper {
-    height: 100px;
-    background: pink;
-    overflow: hidden;
-  }
-</style>
-
-<div class="wrapper">
-  <ol>
-    <li><a href="/">Link one</a></li>
-    <li><a href="/">Link two</a></li>
-    <li><a href="/">Link three</a></li>
-    <li><a href="/">Link four</a></li>
-    <li><a href="/">Link five</a></li>
-    <li><a href="/">Link six</a></li>
-  </ol>
-</div>
-```
-
-当你通过 Tab 键遍历链接时，容器应该会自动滚动：
-
-也许没有任何可见滚动条，但它绝对仍然是 scroll container。我们可以通过 Tab 到交互元素来迫使它滚动。一个机灵的用户甚至可能写一些 JS 来以编程方式滚动这个容器！
-
-所以，总结一下：
-
-- 当我们使用
-  
-  overflow: scroll
-  
-  、
-  
-  overflow: auto
-  
-  或
-  
-  overflow: hidden
-  
-  时，会创建 scroll container。无论我们是在 X 轴、Y 轴还是两者上设置这个属性，都成立。
-- Scroll container 就像通往口袋维度的 portal。当一个元素由 scroll container 包含时，它保证会被困在里面。它永远不会溢出 scroll container 的 4 个角。
-- 设置
-  
-  overflow: hidden
-  
-  会创建 scroll container，然后隐藏滚动条。它遵循与
-  
-  overflow: scroll
-  
-  完全相同的规则。
-
-但是，不要放弃希望！现代 CSS 提供了一个**闪亮的新方式**来解决这个问题。
-
-## Overflow: clip
-
-过去几个月中，一个新的 `overflow` 值逐渐进入浏览器：
-
-```css
-.box {
-  overflow: clip;
-}
-```
-
-`overflow: clip` 的工作方式很像 `overflow: hidden`，*但它不会创建 scroll container*。本质上，它的行为方式正是大多数开发者认为 `overflow: hidden` *应该*拥有的方式。它会在一个或两个方向上剪掉任何 overflow。
-
-**我们可以用这个属性解决问题：**
-
-```html
-<style>
-  .wrapper {
-    overflow-x: clip;
-    background: pink;
-  }
-</style>
-
-<div class="wrapper">
-  <div class="flourish one"></div>
-  <div class="flourish two"></div>
-</div>
-```
-
-如果你使用的是支持它的浏览器，应该会看到这个：
-
-![Two decorative circles are cropped at the right edge of the container](../../images/03_rendering_logic_ii_12_02_two_decorative_circles_are_cropped_at_the_right_edge_of_the_container.png)
-
-很酷，对吧？
-
-使用 `overflow: clip` 时，不会创建 scroll container。任何溢出这个 containing block 边界的内容都会变得不可见。
-
-从浏览器支持角度看，`overflow: clip` [已经被所有主流浏览器支持](https://caniuse.com/mdn-css_properties_overflow_clip)，并且自 2022 年末以来就是如此。在我 2024 年 11 月写下这段文字时，支持率已经达到 93.4%。对于这种视觉效果来说，我认为这是完全可以接受的支持水平；但在其他场景中，你可能希望再等一阵子再切换到 `overflow: clip`。
-
-**不用 `overflow: clip` 能解决这个问题吗？** 当然可以！下一节中，我会分享自己多年来一直使用的 workaround。
-
-> 祝福与诅咒
->
-> `overflow: clip` 是 CSS 语言中的一个很棒补充，但有一些值得考虑的重要取舍。
->
-> 例如，把我们的链接列表更新为使用 `clip`：
->
-> ```html
-> <style>
->   .wrapper {
->     height: 100px;
->     background: pink;
->   }
-> </style>
->
-> <div class="wrapper">
->   <ol>
->     <li><a href="/">Link one</a></li>
->     <li><a href="/">Link two</a></li>
->     <li><a href="/">Link three</a></li>
->     <li><a href="/">Link four</a></li>
->     <li><a href="/">Link five</a></li>
->     <li><a href="/">Link six</a></li>
->   </ol>
-> </div>
-> ```
->
-> 因为没有创建 scroll container，最后几个链接在获得焦点时不会变得可见。当我们通过 Tab 键遍历列表时，焦点指示器会变得不可见，我们完全不知道自己选中了什么。
->
-> `overflow: hidden` 有内置护栏：链接、按钮和表单输入这类交互元素在获得焦点时会变得可见，但使用 `overflow: clip` 时我们会失去这些护栏。责任落在我们自己身上：需要跨不同设备和屏幕尺寸测试，确保没有意外构建出不可用的东西！
-
-> 本课程后续
->
-> 我最初创建这门课时，`overflow: clip` 还没有很好的浏览器支持。因此，在未来课程中可能会有一些地方我使用 `overflow: hidden` 而不是 `overflow: clip`。
->
-> 这不应该被理解为有意选择，而是一个在 `overflow: clip` 成为选项之前做出的选择。
-
-## Workaround
-
-假设我们不想使用 `overflow: clip`，因为我们想要一个能覆盖 100% 用户的方案。
-
-我会这样解决：
-
-```html
-<style>
-  html, body {
-    height: 100%;
-  }
-  .outer-wrapper {
-    overflow-x: hidden;
-    /*
-      Adding a border so you can see the
-      size/shape of this container:
-    */
-    border: 2px dashed silver;
-  }
-  .wrapper {
-    background: pink;
-  }
-</style>
-
-<div class="outer-wrapper">
-  <div class="wrapper">
-    <div class="flourish one"></div>
-    <div class="flourish two"></div>
-  </div>
-  <p>Hello world</p>
-</div>
-```
-
-**它的工作方式是：** 我创建了一个新的父级 `.outer-wrapper`，用银色虚线边框标出来。*这个*元素会负责隐藏 overflow。而且它会包住页面上的*所有其他东西*。
-
-我们的粉色盒子 `.wrapper` 不再尝试隐藏 overflow。它不再创建 scroll container。
-
-现在，你可能会想：**当容器填满时，这仍然不会添加垂直滚动条吗？** 如果我里面有一堆东西怎么办？
-
-好，我们来试试：
-
-```html
-<style>
-  html, body {
-    height: 100%;
-  }
-  .outer-wrapper {
-    overflow-x: hidden;
-    min-height: 100%;
-    /*
-      Adding a border so you can see the
-      size/shape of this container:
-    */
-    border: 2px dashed silver;
-  }
-  .wrapper {
-    background: pink;
-  }
-</style>
-
-<div class="outer-wrapper">
-  <div class="wrapper">
-    <div class="flourish one"></div>
-    <div class="flourish two"></div>
-  </div>
-  <h2>
-    What is Lorem Ipsum?
-  </h2>
-  <p>
-    Lorem Ipsum is simply dummy text of the printing and typesetting industry. Lorem Ipsum has been the industry's standard dummy text ever since the 1500s, when an unknown printer took a galley of type and scrambled it to make a type specimen book. It has survived not only five centuries, but also the leap into electronic typesetting, remaining essentially unchanged. It was popularised in the 1960s with the release of Letraset sheets containing Lorem Ipsum passages, and more recently with desktop publishing software like Aldus PageMaker including versions of Lorem Ipsum.
-  </p>
-  <h2>
-    Where does it come from?
-  </h2>
-  <p>
-    Contrary to popular belief, Lorem Ipsum is not simply random text. It has roots in a piece of classical Latin literature from 45 BC, making it over 2000 years old. Richard McClintock, a Latin professor at Hampden-Sydney College in Virginia, looked up one of the more obscure Latin words, consectetur, from a Lorem Ipsum passage, and going through the cites of the word in classical literature, discovered the undoubtable source. Lorem Ipsum comes from sections 1.10.32 and 1.10.33 of "de Finibus Bonorum et Malorum" (The Extremes of Good and Evil) by Cicero, written in 45 BC. This book is a treatise on the theory of ethics, very popular during the Renaissance. The first line of Lorem Ipsum, "Lorem ipsum dolor sit amet..", comes from a line in section 1.10.32.
-  </p>
-  <p>
-    The standard chunk of Lorem Ipsum used since the 1500s is reproduced below for those interested. Sections 1.10.32 and 1.10.33 from "de Finibus Bonorum et Malorum" by Cicero are also reproduced in their exact original form, accompanied by English versions from the 1914 translation by H. Rackham.
-  </p>
-  <p>
-    Source: https://www.lipsum.com/
-  </p>
-</div>
-```
-
-这里的技巧是：**scroll container 只在存在 overflow 时才滚动。** 因为 `.outer-wrapper` 没有受限高度，容器可以自由地按需增长或收缩。只要我没有显式设置类似 `height: 400px` 的东西，就不会得到尴尬的滚动条。
-
-在第 1 模块中，我们讨论过 `width` 和 `height` 的不同；height 会[沿树向下](https://courses.joshwcomeau.com/css-for-js/01-rendering-logic-1/11-height)计算自己的高度。因此，我们往 `.outer-wrapper` 放入更多东西时，它会持续增长。
-
-换句话说：scroll container 只有在*内部尺寸*超过*外部尺寸*时才开始滚动。只要外部尺寸可以继续增长，就不会发生这种情况。
-
+CSS Overflow 给出了[滚动溢出与滚动口](https://www.w3.org/TR/css-overflow-3/#scrolling)的正式定义。

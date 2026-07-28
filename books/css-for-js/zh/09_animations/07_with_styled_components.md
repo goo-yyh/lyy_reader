@@ -1,46 +1,144 @@
-# 与 styled-components
+# 在 styled-components 中制作动画
 
-Source: https://courses.joshwcomeau.com/css-for-js/08-animations/06-with-styled-components
+CSS-in-JS 不会改变动画语义。浏览器最终接收的仍然是关键帧、声明和媒体查询。库负责生成名称，并把样式连接到组件状态。
 
-## (备选课程)
+## 只定义一次关键帧
 
-当我们写的时候 CSS 与 styled-components我们所有的风格都带有一个特定的成分 那个 `@keyframes` 但是,规则是要在全球宣布的。 我们如何使用 `@keyframes` 与 styled-components?
-
-幸好图书馆有这个功能
-
-我们可以进口 `keyframes` 从 styled-components 软件包,并像这样使用:
+应在渲染函数之外创建关键帧，让它们的身份保持稳定：
 
 ```jsx
-import styled, { keyframes } from 'styled-components';
+import { useState } from 'react';
+import styled, { css, keyframes } from 'styled-components';
 
-function App() {
-  return <FloatingCircle />;
-}
-
-const float = keyframes`
+const enter = keyframes`
   from {
-    transform: translateY(10px);
+    opacity: 0;
+    transform: translateY(0.5rem);
   }
   to {
-    transform: translateY(-10px);
+    opacity: 1;
+    transform: translateY(0);
   }
 `;
 
-const FloatingCircle = styled.div`
-  animation: ${float} 1000ms infinite alternate ease-in-out;
+const Notice = styled.div`
+  padding: 0.75rem 1rem;
+  border-radius: 0.5rem;
+  background: #e8f2ff;
+  opacity: 1;
+  transform: translateY(0);
+
+  ${({ $entering }) =>
+    $entering &&
+    css`
+      animation: ${enter} 220ms ease-out;
+    `}
+
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
 `;
+
+export function NoticeDemo() {
+  const [visible, setVisible] = useState(false);
+
+  return (
+    <section>
+      <button type="button" onClick={() => setVisible(true)}>
+        Show notice
+      </button>
+      {visible && (
+        <Notice $entering role="status">
+          Settings saved
+        </Notice>
+      )}
+    </section>
+  );
+}
 ```
 
-那个 `keyframes` 函数使用标记的模板文字来称呼,就像 `styled` 帮助函数 。
+`$entering` 临时 prop 用来控制样式，不会作为未知属性转发给 DOM。基础声明定义最终可见状态，因此禁用动画不会隐藏消息。
 
-为了应用我们的动画,我们插在风格中,用于特定的组件.
+## 安全地传入运行时值
 
-这是件好事! 虽然这似乎是一种毫无意义的摩擦, **it removes the possibility for naming conflicts.**
+经常变化的数字值通常更适合使用自定义属性，而不是不断生成新的样式规则：
 
-香草酱 CSS, `@keyframes` 定义是全球性的。 如果我们创建一个键框动画,叫做 `fadeIn`,我们应用程序中的任何组件都可以使用此动画. 如果我们团队的另一开发者 也决定给他们的动画命名 `fadeIn`其中一个动画会覆盖另一个
+```jsx
+<Notice
+  style={{
+    '--enter-distance': `${distance}px`,
+    '--enter-duration': `${duration}ms`,
+  }}
+/>
+```
 
-内 styled-components,每个动画都得到了一个独特的,随机的名称,就像组件类一样! 盖下,这个 `float` 动画可能实际上被命名 `exvRVV` 或 `BozTiK`.
+```css
+.notice {
+  transform: translateY(var(--enter-distance, 0.5rem));
+  animation-duration: var(--enter-duration, 220ms);
+}
+```
 
-除了这个区别,键框动画在 styled-components 函数完全类似 `@keyframes` 以香草书写的声明 CSS.
+构造这些字符串前，应验证并限制 `distance` 与 `duration`。不要把任意用户文本放进带标签的 CSS 模板。
 
-学习更多在 [styled-components documentation](https://styled-components.com/docs/api#keyframes).
+## 组件边界与组合
+
+如果两个组件状态都写入 `transform`，后面的规则会覆盖前面的规则。当多个效果需要组合时，应使用嵌套元素或独立 transform 属性。例如，让布局包装层负责位移，让图标子元素负责旋转。
+
+库生成的动画名称属于实现细节。应通过 prop、data 属性或共享状态协调行为，而不是选择生成后的类名。
+
+服务端渲染还需要采用库文档规定的样式收集配置。如果首屏缺少服务端样式，页面可能先以无样式状态绘制，然后在 hydration 时突然播放进入动效。
+
+## 练习
+
+创建一个 styled 按钮：当 `$confirmed` 为 true 时播放一次简短的确认脉冲。关闭动效时，它的基础状态仍必须正确。
+
+## 解答
+
+```jsx
+import styled, { css, keyframes } from 'styled-components';
+
+const confirmPulse = keyframes`
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  45% {
+    transform: scale(1.06);
+  }
+`;
+
+const ConfirmButton = styled.button`
+  padding: 0.65rem 1rem;
+  border: 0;
+  border-radius: 0.5rem;
+  color: white;
+  background: ${({ $confirmed }) =>
+    $confirmed ? '#16734b' : '#2867a3'};
+  transform: scale(1);
+
+  ${({ $confirmed }) =>
+    $confirmed &&
+    css`
+      animation: ${confirmPulse} 260ms ease-out;
+    `}
+
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+`;
+
+export function SaveButton({ confirmed, onSave }) {
+  return (
+    <ConfirmButton
+      type="button"
+      $confirmed={confirmed}
+      onClick={onSave}
+    >
+      {confirmed ? 'Saved' : 'Save'}
+    </ConfirmButton>
+  );
+}
+```
+
+颜色和文字可以在没有动效时表达确认状态。只有在用户偏好允许时，脉冲才作为额外强化。

@@ -1,17 +1,25 @@
-# Colors
+# Color in Interface Details
 
-Source: https://courses.joshwcomeau.com/css-for-js/09-little-big-details/04-colors
+Color can establish hierarchy, group related controls, highlight state, and give a product its visual identity. It is also easy to misuse: a palette that looks balanced on one display may lose contrast in sunlight, under a system color override, or for someone with a color-vision difference.
 
-In an [earlier lesson](https://courses.joshwcomeau.com/css-for-js/00-recap/05-color), we covered the fundamentals of color on the web. In this set of lessons, we're going to look at color from a few different angles.
+Use color as one layer of communication:
 
-Color *perception* varies quite a lot from person to person. We'll consider how we can use color more responsibly in our web products. It's not just about contrast ratios, either; we also need to make sure we aren't relying on colors that can't be distinguished by everybody.
+- Start with semantic roles such as text, surface, accent, success, warning, and danger.
+- Give text and essential control boundaries sufficient contrast against their actual backgrounds.
+- Pair status colors with text, icons, patterns, or shape changes.
+- Test hover, focus, active, selected, disabled, and validation states—not only the default state.
+- Allow native controls and forced-color modes to preserve usable system behavior.
 
-We're also going to look at how to apply color to things not often thought of as colorable. For example, text selection colors! We'll also explore a bleeding-edge feature that lets us adjust the "accent colors" for certain native form elements.
+Custom properties keep meaning separate from a particular palette:
 
-> Coming up with nice color palettes
->
-> When you're starting a new project, how do you come up with a nice, aesthetic, accessible color palette?
->
-> I share my best tricks and techniques over in the Treasure Trove:
->
-> - Color Palettes
+```css
+:root {
+  --color-surface: hsl(220deg 25% 98%);
+  --color-text: hsl(220deg 30% 14%);
+  --color-accent: hsl(265deg 75% 48%);
+  --color-danger: hsl(5deg 72% 42%);
+  --color-border: hsl(220deg 20% 30% / 0.28);
+}
+```
+
+Components should consume these roles instead of repeating raw color values. A theme can then replace the palette without changing what each color means.

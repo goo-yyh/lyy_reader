@@ -1,7 +1,5 @@
 # Combinators
 
-Source: https://courses.joshwcomeau.com/css-for-js/00-recap/04.03-combinators
-
 When you think about it, the humble `<a>` tag has a lot of different hats to wear. The same element needs to handle navigation links in a header, as well as inline links in an article.
 
 What if we wanted to *only* style navigation links? Well, we could do that using a **combinator**:
@@ -55,7 +53,7 @@ In CSS, we can differentiate between *children* and *descendants*. Think of a fa
 
 What if we only want to target children, and not deeper descendants?
 
-Here's an example using another combinator. Take a minute and poke at it. I'll explain what's going on in the video below.
+The following example uses the child combinator (`>`). It targets direct children without selecting deeper descendants:
 
 ```html
 <style>
@@ -81,7 +79,3 @@ Here's an example using another combinator. Take a minute and poke at it. I'll e
   </li>
 </ul>
 ```
-
-> Video skipped.
-
-**Note:** This video was recorded using an earlier version of the code playground. The code is the same, but there are some aesthetic differences.

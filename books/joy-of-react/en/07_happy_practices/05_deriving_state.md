@@ -1,216 +1,138 @@
-# Deriving State
+# Deriving Values from State
 
-Source: https://courses.joshwcomeau.com/joy-of-react/05-happy-practices/03-deriving-state
+State should contain the minimal changing information that React needs to remember. If a value can be calculated from current props and state during rendering, it is usually better to calculate it than to store a synchronized copy.
 
-So, one of the established “Best Practices” with React is to **always store the minimum amount of data in state**. If something can be derived from state, it should be.
+This is not about minimizing bytes. It is about minimizing independent facts that can disagree.
 
-But what does that actually mean? How does it work in practice?
+## Store source data, calculate its interpretation
 
-Let's walk through an example, from the [Wordle project](https://courses.joshwcomeau.com/joy-of-react/project-wordle) we saw earlier.
-
-Video Summary
-
-I filmed this video about a month after the course initially launched. Since then, hundreds of people have gone through this project, and submitted their solutions. I've noticed some trends, some places where there seems to be some confusion. One of them is around how to structure state.
-
-In the Wordle project, the main piece of state is the `guesses` array. It holds an array of strings:
+Consider a word game. Submitted guesses are user input, so they belong in state:
 
 ```js
-const [guesses, setGuesses] = React.useState([]);
+const [guesses, setGuesses] =
+  React.useState([]);
+
 // ['HELLO', 'WORLD']
 ```
 
-Now, this isn't *all* of the data we need, in order to render the UI. We also need to know the status for every letter in the guess (whether a particular letter is `incorrect`, `misplaced`, or `correct`).
-
-I calculate that status in the `Guess` component:
+Each letter's status depends on a guess and the current answer. That status can be derived:
 
 ```jsx
 function Guess({ value, answer }) {
   const result = checkGuess(value, answer);
 
   return (
-    <p className="guess">
-      {range(5).map((num) => (
-        <Cell
-          key={num}
-          letter={result ? result[num].letter : undefined}
-          status={result ? result[num].status : undefined}
-        />
-      ))}
-    </p>
+    <div
+      className="guess"
+      role="group"
+      aria-label={`Guess: ${value}`}
+    >
+      {result.map(
+        ({ letter, status }, index) => (
+          <Cell
+            key={index}
+            letter={letter}
+            status={status}
+          />
+        )
+      )}
+    </div>
   );
 }
 ```
 
-The `checkGuess` function turns a string like `"HELLO"` into an array of objects:
+`checkGuess` is a pure function. Whenever `value` or `answer` changes, rendering calculates the matching result. There is no second state value to synchronize.
+
+Storing both values would duplicate the same fact:
 
 ```js
-console.log(result);
-/*
-  [
-    { letter: 'H', status: 'incorrect' },
-    { letter: 'E', status: 'incorrect' },
-    { letter: 'L', status: 'incorrect' },
-    { letter: 'L', status: 'incorrect' },
-    { letter: 'O', status: 'misplaced' },
-  ]
-*/
-```
+function submitGuess(value) {
+  const result = checkGuess(value, answer);
 
-Many students have wondered: *wouldn't it make more sense to do this calculation on submit?*
-
-It feels wasteful to have to recalculate `result` on every single render. Whenever the user submits a new guess, we repeat this work for every previous guess!
-
-What if we did this work *on submit*, and stored this array in state directly?
-
-```js
-function handleSubmitGuess(tentativeGuess) {
-  // Instead of storing the guess itself,
-  // store the calculated result:
-  const result = checkGuess(tentativeGuess, answer);
-
-  const nextGuesses = [...guesses, result];
-  setGuesses(nextGuesses);
+  setGuesses((current) => [
+    ...current,
+    {
+      value,
+      result,
+    },
+  ]);
 }
 ```
 
-This approach works just fine, but there's two things I want to dig into.
+If the answer, scoring rules, or guess later changes, the stored result can become stale. Every update path must remember to recalculate both representations.
 
-1. Whether the performance concern is valid
-2. Which approach is more maintainable
-
-For the performance, I set up a benchmark, [as discussed in Module 2](https://courses.joshwcomeau.com/joy-of-react/02-state/06.01-mutation-bugs#but-isnt-this-inefficient). It looked something like this:
+With minimal state, editing a guess remains a direct transformation:
 
 ```js
-const start = Date.now()
-const numberOfIterations = 100_000;
-
-let result;
-for (let i = 0; i < numberOfIterations; i++) {
-  result = checkGuess(tentativeGuess, answer);
+function updateGuess(index, nextValue) {
+  setGuesses((current) =>
+    current.map((guess, guessIndex) =>
+      guessIndex === index
+        ? nextValue
+        : guess
+    )
+  );
 }
-
-const totalTimeTaken = Date.now() - start;
-console.log(totalTimeTaken / numberOfIterations);
 ```
 
-This tells me the number of milliseconds that it took to generate that array of objects from the result. I repeat the calculation a lot of times (100k) to get a realistic estimate for a single calculation (otherwise, it will always round to 0).
+The next render automatically derives every affected letter status.
 
-The result: on my machine, **the calculation takes 0.5 microseconds**.
+## Common derived values
 
-For context, 100 milliseconds is the generally-accepted threshold for how much time has to pass for it to be noticeable. If the user submits their guess, and the result is shown in 50ms, or 75ms, or 90ms, it feels more-or-less instantaneous. if it takes 110ms, that will feel like a very short delay.
-
-**And so, when we do the math:** the `checkGuess` function would need to be 200,000x slower for it to become noticeable by the user.
-
-Granted, my computer is more powerful than a budget Android smartphone, but it's not 200,000 times faster. I feel confident that there are no circumstances in which this "guess calculation" process will affect the performance in any sort of noticeable way.
-
-**But what if it *did* affect the performance?** Well, in that case, we could use the memoization techniques discussed in Module 3!
-
-For example, we could memoize the component:
+Many values can be ordinary render-time constants:
 
 ```js
-const Guess = React.memo(
-  function Guess({ value, answer }) {
-    const result = checkGuess(value, answer);
+const fullName =
+  `${firstName} ${lastName}`.trim();
 
-    return (
-      <p className="guess">
-        {range(5).map((num) => (
-          <Cell
-            key={num}
-            letter={result ? result[num].letter : undefined}
-            status={result ? result[num].status : undefined}
-          />
-        ))}
-      </p>
-    );
-  }
+const charsRemaining =
+  maxChars - message.length;
+
+const visibleItems = items.filter(
+  (item) => item.category === selectedCategory
 );
 ```
 
-By turning `Guess` into a pure component, we guarantee that it will only re-render when the `value` or `answer` props change. This means that the `checkGuess` calculation will only happen when it *needs* to happen.
+Putting these in state creates extra setters, extra update paths, and opportunities for temporary or permanent disagreement.
 
-Alright, so hopefully I've convinced you that we don't have to worry about performance in cases like this. We can focus on what the best approach is in terms of maintainability. Which approach is easiest for us to work with?
+The official guide to [choosing state structure](https://react.dev/learn/choosing-the-state-structure) recommends avoiding redundant and duplicated state for this reason.
 
-Well, let's suppose we're brand-new to this codebase. Which state shape is easier for you to understand?
+## Performance does not change the source of truth
 
-```js
-// Option 1
-['HELLO', 'WORLD', 'THIRD'];
+Pure calculations during rendering are normal. Measure before optimizing: formatting a string or filtering a modest array is usually cheaper and safer than maintaining synchronized state.
 
-// Option 2
-[
-  [
-    { letter: 'H', status: 'incorrect' },
-    { letter: 'E', status: 'incorrect' },
-    { letter: 'L', status: 'incorrect' },
-    { letter: 'L', status: 'incorrect' },
-    { letter: 'O', status: 'misplaced' },
-  ],
-  [
-    { letter: 'W', status: 'correct' },
-    { letter: 'O', status: 'correct' },
-    { letter: 'R', status: 'correct' },
-    { letter: 'L', status: 'incorrect' },
-    { letter: 'D', status: 'incorrect' },
-  ],
-  [
-    { letter: 'T', status: 'incorrect' },
-    { letter: 'H', status: 'incorrect' },
-    { letter: 'I', status: 'incorrect' },
-    { letter: 'R', status: 'misplaced' },
-    { letter: 'D', status: 'incorrect' },
-  ],
-]
-```
+If profiling identifies an expensive calculation, memoize the calculation rather than changing the data model:
 
-By storing the minimum amount of data in state, we keep that state easier to conceptualize. There's something really elegant about the state being a “pure” representation of the data.
+```jsx
+function Guess({ value, answer }) {
+  const result = React.useMemo(
+    () => checkGuess(value, answer),
+    [value, answer]
+  );
 
-Over time, apps tend to grow more and more complex, as we add more and more features. If we had 10 state variables in the `Game` component, wouldn't it be nicer if they were easier to reason about?
-
-This also applies when it comes to **state updates.**
-
-Let's suppose we're working on Wordle as our full-time job. Our manager barges into our cubicle and says "We have a problem. The users are getting frustrated. We want to let users *edit* their previous guesses".
-
-How would we tackle this? Well, if our state is an array of strings, we could do something like this:
-
-```js
-function updateGuess(guessIndex, newValue) {
-  const nextGuesses = [...guesses];
-  nextGuesses[guessIndex] = newValue;
-
-  setGuesses(nextGuesses);
+  return (
+    <GuessCells result={result} />
+  );
 }
 ```
 
-We would expect this function to change the state like this:
+[`useMemo`](https://react.dev/reference/react/useMemo) is a performance optimization, not a semantic guarantee. The component must remain correct if React calculates the value again. Likewise, `memo` can reduce some child renders, but it does not define or guarantee component identity.
 
-```js
-console.log(guesses);
-// ['HELLO', 'WORLD'];
+## When a calculated-looking value should be stored
 
-updateGuesses(1, 'WORKS');
-// Next state: ['HELLO', 'WORKS'];
-```
+A value belongs in state when it is an independent fact rather than a reproducible view of current inputs. Examples include:
 
-Because our state is in a relatively simple shape — an array of strings — it's a pretty straightforward transformation.
+- user input that must survive renders;
+- a workflow phase changed by events or timers;
+- a server response or historical snapshot that must not be reinterpreted later;
+- an optimistic value awaiting external confirmation.
 
-But in the alternative approach, where the state is in a much more complicated shape, the updates become much more challenging. We'd either need to do a complex data manipulation (editing the objects within an array within an array), *or* we'd have to duplicate the work to generate that data (the `checkGuess` function).
+For example, preserving the exact score returned by a server at submission time may be a product requirement. In that case, the score is historical source data, even if a client function could calculate a similar value today.
 
-When we store derived data in state, it means we have to *repeat* those calculations whenever we want to *change* the state. This can become a significant burden.
+Use three questions:
 
-But if we store the minimum representation in state, we can change the state much more easily. When the state changes, the component re-renders, and any calculations to derive data will re-run, generating the new values automatically.
+1. Given current props and state, is there exactly one correct value?
+2. Can two stored representations become contradictory?
+3. Is the value a current calculation, or an event-backed fact that must retain history?
 
-There are exceptions (which we'll talk about shortly), but as a general rule, our life becomes much easier when we don't store derived data in state.
-
-> Video skipped.
-
-> Small correction
->
-> In the video above, I say that the `checkGuess` function completes in 0.5 nanoseconds. I've since learned that a nanosecond is a *billionth* of a second. I should have said microsecond (*millionth* of a second).
-
-You can check out the alternative approach, *without* deriving state, [on Github](https://github.com/joy-of-react/project-wordle/compare/solution...no-derived-state). But please keep in mind, I *don't* recommend this approach.
-
-More info:
-
-- How to benchmark code and test our intuition on performance
-- Memoization in React
+Derive the first kind. Store the second only when it represents its own source of truth.

@@ -1,149 +1,110 @@
 # 动画性能
 
-Source: https://courses.joshwcomeau.com/css-for-js/08-animations/08-animation-performance
+流畅度是整个页面共同作用的结果，不是某一条 CSS 声明的固有属性。同一段动画作用在小型独立元素上可能成本很低，作用在包含滤镜、阴影、文字和大量后代的大面积表面上则可能很昂贵。
 
-作为 JS 开发者们,我们把注意力集中在表现上。 这是很好的! 表现很重要。
+## 渲染流水线
 
-在我们的动画方面,这也是非常重要的。 滑稽的动画可能会破坏原本良好的用户体验.
+一帧画面大体可能包含四类工作：
 
-宽容也是 *really tight*. 为了让我们的大脑能够看到运动是流畅的和令人信服的,它需要以每秒60帧的速度运行:这样我们只有~16毫秒的时间来更新每个帧!
+1. **样式**：解析选择器、继承、自定义属性和计算值。
+2. **布局**：计算几何尺寸与位置。
+3. **绘制**：记录并光栅化文字、边框、背景和阴影等像素。
+4. **合成**：定位已经绘制的图层，并把它们混合成最终图像。
 
-如果我们的动画在计算上过于昂贵, 它会显得简陋和粗糙。 装置无法跟上,帧率下降.
+改变宽度、网格轨道、字体度量或文档位置可能要求布局；改变背景、边框或复杂阴影可能要求绘制。`transform` 和 `opacity` 经常可以参与合成，因此是动效属性的优秀默认选择，但任何属性都不能保证独占图层或具有固定成本。
 
-通过调整"Frames per second"控制器来体验:
+## Transform 与 opacity 为什么有帮助
 
-时间线
-
-FPS 系统
-
-实际上,业绩不佳往往表现为: *variable* 帧率,所以这不是一个完美的模拟。
-
-动画表演是一个令人惊讶的深度和有趣的领域,远远超出了本课程的范围. 但是,让我们覆盖 绝对关键,需要知道。
-
-## 像素管道
-
-如果我们想更新屏幕上像素的颜色, 会有一系列可能的步骤:
-
-1. 重新计算样式
-  
-  - 首先,我们需要找出 CSS 声明适用于哪些要素。
-2. 版式
-  
-  接下来,我们需要找出每个元素在页面上的位置。
-3. 绘画
-  
-  - 一旦我们知道一切在哪里, 我们可以开始画它们。 这是找出每个像素的颜色(“rasterization”)并填充的过程。
-4. 组合
-  
-  最后,我们可以改变以前涂抹过的元素。
-
-> 到底什么是“组合”?
->
-> 我们像素管道的第4步是最令人困惑的. 这是什么? 和画有什么不同?
->
-> 编译让浏览器重新使用之前帧中完成的工作.
->
-> 它的发明是为了帮助卷轴性能. 在网络早期,整个页面必须重新油漆 *on every frame* 当用户滚动时。 这是缓慢和悲惨的,所以在浏览器上工作的聪明人找到了一种跳过油漆过程的方法,而是在用户滚动时将页面的内容向上或向下滑动.
->
-> 作曲是闪电快的,因为它不需要做许多计算. 全部是转换它已经计算出来的东西(滑动,旋转等).
-
-不同 CSS 属性会在像素管道中触发不同的步骤。 如果我们激活一个元素 `height`我们需要重新计算布局, 因为一个东西缩小 可能意味着它的兄弟姐妹们会坐起来填补空间。
-
-出于这个原因,最好尽量避免任何影响布局的属性的动画: `width`, `height`, `padding`, `margin`.
-
-属性 `background-color` 永远不会影响布局,因为没有任何颜色可以改变元素在页面上的位置. 因此它会比动画一个确实影响布局的属性更快.
-
-那个 `transform` 但是,财产是特殊的:它可以激活财产。 *without even triggering a paint step!* 和卷轴一样,它可以重复以前步骤上完成的工作.
-
-只有两种特性可以单独与混音动画结合: `transform` 和 `opacity`在克罗姆, `filter` 也可以是复合的,他们是 [working on supporting more properties](https://developer.chrome.com/blog/hardware-accelerated-animations/)喜欢 `clip-path` 和 `background-color`.
-
-这是否意味着你只能动静 `transform` 和 `opacity`就个人而言,我认为我们可以 稍微灵活一点。 并不是所有的重新油漆/布局-重新计算都是平等的! 例如,调整绝对位置元素的高度往往会更快,因为它不可能导致兄弟姐妹的转移.
-
-你可以做的最好的事情是测试你的动画 在非常低端的设备, 像低端智能手机讨论 [in Module 5](https://courses.joshwcomeau.com/css-for-js/05-responsive-css/03-mobile-testing)如果你对低端装置上的性能满意,就把它运送!
-
-## 硬件加速
-
-视您的浏览器和操作系统而定, 您偶尔会注意到某些动画的奇特闪烁:
-
-![A mouse hovers over our 'hello world' button, and it shifts slightly](../../images/09_animations_09_01_a_mouse_hovers_over_our_hello_world_button_and_it_shifts_slightly.gif)
-
-**Pay close attention to the letters.** 注意在过渡开始和结束的时候,它们看起来如何略微闪烁,仿佛万事俱备?
-
-这之所以发生,是因为计算机的CPU和GPU之间交接. 让我解释一下
-
-当我们激活一个使用 `transform` 和 `opacity`,浏览器有时会尝试优化此动画. 它不把每个帧上的像素光栅化,而是将所有东西都作为纹理转移到GPU. GPU非常擅长进行这种以纹理为基础的转换,因此,我们得到了一个非常浮夸,非常出色的动画. 这被称为“硬件加速”。
-
-问题是 GPU 和 CPU 制造一些东西 *slightly* 不一样 当CPU把它交给GPU时,反之亦然,你会得到一些稍有变化的东西。
-
-我们可以解决这个问题,增加以下内容: CSS 属性 :
+合成器可以移动或混合已经存在的表面，而不必重新绘制其内容：
 
 ```css
-.btn {
-  will-change: transform;
+.drawer {
+  opacity: 0;
+  transform: translateX(1rem);
+  transition:
+    opacity 180ms ease-out,
+    transform 180ms ease-out;
+}
+
+.drawer[data-open='true'] {
+  opacity: 1;
+  transform: translateX(0);
 }
 ```
 
-`will-change` 是允许我们向浏览器暗示 我们要激活所选元素的属性, 它应该对这个案例进行优化。
+这不表示“交给 GPU 就没有成本”。大图层会消耗内存，而且仍需上传、光栅化和混合。滤镜、遮罩、裁剪、不断变化的后代，或尺寸过大的屏幕外表面，都可能抵消预期收益。
 
-在实践中,这意味着浏览器会让 GPU 处理此元素 *all the time*. CPU和GPU之间不再交接,不再透露“窃听”的情况。
+## 图层提升与 `will-change`
 
-`will-change` 让我们有意考虑哪些要素应加速硬件。 浏览器有他们自己的 不可理喻的逻辑 围绕这些东西, 我宁愿不让它 偶然。
+`will-change` 用来提示某个元素很可能发生变化：
 
-> 替代属性
->
-> 硬件加速已经持续了很长的时间,比 `will-change` 财产,事实上!
->
-> 很久以来,它是通过使用3D变换实现的,比如 `transform: translateZ(0px)`。即使有 0px 值,浏览器仍然将其交给GPU,因为移动到3D空间绝对是GPU的强度. 还有 `backface-visibility: hidden`.
->
-> 何时 `will-change` 出来时,它旨在给开发者一个适当的,充满寓意的方式,向浏览器暗示一个元素应该优化. 浏览器可以自由决定如何执行此属性,
->
-> 令人高兴的是,似乎所有这些问题都已经得到解决。 我做了一些测试, 发现大部分时间, 我得到了最好的结果 通过现代浏览器 `will-change`这么说吧,我偶尔会遇到这样的情况 `transform: translateZ(0px)` 所以如果你遇到表演问题或任何怪异的视觉文物,
-
-硬件加速还有一个好处:我们可以利用 *sub-pixel rendering*.
-
-看看这个盒子 当你盘旋/聚焦时,它们会向下移动。 其中一种是硬件加速,另一种是没有.
-
-```html
-<style>
-  .accelerated.box {
-    transition: transform 750ms;
-    will-change: transform;
-    background: slateblue;
-  }
-  .accelerated.box:hover,
-  .accelerated.box:focus {
-    transform: translateY(10px);
-  }
-  
-  .janky.box {
-    transition: margin-top 750ms;
-    will-change: margin-top;
-    background: deeppink;
-  }
-  .janky.box:hover,
-  .janky.box:focus {
-    margin-top: 10px;
-  }
-</style>
-
-<div class="wrapper">
-  <button class="accelerated box"></button>
-  <button class="janky box"></button>
-</div>
+```css
+.drawer[data-preparing='true'] {
+  will-change: transform, opacity;
+}
 ```
 
-它也许有点微妙,取决于你的装置和显示, 但一个盒子的动作比另一个要顺利得多。
+不要全局使用，也不要让每个动画元素一直保留它。提升过多表面会增加内存压力和合成工作。只有测量表明确有作用时，才在动画前不久添加，并在交互稳定后移除。
 
-属性 `margin-top` 无法子像素-还原,这意味着它们需要绕到最近的像素上,产生阶下,强基效应. `transform`同时,可以平稳地在像素之间转变.
+历史上常用 `translateZ(0)` 提示图层提升，但它会改变 transform 和 3D 渲染行为。应优先使用明确、临时的 `will-change`，并验证浏览器实际做出的图层决策。
 
-我不清楚这是否合法使用子像素(我们讨论过的R/G/B像素碎片) [Module 6](https://courses.joshwcomeau.com/css-for-js/06-typography-and-media/02-text-rendering)),或使用反异名诡计. 无论哪种方式,无论对视网膜还是非视网膜的显示,效果都一直比较平滑.
+## 主线程工作仍然重要
 
-> 权衡
->
-> 生命中没有什么是自由的,硬件加速也不例外.
->
-> 通过将一个元素的渲染委托给GPU,它会消耗更多的视频内存,这种资源可以受到限制,特别是在低端移动设备上.
->
-> 这和以前没什么大不了的——我对印度流行的预算智能手机小米Redmi 7A做了一些测试,看起来还挺不错的. 只是不要广泛应用 `will-change` 到不会移动的元素。 是故意的,你在哪里使用它。
+即使一个效果适合合成，当 JavaScript 阻塞输入和渲染，或每一帧都在页面其他位置触发布局时，它仍可能卡顿。直接操作期间应避免长时间同步任务。先批量完成 DOM 读取，再执行写入；必须由 JavaScript 驱动的视觉更新应使用 `requestAnimationFrame`。
 
-如果你有兴趣了解更多动画表演, 我做了一个关于这个话题,在 React 狂欢。 深入探讨这一专题:
+除非运行时控制确有需要，否则不要用逐帧定时器替换声明式动画。定时器不与渲染同步，而 CSS 动画、transition 和 Web Animations API 都使用浏览器的动画时间线。
+
+## 测量真实交互
+
+用浏览器性能工具回答具体问题：
+
+- 是否有长任务阻塞主线程？
+- 每一帧是否都执行布局或绘制？
+- 哪些区域被重新绘制？
+- 浏览器是否创建了大量图层？
+- 动画是否只在图像、字体或数据加载时变慢？
+
+同时记录第一次运行和重复运行。测试有代表性的内容规模、缩放级别、设备像素比和低性能设备。不同浏览器引擎会选择不同的图层与光栅化策略，因此不能用一台桌面设备推断生产环境表现。
+
+性能和无障碍存在交集。减弱动态效果分支会删除非必要运动，因此也减少工作量，但它存在的原因是用户舒适度，不能替代默认体验的性能优化。
+
+## 练习
+
+一条通知从右侧进入。初稿在每一帧动画化 `right` 和大范围 `box-shadow`。请改写它，让布局位置和阴影保持稳定，只使用 transform 与 opacity 完成移动。
+
+## 解答
+
+```css
+.notification-slot {
+  position: fixed;
+  inset: 1rem 1rem auto auto;
+  border-radius: 0.75rem;
+  box-shadow: 0 0.5rem 1rem rgb(0 0 0 / 0.18);
+}
+
+.notification {
+  max-width: 24rem;
+  padding: 1rem;
+  border-radius: 0.75rem;
+  background: white;
+  opacity: 0;
+  transform: translateX(1rem);
+  transition:
+    opacity 180ms ease-out,
+    transform 220ms ease-out;
+}
+
+.notification[data-state='open'] {
+  opacity: 1;
+  transform: translateX(0);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .notification {
+    transition-duration: 0.01ms;
+    transform: none;
+  }
+}
+```
+
+静止包装层负责定位和阴影，子元素只动画化 transform 与 opacity。这是一个合理假设，而不是性能证明；仍需使用真实内容分析实际通知。

@@ -1,138 +1,123 @@
-# 滚动优化
+# 稳定且高效的滚动
 
-Source: https://courses.joshwcomeau.com/css-for-js/09-little-big-details/10.04-scroll-optimization
+良好的滚动体验主要来自稳定布局、可预测的目标位置，以及主线程上的少量工作。
 
-我们可以增加一些方便的优化, 来改进滚动的经验。
+## 让锚点内容保持可见
 
-## 滚动边距
-
-正如我们所见 [the Smooth Scrolling lesson](https://courses.joshwcomeau.com/css-for-js/09-little-big-details/10.01-smooth-scrolling),单击链接将滚动页面,使匹配的标题坐落在视图的顶端。
-
-但如果你有一个固定或粘糊糊的页眉呢? 在这种情况下,标题将隐藏在该要素后面:
-
-这曾经是一个相当烦人的问题 要解决, 但幸运的是,它变得相当容易: `scroll-margin-top` 财产!
+片段导航和 `scrollIntoView()` 通常会把目标与滚动容器的起始边对齐，粘性页眉可能因此盖住它。可以给目标添加逻辑滚动边距：
 
 ```css
-h2 {
-  scroll-margin-top: 6rem;
+:where(h2, h3, [id]) {
+  scroll-margin-block-start: var(--header-height, 5rem);
 }
 ```
 
-我们正在定义一个元素在被卷进视野时应该从景点顶部坐的距离! 你可以用不同的值进行实验,直到找到一个感觉正确的值.
+取值应同时包含页眉高度和舒适的视觉间距。只把它应用到真正可能成为目标的元素，不必无差别地应用到所有元素。
 
-这是它的效果:
+## 预留滚动条槽位
 
-> 浏览器支持
->
-> 很高兴 `scroll-margin-top` 这是 [very well supported](https://caniuse.com/?search=scroll-margin-top),在所有现代浏览器中工作。
-
-## 避免基于滚动的布局变化
-
-您是否听说过 CLS( 模拟布局 Shift) 的衡量标准 ?
-
-由Google创建,CLS是衡量页面上有多少移动的尺度,一般是在页面加载时的头几秒钟.
-
-我已经更新了 [Module 7 Workshop](https://courses.joshwcomeau.com/css-for-js/07-css-grid/18-workshop) 以同步加载数据,并创建一些不可取的布局变化 :
-
-优化CLS很重要有两个原因:
-
-1. 布局轮班很不愉快! 他们又吵又乱,还会让你误点击错东西
-2. 从2021年开始,Google已经将CLS纳入其搜索排名算法,这意味着专注于CLS可以帮助改进SEO.
-
-CLS的度量衡有两件事:移动了多少项,转变有多重要. 一个小像素移动的小图标不会被评价为一个大元素弹射到视野中,将所有内容推向下.
-
-优化CLS是一个巨大的话题, 但是有一个快速的胜利 我们可以完全解决 CSS 边 :
+在使用经典滚动条的系统中，垂直滚动条首次出现时可能压缩内容宽度。可以在页面滚动盒上预留空间：
 
 ```css
-body {
-  overflow-y: scroll;
+html {
+  scrollbar-gutter: stable;
 }
 ```
 
-这个 CSS 属性确保页面将 *always* 拥有一个可见的卷轴条,即使页面不够高,不足以证明一个。
+当对称布局很重要时，`stable both-edges` 会在两个行内边缘预留匹配槽位：
 
-为什么这是好事? 当滚动条弹出到视图中时, *it causes a layout shift*。页面上的每个元素向左移几个像素,为滚动条* 腾出空间。
+```css
+.centered-panel {
+  overflow: auto;
+  scrollbar-gutter: stable both-edges;
+}
+```
 
-注意每件事物在页面太高无法适应时是如何变化的:
+覆盖式滚动条可能不占布局空间，因此可见结果会随操作系统和用户设置变化。应同时测试覆盖式与经典滚动条模式。
 
-虽然听起来很疯狂,但我们可以大幅提高我们的CLS分数,确保页面以滚动条开头,而不是等待数据加载后出现. 推特用户Tim Vereecke看到 [massive CLS improvement](https://twitter.com/TimVereecke/status/1239454788116533248) 通过做出这一改变。
+旧代码常用 `overflow-y: scroll` 强制显示永久滚动条。这个回退既可能造成视觉噪声，也可能改变由哪个元素充当滚动容器。应优先使用 `scrollbar-gutter`，并把它应用到每个重要的嵌套滚动容器，因为该属性不会继承。
 
-取决于您是否想要在该网站进行这项工作,或者仅在您知道的所有数据加载后需要滚动条的页面上进行这项工作。
+## 防止布局偏移
 
-> 一个现代的解决办法!
+累积布局偏移（CLS）反映页面使用过程中发生的意外移动。偏移不仅影响指标，还可能让读者丢失阅读位置，甚至误触错误控件。
+
+使用固有尺寸为媒体预留空间：
+
+```html
+<img
+  src="/photos/harbor.webp"
+  alt="Boats in a harbor at sunset"
+  width="1600"
+  height="900"
 >
-> 我们需要考虑这个问题,这有点令人烦恼;一个卷条出现不应该造成问题!
->
-> 自从我创造了这个教训,一个固定的到来。 新的计划 `scrollbar-gutter` 属性让我们为滚动条保留100%的时间空间,无论是否有滚动条。 我们这样使用它:
->
-> ```css
-> html {
->   scrollbar-gutter: stable;
-> }
-> ```
->
-> 当我在2026年5月写这封信时, 所有主要浏览器都可以使用这个属性, [browser support is up to 93%](https://caniuse.com/mdn-css_properties_scrollbar-gutter).
->
-> 大部分情况下这些地产都很有效, 但我注意到有些怪癖, `position: fixed` 元素。 也不可能在默认情况下继承, 因此您想要将声明添加到任何关键的滚动容器中。
->
-> 学多一点 [detailed blog post by Bramus](https://www.bram.us/2021/07/23/prevent-unwanted-layout-shifts-caused-by-scrollbars-with-the-scrollbar-gutter-css-property/)!
+```
 
-> 滚动容器副作用
->
-> 当我们加入 `overflow-y: scroll` 页:1 `body` 标签,我们把它变成一个 [scroll container](https://courses.joshwcomeau.com/css-for-js/02-rendering-logic-2/14-overflow#scroll-containers)。这意味着,与其有一个基于文档的页面卷轴,不如在身体元素中滚动。
->
-> 这会导致一些奇怪的虫子. 例如,在全屏视频时,会导致用户的滚动位置丢失. 当他们关闭视频时,会发现他们已被卷到顶部. 我并不完全清楚为什么会发生这种情况,但我怀疑这与全面筛选"折叠"页面,浏览器无法准确恢复卷轴容器中的卷轴位置有关.
->
-> 这招还是值得的 至少直到 `scrollbar-gutter` 陆地! 如果全屏视频是您产品的核心部分,请务必仔细测试,也许可以避免.
+浏览器会根据 `width` 和 `height` 推导宽高比，而 CSS 仍可以让图片流式缩放：
 
-### 其他 CLS 赢
+```css
+img {
+  display: block;
+  max-inline-size: 100%;
+  block-size: auto;
+}
+```
 
-我学到了一些关于优化CLS的其他技巧:
+对于生成或远程媒体，应把尺寸与 URL 一起存储。如果最终比例未知，就预留一个明确的占位区域：
 
-### 固定图像大小
+```css
+.chart-slot {
+  min-block-size: 18rem;
+}
+```
 
-除非给图像一个宽度和高度,否则在图像完成加载之前浏览器不会知道它们的尺寸. 因此,图像默认为0px宽和0px高,当图像负载时会出现大布局变化!
+其他常见移动来源包括：
 
-为了防止这种情况,我们需要具体说明以下两项措施: CSS 属性 :
+- 后备字体与最终字体的度量差异。
+- 在已有内容上方插入广告、横幅或错误消息。
+- 用会改变布局的属性制作动画，而不是使用 transform。
+- 组件没有稳定的加载态或空状态。
 
-- 宽度
-- 高度
-- 边角
+不要仅仅为了减少偏移，就等所有请求结束后才显示整页。应尽可能渐进呈现有用内容，同时为每个稍后到达的区域预留合理尺寸。
 
-`aspect-ratio` 意思是即使图像是流畅的 / 用容器缩放,我们也能解决这个问题!
+## 保持阅读位置
 
-这确实意味着在图像负载之前,你需要知道图像的内在维度. 如果图像是动态的,这可能很棘手,但您可以通过将图像维度存储在您的数据模型中来解决这个问题(例如,如果博客文章有图像,请务必存储图像) `width` 和 `height` 在数据库中,不只是 `src`!).
+浏览器会使用滚动锚定，在上方内容发生变化时稳定当前可见区域。通常应保留这一默认行为。专用容器如果确实需要退出，应缩小范围：
 
-如果全部失败, 您总是可以指定一个固定大小, 并使用 `object-fit: cover` 保证它不会被压扁!
+```css
+.live-log {
+  overflow-anchor: none;
+}
+```
 
-### 分组装入
+全局关闭锚定会让异步插入更具干扰性。实时日志或聊天可以自行管理“跟随最新内容”的行为，普通文章则应保留浏览器默认值。
 
-在新时代 Grid 上面的时代例子,我们经历了许多布局的转变,因为我们有多个独立的区块,每个区块都有各自独立的数据要求.
+## 避免滚动处理器成为瓶颈
 
-我们可以通过"组合"事物来改善经验. 比如,也许我们可以等到 *all* 主网格中的故事在显示前已装入完成 *any* 其中:
+滚动事件可能高频触发。视觉效果应优先使用 CSS，判断可见性阈值则优先使用 `IntersectionObserver`。如果 JavaScript 必须响应滚动：
+
+- 保持处理器精简。
+- 使用 `requestAnimationFrame` 调度视觉读写。
+- 避免在循环中交替读取和写入布局。
+- 当处理器绝不会调用 `preventDefault()` 时使用被动监听器。
+- 在有代表性的设备上使用性能工具测量。
 
 ```js
-function App() {
-  const [mainStory, setMainStory] = React.useState(null);
-  const [secondaryStories, setSecondaryStories] =
-    React.useState(null);
-  const [opinionStories, setOpinionStories] = React.useState(null);
+let framePending = false;
 
-  const areAllStoriesLoaded =
-    !!mainStory &&
-    !!secondaryStories &&
-    !!opinionStories;
+window.addEventListener(
+  'scroll',
+  () => {
+    if (framePending) return;
+    framePending = true;
 
-  if (!areAllStoriesLoaded) {
-    return <Spinner />
-  }
-
-  return (
-    /* Regular app here */
-  );
-}
+    requestAnimationFrame(() => {
+      document.documentElement.dataset.scrolled =
+        window.scrollY > 0 ? 'true' : 'false';
+      framePending = false;
+    });
+  },
+  { passive: true },
+);
 ```
 
-这是一个取舍;我们减少布局变化的次数,但也意味着用户不会看到任何故事,直到他们看到 *all* 装入;在缓慢的连接上,这可以产生很大的影响!
-
-在未来,工具如 React 悬疑会帮助解决这个问题。 现在,你需要 提出正确的取舍 对于你的具体使用案件。
+如果粘性定位、滚动捕捉、容器查询或交叉观察器能够直接表达所需行为，那么最好的优化仍然是避免每帧运行 JavaScript。

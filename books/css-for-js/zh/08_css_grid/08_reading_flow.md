@@ -1,147 +1,120 @@
-# 读取流程
+# 阅读流
 
-Source: https://courses.joshwcomeau.com/css-for-js/07-css-grid/08.01-reading-flow
+Grid 可以改变视觉位置，而不改变 DOM 顺序。这种能力也带来了无障碍责任：文档按线性顺序阅读时必须仍然有意义。
 
-在过去的几段课中,我们看到了几种不同的方式,儿童可以被放在网格内:
+## 区分三种顺序
 
-- 使用一个命名区域(例如:
-  
-  网格区域: 页眉
-  
-  )
-- 使用行/列任务(例如:
-  
-  网格栏: 2 / 4
-  
-  )
-- 使用自动放置(例如)
-  
-  网格自动流量:行密度
-  
-  )
+一个页面可能同时存在几种相关顺序：
 
-所有这些选择都有可能导致网格儿童的排列顺序: *doesn’t* 匹配其顺序 DOM. 无法保证要素在 HTML 标记将匹配屏幕上的视觉顺序。
+- **DOM 顺序：** 元素在文档中的排列。
+- **视觉顺序：** Grid 绘制盒子的位置顺序。
+- **顺序导航与阅读顺序：** 键盘焦点和线性呈现使用的次序。
 
-这对大多数用户来说并不是个问题, 但让我们考虑这如何影响使用键盘导航的人。 **Try tabbing between the buttons below:**
-
-以下是你应该看到的:
-
-键盘用户期望标签导航遵循逻辑序列,从左到右,从上到下. 在此情况下,我认为制表顺序应该是D → C → A → B,而是按照加价中指定的顺序:
+Grid 定位和 `order` 会影响布局与绘制，但 DOM 仍是表达含义的可靠来源。不要依赖 CSS 定位，把结构错误的文档伪装成逻辑正确的页面。
 
 ```html
-<button class="btn one">A</button>
-<button class="btn two">B</button>
-<button class="btn three">C</button>
-<button class="btn four">D</button>
-```
+<main class="article-layout">
+  <article>Main story</article>
+  <aside>Related stories</aside>
+</main>
 
-像这样的焦点跳遍了各地 简直让人迷惑不解 对于鼠标用户来说,一个粗略的类比是如果滚动部分页面方向相反。
-
-在这种情况下,解决办法相当简单:我们可以重新安排 DOM 节点可以匹配视觉顺序。 情况如下:
-
-```html
-<!-- ✂️ Styles have been moved to /styles.css -->
-
-<div class="wrapper">
-  <!-- 👇 Rearranged DOM nodes: -->
-  <button class="btn four">D</button>
-  <button class="btn three">C</button>
-  <button class="btn one">A</button>
-  <button class="btn two">B</button>
-</div>
-```
-
-但是,如果我们 *can’t* 通过重新安排 DOM 节点?
-
-例如,假设我们有一个响应性设计,根据视图大小改变布局:
-
-```html
 <style>
-  /*
-    On mobile, all three children stack vertically:
-  */
-  .wrapper {
+  .article-layout {
     display: grid;
-    grid-template-areas:
-      'header'
-      'sidebar'
-      'main-content';
-    grid-template-columns: 1fr;
-    grid-template-rows: 80px 1fr 1fr;
+    grid-template-columns: minmax(0, 2fr) minmax(14rem, 1fr);
+    gap: 2rem;
   }
-  
-  /* On desktop, the layout shifts: */
-  @media (min-width: 450px) {
-    .wrapper {
-      grid-template-areas:
-        'sidebar header'
-        'sidebar main-content';
-      grid-template-columns: 250px 1fr;
-      grid-template-rows: 80px 1fr;
+
+  @media (width < 42rem) {
+    .article-layout {
+      grid-template-columns: 1fr;
     }
   }
-
-  aside {
-    grid-area: sidebar;
-  }
-  header {
-    grid-area: header;
-  }
-  main {
-    grid-area: main-content;
-  }
 </style>
-<div class="wrapper">
-  <aside>Aside</aside>
-  <header>Header</header>
-  <main>Main</main>
-</div>
 ```
 
-在更大的屏幕上, `<aside>` 在视觉顺序中第一, 但是在较小的屏幕上, `<header>` 先来 我们无法匹配 DOM 命令到视觉命令,因为视觉命令根据窗口宽度而改变。
+DOM 表达了预期阅读顺序：先正文，再相关材料。在两种尺寸下都不需要视觉重排。
 
-这里还有一个例子:如果我们设定 `grid-auto-flow: row dense`? 。 。 。 正如我们在上一节课的结尾所看到的那样,这个声明将促使网格算法重新排列网格子以避免漏洞,动态地改变视觉秩序.
-
-有很多情况 CSS Grid 当它只是 *not practical* 以确保 DOM 命令匹配网格子的视觉顺序。 **Fortunately, a modern CSS feature offers a solution to this long-standing problem.**
-
-那个 `reading-flow` CSS 属性允许我们推翻默认的标签顺序,而使用可视命令。 看看这个:
+## 显式定位不会改写文档
 
 ```html
-<style>
-  .wrapper {
-    display: grid;
-    /* 👇 The magic property 👇 */
-    reading-flow: grid-rows;
-  }
-  
-  /* ✂️ Styles have been moved to /styles.css */
-</style>
-
-<div class="wrapper">
-  <!-- Back to the original problematic order: -->
-  <button class="btn one">A</button>
-  <button class="btn two">B</button>
-  <button class="btn three">C</button>
-  <button class="btn four">D</button>
+<div class="dashboard">
+  <a class="reports" href="/reports">Reports</a>
+  <a class="alerts" href="/alerts">Alerts</a>
+  <a class="settings" href="/settings">Settings</a>
 </div>
+
+<style>
+  .dashboard {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  .settings {
+    grid-area: 1 / 1;
+  }
+</style>
 ```
 
-如果你正在使用一个支持的浏览器,你现在应该看到焦点按正确的顺序排列:D~C~A~B.
+“Settings” 被绘制在第一个单元格，但在 DOM 中仍是第三个链接。视觉用户看到的顺序可能与键盘用户遇到的顺序不同。这种不一致通常意味着应该调整标记顺序，或重新考虑空间排列。
 
-在这个例子中, `reading-flow` 改为: `grid-rows`,从左到右通过每行,从上行到下行。 此财产尊重 `writing-mode`,因此水平顺序会用右向左语言翻转。
+## 密集放置只适合顺序无关的内容
 
-我们也可以用这房子 Flexbox 设置为 `flex-visual`我们甚至可以建立我们的 *own* 设置为 `source-order` 适用a `reading-order` 每个孩子的整数。 *
+```css
+.gallery {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  grid-auto-flow: dense;
+}
 
-也就是说, `reading-flow` 让我们选择在穿越时如何命令元素。 这适用于制表命令,但也会影响诸如为屏幕阅读器宣布内容的顺序等. 到目前为止,辅助技术依赖 *exclusively* 编辑 DOM 命令,基于 HTML 标记,当真正的这种关切应该由演示层处理时, CSS.
+.gallery .wide {
+  grid-column: span 2;
+}
+```
 
-你可以多学点 `reading-flow` 以及相关 `reading-order` 迪·张和瑞秋·安德鲁的这篇精彩文章:
+`dense` 会回填空位，因此可能把后面的项目在视觉上放到前面。它适合每项互相独立的装饰图片拼贴，不适合排名结果、操作步骤、对话或控件。
 
-- 使用 CSS 逻辑顺序焦点导航的读取流程
+## 渐进增强的 reading-flow 控制
 
-> 浏览器支持
->
-> 截至2025年12月 `reading-flow` 只在Chrome、Edge和Opera中支持。 它就坐着 [around 71%](https://caniuse.com/wf-reading-flow) 有轨浏览器
->
-> 这个 *feels* 因此我希望浏览器的支持在明年左右会有相当的改善。
->
-> 同时,还是个好主意, DOM 如果可能,请按目视顺序排列。 如果有的话 *can’t* 留着 DOM 与视觉秩序同步 `reading-flow` 是一个巨大的渐进式增强。
+CSS Display Level 4 定义了 `reading-flow`，用于线性导航顺序确实需要跟随视觉网格的场景：
+
+```css
+@supports (reading-flow: grid-rows) {
+  .dashboard {
+    reading-flow: grid-rows;
+  }
+}
+```
+
+`grid-rows` 跟随视觉行顺序，`grid-columns` 跟随列，`grid-order` 跟随被 `order` 调整后的文档顺序。直接子元素还可以用 `reading-order` 加入更早或更晚的序数组。
+
+```css
+@supports (reading-order: -1) {
+  .dashboard {
+    reading-flow: source-order;
+  }
+
+  .dashboard .urgent {
+    reading-order: -1;
+  }
+}
+```
+
+应把这些属性视为渐进增强：
+
+- 没有它们时，DOM 仍必须有意义；
+- 在目标浏览器中测试键盘顺序和辅助技术行为；
+- 针对具体的响应式排序问题使用，而不是全局重置；
+- 不要把阅读顺序与绘制顺序混为一谈——这些属性不会移动盒子。
+
+## 实用检查流程
+
+发布经过重排的网格之前：
+
+1. 禁用 CSS，从头到尾阅读文档。
+2. 不用指针设备，按 Tab 遍历所有交互元素。
+3. 在每个断点比较可见顺序和焦点顺序。
+4. 确认标题和地标组成合理结构。
+5. 如果逻辑上只有一种正确顺序，优先修改 DOM。
+
+最安全的网格，是视觉顺序与文档顺序本来就一致的网格。

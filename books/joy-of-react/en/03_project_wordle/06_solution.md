@@ -1,28 +1,18 @@
-# Solution
+# Solution and Design Decisions
 
-Source: https://courses.joshwcomeau.com/joy-of-react/project-wordle/06-solution
+The following sections describe one complete design for the five exercises. Compare state ownership, component responsibilities, and edge cases rather than expecting identical file boundaries or variable names.
 
 ## Exercise 1: GuessInput
 
 > Hint
 >
-> This exercise requires us to wire up a text input and a form. Check out the [Data Binding](https://courses.joshwcomeau.com/joy-of-react/02-state/04.01-data-binding) and [Form Submission](https://courses.joshwcomeau.com/joy-of-react/02-state/04.02-on-click-parable) lessons for a refresher!
+> Connect a controlled text input to a form. Submit through the form's `onSubmit` handler so that the button, Enter key, and assistive technology all use the same path.
 
-> Video skipped.
+`GuessInput` owns the tentative value. On submission it prevents navigation, sends the normalized guess to its parent, and clears the field.
 
-- View solution code on Github
-
-You can learn more about the `npm run new-component` command in the [“Getting Started” video](https://courses.joshwcomeau.com/joy-of-react/project-wordle/04-overview).
-
-> Switching from “minLength” to “pattern”
+> Expressing the complete constraint
 >
-> In the video above, I mentioned that the `minLength` attribute sometimes seems not to work. Several other students have run into this issue. It turns out, bewildering, that the `.toUpperCase()` is to blame!
->
-> The reason I wasn't running into the problem in the video is because I was holding “shift” as I typed. The issue occurs when the `.toUpperCase()` method actually changes the characters entered.
->
-> This isn't a problem with React specifically; I was able to reproduce the same issue in vanilla JavaScript and HTML. For some reason, transforming the `value` on an input causes the `minLength` attribute to fail.
->
-> To address this issue, I've updated the solution to use the `pattern` validation attribute instead:
+> `minLength` and `maxLength` express the length requirement, but not the allowed characters. A `pattern` can state the full requirement—exactly five ASCII letters:
 >
 > ```jsx
 > <input
@@ -36,59 +26,39 @@ You can learn more about the `npm run new-component` command in the [“Getting 
 >
 > The `pattern` attribute uses [Regular Expression syntax](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Guide/Regular_Expressions). Specifically what we're saying here is that the acceptable characters are letters (`[a-zA-Z]`), and that there should be exactly 5 of them `{5}`.
 >
-> We also add the `title` attribute for clarification; if the user tries to submit the form and the validation isn't met, they'll be shown a message like this:
+> `[a-zA-Z]` matches one ASCII letter and `{5}` requires exactly five repetitions. The `title` supplies an additional format hint when native constraint validation rejects the value:
 >
 > ![An input with the text “HIYA”. The tooltip says “Please match the requested format: 5 letter word”](../../images/03_project_wordle_06_01_an_input_with_the_text_hiya_the_tooltip_says_please_match_the_requested_format_5.png)
 >
-> I decided to keep `minLength` and `maxLength` even though they're being overruled by `pattern`; hopefully, browsers will fix this issue someday and we can remove the `pattern` and `title`.
->
-> I've also removed the conditional `window.alert` from the solution as well, since this validation works reliably.
-
-> Missing help circle?
->
-> In the video above, a help circle appears in the top-right corner of the page. You might be wondering why your project doesn't include this icon.
->
-> When I recorded this video, I had created a help component that provided context about what this game was, but the code for it wound up being non-trivial, and I worried about distracting you from the tasks at hand. So I removed it from the version of the project you're working on.
->
-> Sorry for the confusion!
+> Keep `required`, `minLength`, and `maxLength` as explicit constraints. Once the form owns validation, a separate `window.alert` would duplicate the same rule.
 
 ## Exercise 2: Keeping track of guesses
 
 > Hint
 >
-> In our `Game` component, we probably want to keep track of the user's guesses in an array, held in state.
->
-> You might wish to revisit the [Iteration lessons](https://courses.joshwcomeau.com/joy-of-react/01-fundamentals/06-iteration).
+> `Game` should keep submitted guesses in an ordered array in state.
 
-> Video skipped.
-
-- View solution code on Github
-
-We see some modern JS tricks in this one, including [spread syntax 👀](https://courses.joshwcomeau.com/joy-of-react/10-javascript-primer/12-rest-spread), [array destructuring 👀](https://courses.joshwcomeau.com/joy-of-react/10-javascript-primer/06-array-destructuring), and [object destructuring 👀](https://courses.joshwcomeau.com/joy-of-react/10-javascript-primer/05-object-destructuring). Check out those respective lessons in the JavaScript Primer bonus module if you're not sure how they work!
+For each submission, create a new array containing the old guesses and the new value, then pass it to the setter. Do not mutate the current array in place. The resulting array drives both the history and the number of attempts.
 
 ## Exercise 3: Guess slots
 
 > Hint
 >
-> You'll need to generate a bunch of squares for each guess. This can be done using the provided [`range` utility](https://courses.joshwcomeau.com/joy-of-react/01-fundamentals/08-range-util).
+> Each row contains five letter cells and the board contains six rows. The provided `range` helper can generate those fixed positions.
 
-> Video skipped.
-
-- View solution code on Github
+Split the board into a results list, one guess row, and individual cells. Submitted rows show letters; unused rows render empty cells. Index keys are appropriate for these fixed positions because the slots never reorder.
 
 ## Exercise 4: Game logic
 
 > Hint
 >
-> In this exercise, we need to conditionally apply CSS classes. We see some examples of this in the [Styling exercises](https://courses.joshwcomeau.com/joy-of-react/01-fundamentals/09.02-styling-exercises).
+> The checking helper returns a status for each letter. Apply a class from that status to show a correct, misplaced, or incorrect letter.
 
-> Video skipped.
-
-- View solution code on Github
+Run the checker while rendering a submitted row. The raw guesses are independent state; the per-letter result is derived from a guess and the current answer.
 
 > A different structure?
 >
-> Several students have taken a different approach for this one: they've evaluated the guess *before* adding it to the state, like this:
+> It is also possible to evaluate a guess before storing it:
 >
 > ```jsx
 > function Game() {
@@ -108,49 +78,173 @@ We see some modern JS tricks in this one, including [spread syntax 👀](https:/
 > }
 > ```
 >
-> At this point in the course, we're still getting comfortable with the fundamentals, and either solution is 100% valid. You can absolutely solve it this way!
->
-> That said, one of my “happy practices” is to store the *minimum amount* of stuff in state, and to derive things whenever possible.
->
-> [Later in the course](https://courses.joshwcomeau.com/joy-of-react/05-happy-practices/03-deriving-state), we'll revisit this exact problem, and I'll share my rationale for why I prefer to store the “raw” guesses in state. It's not something you need to worry about now though. 😄
+> This works, but storing raw guesses is usually easier to maintain. The checked result can always be derived from “guess + answer”, so storing both creates two representations that could drift apart.
 
 > Importing instead of passing props?
 >
-> In my solution, I pass the `answer` prop through the application, so that our `Guess` component can tell whether the guess is correct or not.
->
-> Some students have instead solved this problem by exporting the correct answer and importing it in the `Guess.js` file, and have wondered if this is an acceptable approach.
->
-> **This is totally valid.** Honestly, it keeps the code a lot simpler!
->
-> **So why didn't I do it this way?** Well, here's the catch: it only works for *immutable data.* We aren't allowed to ever update or change an import.
->
-> One of the stretch goals for this project is to implement a "restart" feature, where the user can start again with a brand-new word. In that case, `answer` changes over time, and so we can't rely on import/export.
->
-> Similarly, in real-world projects, we're often dealing with data pulled from a database and sent over the network. In these cases, we also can't rely on import/export, because the data isn't *known* at first.
->
-> That said, for this exercise, **either approach is acceptable.** You can always refactor later if you want to give the stretch goal a shot!
+> Importing the answer is valid when it is an immutable module constant. It is not a good representation for runtime data: a restart feature changes the answer, and production data may arrive asynchronously from a server. State or an upstream data source can pass such a value through props or Context. Prop-based ownership therefore leaves more room for extension.
 
 ## Exercise 5: Winning and losing
 
 > Hint
 >
-> To keep track of the game status, I recommend creating a `status` variable that can hold 3 possible values: `running`, `won`, and `lost`.
->
-> Then, we can conditionally render a banner based on this status. No banner for `running`, a win banner for `won`, and a lose banner for `lost`.
->
-> You might wish to review the lesson on [Conditional Rendering with &&](https://courses.joshwcomeau.com/joy-of-react/01-fundamentals/07.02-and-and).
+> Derive a `status` value with three possible states: `running`, `won`, and `lost`. Render no banner while running, a success banner after a correct guess, and a failure banner after the sixth incorrect guess.
 
-> Video skipped.
+If the latest guess equals the answer, the status is `won`. Otherwise it becomes `lost` when the guess count reaches six, and remains `running` before that. Disable or remove the input after the game ends so a seventh guess cannot be submitted.
 
-- View solution code on Github
+## Reference implementation
 
-You can view all of the final code [on the “solution” branch](https://github.com/joy-of-react/project-wordle/compare/solution) on Github.
+The core files below form a complete data flow. `GuessInput` owns only the unfinished text:
 
-## Stretch Goals
+```jsx
+function GuessInput({ gameStatus, onSubmitGuess }) {
+  const [tentativeGuess, setTentativeGuess] = React.useState('');
 
-- View solution code on Github
+  function handleSubmit(event) {
+    event.preventDefault();
+    onSubmitGuess(tentativeGuess);
+    setTentativeGuess('');
+  }
 
-This solution solves the two stretch goal examples provided:
+  return (
+    <form onSubmit={handleSubmit} className="guess-input-wrapper">
+      <label htmlFor="guess-input">Enter guess:</label>
+      <input
+        id="guess-input"
+        type="text"
+        required
+        disabled={gameStatus !== 'running'}
+        minLength={5}
+        maxLength={5}
+        pattern="[a-zA-Z]{5}"
+        title="5 letter word"
+        value={tentativeGuess}
+        onChange={(event) => {
+          setTentativeGuess(event.target.value.toUpperCase());
+        }}
+      />
+    </form>
+  );
+}
+```
 
-1. Adding a visible keyboard.
-2. Adding a “restart” button when the game ends.
+The board always renders six rows. A submitted row derives its letter statuses with `checkGuess`; an unused row renders five empty cells:
+
+```jsx
+function Cell({ letter, status }) {
+  const className = status ? `cell ${status}` : 'cell';
+
+  return (
+    <span className={className} aria-hidden="true">
+      {letter}
+    </span>
+  );
+}
+
+function Guess({ value, answer }) {
+  const result = checkGuess(value, answer);
+  const accessibleLabel = result
+    ? result
+        .map(({ letter, status }) => `${letter}: ${status}`)
+        .join(', ')
+    : 'Empty guess row';
+
+  return (
+    <p className="guess" aria-label={accessibleLabel}>
+      {range(5).map((index) => (
+        <Cell
+          key={index}
+          letter={result?.[index].letter}
+          status={result?.[index].status}
+        />
+      ))}
+    </p>
+  );
+}
+
+function GuessResults({ guesses, answer }) {
+  return (
+    <div className="guess-results" aria-label="Guess results">
+      {range(NUM_OF_GUESSES_ALLOWED).map((index) => (
+        <Guess
+          key={index}
+          value={guesses[index]}
+          answer={answer}
+        />
+      ))}
+    </div>
+  );
+}
+```
+
+`Game` owns the submitted guesses. The win/loss state is derived rather than synchronized through a second setter:
+
+```jsx
+const answer = sample(WORDS);
+
+function Game() {
+  const [guesses, setGuesses] = React.useState([]);
+
+  const gameStatus =
+    guesses.at(-1) === answer
+      ? 'won'
+      : guesses.length >= NUM_OF_GUESSES_ALLOWED
+        ? 'lost'
+        : 'running';
+
+  function handleSubmitGuess(tentativeGuess) {
+    if (gameStatus !== 'running') {
+      return;
+    }
+
+    setGuesses((currentGuesses) => [
+      ...currentGuesses,
+      tentativeGuess,
+    ]);
+  }
+
+  return (
+    <>
+      <GuessResults guesses={guesses} answer={answer} />
+      <GuessInput
+        gameStatus={gameStatus}
+        onSubmitGuess={handleSubmitGuess}
+      />
+
+      {gameStatus === 'won' && (
+        <div className="happy banner" role="status">
+          <p>
+            <strong>Congratulations!</strong> Got it in{' '}
+            <strong>
+              {guesses.length === 1
+                ? '1 guess'
+                : `${guesses.length} guesses`}
+            </strong>
+            .
+          </p>
+        </div>
+      )}
+
+      {gameStatus === 'lost' && (
+        <div className="sad banner" role="status">
+          <p>
+            Sorry, the correct answer is{' '}
+            <strong>{answer}</strong>.
+          </p>
+        </div>
+      )}
+    </>
+  );
+}
+```
+
+The checking helper must handle repeated letters by consuming exact matches first, then misplaced matches from the remaining answer letters. A one-pass “does the answer include this letter?” check over-counts duplicates.
+
+You can view all of the final code [on the “solution” branch](https://github.com/joy-of-react/project-wordle/compare/solution) on GitHub.
+
+## Stretch goals
+
+Two useful extensions are:
+
+1. Add a visible keyboard and derive each key's status from the submitted guesses.
+2. Show a restart button after the game ends. A restart should choose a new answer and reset the guesses together, so the board and game status cannot drift apart.

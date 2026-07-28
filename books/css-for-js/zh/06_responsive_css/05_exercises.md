@@ -1,24 +1,16 @@
-# 练习
+# 媒体查询练习
 
-Source: https://courses.joshwcomeau.com/css-for-js/05-responsive-css/05-exercises
+## 练习一：可消失的侧边栏
 
-## 丢弃侧边栏
+从一个包含导航和主内容的两栏页面开始。当宽度小于 `43.75em` 时移除侧边栏，让文章占满可用空间；达到该宽度后恢复侧边栏，并调整外围间距。
 
-下方可找到两栏布局:一个带有导航链接的侧边栏,以及一个主要内容区.
+如果侧边栏是页面唯一的主导航，就不能让这些目的地在窄屏上彻底消失。请为窄屏布局提供功能等效的菜单按钮。
 
-更新代码,使导航柱消失在宽小于700px的窗口上:
-
-使用移动第一或桌面第一方法解决这个问题。
-
-**Solution:**
-
-> 视频跳过 。
-
-解决方案的代码 :
+### 解法
 
 ```css
 .wrapper {
-  padding: 32px;
+  padding: 2rem;
 }
 
 .sidebar {
@@ -26,55 +18,115 @@ Source: https://courses.joshwcomeau.com/css-for-js/05-responsive-css/05-exercise
 }
 
 main {
-  border-radius: 16px;
+  min-width: 0;
+  border-radius: 1rem;
 }
 
-@media (min-width: 700px) {
+@media (width >= 43.75em) {
   .wrapper {
-    padding: 32px 0;
+    display: grid;
+    grid-template-columns: 14rem minmax(0, 1fr);
+    padding-inline-end: 0;
   }
 
   .sidebar {
-    display: revert;
+    display: block;
   }
 
   main {
-    border-radius: 16px 0 0 16px;
+    border-radius: 1rem 0 0 1rem;
   }
 }
 ```
 
-## 移动模式
+基础布局在查询尚未匹配时已经可用。`minmax(0, 1fr)` 与 `min-width: 0` 允许长内容收缩，而不是把整个页面撑出横向滚动条。
 
-在这个练习中,我们得到了一个预建模式的应用程序,并被要求使其具有移动响应性.
+## 练习二：响应式模态框
 
-以下是目前缩水时的样子:
+构建一个模态框：宽屏上居中且有最大尺寸，低于 `40em` 时变成全屏面板。
 
-您的任务就是添加移动样式, 这样模式可以占据全屏幕, 像这样:
+![占满移动设备可用屏幕的模态框](../../images/06_responsive_css_05_01_a_well_designed_mobile_modal.png)
 
-![A well-designed mobile modal](../../images/06_responsive_css_05_01_a_well_designed_mobile_modal.png)
+应优先使用原生 `<dialog>` 或维护良好的对话框组件，而不是用普通 `<div>` 从头模拟。模态框不仅需要固定定位，还必须具备可访问名称、键盘焦点管理、Escape 关闭、焦点归还，以及让背景不可交互的能力。
 
-这项工作将在 CodeSandbox:
+### 解法
 
-- 访问启动码
+```html
+<button id="open-settings">Open settings</button>
 
-**Solution:**
+<dialog class="settings-dialog" aria-labelledby="settings-title">
+  <form method="dialog" class="settings-dialog__panel">
+    <header>
+      <h2 id="settings-title">Settings</h2>
+      <button value="cancel" aria-label="Close settings">×</button>
+    </header>
 
-> 视频跳过 。
+    <label>
+      Display name
+      <input name="display-name" autocomplete="name">
+    </label>
 
-- 查看最终解决方案代码
+    <footer>
+      <button value="cancel">Cancel</button>
+      <button value="save">Save</button>
+    </footer>
+  </form>
+</dialog>
 
-## 奖励:建造无障碍模式
+<script>
+  const dialog = document.querySelector('.settings-dialog');
+  const openButton = document.querySelector('#open-settings');
 
-> 视频跳过 。
+  openButton.addEventListener('click', () => dialog.showModal());
+  dialog.addEventListener('click', (event) => {
+    if (event.target === dialog) dialog.close('cancel');
+  });
+</script>
+```
 
-**Note:** 在这个视频中,我使用Reach UI,但是这个库已经不再被积极维护. 相反,我建议使用 `<Dialog>` 来自 [Radix Primitives](https://www.radix-ui.com/docs/primitives/components/alert-dialog).
+```css
+.settings-dialog {
+  width: min(32rem, calc(100% - 2rem));
+  max-height: min(42rem, calc(100% - 2rem));
+  padding: 0;
+  border: 0;
+  border-radius: 1rem;
+  overflow: auto;
+}
 
-还有,如果你不使用 React,还可以使用其他工具来构建无障碍模式:
+.settings-dialog::backdrop {
+  background: rgb(0 0 0 / 0.55);
+}
 
-- a11y-对话框
-  
-  一个香草 JS 解决方案
-- vue-accessibility-模式
-  
-  (我没有亲自使用过这个,但我戳了一下演示,看起来很扎实)
+.settings-dialog__panel {
+  display: grid;
+  gap: 1.5rem;
+  padding: 1.5rem;
+}
+
+.settings-dialog header,
+.settings-dialog footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+@media (width < 40em) {
+  .settings-dialog {
+    width: 100%;
+    max-width: none;
+    height: 100%;
+    max-height: none;
+    margin: 0;
+    border-radius: 0;
+  }
+
+  .settings-dialog__panel {
+    min-height: 100%;
+    grid-template-rows: auto 1fr auto;
+  }
+}
+```
+
+测试时应覆盖打开、关闭、重复打开、Escape、Tab 与 Shift+Tab、屏幕阅读器命名、文字缩放和屏幕键盘。维护良好的组件库可以补充策略与动画，但仍不能替代对最终组合结果的测试。

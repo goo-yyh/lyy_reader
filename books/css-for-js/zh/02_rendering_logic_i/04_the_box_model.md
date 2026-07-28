@@ -1,68 +1,30 @@
 # 盒模型
 
-Source: https://courses.joshwcomeau.com/css-for-js/01-rendering-logic-1/04-the-box-model
+布局引擎会把大多数可见元素表示为矩形盒子。从内到外，每个盒子包含四个区域：
 
-最常见的 CSS 面试题大概就是这个：
+1. **内容（content）**——文字、图片或子盒子。
+2. **内边距（padding）**——内容周围的透明空间。
+3. **边框（border）**——围在内边距外侧、可以显示也可以透明的边缘。
+4. **外边距（margin）**——边框之外、用于分隔当前盒子与其他盒子的空间。
 
-> 你能解释一下盒模型吗？
+![Illustration of a person in a winter coat, with a scarf and hat.](../../images/02_rendering_logic_i_04_01_illustration_of_a_man_in_a_winter_coat_with_scarf_and_hat.png)
 
-它就像 CSS 版本的“什么是闭包？”或者“经典继承和原型继承有什么区别？”。
+可以用冬装来帮助记忆：人本身是内容，填充物是内边距，外套面料是边框，人与人之间的私人空间则是外边距。
 
-因为这个问题太常见了，你可能在准备面试时读过相关内容，或者在训练营里学过。通常来说，给出的答案会比较浅，只是快速略过很多细节。这有点可惜，因为盒模型是 CSS 渲染模型中非常关键的一部分！
+不过这个类比也有边界。内边距和边框属于渲染出来的盒子，外边距位于盒子之外。元素背景默认会绘制到内边距中，并延伸到边框下方，却不会绘制到外边距中。
 
-接下来的几节课里，我们会更深入一点，学习浏览器如何使用盒模型来决定布局。
+## `width` 设置的是哪一个盒子？
 
-## 冬季层次
+答案取决于 `box-sizing`。
 
-组成盒模型的四个方面是：
-
-1. Content
-2. Padding
-3. Border
-4. Margin
-
-一个有帮助的类比，是想象一个人冬天出门散步，穿着一件厚厚的蓬松外套：
-
-![illustration of a man in a winter coat, with scarf and hat](../../images/02_rendering_logic_i_04_01_illustration_of_a_man_in_a_winter_coat_with_scarf_and_hat.png)
-
-- 
-  content
-  
-  是这个人本身，也就是外套里面的人。
-- 
-  padding
-  
-  是外套里的聚酯填充物。填充物越多，外套就越蓬松，这个人占用的空间也越大。
-- 
-  border
-  
-  是外套的面料。它有厚度和颜色，也会影响这个人的外观。
-- 
-  margin
-  
-  是这个人的“私人空间”。正如我们近年来学到的，周围保留 2 米（6 英尺）的空间是件好事。
-
-我们会继续学习这些属性；除了概念模型以外，要有效使用它们，其实还有不少出人意料的细微差别！
-
-## 在浏览器中调试
-
-> Video skipped.
-
-## Box Sizing
-
-当我们说一个元素的 `width` 应该是 `100%` 时，它实际意味着什么？
-
-事实证明，浏览器的理解可能和你略有不同。我们来探索一下。
-
-这些方面会影响元素尺寸。
-
-下面这段代码会在屏幕上画出一个黑色矩形（来自 border）。这个矩形的尺寸是多少？
+它的初始值是 `content-box`。在这种模型中，`width` 和 `height` 设置的是**内容盒**尺寸，内边距和边框会加在这些尺寸之外。
 
 ```html
 <style>
   section {
     width: 500px;
   }
+
   .box {
     width: 100%;
     padding: 20px;
@@ -75,48 +37,104 @@ Source: https://courses.joshwcomeau.com/css-for-js/01-rendering-logic-1/04-the-b
 </section>
 ```
 
-> Exercise content skipped.
+`.box` 的内容宽度是 500px，它的边框盒宽度为：
 
-![screenshot of the thing element, showing the box model calculations](../../images/02_rendering_logic_i_04_02_screenshot_of_the_thing_element_showing_the_box_model_calculations.png)
+```text
+500px content
++ 40px horizontal padding
++  8px horizontal border
+= 548px border-box width
+```
 
-当我们把 `.box` 设置为 `width: 100%` 时，我们是在说这个盒子的 *内容尺寸* 应该等于可用空间，也就是 `500px`。padding 和 border 会在这个基础上 *额外加上去*。
+因此，它会溢出宽度为 500px 的 section。如果还有外边距，外边距会继续位于这个 548px 边框盒之外。
 
-最终盒子的宽度会是 548px，因为左右两侧各加了 20px 的 padding 和 4px 的 border：`500 + 20 * 2 + 4 * 2`。
+![Browser developer tools showing the box-model calculation.](../../images/02_rendering_logic_i_04_02_screenshot_of_the_thing_element_showing_the_box_model_calculations.png)
 
-高度也会发生同样的事情：因为元素是空的，它的内容尺寸是 0px，然后同样的 border 和 padding 会叠加在上面。
-
-这种行为很令人意外，通常也不是我们作为开发者想要的！好在浏览器提供了一个逃生出口。
-
-`box-sizing` 这个 CSS 属性允许我们改变尺寸计算规则。默认值（`content-box`）只考虑内部内容，但它还提供了另一个值：`border-box`。
-
-使用 `box-sizing: border-box` 时，行为会 **直观得多**。
-
-> Video skipped.
-
-你可以在这里玩一玩视频里的代码片段：
+使用 `border-box` 后，声明尺寸会包含内容、内边距和边框：
 
 ```html
+<style>
+  section {
+    width: 500px;
+  }
+
+  .box {
+    box-sizing: border-box;
+    width: 100%;
+    padding: 20px;
+    border: 4px solid;
+  }
+</style>
+
 <section>
-  <p>Hello World</p>
+  <div class="box"></div>
 </section>
 ```
 
-### 新默认值
+现在边框盒恰好是 500px。浏览器从中减去 40px 内边距和 8px 边框，留下 452px 的内容盒。
 
-与其记得在每个布局元素上切换 box-sizing，我们可以用下面这段方便的 CSS 代码，把它设置成 *所有* 元素的默认值：
+`box-sizing` 同样会影响 `min-width`、`max-width`、`min-height` 和 `max-height`。无论选择哪种模型，声明尺寸都不包含外边距。
+
+## 设置项目级默认值
+
+许多项目会让所有元素都采用 `border-box`，这样增加内边距或边框时，组件的外部尺寸仍然稳定：
 
 ```css
+html {
+  box-sizing: border-box;
+}
+
 *,
 *::before,
 *::after {
-  box-sizing: border-box;
+  box-sizing: inherit;
 }
 ```
 
-这是我 [自定义 CSS reset](https://www.joshwcomeau.com/css/custom-css-reset/) 里的第一条规则，而且可以说是最重要的一条。有了这个 box-sizing 模型，一切都会直观很多！
+`box-sizing` 默认不会继承。第一条规则让根元素采用 `border-box`；第二条规则则让所有元素以及它们生成的 `::before`、`::after` 盒子显式继承这个选择。
 
-> 为什么要包含伪元素？
->
-> 你可能会疑惑：为什么需要添加 `*::before` 和 `*::after`？通配选择器（`*`）不应该选中 *所有东西* 吗？
->
-> 嗯，是也不是。`*` 选择器会选中所有 *元素*，但 `::before` 和 `::after` 不被视为元素。它们是 *伪*元素。因此我们需要显式选中它们。
+这种基于继承的重置也很容易在某个子树边界上改写：
+
+```css
+.legacy-widget {
+  box-sizing: content-box;
+}
+```
+
+使用 `box-sizing: inherit` 的后代会跟随这个组件的选择。
+
+两种模型并不存在放之四海而皆准的“正确答案”。`border-box` 通常更适合布局尺寸；如果必须让内容区域保持精确尺寸，`content-box` 也很有用。关键在于知道一条尺寸声明控制的是哪条边。
+
+正式行为可以参考 [`box-sizing` 属性文档](https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/Properties/box-sizing)。
+
+## 练习
+
+计算下面盒子的内容盒、边框盒和外边距盒宽度：
+
+```css
+.box {
+  box-sizing: border-box;
+  width: 300px;
+  padding-inline: 24px;
+  border-inline: 6px solid;
+  margin-inline: 10px;
+}
+```
+
+然后把 `box-sizing` 改成 `content-box`，再计算一次。
+
+### 解答
+
+使用 `border-box` 时：
+
+- 边框盒：300px
+- 内容盒：`300 - 48 - 12 = 240px`
+- 外边距盒：`300 + 20 = 320px`
+
+使用 `content-box` 时：
+
+- 内容盒：300px
+- 边框盒：`300 + 48 + 12 = 360px`
+- 外边距盒：`360 + 20 = 380px`
+
+外边距始终位于两种尺寸模型之外。

@@ -1,7 +1,5 @@
 # Fetching on Mount
 
-Source: https://courses.joshwcomeau.com/joy-of-react/03-hooks/07.02-fetching-on-mount
-
 In the previous lesson, we saw how to make a network request in response to an event, like a form submission. But what if we need to fetch data to populate the *initial* view?
 
 For example, let's suppose we're building a weather app. We want to show the user what the current temperature is in their area:
@@ -12,20 +10,14 @@ We want to show the temperature *immediately*, right when the component mounts.
 
 **This is a surprisingly thorny problem.** It might seem like a slight difference, fetching on *mount* instead of fetching on *event*, but it opens a whole can of worms.
 
-First, the ergonomics are tricky. In order to fetch on mount, we'd generally use the `useEffect` hook, but there are some gotchas around using async/await in an effect (covered in an [upcoming lesson](https://courses.joshwcomeau.com/joy-of-react/03-hooks/07.04-async-await)).
+First, the ergonomics are tricky. In order to fetch on mount, we'd generally use the `useEffect` hook, but there are some gotchas around using async/await in an effect (covered in an [upcoming lesson](../12_javascript_primer/18_async_await.md)).
 
 And also, if we want to solve this problem in a robust, production-ready way, there are *all sorts* of concerns we need to worry about, including:
 
-- Caching
-  
-  the response so that it can be reused by multiple components across the app.
-- Revalidating
-  
-  the data so that it never becomes too stale.
+- Caching the response so that it can be reused by multiple components across the app.
+- Revalidating the data so that it never becomes too stale.
 
-This is a rabbit hole we could get lost in for days. 😬
-
-As a result, it's become standard in the community to use a tool to help with this stuff. The [React docs](https://react.dev/learn/synchronizing-with-effects),* for example, suggest using a package like [React Query](https://tanstack.com/query/v4/?from=reactQueryV3&original=https://react-query-v3.tanstack.com/) or [SWR](https://swr.vercel.app/). In fact, on this course platform, I use SWR to solve all of these hard problems for me!
+Direct Effect-based fetching must also handle races, cancellation, caching, deduplication, retries, and server rendering. Framework data loaders or maintained client caches such as [TanStack Query](https://tanstack.com/query/latest) and [SWR](https://swr.vercel.app/) solve many of these concerns consistently.
 
 ![Screenshot of the SWR homepage](../../images/04_hooks_24_02_screenshot_of_the_swr_homepage.png)
 
@@ -33,9 +25,9 @@ Let's see how it works.
 
 ## Intro to SWR
 
-Here's an MVP? implementation. Feel free to poke and prod at it. We'll go over how it works below.
+Here is a minimal SWR implementation. The explanation follows the code.
 
-```html
+```jsx
 import React from 'react';
 import useSWR from 'swr';
 
@@ -45,15 +37,15 @@ const ENDPOINT =
 async function fetcher(endpoint) {
   const response = await fetch(endpoint);
   const json = await response.json();
-  
+
   return json;
 }
 
 function App() {
   const { data, error } = useSWR(ENDPOINT, fetcher);
-  
+
   console.log(data, error);
-  
+
   return (
     <p>
       Current temperature:
@@ -71,11 +63,9 @@ export default App;
 
 > What's that syntax?
 >
-> This code uses the **optional chaining operator** (`?.`). You can learn more about it in my [“Operator Lookup” tool](https://www.joshwcomeau.com/operator-lookup?match=optional-chaining).
+> This code uses the **optional chaining operator** (`?.`). See the [MDN optional chaining reference](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Operators/Optional_chaining) for its precise short-circuiting behavior.
 
 Let's dig into this code:
-
-Video Summary
 
 On line 2, we import the `useSWR` function from the library:
 
@@ -83,7 +73,7 @@ On line 2, we import the `useSWR` function from the library:
 import useSWR from 'swr';
 ```
 
-This is a [custom hook](https://courses.joshwcomeau.com/joy-of-react/03-hooks/06-custom-hooks). In my opinion, this is *super cool*. We can essentially "borrow" their solution, and implement it in a single line of code, benefitting from the hundreds/thousands of hours the team has spent developing, battle-testing, and iterating on it.
+This is a [custom hook](../04_hooks/20_custom_hooks.md). In my opinion, this is *super cool*. We can essentially "borrow" their solution, and implement it in a single line of code, benefitting from the hundreds/thousands of hours the team has spent developing, battle-testing, and iterating on it.
 
 We use it like this:
 
@@ -138,8 +128,6 @@ While that request is pending, however, we continue to show the old value. **The
 
 This behaviour is customizable, so we can tweak it to our exact needs. There are other benefits as well (eg. caching).
 
-> Video skipped.
-
 ## Loading and error states
 
 Our MVP above doesn't include loading or error states. Let's see how to implement them with SWR.
@@ -188,9 +176,9 @@ const ENDPOINT =
   'https://jor-test-api.vercel.app/api/get-temperature?simulatedError=true';
 ```
 
-This will cause the server to return a 500 [status code 👀](https://courses.joshwcomeau.com/joy-of-react/10-javascript-primer/18-http-status-codes), instead of 200. It will also return the following JSON:
+This will cause the server to return a 500 [status code 👀](../12_javascript_primer/21_http_status_codes.md), instead of 200. It will also return the following JSON:
 
-```jsx
+```json
 {
   "error": "This request returns an error, because the “simulatedError” query parameter was specified."
 }
@@ -237,7 +225,7 @@ With this change done, `data` will be undefined, and `error` will be the object 
 
 Here's the final implementation, with loading and error states:
 
-```html
+```jsx
 import React from 'react';
 import useSWR from 'swr';
 

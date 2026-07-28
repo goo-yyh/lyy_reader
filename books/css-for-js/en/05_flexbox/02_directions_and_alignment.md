@@ -1,180 +1,135 @@
 # Directions and Alignment
 
-Source: https://courses.joshwcomeau.com/css-for-js/04-flexbox/02-cardinality
+Flexbox alignment becomes much easier once every property is tied to an axis.
 
-> Video skipped.
+## Main axis and cross axis
 
-Here's a look at the CSS produced in this video:
+`flex-direction` chooses the main axis:
+
+| Value | Main axis |
+| --- | --- |
+| `row` | The inline axis, from inline-start to inline-end |
+| `row-reverse` | The inline axis with start and end swapped |
+| `column` | The block axis, from block-start to block-end |
+| `column-reverse` | The block axis with start and end swapped |
+
+In horizontal, left-to-right English text, `row` usually looks horizontal from left to right and `column` looks vertical from top to bottom. These are not universal physical directions. Right-to-left text and vertical writing modes change where the logical start and end edges appear.
+
+The cross axis is always perpendicular to the main axis.
+
+## Container alignment properties
 
 ```css
 .wrapper {
   display: flex;
-  flex-direction: row; /* row, column */
-  justify-content: flex-start; /* flex-end, space-between… */
-  align-items: stretch; /* flex-end, baseline… */
+  flex-direction: row;
+  justify-content: space-between;
+  align-items: center;
 }
 ```
 
-The video uses an interactive demo unit to explore different property combinations. You can play with it yourself here:
+- `justify-content` distributes the group along the **main axis** after item sizes and auto margins are resolved.
+- `align-items` supplies the default alignment for items along the **cross axis**.
+- `align-self` lets one item override the container's `align-items` value.
 
-Hello
+The initial `align-items` value is `normal`, which behaves as `stretch` for typical flex items. Stretching only affects an item whose cross size is automatic; an explicit cross-axis `width` or `height`, a relevant intrinsic ratio, or a min/max constraint can limit the result.
 
-to
+Common `justify-content` values include `flex-start`, `flex-end`, `center`, `space-between`, `space-around`, and `space-evenly`. The distributed-space values divide **remaining** space; they do not resize the items themselves.
 
-the
+Common `align-items` values include `stretch`, `flex-start`, `flex-end`, `center`, and `baseline`.
 
-World
+## Exercise 1: Dialog actions
 
-Primary axis
+Place the Cancel and OK buttons at opposite ends of the action row.
 
-Cross axis
-
-flex-direction: row
-
-flex-direction: column
-
-flex-direction: row
-
-Show axis labels
-
-justify-content: flex-start
-
-justify-content: flex-end
-
-justify-content: center
-
-justify-content: space-between
-
-justify-content: space-around
-
-justify-content: space-evenly
-
-justify-content: flex-start
-
-align-items: stretch
-
-align-items: flex-start
-
-align-items: flex-end
-
-align-items: center
-
-align-items: baseline
-
-align-items: stretch
-
-## Exercises
-
-### Dialog actions
-
-Update this dialog so that the buttons are spaced at either end of the dialog:
-
-![](../../images/05_flexbox_02_01_04_02_solution_a.png)
+![Dialog buttons aligned to opposite ends](../../images/05_flexbox_02_01_04_02_solution_a.png)
 
 ```html
-<style>
-  /* TODO */
-</style>
-
-<div class="wrapper">
+<section class="dialog">
   <div class="body">
     <h2>Are you sure?</h2>
     <p>This action cannot be undone.</p>
   </div>
   <footer class="actions">
-    <button class="btn secondary">
-      Cancel
-    </button>
-    <button class="btn primary">
-      OK
-    </button>
+    <button type="button">Cancel</button>
+    <button type="button">OK</button>
   </footer>
-</div>
+</section>
 ```
 
-**Solution:**
-
-> Video skipped.
-
-### Centered
-
-Update this playground so that our golden marble sits in the very center of the viewport:
-
-![](../../images/05_flexbox_02_02_04_02_solution_b.png)
-
-```html
-<style>
-  /* TODO */
-</style>
-
-<div class="marble"></div>
+```css
+.actions {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+}
 ```
 
-**Solution:**
+The row's main axis is horizontal in this writing mode, so `justify-content` controls the horizontal distribution. `gap` preserves a minimum separation if the dialog becomes narrow.
 
-> Video skipped.
+## Exercise 2: Center in the viewport
 
-### Equally-spaced nav items
+Center the marble on both axes.
 
-Let's create a responsive navigation! On mobile, the items should be stacked vertically. When the viewport exceeds 300px, the items should spread out in a row, with equal spacing.
+![A golden marble centered in the viewport](../../images/05_flexbox_02_02_04_02_solution_b.png)
 
 ```html
-<style>
-  /* Mobile styles */
-  ul {
-    flex-direction: column;
-    display: flex;
-    align-items: center;
-  }
-  
-  @media (min-width: 300px) {
-    /* Desktop styles */
-    ul {
-      flex-direction: row;
-      justify-content: space-evenly;
-    }
-  }
-</style>
+<main class="viewport">
+  <div class="marble" aria-label="Golden marble"></div>
+</main>
+```
 
-<nav>
-  <ul>
-    <li>
-      <a href="">Home</a>
-    </li>
-    <li>
-      <a href="">Browse</a>
-    </li>
-    <li>
-      <a href="">Contact</a>
-    </li>
+```css
+body {
+  margin: 0;
+}
+
+.viewport {
+  min-height: 100dvh;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+```
+
+With the default `row` direction, `justify-content` centers horizontally and `align-items` centers vertically. If the direction changes to `column`, the two properties still control main and cross axes, so their visible directions swap.
+
+## Exercise 3: Responsive navigation
+
+Stack links in a centered column on narrow screens, then distribute them in a row when enough space is available:
+
+```html
+<nav aria-label="Primary">
+  <ul class="nav-list">
+    <li><a href="/">Home</a></li>
+    <li><a href="/browse">Browse</a></li>
+    <li><a href="/contact">Contact</a></li>
   </ul>
 </nav>
 ```
 
-**Solution:**
+```css
+.nav-list {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
 
-> Video skipped.
+.nav-list a {
+  display: block;
+  padding: 0.5rem;
+}
 
-The final code from the video:
-
-```html
-<style>
-  ul {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
+@media (min-width: 30rem) {
+  .nav-list {
+    flex-direction: row;
+    justify-content: space-evenly;
   }
-
-  a {
-    display: block;
-    padding: 8px;
-  }
-
-  @media (min-width: 300px) {
-    ul {
-      flex-direction: row;
-      justify-content: space-evenly;
-    }
-  }
-</style>
+}
 ```
+
+The HTML order stays meaningful at every width. Only the axis and distribution change.

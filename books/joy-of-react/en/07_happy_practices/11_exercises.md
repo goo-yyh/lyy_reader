@@ -1,79 +1,138 @@
-# Exercises
+# Exercise: Default State and Resets
 
-Source: https://courses.joshwcomeau.com/joy-of-react/05-happy-practices/05.01-sst-exercises
-
-These exercises are a little bit different. Instead of being given *Acceptance Criteria* and asked to change the code, these exercises are more like **thought experiments.** You'll be shown solutions from previous exercises in the course, and asked to consider whether you think they work, in terms of having a single source of truth.
-
-You're welcome to still make changes to the code if you'd like, but the point of the exercises is to evaluate the code. Does it comply with the idea of having a single source of truth? Why or why not?
-
-## Counter 2.0 Revisited
-
-Back in [Module 2](https://courses.joshwcomeau.com/joy-of-react/02-state/03.04-use-state-exercises), we wired up a “Counter 2.0”, a souped-up version of a typical `Counter` component.
-
-Let's look at our solution through this lens of controlled/uncontrolled components, having a single source of truth. What do you think? Does it follow the rules, or should we make some changes?
-
-**My explanation:**
-
-Video Summary
-
-I chose this example because several students have actually asked about this, wondering if this is a bad practice! Lots of people have heard that copying props into state is an anti-pattern in React, and yet that's what we're doing here.
-
-We have a single state variable, `count`, inside the `Counter` component. Because it's managed within the component (and not in the consumer `App` component), we could say it's an uncontrolled component that is entirely self-managed… but then we have this `initialVal` prop, and this prop does affect the state!
-
-For our single concern (the displayed “count” inside the `Counter`), it does sorta seem like it can be set in two different places.
-
-But here's the thing: the prop is *initialVal*, not *value*. The word “initial” is important.
-
-Let's suppose that `initialVal` was being set to a state variable:
+Review this counter:
 
 ```jsx
-import React from 'react';
-
-import Counter from './Counter';
-
-function App() {
-  const [val, setVal] = React.useState(10);
+function Counter({
+  initialCount = 0,
+}) {
+  const [count, setCount] =
+    React.useState(initialCount);
 
   return (
-    <>
-      <Counter initialVal={val} />
+    <button
+      type="button"
+      onClick={() => {
+        setCount((current) => current + 1);
+      }}
+    >
+      {count}
+    </button>
+  );
+}
+```
 
+Answer four questions:
+
+1. What is the source of truth after the component mounts?
+2. What happens if the parent later passes a different `initialCount`?
+3. How should the parent deliberately reset the uncontrolled counter?
+4. How should the API change if the parent must control every count update?
+
+## Analysis
+
+`useState(initialCount)` uses the prop only while initializing that mounted component. Afterward, the local `count` state is the source of truth. A later prop change does not overwrite it.
+
+That behavior is valid, but the API should make it unmistakable. React's state-structure guidance recommends an `initial` or `default` prefix when later prop updates are intentionally ignored. `defaultCount` also matches native APIs such as `defaultValue`:
+
+```jsx
+function Counter({
+  defaultCount = 0,
+}) {
+  const [count, setCount] =
+    React.useState(defaultCount);
+
+  return (
+    <div>
+      <output>{count}</output>
       <button
+        type="button"
         onClick={() => {
-          setVal(Math.random());
+          setCount((current) => current + 1);
         }}
       >
-        Change value
+        Increment
       </button>
-    </>
+    </div>
+  );
+}
+```
+
+Copying a prop into state is problematic when the prop name implies ongoing control. It is appropriate here because the contract explicitly says “use this value only as the initial default.” The official guide on [choosing state structure](https://react.dev/learn/choosing-the-state-structure#avoid-redundant-state) makes the same distinction.
+
+## Resetting an uncontrolled counter
+
+If a new session should create a fresh counter, give the component a new identity:
+
+```jsx
+function ScoreSession({
+  sessionId,
+  startingScore,
+}) {
+  return (
+    <Counter
+      key={sessionId}
+      defaultCount={startingScore}
+    />
+  );
+}
+```
+
+Changing `sessionId` remounts `Counter`, so `useState` reads the new default. This also resets every other state value and DOM node in the counter subtree. Use the key only when a full reset matches the product meaning.
+
+React's guide to [preserving and resetting state](https://react.dev/learn/preserving-and-resetting-state#resetting-state-with-a-key) documents this key-based reset.
+
+## Controlled alternative
+
+If the parent needs to set, reset, persist, or coordinate the count at any time, make the value controlled:
+
+```jsx
+function Scoreboard() {
+  const [score, setScore] =
+    React.useState(10);
+
+  return (
+    <section>
+      <Counter
+        count={score}
+        onCountChange={setScore}
+      />
+      <button
+        type="button"
+        onClick={() => {
+          setScore(10);
+        }}
+      >
+        Reset score
+      </button>
+    </section>
   );
 }
 
-export default App;
+function Counter({
+  count,
+  onCountChange,
+}) {
+  return (
+    <div>
+      <output>{count}</output>
+      <button
+        type="button"
+        onClick={() => {
+          onCountChange(count + 1);
+        }}
+      >
+        Increment
+      </button>
+    </div>
+  );
+}
 ```
 
-We have a button that randomizes the value of the `val` state variable.
+Now `score` in `Scoreboard` is the sole source of truth. `Counter` renders the value and requests a change; it does not mirror the prop into local state.
 
-Now, let's suppose we click that button. `val` is set to a random decimal number like 0.96257135. **I don't expect this to affect the UI, however.**
+The API decision follows ownership:
 
-By giving the prop a name like *initialVal*, we're making clear that this prop is only used for the *initialized* value of the `count` state variable.
-
-**Here's how I like to think about it:** From the very first render to the very last, our text input is being controlled by the `count` state variable. That's the source of truth. But that source of truth can be *initialized* to a value specified by the consumer, and passed in as a prop.
-
-There is a precedent for this. Let's consider an uncontrolled text input:
-
-```jsx
-<input
-  defaultValue="hello world!"
-/>
-```
-
-The `defaultValue` attribute allows us to specify the initial value being used by an uncontrolled input. When the component first mounts, this value is injected into the DOM, and used for the initial value, but it's still 100% an uncontrolled element; it uses internal DOM state, not React state.
-
-The issue with multiple sources of truth is that it's very hard to *synchronize* between them; it tends to make our code messy and chaotic. In this case, though, there's nothing to synchronize, and so there's no problem.
-
-> Video skipped.
-
-In React, we're 100% allowed to copy props into state as long as it's clear that we're setting the *initial* value, and that changes to that prop won't affect the state.
-
-This isn't just my opinion, this is [according to the React docs](https://reactjs.org/blog/2018/06/07/you-probably-dont-need-derived-state.html#recommendation-fully-uncontrolled-component-with-a-key).
+- use `defaultCount` when the counter owns later updates;
+- use `count` and `onCountChange` when the parent owns them;
+- use a new key when the domain identity changes and the whole uncontrolled subtree should reset.

@@ -1,18 +1,6 @@
 # Why the Dance?
 
-Source: https://courses.joshwcomeau.com/joy-of-react/02-state/03.05-why-the-dance
-
-Video Summary
-
-So, this is a meme that has been circulating on social media, in developer communities:
-
-![](../../images/02_state_10_01_khaby_svelte.jpg)
-
-It shows TikTok sensation [Khaby Lame](https://www.tiktok.com/@khaby.lame?lang=en). His whole schtick is that he shows how things are over-engineered and can be greatly simplified.
-
-The joke here is that state in React is *so complicated*, while in Svelte (an alternative front-end framework, represented by that "S" in the corner), it's much more straightforward.
-
-In this video, we look at why React does things the way that it does, why it *can't* do it the way Svelte does it, and why that might not necessarily be such a bad thing.
+React's state API can look verbose compared with compiler-driven frameworks such as Svelte. Understanding why React needs a state setter reveals two important constraints: ordinary local variables are not observable, and a component's local variables are recreated every time its function runs.
 
 Let's start by looking at a typical React setup:
 
@@ -35,7 +23,7 @@ function App() {
 }
 ```
 
-Just for fun, let's try and do this the Svelte way. Let's convert this code:
+A tempting simplification is to replace state with a local variable:
 
 ```jsx
 function App() {
@@ -56,15 +44,13 @@ function App() {
 }
 ```
 
-Looks way nicer, but unfortunately, it doesn't work.
-
-But why not? Svelte does it, right?
+It looks simpler, but it doesn't work in React.
 
 Well, here's the thing: JavaScript doesn't give us a way to “observe” variables. When we reassign the `count` variable from `0` to `1`, nothing happens as a result.
 
 The only way to update the UI in React is to trigger a *re-render*. And because we can't observe variables, React has no way of knowing that changing the `count` variable should trigger a re-render!
 
-It works in Svelte because Svelte isn't JavaScript. It's a custom language that *compiles* to JavaScript. The code that *you* write in Svelte is simpler, but it's also a lot more magical; a compiler will turn it into something just as complex as React, but it's hidden behind a curtain, veiled from view.
+Svelte can make assignments reactive because `.svelte` components are processed by a compiler. Their `<script>` blocks still use JavaScript, but the component syntax and reactive features are compiled into the update logic needed at runtime. In modern Svelte, this reactivity is expressed explicitly with APIs such as the `$state` rune.
 
 Now, let's say that we have a magic wand, and we can change the React API however we want. Maybe we can do something like this:
 
@@ -197,50 +183,7 @@ We create a `count` state variable with the `useState` function. This value live
 
 This function gives us the current value of `count`, as well as a `setCount` function. This function has two purposes:
 
-1. It allows us to change the value of
-  
-  count
-  
-  . This is the main thing we think of.
-2. It signals to React that a re-render is required, like our hypothetical
-  
-  React.reRender()
-  
-  method!
+1. It allows us to change the value of `count`. This is the main thing we think of.
+2. It signals to React that a re-render is required, like our hypothetical `React.reRender()` method!
 
-When we think about it, this is actually a *really elegant* way to solve the problem.
-
-And so, the React way is certainly a lot more verbose than the Svelte way, but it's also a lot more “real”. The complexity is up-front, rather than being swept under the rug.
-
-This isn't a knock on Svelte. Honestly, Svelte is great! But this is a significant trade-off, and it isn't clear to me that one approach is objectively better than the other. Personally, I prefer to *understand* what's going on.
-
-At the start of my career, I was a back-end developer who used *Ruby on Rails*. If you're not familiar, Ruby on Rails is a Ruby framework that *relies heavily on magic.* You write a tiny amount of code, and a bunch of invisible gremlins kick into gear, and do a bunch of cool stuff for you.
-
-In the best case, this is wonderful. You can move super quickly… *at first*. But eventually, you run into a misalignment between how you *think* it works, and how it *actually* works. Or, maybe you do something in a slightly unconventional way. Or, you hit some niche bug in the framework.
-
-When one of these things happens, you're suddenly lost in the woods. Because you don't *actually* understand what's going on, it's nearly impossible to fix the problem. I've spent so many days in the trenches with Ruby on Rails, trying to find my way back to the happy path.
-
-![Screenshot from the “Lost Woods” from Super Mario World](../../images/02_state_10_02_screenshot_from_the_lost_woods_from_super_mario_world.png)
-
-The React way has a steeper learning curve and it can feel a lot more high-friction, but now that I understand it, I never feel like I get lost in the woods. And that's part of what makes React so nice to use.
-
-> Video skipped.
-
-> Outdated syntax
->
-> In this video, I doodle some code that looks like this:
->
-> ```jsx
-> ReactDOM.render(<App />);
-> ```
->
-> I'm showing my age here 😅 this is how we *used* to render React apps, but it changed in React 18. It should have been this instead:
->
-> ```jsx
-> import { createRoot } from 'react-dom/client';
->
-> const root = createRoot(container);
-> root.render(<App />);
-> ```
->
-> Rest assured, we used the correct / modern syntax [earlier in the course](https://courses.joshwcomeau.com/joy-of-react/01-fundamentals/01-hello-react) when we covered this process. Sorry for any confusion!
+The setter therefore does two jobs: it stores the next value outside the component function, and it schedules another render. Compiler-driven frameworks and React expose this machinery differently, but both still need a way to preserve reactive data and update the UI when that data changes.

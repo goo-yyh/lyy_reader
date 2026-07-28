@@ -1,8 +1,6 @@
 # Units
 
-Source: https://courses.joshwcomeau.com/css-for-js/00-recap/06-units
-
-The most popular unit for anything size-related is the pixel:
+The CSS pixel (`px`) is a fixed reference unit commonly used for borders, icons, and precise layout values:
 
 ```css
 .box {
@@ -12,15 +10,15 @@ The most popular unit for anything size-related is the pixel:
 }
 ```
 
-Pixels are nice because they correspond more-or-less with what you see on the screen. It's a unit that many developers get comfortable with.
+A CSS pixel is not necessarily one physical device pixel. Browsers map it to the display according to zoom level and device pixel density, giving CSS a stable coordinate system across screens.
 
 ## Ems
 
-The `em` unit is an interesting fellow. It's a *relative* unit, equal to the font size of the current element.
+The `em` is a *relative* unit. On most properties it uses the current element's computed font size. When `em` is itself used for `font-size`, it is relative to the inherited font size from the parent.
 
 If a heading has a font-size of 24px, and we give it a bottom padding of `2em`, we can expect that the element will have 48px of cushion underneath it (2 × 24px).
 
-Here's a quick playground. **Try tinkering with the font size** to get a sense of how it works:
+Reproduce this short example and **change the font size** to observe how the units behave:
 
 ```html
 <style>
@@ -70,19 +68,15 @@ Here's another example: try changing the font size to see how that affects the c
 </p>
 ```
 
-**How often should you use ems?** I don't often reach for them. It can be *very* surprising when a tweak to font-size affects the spacing of descendant elements.
-
-This is especially true when it comes to modern component architectures. Using `em` means that a component's UI will change depending on the font size of the container it's placed within. This can be useful, but more often than not, it's a nuisance.
-
-The `rem` unit is much more useful in most circumstances.
+Use `em` when a component's proportions should scale with its surrounding text. This is useful for icons, badges, and controls that should grow with their label. Avoid long chains of nested `em` font sizes when that compounding behavior would be difficult to predict.
 
 ## Rems
 
 The `rem` unit is quite a lot like the `em` unit, with one crucial difference: **it's always relative to the root element, the `<html>` tag.**
 
-All of the rems across your app will be taking their cues from that root HTML tag. By default, the HTML tag has a font size of `16px`, so `1rem` will be equal to `16px`.
+All `rem` lengths use the root element's computed font size. In common default browser settings this is `16px`, but users and user agents can choose a different value.
 
-Check out the following playground, and then **change the `html` element's font size:**
+In the following example, **change the `html` element's font size:**
 
 ```html
 <style>
@@ -91,16 +85,16 @@ Check out the following playground, and then **change the `html` element's font 
   }
 </style>
 
-<h1>What's a staple? The list expands.</h1>
-<h2>Jan. 1, 1991</h2>
-<p>Conventional agricultural wisdom holds that only a handful of crop species -- as few as 7 and no more than 30, depending on different assessments -- account for most of the plant food consumed by humanity. But a new study says more than 100 species and possibly as many as 200 are important food sources.</p>
+<h1>Relative units scale together</h1>
+<h2>A short demonstration</h2>
+<p>Change the root font size and observe how every rem-based size responds.</p>
 ```
 
 Notice how *all* the text scales accordingly, when you change the root font size? That's why people like the `rem` unit. No matter where an element is in the DOM tree, the `rem` is consistent.
 
 It behaves consistently and predictably, like pixels, but it respects user preferences when it comes to increasing/decreasing default font sizes.
 
-Please note, *you shouldn't actually set a `px` font size on the `html` tag.* This will override a user's chosen default font size. The only reason we're doing it here is to demonstrate how the `rem` unit works, and to *simulate* a user changing their default font size.
+The fixed root size above is only for demonstration. In production, leaving the root at `100%` preserves the user's preferred default font size. Page zoom still scales pixel values, but a fixed root size can defeat a user's font-size preference.
 
 If you really want to change the baseline font size for rem units, you can do that using percentages:
 
@@ -137,12 +131,16 @@ The percentage unit is often used with width/height, as a way to consume a porti
 
 In this example, we've created a box with a fixed size (250px by 250px), and then added a child with a relative size. When the size of the `.box` element changes, the child will scale accordingly.
 
-There are some interesting quirks when it comes to percentage-based values. We'll see them throughout the course, like when we talk about [Height algorithms](https://courses.joshwcomeau.com/css-for-js/01-rendering-logic-1/11-height) and [aspect ratios](https://courses.joshwcomeau.com/css-for-js/06-typography-and-media/16-aspect-ratio#padding-fallback).
+The reference used for a percentage depends on the property. Percentage widths normally use the containing block's width. A percentage height needs a definite containing-block height to resolve; otherwise it often behaves like `auto`. Percentage padding and margins use the containing block's inline size, even on the vertical sides.
 
-## When should I use which unit?
+## Choosing a unit
 
-I recently published a blog post, [“The Surprising Truth about Pixels and Accessibility”](https://www.joshwcomeau.com/css/surprising-truth-about-pixels-and-accessibility/). This blog post aims to answer the “pixels vs. rems” thing once and for all.
+No single unit is best everywhere. Choose the reference that matches the design relationship:
 
-In the future, I plan on integrating this blog post into this course. For now, I *strongly* recommend that you check the blog post out. Consider it a bonus lesson from this course!
+- Use `rem` for text and spacing that should respond to the user's root font-size preference.
+- Use `em` when a value should scale with a component's own text.
+- Use `%` when a value should be a portion of its property-specific containing reference.
+- Use viewport or container units when the value should respond to a viewport or component boundary.
+- Use `px` for small fixed details where font-relative scaling is not the intended relationship.
 
-You can read it here: [https://www.joshwcomeau.com/css/surprising-truth-about-pixels-and-accessibility/](https://www.joshwcomeau.com/css/surprising-truth-about-pixels-and-accessibility/)
+Accessibility comes from how the whole interface behaves under text resizing, page zoom, narrow viewports, and user overrides—not from banning one unit. Test those conditions instead of converting values mechanically.

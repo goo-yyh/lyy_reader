@@ -1,86 +1,82 @@
-# 水分
+# 水合
 
-Source: https://courses.joshwcomeau.com/joy-of-react/06-full-stack-react/01.01-hydration
+服务器渲染的 HTML 在 React 运行前就能发挥作用，但 HTML 本身无法保存 React 状态或事件处理器。**水合**是 React 接管已有服务器 DOM，并激活其中客户端组件的过程。
 
-当我们使用服务器侧渲染时,浏览器会接收一个完整成型的页面. 理想的,所有必要的 HTML 和 CSS 应纳入。
+## 接管已有 DOM
 
-不过 *huge* 构成部分 React 应用程序是 *interactivity*. React 全部是构建动态的,状态化的应用程序。 我们大部分时间都在学习如何使我们的应用程序具有互动性,
+纯客户端渲染的根节点使用 `createRoot`，因为 React 需要创建 DOM。服务器渲染的根节点使用 `hydrateRoot`，因为 DOM 已经存在：
 
-改变最初静态的过程 HTML 将文件输入交互式网络应用程序 *hydration.*
+```jsx
+import { StrictMode } from 'react';
+import { hydrateRoot } from 'react-dom/client';
+import App from './App.jsx';
 
-我真的很喜欢这条路 React 核心团队成员Dan Abramov解释道:
-
-> 水分就像给“干”浇水 HTML 与互动和事件处理者的“水”相结合。
-
-在高水平上,水合过程是这样的:
-
-- 进行“快速渲染”,以确定我们组件树的形状,并初始化我们
-  
-  组件实例
-  
-  .
-- 连接所有交互( 添加事件听众、 附加参考等) 。
-
-在一个 *client*- 侧渲染环境,初始渲染力负责创建所有 DOM 节点。 与 *server*- 但是,所有这一切 DOM 节点已经存在 。 相反, React 必须“通过” DOM.
-
-我是这样想象的:
-
-静态
-
-交互式
-
-灰盒代表静态 DOM 节点,嵌入服务器生成的 HTML在客户端上 React 快速构建组件树并将其匹配到 DOM,这样它就可以对事件听众进行窃听,并使应用程序具有交互性。
-
-> 花样优化
->
-> 我们稍后在这个模块中学习,现代 React 有一个 *bunch* 来提高水合性能 这种可视化显示了这个过程最简单,最不优化的版本.
-
-## 更新我们的图表
-
-以下是我们更新的“......SSR“图表看起来是,既然我们知道水合:
-
-0
-
-10
-
-20
-
-30
-
-服务器
-
-客户端
-
-水合剂
-
-下载 JavaScript
-
-提交申请
-
-我们的“损失” JavaScript“步骤已分为两个阶段: JS 捆绑和水分 React 应用。
-
-## 代码中的水化
-
-这要求采取一种略有不同的做法。 这就是我们如何改变 `index.js` 位于我们根部的文件 React 应用程序 :
-
-```diff
-import React from 'react';
--import { createRoot } from 'react-dom/client';
-+import { hydrateRoot } from 'react-dom/client';
-
-function App() {
-  return (
-    <h1>Hello world!</h1>
-  );
-}
-
--const root = createRoot(document.querySelector('#root'));
--root.render(<App />);
-+hydrateRoot(document.querySelector('#root'), <App />);
+hydrateRoot(
+  document.querySelector('#root'),
+  <StrictMode>
+    <App />
+  </StrictMode>
+);
 ```
 
-那个 `hydrateRoot` 方法就是我们如何采用 DOM 结构。
+水合期间，React 会计算客户端树，把它与已有节点关联起来，安装事件处理，初始化状态并连接 ref。Next.js 等框架会在内部调用 `hydrateRoot`。
 
-现在,说清楚 **we don't generally write this code ourselves.** 服务器侧渲染通常是 React 元框架类 Next.js,他们处理这些东西的内部。
+水合并不意味着每个在服务器渲染的组件都会在浏览器再次运行。服务器组件没有需要水合的浏览器模块。只有客户端组件及其客户端依赖需要客户端 JavaScript。
 
-我认为重要的是要理解这些东西是如何在概念上起作用的。 有几个“gotchas”带有水合,服务器侧渲染一般。 我们稍后在这个模块中探索它们.
+## 首次输出必须匹配
+
+传给 `hydrateRoot` 的树，首次输出必须与服务器渲染结果一致。React 会把不匹配视为缺陷；它并不保证检查并修复每个不同的属性。
+
+常见原因包括：
+
+- 在渲染期间调用 `Date.now()`、`Math.random()` 或依赖区域设置的格式化函数。
+- 首次渲染时读取 `window`、`localStorage`、媒体查询或视口尺寸。
+- 检查 `typeof window` 后渲染不同分支。
+- 服务器渲染请求相关数据，而客户端使用了陈旧数据。
+- 浏览器在 React 接管前修复了无效的 HTML 嵌套。
+- 浏览器扩展或外部脚本修改了标记。
+
+这条规则只约束客户端的**首次**渲染。之后的状态更新当然可以改变 DOM。
+
+## 用两次渲染读取浏览器值
+
+服务器无法知道某个浏览器值时，应先渲染稳定占位内容，再在 Effect 中读取：
+
+```jsx
+'use client';
+
+import { useEffect, useState } from 'react';
+
+export default function SavedTheme() {
+  const [theme, setTheme] = useState(null);
+
+  useEffect(() => {
+    setTheme(window.localStorage.getItem('theme') ?? 'light');
+  }, []);
+
+  if (theme === null) {
+    return <span aria-busy="true">Loading preference…</span>;
+  }
+
+  return <span>Theme: {theme}</span>;
+}
+```
+
+服务器渲染和客户端首次渲染都会产生加载占位内容。Effect 只会在浏览器完成水合后运行，因此后续更新是合法的。
+
+这种做法会产生一次可见的二次渲染。占位内容应尽量保持布局稳定；如果服务器确实需要在首次渲染时知道这项偏好，可以考虑把它放进 Cookie。
+
+## 谨慎使用逃生舱
+
+`suppressHydrationWarning` 可以隐藏一层深度内不可避免的文本或属性差异，例如确实无法一致的时间戳。它不会修复数据流，而且 React 不一定会修补不匹配的内容。
+
+对于从根本上依赖浏览器环境的小组件，也可以禁用服务器渲染，但这样会放弃该子树的初始 HTML。不要把它当作通用的水合错误修复手段。
+
+推荐按以下顺序处理：
+
+1. 让首次输出保持确定性。
+2. 把浏览器专属读取移到 Effect 或事件处理器。
+3. 条件允许时，显式传入服务器已知数据。
+4. 只有边界确实无法消除时才使用逃生舱。
+
+API 与不匹配注意事项见 [`hydrateRoot` 参考](https://react.dev/reference/react-dom/client/hydrateRoot)。

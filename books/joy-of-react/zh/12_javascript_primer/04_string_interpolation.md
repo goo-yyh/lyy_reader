@@ -1,43 +1,74 @@
-# 字符串内插
+# 模板字面量与字符串插值
 
-Source: https://courses.joshwcomeau.com/joy-of-react/10-javascript-primer/03-string-interpolation
-
-在以前的版本中, JavaScript,如果我们想要动态创建字符串,我们需要使用添加运算符(`+`):
+模板字面量使用反引号，并能在 `${...}` 中对表达式求值：
 
 ```js
 const userName = 'Mai';
-const dynamicString = 'hello ' + userName + '!';
+const greeting = `Hello, ${userName}!`;
+
+console.log(greeting); // Hello, Mai!
 ```
 
-这行得通,但有时感觉很阴沉,而且会导致错误(例如忘记其中的空间) `Hello`).
-
-现代 JavaScript 允许我们在字符串内嵌入变量和其他表达式 :
+插值插槽接受任意表达式，具体可参考[语句与表达式](./03_statements_vs_expressions.md)：
 
 ```js
-const dynamicString = `hello ${userName}!`;
+const quantity = 3;
+const unitPrice = 12;
+
+const message = `${quantity} items cost $${quantity * unitPrice}.`;
 ```
 
-为了使用字符串插值,我们需要使用反键(“% ” )`). If you're using a standard QWERTY North American keyboard, the key is found in the top-left corner, above “Tab”. It shares a key with the tilde (`(原始内容存档于2017-09-29). QQ) 人物.
+表达式会先求值，其结果再转换为字符串。对象通常会变成 `"[object Object]"`，因此结构化值应明确格式化。
 
-用反键创建的字符串被称为“ 模板字符串 ”。 在大多数情况下,它们的运作就像其他的字符串一样,但它们有一个超能力:它们可以嵌入动态片段.
+## 多行字符串
 
-我们通过写作在弦中创建动态部分 `${}`划入括号中的任何内容都将被评为 JavaScript [expression](https://courses.joshwcomeau.com/joy-of-react/10-javascript-primer/02-statements-vs-expressions).
-
-这就是说,我们可以做这样美妙的事情:
+模板字面量会保留换行：
 
 ```js
-const age = 7;
-console.log(`Next year, you'll be ${age + 1} years old.`);
+const message = `First line
+Second line`;
+
+console.log(message);
 ```
 
-这就形成了“明年,你8岁”。
+反引号内部的缩进也会保留。生成用户可见文本时，要检查源代码缩进是否引入了多余空格。
 
-> 为甚么退缩.
->
-> 你可能会在想: 如果我们能把插图插进去 会不会更简单? *all* 字符串,不管他们使用单引号,双引号,还是反键? 为什么我们需要使用这个怪异的QQ字符来进行字符串插图?
->
-> 问题是 **backwards compatibility.**
->
-> 那些在网络标准上工作的人真的尽量不改变任何可以打破旧网站的东西. 在以前的版本中, JavaScript,后缀不能作为字符串使用,因此所有旧网站都使用单词或双词.
->
-> 由于backticks对于字符串没有被使用,它们能够将这个新的字符串字符作为进行字符串插值的方法. 这样,开发者就可以通过使用回击来"选择"这种新行为,而不会打破可能偶然使用旧网站. `${}` 在他们的绳索中 无意插入任何东西。
+## 转义特殊序列
+
+在反引号前添加反斜杠可以转义它。如果插值标记需要按字面显示，就在 `${` 前写一个反斜杠：
+
+```js
+const documentation = `Write \`Hello\` and \${name}.`;
+
+console.log(documentation);
+// Write `Hello` and ${name}.
+```
+
+模板字面量不会自动让不受信任的内容安全地用于 HTML、SQL、shell 命令或 URL。应使用目标环境要求的转义或参数化 API。构造查询字符串时，应使用 `URLSearchParams`，不要手动插入原始输入。
+
+## 练习
+
+根据以下数据创建句子 `"Ada has 3 unread messages."`。使用模板字面量，并在 `unreadCount` 为 `1` 时使用单数名词。
+
+```js
+const user = {
+  name: 'Ada',
+  unreadCount: 3,
+};
+```
+
+## 解答
+
+```js
+const user = {
+  name: 'Ada',
+  unreadCount: 3,
+};
+
+const noun = user.unreadCount === 1 ? 'message' : 'messages';
+const summary = `${user.name} has ${user.unreadCount} unread ${noun}.`;
+
+console.log(summary);
+```
+
+两个插值插槽中都是表达式。先单独计算语法形式，能让最终模板保持易读。

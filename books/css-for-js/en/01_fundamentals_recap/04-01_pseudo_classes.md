@@ -1,7 +1,5 @@
 # Pseudo-classes
 
-Source: https://courses.joshwcomeau.com/css-for-js/00-recap/04.01-pseudo-classes
-
 Let's say we have a button, and we want to change its text color when we hover over it.
 
 We can do this with the `:hover` pseudo-class:
@@ -22,7 +20,7 @@ This is similar to `onMouseEnter` / `onMouseLeave` events in JavaScript, but wit
 
 As a result, CSS makes this kind of thing much simpler!
 
-There are [lots and lots of pseudo-classes](https://developer.mozilla.org/en-US/docs/Web/CSS/Pseudo-classes), and we'll learn about many of them throughout this course. For now, though, let's pick a couple more.
+CSS defines [many pseudo-classes](https://developer.mozilla.org/en-US/docs/Web/CSS/Pseudo-classes). The following examples cover focus, selection state, and an element's position among its siblings.
 
 ## focus
 
@@ -48,31 +46,23 @@ Try focusing the buttons one by one to activate the `:focus` styles.
 
 > **How to navigate by keyboard**
 >
-> For most users, a button can be focused by clicking on it. Focus can then be moved between buttons by pressing “Tab” (to go forward) or “Shift” + “Tab” (to go backwards).
->
-> On macOS, things work a bit differently, depending on the browser:
->
-> - On Safari, clicking a button won't focus it. This is a known bug.
-> - On certain versions of Firefox on macOS, “Tab” skips links, and only navigates between buttons and form fields.
-> - On Safari, “Tab” skips buttons and links. You'll need to use “Option” + “Tab” (and “Option” + “Shift” + “Tab”) to tab between buttons
->
-> Read more about [button focusing on MDN](https://developer.mozilla.org/en-US/docs/Web/HTML/Element/button#clicking_and_focus). Alternatively, you can [configure Firefox and Safari to use common tab behaviour](https://www.scottohara.me/blog/2014/10/03/link-tabbing-firefox-osx.html).
+> Press “Tab” to move forward through focusable controls and “Shift” + “Tab” to move backward. Browser and operating-system preferences can change which controls participate in sequential focus navigation. Safari also does not focus a button when it is clicked, by design; keyboard focus behavior should be tested separately from pointer behavior. See MDN's notes on [button focus](https://developer.mozilla.org/en-US/docs/Web/HTML/Element/button#clicking_and_focus).
 
 > **Why do focus styles matter?**
 >
 > You may wonder why focus styles are necessary. Why is it helpful to know which element is focused?
 >
-> Focus styles are primarily useful for folks who don't use a "pointer-style" input device (like a mouse, a trackpad, or a finger on a touchscreen). For example, I built the foundations of this course platform without the use of a keyboard/mouse, due to a repetitive stress injury; initially, I did all of my navigation by voice, speaking "tab" into a microphone to move between focused elements. The focus styles show you where you are on the page, which element is selected.
+> Focus styles are essential for people who navigate without a pointer, including keyboard, switch-device, and voice-control users. The visible indicator shows which element will receive the next keyboard action. Do not remove the browser outline unless you replace it with an equally clear indicator.
 >
-> Fortunately, browsers do come with default focus styles. It varies by browser, but it's typically either a blue or dotted outline. We'll talk about focus outlines [later in the course](https://courses.joshwcomeau.com/css-for-js/09-little-big-details/11.03-focus-outlines).
+> Browsers provide a default focus indicator, although its exact appearance varies. Custom focus styles should remain clearly visible against adjacent colors and should work in every interaction state.
 >
 > Please don't add `outline: none` to get rid of the focus outlines (unless you're replacing it with an even-more-prominent set of styles).
 >
-> We'll touch on accessibility concerns throughout this course. If you're looking to dive deeper into accessibility, I recommend [a11y.coffee](https://a11y.coffee/).
+> Accessible focus behavior is part of the component's functionality, so verify it with both keyboard and pointer input.
 
 ## checked
 
-The `:checked` pseudo-class only applies to checkboxes and radio buttons that are "filled in". You can apply additional styles to indicate that the input is activated:
+The `:checked` pseudo-class matches checked radio buttons and checkboxes, as well as selected `<option>` elements. You can apply additional styles to reflect that state:
 
 ```html
 <style>
@@ -100,7 +90,7 @@ The `:checked` pseudo-class only applies to checkboxes and radio buttons that ar
 </label>
 ```
 
-Browsers don't offer too much flexibility when it comes to checkboxes and radio buttons, but this neat trick lets you apply certain CSS properties depending on its status.
+Native checkboxes and radio buttons accept a limited set of visual properties. For a simple accent-color change, prefer the `accent-color` property; for a fully custom control, preserve its semantics, focus indicator, and keyboard behavior.
 
 ## first/last child
 
@@ -156,7 +146,7 @@ Here's how we can fix it:
     margin-bottom: 1em;
   }
   p:last-child {
-    margin-bottom: 40px;
+    margin-bottom: 0;
   }
 </style>
 
@@ -170,7 +160,7 @@ Here's how we can fix it:
 </section>
 ```
 
-**Here's how this works:** The `:last-child` pseudo-class will only select `<p>` tags which are the *final element within its container*. It needs to be the last child within its parent.
+**Here's how this works:** `p:last-child` matches a `<p>` only when that element is also the last child of its parent. Resetting its bottom margin removes the extra space after the final paragraph.
 
 Similarly, the `:first-child` pseudo-class will match the first child within a parent container. For example:
 

@@ -1,92 +1,84 @@
 # Exercises
 
-Source: https://courses.joshwcomeau.com/joy-of-react/04-component-design/08.03-syntax-exercises
+## Replace prop drilling with Context
 
-## Passing a user object
+Update the component tree from the previous lesson so `ModuleList` reads the current user from Context instead of receiving it through `DashboardLayout` and `DashboardPage`.
 
-Let's update the “Prop Drilling” sandbox from [a couple lessons ago](https://courses.joshwcomeau.com/joy-of-react/04-component-design/08.01-prop-drilling) so that it uses context!
+### Acceptance criteria
 
-**Acceptance Criteria:**
+- Create `UserContext` in its own module with `null` as the fallback.
+- `App` provides the current `user`.
+- `ModuleList` reads the user from Context.
+- Remove the unused `user` prop from intermediate layout components.
+- `AccountDropdown` may continue receiving `user` directly because it is an immediate child of `App`.
+- Throw a useful error if the consumer Hook is used outside the provider.
 
-- A new context should be created in App.js, making the
-  
-  user
-  
-  state variable available to all other components
-- The
-  
-  ModuleLessons
-  
-  component should pluck
-  
-  user
-  
-  from context, instead of receiving it through props.
-- No need to update
-  
-  AccountDropdown
-  
-  , it can continue to receive
-  
-  user
-  
-  via props.
+### Solution
 
-**Solution:**
+```jsx
+// user-context.js
+import {
+  createContext,
+  useContext,
+} from 'react';
 
-> Video skipped.
+export const UserContext = createContext(null);
 
-> Solution code
->
+export function useCurrentUser() {
+  const context = useContext(UserContext);
 
->
-> ```jsx
-> // App.js
-> import React from 'react';
->
-> import useUser from './use-user.hook';
-> import AccountDropdown from './AccountDropdown';
-> import CourseIndexLayout from './CourseIndexLayout';
->
-> export const UserContext = React.createContext();
->
-> function App() {
->   const user = useUser();
->
->   return (
->     <UserContext.Provider value={user}>
->       <AccountDropdown user={user} />
->       <CourseIndexLayout />
->     </UserContext.Provider>
->   );
-> }
->
-> export default App;
-> ```
->
-> ```jsx
-> // ModuleLessons.js
-> import React from 'react';
->
-> import { UserContext } from './App'
->
-> function ModuleLessons() {
->   const user = React.useContext(UserContext);
->
->   return (
->     <>
->       User email: {user?.email || 'Not provided'}
->     </>
->   );
-> }
->
-> export default ModuleLessons;
-> ```
+  if (context === null) {
+    throw new Error(
+      'useCurrentUser must be used inside UserContext'
+    );
+  }
 
-> Why not use context for `AccountDropdown`?
->
-> A couple of students have asked: now that we've set up a `UserContext`, shouldn't we update that `AccountDropdown` component, so that it pulls the user from context as well?
->
-> We certainly *could* do this, but from my perspective, this would make the code a bit more complicated without offering any real benefit.
->
-> Either way, `AccountDropdown` will receive the exact same `user` object. The only difference is whether it's handed down directly, or whether it's funneled through our secret tunnel system. In situations where the data isn't being drilled through several layers of components, I prefer to pass it through props, even if that same data is already being made available through context.
+  return context.user;
+}
+```
+
+```jsx
+// App.js
+import React from 'react';
+
+import AccountDropdown from './AccountDropdown';
+import DashboardLayout from './DashboardLayout';
+import { UserContext } from './user-context';
+import useUser from './use-user';
+
+function App() {
+  const user = useUser();
+
+  return (
+    <UserContext value={{ user }}>
+      <AccountDropdown user={user} />
+      <DashboardLayout />
+    </UserContext>
+  );
+}
+
+export default App;
+```
+
+```jsx
+// ModuleList.js
+import React from 'react';
+
+import { useCurrentUser } from './user-context';
+
+function ModuleList() {
+  const user = useCurrentUser();
+
+  return (
+    <p>
+      User email: {user?.email || 'Not provided'}
+    </p>
+  );
+}
+
+export default ModuleList;
+```
+
+`AccountDropdown` does not need to switch to Context merely because the value is available there. A direct prop clearly expresses the dependency and does not require an extra subscription. Context becomes useful on the deeper path because it removes forwarding from components that do not use `user`.
+
+The context value wraps `user` in an object so `null` can continue to represent a signed-out or loading user. The outer `null` fallback remains available to detect a missing provider.

@@ -1,160 +1,154 @@
-# 管理过度流动
+# 管理溢出
 
-Source: https://courses.joshwcomeau.com/css-for-js/07-css-grid/16-managing-overflow
+网格溢出通常不是因为 `fr` 失效，而是某项最小尺寸约束阻止了轨道或项目继续收缩。
 
-让我们假设我们有一个网格孩子 会持有一个图像列表。 在较小的屏幕上,我们要添加一个水平滚动栏:
+## 为什么弹性轨道仍会溢出
 
-但是,当我们执行时,我们 `overflow: auto` 似乎不起作用:
-
-我们给了我们 `image-list` 最大宽度 `100%`设置 `overflow: auto`那么为什么它不缩短尺寸?
-
-我们常常想到 `fr` 单位作为分解剩余空间的一种方式,但这个单位还有一个关键方面: 它的反应 *based on its contents*.
-
-如果我们把 一个真正的大孩子 在这个栏, `fr` 单位会增加来控制它。
-
-以下是一个能更清楚地说明这种行为的例子:
-
-如果你在网格支架中检查这个,你会注意到第二列已发展到1000px宽. 它必须这样做,因为柱子想要抑制孩子,孩子相当大.
-
-解决这个问题有两种方法。
-
-## 解决方案1:移动溢流
-
-我们可以通过移动我们 `overflow: auto` 直接转到网格子 :
+当 `1fr` 位于 `minmax()` 外部时，它相当于带自动最小值的弹性最大值。这个最小值通常受轨道内项目的 `min-content` 贡献影响。
 
 ```html
+<div class="layout">
+  <main>
+    <pre>an_extremely_long_unbroken_line_of_code...</pre>
+  </main>
+  <aside>Inspector</aside>
+</div>
+
 <style>
-  .grid {
+  .layout {
     display: grid;
-    grid-template-columns: 175px 1fr;
-    gap: 16px;
-  }
-  
-  .box-container {
-    overflow: auto;
-  }
-  
-  .box {
-    width: 1000px;
-    height: 200px;
-    background-color: peachpuff;
+    grid-template-columns: 1fr 16rem;
+    gap: 1rem;
   }
 </style>
-
-<div class="grid">
-  <div class="intro">
-    <h2>My Photos</h2>
-    <p>Here are some animals I saw on holiday:</p>
-  </div>
-  <div class="box-container">
-    <div class="box"></div>
-  </div>
-</div>
 ```
 
-回到原来的问题,我们可以解决问题 **by moving the `overflow: auto` up to the direct grid child:**
+代码长行的 `min-content` 宽度可能迫使第一条轨道超过可用空间。
+
+## 修复轨道最小值
+
+```css
+.layout {
+  grid-template-columns: minmax(0, 1fr) 16rem;
+}
+```
+
+`minmax(0, 1fr)` 表示轨道可以先缩小到零，再分得自由空间。它移除了轨道级自动最小值。
+
+这是一项尺寸决策，并不意味着隐藏内容。很宽的后代现在可能从网格项目中溢出，因此下一步是把溢出交给正确的所有者。
+
+## 修复项目最小值
+
+网格项目默认拥有 `min-width: auto` 和 `min-height: auto`。在特定条件下，实际使用的自动最小值会基于内容。
+
+```css
+.layout > main {
+  min-width: 0;
+}
+```
+
+这表示网格项目可以比自身内容更窄。在块轴上，有限高度网格中的滚动项目通常还需要 `min-height: 0`。
+
+```css
+.app {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  height: 100dvh;
+}
+
+.app main {
+  min-height: 0;
+  overflow: auto;
+}
+```
+
+轨道修复与项目修复处理的是不同约束。在可复用布局中同时使用二者，可以把意图表达得更明确。
+
+## 把溢出交给真正拥有它的内容
+
+```css
+.layout pre {
+  max-width: 100%;
+  overflow-x: auto;
+}
+```
+
+代码示例确实比阅读区域更宽，因此应该自己拥有横向滚动条。如果把 `overflow-x: auto` 放到整个页面上，无关内容也会滚动，而且问题来源会被隐藏。
+
+对于可以换行的文本，应允许断行：
+
+```css
+.user-content {
+  overflow-wrap: anywhere;
+}
+```
+
+应根据内容选择换行还是滚动。代码、表格和时间线通常需要局部滚动；正文和用户生成的标识符通常可以换行。
+
+## 横向媒体架
+
+有时溢出是刻意设计：
 
 ```html
-<style>
-  .grid {
-    display: grid;
-    grid-template-columns: 175px 1fr;
-    gap: 16px;
-  }
-  
-  .image-container {
-    overflow: auto;
-  }
-  
-  .image-list {
-    display: flex;
-    gap: 16px;
-    /*
-      No more 'overflow: auto' or
-      'max-width: 100%' here.
-    */
-  }
-</style>
-
-<div class="grid">
-  <div class="intro">
-    <h2>My Photos</h2>
-    <p>Here are some animals I saw on holiday:</p>
-  </div>
-  <div class="image-container">
-    <ul class="image-list">
-       <li>
-        <img src="https://courses.joshwcomeau.com/cfj-mats/cat-four-300px.jpg" />
-      </li>
-      <li>
-        <img src="https://courses.joshwcomeau.com/cfj-mats/otter.jpg" />
-      </li>
-       <li>
-        <img src="https://courses.joshwcomeau.com/cfj-mats/dog-three-300px.jpg" />
-      </li>
-       <li>
-        <img src="https://courses.joshwcomeau.com/cfj-mats/meerkat.jpg" />
-      </li>
-    </ul>
-  </div>
-</div>
+<section class="shelf" aria-label="Recent projects">
+  <article>Project A</article>
+  <article>Project B</article>
+  <article>Project C</article>
+  <article>Project D</article>
+</section>
 ```
 
-为什么这样有效? 我的直觉是 `fr` 有例外的内置: 如果网格孩子有 `overflow: auto`,它允许列缩小到该元素的自然宽度以下。 但是,这不 递归工作: **it has to be on the direct grid child, not a descendant.**
+```css
+.shelf {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: min(85%, 18rem);
+  gap: 1rem;
+  overflow-x: auto;
+  overscroll-behavior-inline: contain;
+  scroll-snap-type: inline proximity;
+}
 
-## 解决方案2:设置最小宽度
-
-我们规定我们的第二纵队应该有宽度 `1fr`聪明地使用 `minmax`,我们可以指定,我们没事的 列缩小到孩子的宽度以下:
-
-```html
-<style>
-  .grid {
-    display: grid;
-    gap: 16px;
-    
-    /* This is the changed line: */
-    grid-template-columns:
-      175px 1fr;
-  }
-
-  .image-container {
-    overflow: hidden;
-    background: red;
-  }
-  
-  /* This stuff is unchanged: */
-  .image-list {
-    display: flex;
-    gap: 16px;
-    max-width: 100%;
-    overflow: auto;
-  }
-</style>
-
-<div class="grid">
-  <div class="intro">
-    <h2>My Photos</h2>
-    <p>Here are some animals I saw on holiday:</p>
-  </div>
-  <div class="image-container">
-    <ul class="image-list">
-       <li>
-        <img src="https://courses.joshwcomeau.com/cfj-mats/cat-four-300px.jpg" />
-      </li>
-      <li>
-        <img src="https://courses.joshwcomeau.com/cfj-mats/otter.jpg" />
-      </li>
-       <li>
-        <img src="https://courses.joshwcomeau.com/cfj-mats/dog-three-300px.jpg" />
-      </li>
-       <li>
-        <img src="https://courses.joshwcomeau.com/cfj-mats/meerkat.jpg" />
-      </li>
-    </ul>
-  </div>
-</div>
+.shelf > * {
+  scroll-snap-align: start;
+}
 ```
 
-通过改变 `1fr` 改为: `minmax(0, 1fr)`我们告诉专栏 它可以像它想要的那么小 它不应该担心试图在孩子们周围伸展。
+媒体架拥有自己的溢出，每条自动创建的列也有一份会感知容器的固定轨道尺寸。这是有意的横向浏览，而不是意外把页面撑宽。
 
-CSS Tricks有一篇关于这个方法的精彩文章: [“Preventing a Grid Blowout”](https://css-tricks.com/preventing-a-grid-blowout/).
+## 先诊断，再打补丁
+
+页面意外变宽时：
+
+1. 找到右边缘超出包含块的元素。
+2. 检查网格计算后的轨道尺寸。
+3. 查找不可断行内容、替换元素、固定宽度和 `white-space: nowrap`。
+4. 判断拒绝收缩的是轨道、网格项目，还是后代。
+5. 决定内容应该换行、裁剪还是滚动。
+
+不要全局设置 `overflow-x: hidden`。它可能隐藏焦点环、浮层和真正的错误，却没有改变尺寸约束。
+
+## 可靠的两列模式
+
+```css
+.page {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(12rem, 18rem);
+  gap: clamp(1rem, 3vw, 2rem);
+}
+
+.page > main,
+.page > aside {
+  min-width: 0;
+}
+
+.page :is(img, svg, iframe) {
+  max-width: 100%;
+}
+
+.page :is(pre, .data-table-wrapper) {
+  overflow-x: auto;
+}
+```
+
+这个模式定义了可收缩的轨道与项目，约束普通媒体，并把真正的宽内容交给局部滚动器。

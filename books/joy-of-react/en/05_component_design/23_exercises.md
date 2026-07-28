@@ -1,151 +1,248 @@
 # Exercises
 
-Source: https://courses.joshwcomeau.com/joy-of-react/04-component-design/09.01-modal-exercises
+## Accessible hamburger navigation
 
-## Hamburger navigation
+A hamburger button commonly opens a navigation drawer on small screens. Although it is visually similar to a menu, a site-navigation drawer is not usually an ARIA `menu`: it contains ordinary navigation links, not application commands with menu keyboard behavior.
 
-Over the past few years, a common convention has emerged: *the hamburger menu*.
+Build the drawer as a modal dialog containing a labelled `<nav>`.
 
-Clicking or tapping the hamburger icon will open a navigation menu. This pattern is especially common on mobile, but can be found on some desktop sites as well.
+### Acceptance criteria
 
-Below, you'll find an app with an incomplete hamburger menu. Your job is to finish implementing it, taking care to consider the usability and accessibility of this feature.
+- The trigger is a real button with an accessible name, `aria-expanded`, and `aria-controls`.
+- Opening the drawer moves focus inside it.
+- Focus cannot leave the drawer while it is open.
+- Closing restores focus to the element that opened it.
+- `Escape` and a click on the backdrop close the drawer.
+- Background content is inert and page scrolling is locked while the drawer is open.
+- The drawer has dialog semantics and an accessible title.
+- Navigation remains a semantic list of links.
 
-**Acceptance Criteria:**
+### Solution
 
-- While the menu is open, focus should be trapped within the modal (you can use the provided
-  
-  FocusLock
-  
-  component).
-- When the menu is closed, focus should be restored to the last-focused element.
-- While the menu is open, scrolling should be disabled (you can use the provided
-  
-  RemoveScroll
-  
-  component).
-- Hitting "Escape" should close the menu.
-- Clicking the backdrop should close the menu.
-- The markup should be structured correctly, for screen-reader users. Here are some links to help you out:
-  
-  - ARIA Menu Button Pattern
-  - Example HTML implementation
+```jsx
+// Header.js
+import {
+  useId,
+  useState,
+} from 'react';
+import { Menu } from 'lucide-react';
 
-**NOTE: We don't want to automatically focus the dismiss button when the menu opens, like we did in the [previous “Modals” lesson](https://courses.joshwcomeau.com/joy-of-react/04-component-design/09-modals). We'll discuss in the solution video below.**
+import Drawer from './Drawer';
+import styles from './Header.module.css';
 
-**Solution:**
+function Header() {
+  const [isMenuOpen, setIsMenuOpen] =
+    useState(false);
+  const drawerId = useId();
 
-> Video skipped.
+  return (
+    <header className={styles.header}>
+      <a href="/">Kaboom</a>
 
-> Tabbing issues?
->
-> If you're using Firefox or certain versions of Safari on macOS, you might notice that you're not able to tab through the navigation links. This is because tabbing works differently on these browsers; you need to hold Option while tabbing to cycle through links.
->
-> You can learn more in this article: [No, Tabbing Is Not Broken](https://www.scottohara.me/blog/2014/10/03/link-tabbing-firefox-osx.html).
+      <button
+        aria-controls={drawerId}
+        aria-expanded={isMenuOpen}
+        aria-label="Open main navigation"
+        className={styles.hamburgerButton}
+        type="button"
+        onClick={() => setIsMenuOpen(true)}
+      >
+        <Menu aria-hidden="true" />
+      </button>
 
-> Solution code
->
+      {isMenuOpen && (
+        <Drawer
+          id={drawerId}
+          onDismiss={() => setIsMenuOpen(false)}
+        />
+      )}
+    </header>
+  );
+}
 
->
-> ```jsx
-> // Header.js
-> import React from 'react';
-> import { Menu } from 'react-feather';
->
-> import useToggle from './use-toggle';
-> import Drawer from './Drawer';
-> import VisuallyHidden from './VisuallyHidden';
-> import styles from './Header.module.css';
->
-> function Header() {
->   const [isMenuOpen, toggleIsMenuOpen] = useToggle(false);
->
->   return (
->     <header>
->       <a href="">Kaboom</a>
->
->       <nav role="navigation" aria-label="Main menu">
->         <button
->           aria-expanded={isMenuOpen}
->           className={styles.hamburgerBtn}
->           onClick={toggleIsMenuOpen}
->         >
->           <Menu aria-hidden="true" focusable="false" />
->           <VisuallyHidden>Open main menu</VisuallyHidden>
->         </button>
->         {isMenuOpen && (
->           <Drawer handleDismiss={toggleIsMenuOpen}>
->             <ul className={styles.navigationList}>
->               <li>
->                 <a href="">Home</a>
->               </li>
->               <li>
->                 <a href="">Gallery</a>
->               </li>
->               <li>
->                 <a href="">Photographers</a>
->               </li>
->               <li>
->                 <a href="">Submit Work</a>
->               </li>
->             </ul>
->           </Drawer>
->         )}
->       </nav>
->     </header>
->   );
-> }
->
-> export default Header;
-> ```
->
-> ```jsx
-> // Drawer.js
-> import React from 'react';
-> import { X as Close } from 'react-feather';
-> import FocusLock from 'react-focus-lock';
-> import { RemoveScroll } from 'react-remove-scroll';
->
-> import styles from './Drawer.module.css';
->
-> function Drawer({ handleDismiss, children }) {
->   useEscapeKey(handleDismiss);
->
->   return (
->     <FocusLock returnFocus={true}>
->       <RemoveScroll>
->         <div className={styles.wrapper}>
->           <div className={styles.backdrop} onClick={handleDismiss} />
->           <div className={styles.drawer}>
->             <div>{children}</div>
->             <button
->               className={styles.closeBtn}
->               onClick={handleDismiss}
->             >
->               <Close size={18} aria-hidden="true" focusable="false" />{' '}
->               Dismiss
->             </button>
->           </div>
->         </div>
->       </RemoveScroll>
->     </FocusLock>
->   );
-> }
->
-> function useEscapeKey(callback) {
->   React.useEffect(() => {
->     function handleKeyDown(event) {
->       if (event.code === 'Escape') {
->         callback();
->       }
->     }
->
->     window.addEventListener('keydown', handleKeyDown);
->
->     return () => {
->       window.removeEventListener('keydown', handleKeyDown);
->     };
->   }, [callback]);
-> }
->
-> export default Drawer;
-> ```
+export default Header;
+```
+
+```jsx
+// Drawer.js
+import {
+  useEffect,
+  useId,
+  useRef,
+  useState,
+} from 'react';
+import { createPortal } from 'react-dom';
+import { X } from 'lucide-react';
+import FocusLock from 'react-focus-lock';
+import {
+  RemoveScroll,
+} from 'react-remove-scroll';
+
+import styles from './Drawer.module.css';
+
+function Drawer({ id, onDismiss }) {
+  const titleId = useId();
+  const previouslyFocused = useRef(null);
+  const [portalRoot, setPortalRoot] = useState(null);
+
+  useEffect(() => {
+    setPortalRoot(document.body);
+  }, []);
+
+  useEffect(() => {
+    previouslyFocused.current =
+      document.activeElement;
+
+    const appRoot =
+      document.getElementById('root');
+
+    if (appRoot) {
+      appRoot.inert = true;
+    }
+
+    return () => {
+      if (appRoot) {
+        appRoot.inert = false;
+      }
+
+      previouslyFocused.current?.focus();
+    };
+  }, []);
+
+  useEffect(() => {
+    function handleKeyDown(event) {
+      if (event.key === 'Escape') {
+        onDismiss();
+      }
+    }
+
+    window.addEventListener(
+      'keydown',
+      handleKeyDown
+    );
+
+    return () => {
+      window.removeEventListener(
+        'keydown',
+        handleKeyDown
+      );
+    };
+  }, [onDismiss]);
+
+  if (portalRoot === null) {
+    return null;
+  }
+
+  return createPortal(
+    <FocusLock>
+      <RemoveScroll>
+        <div
+          className={styles.wrapper}
+          onClick={(event) => {
+            if (event.target === event.currentTarget) {
+              onDismiss();
+            }
+          }}
+        >
+          <section
+            aria-labelledby={titleId}
+            aria-modal="true"
+            className={styles.drawer}
+            id={id}
+            role="dialog"
+          >
+            <div className={styles.headingRow}>
+              <h2 id={titleId}>Main navigation</h2>
+              <button
+                className={styles.closeButton}
+                type="button"
+                onClick={onDismiss}
+              >
+                <X aria-hidden="true" />
+                <span>Close menu</span>
+              </button>
+            </div>
+
+            <nav aria-label="Main">
+              <ul className={styles.navigationList}>
+                <li><a href="/">Home</a></li>
+                <li><a href="/gallery">Gallery</a></li>
+                <li>
+                  <a href="/photographers">
+                    Photographers
+                  </a>
+                </li>
+                <li>
+                  <a href="/submit">Submit work</a>
+                </li>
+              </ul>
+            </nav>
+          </section>
+        </div>
+      </RemoveScroll>
+    </FocusLock>,
+    portalRoot
+  );
+}
+
+export default Drawer;
+```
+
+```css
+/* Drawer.module.css */
+.wrapper {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  justify-content: flex-end;
+  background: hsl(220deg 20% 10% / 0.6);
+}
+
+.drawer {
+  width: min(88vw, 360px);
+  min-height: 100dvh;
+  overflow-y: auto;
+  background: white;
+  color: hsl(220deg 20% 15%);
+  padding: 24px;
+  box-shadow: -16px 0 48px hsl(220deg 40% 2% / 0.3);
+}
+
+.headingRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.closeButton {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+}
+
+.closeButton:focus-visible,
+.navigationList a:focus-visible {
+  outline: 3px solid hsl(220deg 90% 55%);
+  outline-offset: 3px;
+}
+
+.navigationList {
+  display: grid;
+  gap: 12px;
+  margin: 32px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.navigationList a {
+  display: block;
+  padding: 12px;
+}
+```
+
+`FocusLock` moves focus to the first interactive element—in this markup, the close button—and keeps keyboard focus inside. Depending on the product, focusing the first navigation link or a `tabIndex={-1}` heading may provide a better starting point.
+
+Do not add `role="menu"` or `role="menuitem"` merely because the control is called a “hamburger menu”. Those roles imply a different interaction model, including arrow-key navigation. Ordinary site links belong in a labelled navigation landmark.

@@ -1,14 +1,8 @@
 # The onClick Parable
 
-Source: https://courses.joshwcomeau.com/joy-of-react/02-state/04.02-on-click-parable
+One common mistake is binding form submission logic only to a button click.
 
-There's a mistake I've seen lots of React developers make. This lesson is a cautionary tale about it.
-
-Let's suppose we're building a search form:
-
-In this example, `runSearch` is the function we want to call when the user clicks/taps the "Search!" button. In Module 3, we'll learn how to make network requests, but for now, it's a stub?.
-
-**Here's the question:** how should I use this function?
+Suppose `runSearch` is the function that should process a search. The network implementation is irrelevant here; focus on which browser event should invoke it.
 
 A lot of developers instinctively solve for this by adding an `onClick` handler to the submit button:
 
@@ -47,12 +41,12 @@ Then, instead of listening for clicks and keys, we can listen for the *form subm
 
 Look how much simpler the code gets:
 
-```html
+```jsx
 import React from 'react';
 
 function SearchForm({ runSearch }) {
   const [searchTerm, setSearchTerm] = React.useState('');
-  
+
   return (
     <form
       className="search-form"
@@ -68,7 +62,7 @@ function SearchForm({ runSearch }) {
           setSearchTerm(event.target.value);
         }}
       />
-      <button>
+      <button type="submit">
         Search!
       </button>
     </form>
@@ -78,7 +72,7 @@ function SearchForm({ runSearch }) {
 export default SearchForm;
 ```
 
-The form submit event will be called automatically when the user clicks the button, or presses "Enter" whenever the input or button is focused. When that event fires, we'll run our search.
+The browser submits when the user activates the submit button and, where implicit submission rules apply, when they press Enter in a single-line field. Both paths reach the form's `onSubmit` handler. Explicit `type="submit"` also prevents the button's role from changing if surrounding markup is refactored.
 
 Instead of trying to re-create a bunch of standard web platform stuff, we should *use the platform* and let it solve these sorts of problems for us!
 

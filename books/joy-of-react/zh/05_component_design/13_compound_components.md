@@ -1,196 +1,232 @@
 # 复合组件
 
-Source: https://courses.joshwcomeau.com/joy-of-react/04-component-design/06-compound-components
-
-你可能偶尔会遇到一个组件库或其他第三方软件包 做一些奇怪的事情:
+复合组件会暴露多个相互关联的部分，让调用者自行组合：
 
 ```jsx
-// Example from React Bootstrap
-import Dropdown from 'react-bootstrap/Dropdown';
-
-function UserButton() {
-  return (
-    <Dropdown>
-      <Dropdown.Toggle>
-        Actions
-      </Dropdown.Toggle>
-
-      <Dropdown.Menu>
-        <Dropdown.Item href="/change-email">
-          Change Email
-        </Dropdown.Item>
-        <Dropdown.Item href="/reset-pwd">
-        Reset Password
-        </Dropdown.Item>
-        <Dropdown.Item href="/delete">
-        Delete account
-        </Dropdown.Item>
-      </Dropdown.Menu>
-    </Dropdown>
-  );
-}
+<Disclosure defaultOpen>
+  <Disclosure.Trigger>
+    Shipping details
+  </Disclosure.Trigger>
+  <Disclosure.Panel>
+    Orders ship within two business days.
+  </Disclosure.Panel>
+</Disclosure>
 ```
 
-如果你不熟悉这种模式,那会很困惑. 为什么有些元素在名字中有点? 他们从哪里来?
+调用处的结构清晰可见，各部分则在内部协调状态与无障碍细节。
 
-这个图案叫做 *compound components.* **And honestly, I'm not a big fan.**
+## 命名空间与协同是两个概念
 
-我根本不打算涵盖这个模式, 但令人沮丧的是,它被很多组件库和其他第三方软件包使用。 因此,在这个课中,我们将整理出正在发生的事情, 帮助你理解这个模式 当你在野外看到它。 我也将分享实现同样目标的其他方法.
+点号名称之所以可行，是因为 JavaScript 函数也是对象，可以保存属性：
 
-## 大把戏
+```jsx
+function Disclosure({ children }) {
+  return children;
+}
 
-所以,这里有一个乐趣 JavaScript 怪诞: *functions can have properties.*
+function DisclosureTrigger({ children }) {
+  return (
+    <button type="button">
+      {children}
+    </button>
+  );
+}
+
+function DisclosurePanel({ children }) {
+  return <div>{children}</div>;
+}
+
+Disclosure.Trigger = DisclosureTrigger;
+Disclosure.Panel = DisclosurePanel;
+```
+
+`Disclosure.Trigger` 只是一次属性访问。把组件附加为属性可以形成方便的命名空间，但不会自动让它们协同。
+
+复合组件模式更深层的价值，在于父组件与后代之间共享的契约。父组件拥有状态，各个子部分可以读取或更新状态，而调用者不必在每一层手动传递私有属性。React [Context](https://react.dev/reference/react/createContext) 很适合实现这种关系。
+
+## 构建无障碍折叠区域
+
+下面的 React 19 实现约定每个 `Disclosure` 包含一个触发按钮和一个面板：
+
+```jsx
+import React from 'react';
+
+const DisclosureContext = React.createContext(null);
+
+function useDisclosureContext(componentName) {
+  const value = React.useContext(DisclosureContext);
+
+  if (value === null) {
+    throw new Error(
+      `${componentName} must be used inside <Disclosure>.`
+    );
+  }
+
+  return value;
+}
+
+function Disclosure({
+  children,
+  defaultOpen = false,
+}) {
+  const [isOpen, setIsOpen] = React.useState(
+    defaultOpen
+  );
+  const panelId = React.useId();
+
+  const value = React.useMemo(
+    () => ({
+      isOpen,
+      setIsOpen,
+      panelId,
+    }),
+    [isOpen, panelId]
+  );
+
+  return (
+    <DisclosureContext value={value}>
+      {children}
+    </DisclosureContext>
+  );
+}
+
+function DisclosureTrigger({
+  children,
+  onClick,
+  ...buttonProps
+}) {
+  const {
+    isOpen,
+    setIsOpen,
+    panelId,
+  } = useDisclosureContext(
+    'Disclosure.Trigger'
+  );
+
+  function handleClick(event) {
+    onClick?.(event);
+
+    if (!event.defaultPrevented) {
+      setIsOpen((current) => !current);
+    }
+  }
+
+  return (
+    <button
+      {...buttonProps}
+      type="button"
+      aria-expanded={isOpen}
+      aria-controls={panelId}
+      onClick={handleClick}
+    >
+      {children}
+    </button>
+  );
+}
+
+function DisclosurePanel({
+  children,
+  ...panelProps
+}) {
+  const {
+    isOpen,
+    panelId,
+  } = useDisclosureContext(
+    'Disclosure.Panel'
+  );
+
+  return (
+    <div
+      {...panelProps}
+      id={panelId}
+      hidden={!isOpen}
+    >
+      {children}
+    </div>
+  );
+}
+
+Disclosure.Trigger = DisclosureTrigger;
+Disclosure.Panel = DisclosurePanel;
+
+export default Disclosure;
+```
+
+其中有几项设计承担着重要作用：
+
+- 父组件拥有 `isOpen`，并且只生成一次面板 ID。
+- 触发器使用原生按钮，因此无需重新实现 Enter 与空格键激活行为。
+- `aria-expanded` 报告当前状态，`aria-controls` 则标识受控面板。
+- 面板的 `hidden` 属性会让关闭内容退出视觉显示与无障碍树，同时保持其 React 子树挂载。
+- 调用者的按钮属性会被委托，但折叠区域的语义不变量会在之后设置。
+- 调用者的 `onClick` 会先执行，并且可以用 `event.preventDefault()` 取消默认切换。
+- 当子部分位于父组件之外时，自定义 Hook 会立即给出明确错误。
+
+这些行为符合 [WAI-ARIA 折叠区域模式](https://www.w3.org/WAI/ARIA/apg/patterns/disclosure/)。触发器的子内容仍须提供无障碍名称，通常就是可见文本。
+
+React 19 允许直接把 Context 对象渲染为 Provider。在 React 18 中，返回值应使用旧版 Provider 形式：
+
+```jsx
+return (
+  <DisclosureContext.Provider value={value}>
+    {children}
+  </DisclosureContext.Provider>
+);
+```
+
+## 受控与非受控 API
+
+`defaultOpen` 只用于初始状态，因此上面的示例属于非受控组件。可复用组件库还可以通过 `open` 与 `onOpenChange` 支持受控状态：
+
+```jsx
+<Disclosure
+  open={isShippingOpen}
+  onOpenChange={setIsShippingOpen}
+>
+  <Disclosure.Trigger>
+    Shipping details
+  </Disclosure.Trigger>
+  <Disclosure.Panel>
+    Orders ship within two business days.
+  </Disclosure.Panel>
+</Disclosure>
+```
+
+生产级实现应明确能否混用受控与非受控属性，并在每次请求状态转换时调用 `onOpenChange`。公共状态 API 与各部分是否使用点号名称彼此独立。
+
+## 命名导出是等价的表面形式
+
+同一组组件也可以通过命名导出暴露：
 
 ```js
-function addNums(a, b) {
-  return a + b;
-}
-
-addNums.hello = "world";
-
-console.log(addNums.hello); // "world"
+export {
+  Disclosure,
+  DisclosureTrigger,
+  DisclosurePanel,
+};
 ```
-
-内 JavaScript, **functions are secretly objects.** 这意味着我们可以为他们分配属性,就像我们读/写对象上的属性一样.
-
-这意味着我们可以将一个部件附加到另一个部件上,使用同样的标记:
 
 ```jsx
-function Dropdown({ children }) {
-  return (
-    <div>{children}</div>
-  );
-}
-
-function DropdownToggle({ children }) {
-  return (
-    <button>{children}</button>
-  );
-}
-function DropdownMenu({ children }) {
-  return (
-    <nav>{children}</nav>
-  );
-}
-function DropdownItem({ href, children }) {
-  return (
-    <a href={href}>{children}</a>
-  );
-}
-
-Dropdown.Toggle = DropdownToggle;
-Dropdown.Menu = DropdownMenu;
-Dropdown.Item = DropdownItem;
-
-export default Dropdown;
+<Disclosure>
+  <DisclosureTrigger>
+    Shipping details
+  </DisclosureTrigger>
+  <DisclosurePanel>
+    Orders ship within two business days.
+  </DisclosurePanel>
+</Disclosure>
 ```
 
-从语法角度看,这种模式就是这样运作的. 我们“挂”了一大堆较小的组成部分。
+点号名称可以聚合相关部分，也方便编辑器发现。命名导出会明确列出每项依赖，并且可能更容易被部分工具分析。摇树优化与框架行为取决于模块格式和构建工具，两种表面形式都不是普遍更优的选择。
 
-这是其中一种情况: JSX 能让事情变得有点迷惑 让他们看起来比真正的神奇 让我们来考虑这些复合组件是如何编译的:
+## 适用场景
 
-```jsx
-// in JSX:
-<Dropdown.Item href="/change-email">
-  Change Email
-</Dropdown.Item>
+复合组件适合以下情况：
 
-// Compiled to JS:
-React.createElement(
-  Dropdown.Item,
-  { href: '/change-email' },
-  'Change Email'
-)
-```
+- 调用者需要排列多个有意义的部分；
+- 各部分共享状态、ID 或事件行为；
+- 组件能够实施清晰的位置与无障碍规则。
 
-我们正在访问 `Item` 属性 `Dropdown` 函数,它决定 `DropdownItem` 以上定义的组成部分。
+如果结构固定，或各部分之间无需协同，应优先使用普通属性或独立组件。Context 更新会让其消费者重新渲染，因此应让值保持专注且稳定。上面的记忆化值可以避免父组件在 `isOpen` 与 `panelId` 均未变化时仍通知消费者；规模更大的模式还可以把相互独立的状态拆分到不同 Context 中。
 
-## 备选结构
-
-让我们看看另一种方法 我们可以构建的东西:
-
-```jsx
-function Dropdown({ children }) {
-  return (
-    <div>{children}</div>
-  );
-}
-
-export function DropdownToggle({ children }) {
-  return (
-    <button>{children}</button>
-  );
-}
-export function DropdownMenu({ children }) {
-  return (
-    <nav>{children}</nav>
-  );
-}
-export function DropdownItem({ href, children }) {
-  return (
-    <a href={href}>{children}</a>
-  );
-}
-
-export default Dropdown;
-```
-
-而不是把我们所有的次要部件都挂在 `Dropdown` 函数,我们 *exporting* 它们被命名为出口
-
-然后,在消费者方面,我们可以进口和制造:
-
-```jsx
-import Dropdown, {
-  DropdownToggle,
-  DropdownMenu,
-  DropdownItem,
-} from 'hypothetical-react-bootstrap/Dropdown';
-
-function UserButton() {
-  return (
-    <Dropdown>
-      <DropdownToggle>
-        Actions
-      </DropdownToggle>
-
-      <DropdownMenu>
-        <DropdownItem href="/change-email">
-          Change Email
-        </DropdownItem>
-        <DropdownItem href="/reset-pwd">
-        Reset Password
-        </DropdownItem>
-        <DropdownItem href="/delete">
-        Delete account
-        </DropdownItem>
-      </DropdownMenu>
-    </Dropdown>
-  );
-}
-```
-
-我认为,图书馆倾向于采用复合组件模式的原因是它简化了 `import` 语句。 我们只需要指定一个 `Dropdown` 组件导入, 我们免费获取所有二级组件 ! 不用逐个列出
-
-但当我们考虑成本时,这是一个很小的好处:
-
-- 真让人困惑! 我教书的时候 React 在本地的编码新校区, 令人惊讶的很多学生会 问关于他们在第三方图书馆看到的奇怪语法的问题。
-- 我们失去了对捆绑者优化的接触
-  
-  震树?
-  
-  .
-- 可能存在兼容性问题,比如 Next.js (说明如下)。
-
-进出口关键词是我们在下列领域的主要机制: JS 在模块之间共享代码。 *The whole ecosystem* 是建立在这样的假设上,这就是我们怎么做的!
-
-如果我们要偏离标准的方式去做事情 最好有 *really* 迫使它变得值得。 依我看,减少进口数量不会来 *close* 以平衡天平。
-
-> 问题 Next.js
->
-> 如果尝试在下13.4+内部使用复合组件,则会出现一个错误:
->
-> 不支持的服务器组件类型 : `undefined`
->
-> 之所以出现这种情况,是因为Next有一些特殊的模块代用逻辑,它并不期望组件会有这样的属性. 不幸的是,除了使用所谓的出口“不计算”你的复合部件之外,我还不知道有什么变通办法。
->
-> 我们会知道一切 Next.js 和 React 服务器组件在课程后期。
+有状态的复合组件在面向服务端的框架中也需要客户端运行环境。这个要求来自 Hook 与交互行为，而不是点号属性语法本身。

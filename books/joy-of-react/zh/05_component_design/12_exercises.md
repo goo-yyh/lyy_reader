@@ -1,142 +1,158 @@
-# 练习
+# 练习：多态列表
 
-Source: https://courses.joshwcomeau.com/joy-of-react/04-component-design/05.01-polymorphism-exercises
+构建一个 `List` 组件，使其既能渲染无序列表（`<ul>`），也能渲染有序列表（`<ol>`）。
 
-## A 列表组件
+从一个始终渲染无序列表的组件开始：
 
-假设我们在建一个 `List` 组件。
+```jsx
+import styles from './List.module.css';
 
-清单有两种类型: HTML: 无序清单(`<ul>`)和订购清单(`<ol>`). 我们 `List` 组件应能够提供其中之一。
+function List({
+  children,
+  ...listProps
+}) {
+  return (
+    <ul
+      {...listProps}
+      className={styles.list}
+    >
+      {children}
+    </ul>
+  );
+}
 
-**Acceptance Criteria:**
+export default List;
+```
 
-- 消费者应当能够具体说明他们是否想
-  
-  页:1
-  
-  或一个
-  
-  ưμ㼯A
-  
-  ,通过传递道具
-  
-  列表
-  
-  .
-- 组件应限制用户,使其只能渲染
-  
-  ưμ㼯A
-  
-  和
-  
-  页:1
-  
-  (而不是,例如,
-  
-  页:1
-  
-  或
-  
-  按钮
-  
-  ).
+## 要求
 
-**Solution:**
+- 支持 `as` 属性，并且只允许 `'ul'` 与 `'ol'` 两个值。
+- 默认使用 `'ul'`。
+- 在 JavaScript 运行时拒绝不支持的元素类型。
+- 委托原生列表属性与事件。
+- 在保留内置 CSS 类的同时，接受额外的 `className`。
+- 在 React 19 中，把 ref 传给所选的原生列表元素。
+- 保持列表语义完整：直接内容应为列表项。
 
-> 视频跳过 。
+## 解答
 
-> 解决方案代码
->
+```jsx
+import styles from './List.module.css';
 
->
-> ```jsx
-> // List.js
-> import React from 'react';
->
-> import styles from './List.module.css';
->
-> const VALID_TAGS = ['ul', 'ol'];
->
-> function List({
->   // ol | ul
->   as: Tag = 'ul',
->   className = '',
->   children,
->   ...delegated
-> }) {
->   if (!VALID_TAGS.includes(Tag)) {
->     throw new Error(
->       `Unrecognized tag: ${Tag}. Expected: ${VALID_TAGS}`
->     );
->   }
->
->   return (
->     <Tag
->       {...delegated}
->       className={`${styles.wrapper} ${className}`}
->     >
->       {children}
->     </Tag>
->   );
-> }
->
-> export default List;
-> ```
->
-> ```jsx
-> // App.js
-> import React from 'react';
->
-> import List from './List'
->
-> function App() {
->   return (
->     <main>
->       <List>
->         <li>Item 1</li>
->         <li>Item 2</li>
->         <li>Item 3</li>
->       </List>
->       <List as="ol">
->         <li>Item 1</li>
->         <li>Item 2</li>
->         <li>Item 3</li>
->       </List>
->     </main>
->   );
-> }
->
-> export default App;
-> ```
+const VALID_TAGS = new Set(['ul', 'ol']);
 
-在这个解决方案中,我们使用对象解结构来提取 `as` 道具,并重命名为 `Tag`您可以在 [“Object Destructuring” reference lesson 👀](https://courses.joshwcomeau.com/joy-of-react/10-javascript-primer/05-object-destructuring).
+function List({
+  ref,
+  as: Tag = 'ul',
+  className = '',
+  children,
+  ...listProps
+}) {
+  if (!VALID_TAGS.has(Tag)) {
+    throw new Error(
+      `Invalid List element "${Tag}". ` +
+      'Expected "ul" or "ol".'
+    );
+  }
 
-> 更简单的方法?
->
-> 一些学生采取了另一种办法:
->
-> ```js
-> function List({
->   ordered,
->   className = '',
->   children,
->   ...delegated
-> }) {
->   const Tag = ordered ? 'ol' : 'ul'
->
->   return (
->     <Tag
->       {...delegated}
->       className={`${styles.wrapper} ${className}`}
->     >
->       {children}
->     </Tag>
->   );
-> }
-> ```
->
-> 而不是有一个 `as` 道具可以是任意字符串,即 `ordered` prop是一个布尔值. 如果是真的,我们会做一个 `<ol>`否则,这将是一个 `<ul>`.
->
-> **I think this is a perfectly valid approach.** 我选择使用 `as` 在我的解决方案中道具,因为我想教一种广泛适用的模式,这个模式可以在很多不同的情况下使用. 那个 `ordered` 道具对于这个特定的练习来说有很多道理,但只有在有确切的2个有效选择时才能使用.
->
-> 如果你的解决方案用这样的布林道具,我觉得这很好! 你不必改变任何事情。 但我希望你能留着这个 `as` 因为在各种情况下都很方便
+  const appliedClassName = [
+    styles.list,
+    className,
+  ].filter(Boolean).join(' ');
+
+  return (
+    <Tag
+      {...listProps}
+      ref={ref}
+      className={appliedClassName}
+    >
+      {children}
+    </Tag>
+  );
+}
+
+export default List;
+```
+
+对象解构会读取 `as` 属性，并将它重命名为首字母大写的 `Tag` 变量。大写形式会让 JSX 对变量求值，而不是生成字面量 `<tag>` 元素。
+
+允许列表可以阻止组件渲染不符合列表专用契约的元素。原生属性继续委托，`className` 与 `ref` 则会被显式处理。
+
+```jsx
+function Instructions() {
+  return (
+    <section>
+      <List aria-label="Required tools">
+        <li>Text editor</li>
+        <li>Web browser</li>
+      </List>
+
+      <List
+        as="ol"
+        aria-label="Setup steps"
+        className="setup-steps"
+      >
+        <li>Install dependencies</li>
+        <li>Start the development server</li>
+        <li>Open the application</li>
+      </List>
+    </section>
+  );
+}
+```
+
+CSS 可以改变标记与布局，但最终渲染的 `<ul>`、`<ol>` 和 `<li>` 元素仍会向浏览器与辅助技术传达列表结构。
+
+## TypeScript 变体
+
+可以使用可辨识联合，把每个 `as` 值与相应的原生属性和 ref 关联起来：
+
+```tsx
+type UnorderedListProps =
+  React.ComponentPropsWithRef<'ul'> & {
+    as?: 'ul';
+  };
+
+type OrderedListProps =
+  React.ComponentPropsWithRef<'ol'> & {
+    as: 'ol';
+  };
+
+type ListProps =
+  | UnorderedListProps
+  | OrderedListProps;
+```
+
+这样既能在编译时捕获不支持的标签，也能让有序列表获得 `HTMLOListElement` ref，而不是 `HTMLUListElement` ref。
+
+## 更窄的替代方案
+
+当组件恰好只有两种变体时，布尔值可以用更少的灵活性表达同一个决策：
+
+```jsx
+function List({
+  ref,
+  ordered = false,
+  className = '',
+  children,
+  ...listProps
+}) {
+  const Tag = ordered ? 'ol' : 'ul';
+  const appliedClassName = [
+    styles.list,
+    className,
+  ].filter(Boolean).join(' ');
+
+  return (
+    <Tag
+      {...listProps}
+      ref={ref}
+      className={appliedClassName}
+    >
+      {children}
+    </Tag>
+  );
+}
+```
+
+对这个组件而言，`ordered` 容易理解，也不可能接收到无效元素名。`as` 形式更便于扩展，并且符合许多基础组件 API 的惯例。应选择能够准确描述允许变体的更小契约。

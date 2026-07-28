@@ -1,234 +1,174 @@
-# Conflicts
+# Resolving Prop Conflicts
 
-Source: https://courses.joshwcomeau.com/joy-of-react/04-component-design/03.02-conflicts
+Delegated props can contain a key that the component also sets explicitly. The component's API must define whether the caller wins, the component wins, or both values are combined.
 
-In the “Toggle” exercise from [the previous lesson](https://courses.joshwcomeau.com/joy-of-react/04-component-design/03.01-delegating-props-exercises#a-toggle-component), we saw how delegating all props can lead to some issues if there are conflicts.
+## Later values win
 
-Let's look at a minimal example:
+JSX prop spreading follows ordinary object-spread rules: when the same key appears more than once, the later value replaces the earlier one.
+
+A checkbox should not become a different kind of input just because a caller passes `type`:
 
 ```jsx
-function Checkbox({ label, ...delegated}) {
-  const id = React.useId();
+function Checkbox({
+  id,
+  label,
+  ...inputProps
+}) {
+  const generatedId = React.useId();
+  const appliedId = id ?? generatedId;
 
   return (
-    <>
-      <label htmlFor={id}>
+    <div>
+      <input
+        {...inputProps}
+        id={appliedId}
+        type="checkbox"
+      />
+      <label htmlFor={appliedId}>
         {label}
       </label>
-      <input
-        id={id}
-        type="checkbox"
-        {...delegated}
-      />
-    </>
+    </div>
   );
 }
 ```
 
-This `Checkbox` component applies two hardcoded attributes to the `<input>`: `type` and `id`.
+Here, `inputProps` is spread first. The explicit `id` and `type` come later, so they are locked:
 
-Now, suppose the *consumer* of this component uses it like this:
+```js
+const inputProps = {
+  type: 'button',
+  disabled: true,
+};
 
-```jsx
-<Checkbox
-  label="Do you agree to the terms?"
-  type="button"
-  onClick={handleAgreeToTerms}
-/>
+const finalProps = {
+  ...inputProps,
+  id: appliedId,
+  type: 'checkbox',
+};
+
+// finalProps.type is 'checkbox'
 ```
 
-The `type` and `onClick` props aren't specified in the `Checkbox` component, and so they're collected into the `delegated` object, and pasted onto the `<input>`:
+Lock only genuine invariants. Preventing a `Checkbox` from changing its input type protects its meaning, behavior, and accessibility. Locking an ordinary `disabled` or `name` value would unnecessarily reduce the native API.
+
+## Letting the caller override a default
+
+Sometimes a component supplies defaults rather than invariants. Spread caller props after those defaults:
 
 ```jsx
-// Here's the React element that will be created:
-<input
-  id={id}
-  type="checkbox"
-  type="button"
-  onClick={handleAgreeToTerms}
-/>
-```
-
-We've specified two different values for `type`, and when there are conflicts like this, *later values overwrite earlier ones*. And so, this input will be a *button* instead of a checkbox.
-
-**Essentially, the consumer has “hacked” our Checkbox component to not render a checkbox!**
-
-Let's rewrite our `Checkbox` component to spread the provided props *first*:
-
-```jsx
-function Checkbox({ label, ...delegated}) {
-  const id = React.useId();
-
-  return (
-    <>
-      <label htmlFor={id}>
-        {label}
-      </label>
-      <input
-        {...delegated}
-        id={id}
-        type="checkbox"
-      />
-    </>
-  );
-}
-```
-
-With this change, the same `<Checkbox>` element produces a different result:
-
-```jsx
-<input
-  // Delegated props:
-  type="button"
-  onClick={handleAgreeToTerms}
-  // Built-in attributes:
-  id={id}
-  type="checkbox"
-/>
-
-// After removing the duplicate `type`, we're left with:
-<input
-  onClick={handleAgreeToTerms}
-  id={id}
-  type="checkbox"
-/>
-```
-
-Because we've flipped the order, the user-supplied `type="button"` will now be overwritten by the built-in `type="checkbox"`.
-
-## A powerful tool in API design
-
-When we produce React components, we get to decide how much power we want to give consumers. We can choose which properties they're allowed to overwrite, and which ones are mandatory / locked in.
-
-In the example above, I feel pretty strongly that a `Checkbox` component should always render an `<input type="checkbox">`, and so I *don't* want to let consumers overwrite the `type` attribute.
-
-But this won't always be the case! Sometimes, I *do* want to let users overwrite the built-in attributes.
-
-For example, suppose I have a component that generates an SVG icon:
-
-```jsx
-function ArrowIcon({ size, ...delegated }) {
+function ArrowIcon({
+  size = 24,
+  ...svgProps
+}) {
   return (
     <svg
-      xmlns="http://www.w3.org/2000/svg"
-      viewBox="0 0 24 24"
       width={size}
       height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      aria-hidden="true"
+      {...svgProps}
     >
       <path
-        d="M 20 0 L 24 12 L 0 12 L 24 12 L 20 24"
-        stroke="black"
+        d="M5 12h14M13 6l6 6-6 6"
         strokeLinecap="round"
-        {...delegated}
+        strokeLinejoin="round"
       />
     </svg>
   );
 }
 ```
 
-By default, this component will render a black arrow with rounded lines, but I can supply my own overrides:
+The icon defaults to the current text color and is decorative. A caller can override `stroke`, dimensions, or accessibility attributes when the icon has a different role:
 
 ```jsx
-<ArrowIcon stroke="red" strokeLinecap="square" />
+<ArrowIcon
+  stroke="rebeccapurple"
+  aria-hidden={undefined}
+  role="img"
+  aria-label="Continue"
+/>
 ```
 
-There's no right/wrong answer when it comes to where the `{...delegated}` should go. Rather, it's a choice we can use as a tool, to decide how much power/flexibility I want to grant to the developers consuming this component.
+This flexibility is intentional because those values are defaults, not part of the icon's identity.
 
-## Manually managing conflicts
+## Merging classes and styles
 
-Sometimes, delegated props is too blunt of a tool, and we need to do some manual work to resolve the conflict.
-
-For example, when it comes to CSS classes, we often want to apply *both* the user-supplied class as well as the built-in one.
-
-In the [Toggle exercise](https://courses.joshwcomeau.com/joy-of-react/04-component-design/03.01-delegating-props-exercises#a-toggle-component), we manually merged the two classes together so that we were applying the `toggle` class (which provided all of the standard toggle styling) as well as the `green-toggle` class (a user-specified class with an override for the toggle's color).
-
-I've built a lot of components that follow this exact template. Here's a minimum viable example, with all the other stuff stripped away:
+For `className` and `style`, replacement is often the wrong behavior. A low-level component commonly needs its structural styles and the caller's adjustments:
 
 ```jsx
-function Template({ className = '' }) {
-  const appliedClass = `built-in-class ${className}`;
+function Surface({
+  className = '',
+  style,
+  ...divProps
+}) {
+  const appliedClassName = [
+    'surface',
+    className,
+  ].filter(Boolean).join(' ');
+
+  const builtInStyle = {
+    padding: 16,
+    borderRadius: 8,
+  };
 
   return (
     <div
-      className={appliedClass}
+      {...divProps}
+      className={appliedClassName}
+      style={{
+        ...builtInStyle,
+        ...style,
+      }}
     />
   );
 }
 ```
 
-In a sense, we've actually seen an example of this pattern already, when we talked about the [Rules of Hooks](https://courses.joshwcomeau.com/joy-of-react/03-hooks/02-rules-of-hooks):
+Both classes are retained. In the style object, caller values come last, so a caller can override `padding` or `borderRadius`. Reverse those two spreads only when a property is a true invariant.
+
+The order of names inside a `className` string does **not** decide which CSS declaration wins. The CSS cascade considers origin, importance, cascade layers, specificity, scoping proximity, and source order. Treat class merging as inclusion; design CSS precedence separately.
+
+## Composing event handlers
+
+Replacing an event handler can silently remove internal behavior. Call both handlers and define their order:
 
 ```jsx
-function TextInput({ id, label, type }) {
-  let generatedId = React.useId();
-  let appliedId = id || generatedId;
-
-  return (
-    <div className="text-input">
-      <label htmlFor={appliedId}>
-        {label}
-      </label>
-      <input
-        id={appliedId}
-        type={type}
-      />
-    </div>
-  );
-}
-```
-
-If the user supplies an `id` prop, it will be used for the input's `id`, and the label's `htmlFor`. If they don't, we'll use the generated value we get from the `React.useId` hook.
-
-We *could* rely on rest/spread to apply the correct `id` on the `<input>`, but we *also* need to set the exact same value on the `<label>`, via the `htmlFor` attribute. As a result, we need to manage this conflict manually.
-
-Here's one more example, where we can supply custom inline styles to a component that already has some:
-
-```jsx
-function ExampleComponent({
-  // User-specified styles.
-  // Defaults to an empty object so that we always receive an
-  // object, never “undefined”:
-  style = {},
-  children,
-  ...delegated
+function ToggleButton({
+  onClick,
+  ...buttonProps
 }) {
-  const builtInStyle = {
-    padding: 16,
-    background: 'red',
-  };
+  const [pressed, setPressed] = React.useState(false);
+
+  function handleClick(event) {
+    onClick?.(event);
+
+    if (!event.defaultPrevented) {
+      setPressed((current) => !current);
+    }
+  }
 
   return (
-    <div
-      {...delegated}
-      style={{
-        // Merge both sets of styles, prioritizing the
-        // built-in styles:
-        ...style,
-        ...builtInStyle,
-      }}
-    >
-      {children}
-    </div>
+    <button
+      {...buttonProps}
+      type="button"
+      aria-pressed={pressed}
+      onClick={handleClick}
+    />
   );
 }
 ```
 
-To review, we have several options when it comes to conflicting attributes.
+The consumer runs first and can call `event.preventDefault()` to cancel the component's default toggle. Other contracts may run internal behavior first or make cancellation impossible; the important part is to choose and document the behavior instead of letting spread order decide accidentally.
 
-1. If we want to allow the consumer to overwrite a particular hardcoded attribute, we can place the
-  
-  {...delegated}
-  
-  syntax afterwards.
-2. If we want to prioritize the hardcoded attribute, however, the
-  
-  {...delegated}
-  
-  syntax should come first.
-3. If we want to merge both values, we'll need to manage it ourselves, without using
-  
-  {...delegated}
-  
-  .
+## A practical decision rule
 
-All 3 of these options are valid in different situations. It all comes down to how much control we want to grant the consumer.
+For every possible conflict, classify the value:
+
+1. **Invariant:** spread first, then set the component-owned value.
+2. **Default:** set the default first, then spread caller props.
+3. **Composable value:** remove it from the delegated object and combine it manually.
+4. **Component-only prop:** consume or translate it; never forward it to the DOM.
+
+This makes prop order part of the component's deliberate public contract.

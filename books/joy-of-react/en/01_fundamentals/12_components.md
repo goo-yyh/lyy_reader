@@ -1,7 +1,5 @@
 # Components
 
-Source: https://courses.joshwcomeau.com/joy-of-react/01-fundamentals/03-components
-
 Components are a *huge* part of React. If you only know one thing about React, you probably know that it is a component-based framework.
 
 What is a component, exactly? Here's how I like to define them: a component is a bundle of markup, styles, and logic that controls everything about a specific part of the user interface.

@@ -1,105 +1,194 @@
-# Dynamic Updates
+# Controlling Animation at Runtime
 
-Source: https://courses.joshwcomeau.com/css-for-js/08-animations/05-dynamic-updates
+CSS defines animation effects, while application state decides when they should exist and whether they should run. Keep those responsibilities separate: a class or attribute should describe state, and CSS should describe its visual response.
 
-So far, all of the examples we've seen involve an animation running right on page load (or after a prescribed delay).
+## Runtime parameters with custom properties
 
-That's not quite the right way to think about it though. There's no rule that says that animations need to happen immediately!
+Custom properties let one animation accept measured or state-dependent values:
 
-It's more accurate to say that the animation will start as soon as a valid animation is wired up, using the `animation` property. Using JavaScript, we can add that property dynamically, at any point in time:
+```css
+@keyframes slide-in {
+  from {
+    transform: translateX(var(--enter-distance, 1rem));
+    opacity: 0;
+  }
+}
 
-When the page loads, the `animation` property is set to `undefined`, and so nothing happens. When the user clicks the "Enable animation" button, though, that property is updated to `jump 1000ms infinite`. The moment the `animation` property is set to a valid value, the animation begins.
+.message {
+  animation:
+    slide-in var(--enter-duration, 220ms) ease-out;
+}
+```
 
-If the button is clicked again, `animation` is reverted back to `undefined`, and the animation is disabled.
+```js
+const message = document.querySelector('.message');
+
+message.style.setProperty('--enter-distance', '24px');
+message.style.setProperty('--enter-duration', '280ms');
+```
+
+Validate values before placing untrusted data into style declarations. Prefer known numeric inputs converted to explicit units.
 
 ## Playing and pausing
 
-You may have noticed in the example above: disabling the animation can lead to some pretty jarring transitions:
+`animation-play-state` pauses the timeline at its current position:
 
-When we remove the `animation` property, all of the CSS in the `from` and `to` blocks evaporates immediately. The element will revert back to its default CSS.
-
-This is known as an “interruption”. `@keyframes` animations don't handle interruptions well.
-
-There is a tool that can help in certain situations, though: **play states.**
-
-Here's an updated example:
-
-```html
-import React from 'react';
-import styled from 'styled-components';
-
-function App() {
-  const [
-    animated,
-    setAnimated
-  ] = React.useState(false);
-  
-  return (
-    <Wrapper>
-      <Box
-        style={{
-          animationPlayState: animated
-            ? 'running'
-            : 'paused',
-        }}
-      />
-      <button
-        onClick={() => {
-          setAnimated(!animated);
-        }}
-      >
-        {animated
-          ? 'Pause animation'
-          : 'Start animation'
-        }
-      </button>
-    </Wrapper>
-  );
+```css
+@keyframes spin {
+  to {
+    transform: rotate(1turn);
+  }
 }
 
-const Wrapper = styled.div`
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  align-items: center;
-  gap: 32px;
-  height: 100vh;
-`;
+.spinner {
+  animation: spin 800ms linear infinite;
+  animation-play-state: running;
+}
 
-const Box = styled.div`
-  width: 80px;
-  height: 80px;
-  background: slateblue;
-  animation: jump 1000ms infinite;
-`
-
-export default App;
+.spinner[data-paused='true'] {
+  animation-play-state: paused;
+}
 ```
 
-(Quick reminder: styles are "camelCased" when setting them in JavaScript. `animationPlayState` sets the CSS property `animation-play-state`.)
+Pausing does not reset the animation. When the value returns to `running`, playback continues from the same current time.
 
-Before, we were dynamically applying and removing the animation altogether. In this updated example, the animation is always applied (inside the `Box` styled-component), but we dynamically toggle it between running and paused.
+The Web Animations API exposes CSS-generated animations through `getAnimations()`:
 
-`paused` works like the pause button on a remote control. Everything freezes in place. Toggling it back to `running` will pick up from where it left off.
+```js
+const spinner = document.querySelector('.spinner');
+const [animation] = spinner.getAnimations();
 
-`animation-play-state` has [excellent browser support](https://caniuse.com/?search=animation-play-state), going all the way back to IE10.
+animation?.pause();
+animation?.play();
+```
 
-Not many animations require "pause" functionality, but it's a neat property to have in your back pocket!
+The returned list can include transitions and animations on descendants when the subtree option is requested. Select the intended effect deliberately instead of assuming array position in a complex component.
 
-## Animations vs. transitions
+## Restarting without layout hacks
 
-You might be wondering: when should I use `@keyframes`, and when should I use `transition`?
+Removing and re-adding a class in the same rendering update may be coalesced. Reading layout between writes can force a synchronous layout, but that is a fragile and potentially expensive restart technique.
 
-There are some things that only `@keyframes` can do:
+If the effect already exists, control its timeline directly:
 
-- Looped animations
-- Multi-step animations
-- pauseable animations
+```js
+function restartAnimations(element) {
+  for (const animation of element.getAnimations()) {
+    animation.currentTime = 0;
+    animation.play();
+  }
+}
+```
 
-We *can* do some of this stuff from JS, if we really wanted to. But usually, it's simpler to use `@keyframes`.
+For a fresh one-shot effect, `Element.animate()` returns an `Animation` object:
 
-If an animation needs to run immediately when the page loads or the component mounts, it's easiest to use `@keyframes`.
+```js
+function celebrate(element) {
+  const effect = element.animate(
+    [
+      { transform: 'scale(1)', opacity: 1 },
+      { transform: 'scale(1.12)', opacity: 0.7 },
+      { transform: 'scale(1)', opacity: 1 },
+    ],
+    {
+      duration: 320,
+      easing: 'ease-out',
+    }
+  );
 
-On the other hand, I reach for `transition` when my CSS will change as a result of some application state or user action. I use it when I want to smooth out an otherwise harsh transition between values.
+  return effect.finished;
+}
+```
 
-Both tools serve slightly different purposes, and it takes some practice to build an intuition for which to use when.
+The `finished` promise rejects if the animation is canceled. Callers that allow cancellation should handle that path.
+
+## Cleanup and reduced motion
+
+An animation object can keep references and continue consuming work after a component no longer needs it. Cancel imperative effects during cleanup:
+
+```js
+const effect = element.animate(keyframes, options);
+
+function cleanup() {
+  effect.cancel();
+}
+```
+
+Before starting an ornamental imperative animation, read the preference:
+
+```js
+const reduceMotion = window.matchMedia(
+  '(prefers-reduced-motion: reduce)'
+).matches;
+
+if (!reduceMotion) {
+  celebrate(element).catch(() => {});
+}
+```
+
+The application must still apply its final state when the effect is skipped.
+
+## Practice
+
+Create a button that pauses and resumes a rotating indicator. Its `aria-pressed` state and label must remain correct even when reduced-motion CSS removes the animation.
+
+## Solution
+
+```html
+<span class="runtime-demo">
+  <span class="runtime-demo__indicator" aria-hidden="true"></span>
+  <button class="runtime-demo__toggle" type="button" aria-pressed="false">
+    Pause indicator
+  </button>
+</span>
+```
+
+```css
+@keyframes runtime-spin {
+  to {
+    transform: rotate(1turn);
+  }
+}
+
+.runtime-demo {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.runtime-demo__indicator {
+  width: 1.25rem;
+  aspect-ratio: 1;
+  border: 0.25rem solid #ccd5df;
+  border-top-color: #2867a3;
+  border-radius: 50%;
+  animation: runtime-spin 800ms linear infinite;
+}
+
+.runtime-demo[data-paused='true'] .runtime-demo__indicator {
+  animation-play-state: paused;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .runtime-demo__indicator {
+    animation: none;
+  }
+}
+```
+
+```js
+const demo = document.querySelector('.runtime-demo');
+const button = demo.querySelector('.runtime-demo__toggle');
+
+button.addEventListener('click', () => {
+  const paused = demo.dataset.paused === 'true';
+  const nextPaused = !paused;
+
+  demo.dataset.paused = String(nextPaused);
+  button.setAttribute('aria-pressed', String(nextPaused));
+  button.textContent = nextPaused
+    ? 'Resume indicator'
+    : 'Pause indicator';
+});
+```
+
+The state remains meaningful even if no animation object exists. CSS interprets that state when motion is available.

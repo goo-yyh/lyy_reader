@@ -1,109 +1,77 @@
-# 后投放过滤器
+# 背景滤镜
 
-Source: https://courses.joshwcomeau.com/css-for-js/09-little-big-details/01.03-backdrop-filters
+`filter` 会改变元素自身渲染后的像素，`backdrop-filter` 则处理元素**背后可见**的像素，再把元素合成到结果之上。
 
-那个 `filter` 属性将应用 SVG 过滤到选中的元素, 但是如果我们想要模糊一切 。 *behind* 元素吗?
-
-例如,也许我们希望在照片前加一张牌,模糊背景:
-
-西雅图
-
-我们可以利用 `backdrop-filter` 属性 :
-
-在这个课程平台上(虽然不是在这个页面上),我使用 `backdrop-filter` 以混淆粘贴头后面的内容。
-
-为了确保标题中的文字保持可见性,我还增加了半不透明背景颜色:
+半透明的粘性页眉是常见用法：
 
 ```html
-<style>
-  header {
-    background: hsl(0deg 0% 100% / 0.5);
-    backdrop-filter: blur(12px);
-    -webkit-backdrop-filter: blur(12px);
-  }
-</style>
-
-<header>
-  <h1>Course Platform</h1>
+<header class="site-header">
+  <a href="/">Reader</a>
+  <nav aria-label="Primary">…</nav>
 </header>
 
-<main>
-  <h2>Module 1: Rendering Logic I</h2>
-  <p class="intro">Flow layout is the “OG” layout algorithm of the web, and it's still used heavily today. In this module, we explore how to best use Flow layout in modern times. We'll also deepen our understanding of common fundamentals like the Box Model.</p>
-  
-  <ol>
-    <li>
-      Built-in Declarations and Inheritance
-    </li>
-    <li>
-      The Cascade
-    </li>
-    <li>
-      Directions
-    </li>
-    <li>
-      The Box Model
-      <ol>
-        <li>
-          Padding
-        </li>
-        <li>
-          Border
-        </li>
-        <li>
-          Margin
-        </li>
-      </ol>
-    </li>
-    <li>
-      Flow Layout
-      <ol>
-        <li>
-          Width Algorithms
-        </li>
-        <li>
-          Height Algorithms
-        </li>
-      </ol>
-    </li>
-    <li>
-      Margin Collapse
-      <ol>
-        <li>
-          Rules of Margin Collapse
-        </li>
-        <li>
-          Will It Collapse?
-        </li>
-        <li>
-          Using Margin Effectively
-        </li>
-      </ol>
-    </li>
-    <li>
-      Workshop: Agency page
-    </li>
-  </ol>
-</main>
+<main>…</main>
 ```
 
-## 冰山的一角
-
-`backdrop-filter` 解锁了很多有趣的,创造性的可能性。 它最常用的是与 `blur` 过滤器,但是 `backdrop-filter` 支持我们看到的全部过滤器 `filter`您也可以结合多个背景过滤器:
-
 ```css
-.header {
-  backdrop-filter:
-    brightness(150%)
-    hue-rotate(30deg)
-    blur(5px);
+.site-header {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 10;
+
+  color: hsl(220deg 30% 12%);
+  background: hsl(0deg 0% 100% / 0.78);
+  border-block-end: 1px solid hsl(220deg 20% 20% / 0.12);
+  backdrop-filter: blur(12px) saturate(120%);
 }
 ```
 
-值得用这个地产做实验——它可以做很多整洁的事情!
+背景必须允许一部分背后内容透出；不透明填充会完全遮住已过滤像素。半透明填充同时也是重要的回退方案，可以让文字在不同内容上保持可读。
 
-> 更现实的冰冻玻璃
->
-> `backdrop-filter: blur()` 可以产生冰冻的玻璃效果,但这个地产有一些微妙的问题. 通过一些聪明的外在思维,我们可以使效果更加现实和愉快.
->
-> 我在我的新博客文章中探讨了这个概念, [Next-level frosted glass with backdrop-filter](https://joshwcomeau.com/css/backdrop-filter?from=platform).
+## 渐进增强
+
+先让组件在没有滤镜时正常工作，再进行增强：
+
+```css
+.glass-panel {
+  background: hsl(0deg 0% 100% / 0.92);
+}
+
+@supports (backdrop-filter: blur(1px)) {
+  .glass-panel {
+    background: hsl(0deg 0% 100% / 0.68);
+    backdrop-filter: blur(16px);
+  }
+}
+```
+
+不要让对比度只依赖模糊效果。应在允许出现的最亮、最暗和最复杂背景上测试面板，也要根据产品支持范围测试增强对比度、强制颜色和透明度相关的无障碍设置。
+
+## 多个滤镜与视觉边界
+
+与 `filter` 一样，该属性接受一个从左到右应用的列表：
+
+```css
+.glass-panel {
+  backdrop-filter:
+    blur(14px)
+    saturate(125%)
+    brightness(105%);
+}
+```
+
+轻微组合通常比大幅色相旋转或对比度变化更好，因为后者会扭曲底层内容。边框、阴影或有色填充能帮助用户辨认面板边界，即使背后画面非常平静。
+
+当 `backdrop-filter` 的值不是 `none` 时，它会参与合成并创建层叠上下文，这可能影响后代的 `z-index` 关系。覆盖层应使用有规划的层级系统，不要不断提高任意 `z-index` 数值。
+
+## 性能
+
+背景滤镜可能很昂贵，因为背后的像素需要在内容变化时重新采样和合成。过滤面积、模糊半径、动画和重叠层数越大，成本通常越高。
+
+- 只过滤实际需要的最小区域。
+- 页面滚动时避免为大面积模糊半径制作动画。
+- 减少互相重叠的半透明层。
+- 在有代表性的低功耗和移动设备上测试滚动。
+- 性能不足时提供不透明或轻微半透明的回退。
+
+目标是可读性与层次感，而不是最大程度的模糊。稳定、高对比度的面板，比让滚动或阅读变得困难的复杂玻璃效果更有价值。

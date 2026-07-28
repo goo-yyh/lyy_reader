@@ -1,28 +1,18 @@
-# 解决方案
+# 解法与关键取舍
 
-Source: https://courses.joshwcomeau.com/joy-of-react/project-wordle/06-solution
+下面按五个练习梳理一种可行实现。先完成自己的版本，再用这些提示检查状态设计、组件职责与边界情况；变量名和组件拆分不必完全相同。
 
-## 作业1:猜测输入
+## 练习 1：GuessInput
 
 > 提示
 >
-> 这项工作需要我们把文字输入和表格连接起来。 检查一下 [Data Binding](https://courses.joshwcomeau.com/joy-of-react/02-state/04.01-data-binding) 和 [Form Submission](https://courses.joshwcomeau.com/joy-of-react/02-state/04.02-on-click-parable) 复习课!
+> 把受控输入框连接到表单。通过表单的 `onSubmit` 处理提交，让按钮、回车键与辅助技术都走同一条路径。
 
-> 视频跳过 。
+`GuessInput` 应当维护当前输入值。表单提交时，阻止浏览器默认刷新，把规范化后的猜测传给父组件，然后清空输入框。把逻辑放在 `form` 的 `onSubmit` 中，可以同时支持按钮、回车键和辅助技术。
 
-- 查看解决方案代码 Github
-
-你可以更多地了解 `npm run new-component` 图标 [“Getting Started” video](https://courses.joshwcomeau.com/joy-of-react/project-wordle/04-overview).
-
-> 从“minLength”切换为“模式”
+> 为什么使用 `pattern`
 >
-> 在以上视频中,我提到 `minLength` 属性有时似乎不起作用。 其他几个学生也遇到了这个问题。 事实证明,令人困惑的是, `.toUpperCase()` 是责备!
->
-> 我之所以没有在录像中遇到问题, 问题发生在 `.toUpperCase()` 方法实际更改输入的字符。
->
-> 这不是一个问题 React 具体地说,我用香草复制了同样的问题 JavaScript 和 HTML由于某种原因,改变 `value` 输入导致 `minLength` 属性为失败。
->
-> 为了解决这个问题,我更新了解决方案,以便使用 `pattern` 验证属性 :
+> `minLength` 和 `maxLength` 能表达长度要求，却不能限制字符种类。可以用 `pattern` 明确要求恰好 5 个 ASCII 英文字母：
 >
 > ```jsx
 > <input
@@ -34,61 +24,39 @@ Source: https://courses.joshwcomeau.com/joy-of-react/project-wordle/06-solution
 > />
 > ```
 >
-> 那个 `pattern` 属性用途 [Regular Expression syntax](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Guide/Regular_Expressions)。具体地说,我们在这里说的是,可接受的字符是字母(`[a-zA-Z]`)),并且应该有确切的5个. `{5}`.
+> `pattern` 使用[正则表达式语法](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Guide/Regular_Expressions)。`[a-zA-Z]` 表示一个英文字母，`{5}` 表示前面的模式必须恰好重复 5 次。`title` 会为格式错误时的浏览器提示补充说明。
 >
-> 我们还加上: `title` 用于澄清的属性; 如果用户试图提交表单, 而验证未满足, 他们将被显示这样的消息 :
+> ![输入框中是“HIYA”，提示内容为“Please match the requested format: 5 letter word”](../../images/03_project_wordle_06_01_an_input_with_the_text_hiya_the_tooltip_says_please_match_the_requested_format_5.png)
 >
-> ![An input with the text “HIYA”. The tooltip says “Please match the requested format: 5 letter word”](../../images/03_project_wordle_06_01_an_input_with_the_text_hiya_the_tooltip_says_please_match_the_requested_format_5.png)
->
-> 我决定留下来 `minLength` 和 `maxLength` 虽然他们被推翻了 `pattern`希望浏览器有一天能解决这个问题 我们可以删除 `pattern` 和 `title`.
->
-> 我也取消了条件 `window.alert` 也从解决方案, 因为这种验证是可靠的。
+> 保留 `required`、`minLength` 和 `maxLength` 可以显式表达各项约束，`pattern` 则同时覆盖字符种类和精确长度。校验由表单完成后，无须再用 `window.alert` 重复判断。
 
-> 缺少帮助圈?
->
-> 在以上视频中,页面右上角出现了一个帮助圈. 你可能想知道为什么你的项目不包括这个图标.
->
-> 当我录制这段视频时,我创造了一个帮助组件,提供了游戏内容的背景,但游戏的代码却结束了非三角,我担心会分散你对手头任务的注意力. 所以我把它从你正在研究的项目中移除了。
->
-> 抱歉弄错了!
-
-## 演习2:跟踪猜测
+## 练习 2：记录猜测
 
 > 提示
 >
-> 在我们 `Game` 组件,我们可能想要在状态下保存的数组中跟踪用户的猜测。
->
-> 你不妨重新审视一下 [Iteration lessons](https://courses.joshwcomeau.com/joy-of-react/01-fundamentals/06-iteration).
+> `Game` 组件需要保存玩家已经提交的猜测。数组状态很适合表示有顺序的猜测历史。
 
-> 视频跳过 。
+每次提交时，创建包含旧猜测和新猜测的新数组，再交给状态 setter。不要对现有数组调用会原地修改它的方法。更新后的数组既决定历史列表，也能用来计算当前是第几次尝试。
 
-- 查看解决方案代码 Github
-
-我们看到一些现代的 JS 这其中的诡计,包括 [spread syntax 👀](https://courses.joshwcomeau.com/joy-of-react/10-javascript-primer/12-rest-spread), [array destructuring 👀](https://courses.joshwcomeau.com/joy-of-react/10-javascript-primer/06-array-destructuring),以及 [object destructuring 👀](https://courses.joshwcomeau.com/joy-of-react/10-javascript-primer/05-object-destructuring)中的相关经验教训。 JavaScript 初等奖单元,如果你不知道他们是怎么工作的!
-
-## 练习3: 猜测槽
+## 练习 3：猜测格
 
 > 提示
 >
-> 你需要为每个猜想生成一堆方块. 可用提供的 [`range` utility](https://courses.joshwcomeau.com/joy-of-react/01-fundamentals/08-range-util).
+> 每一行固定包含 5 个字母格，棋盘固定包含 6 行。可以用项目提供的 `range` 工具生成这些固定位置。
 
-> 视频跳过 。
+建议把棋盘拆成结果列表、单行猜测和单个字母格三个层级。已提交的行显示字母，尚未使用的行显示空格。渲染列表时为每个稳定位置提供 key；在固定、不会重排的格子中使用索引是合理的。
 
-- 查看解决方案代码 Github
-
-## 动作4:游戏逻辑
+## 练习 4：游戏判定
 
 > 提示
 >
-> 在此过程中,我们需要有条件地适用 CSS 课程。 我们从中看到一些这方面的例子。 [Styling exercises](https://courses.joshwcomeau.com/joy-of-react/01-fundamentals/09.02-styling-exercises).
+> 判定工具会为每个字母返回状态。根据状态添加 CSS 类名，即可显示正确、错位或错误的颜色。
 
-> 视频跳过 。
+项目提供的判定函数应在渲染猜测行时使用。原始猜测是状态，字母状态则可以由“猜测 + 当前答案”计算得到。这样只保存真正独立、会变化的数据。
 
-- 查看解决方案代码 Github
-
-> 不同的结构?
+> 先判定再存入状态可以吗？
 >
-> 几位学生对此采取了不同的做法: *before* 添加到州,像这样:
+> 也可以在提交时先计算结果，再把判定后的结构存入状态：
 >
 > ```jsx
 > function Game() {
@@ -108,49 +76,175 @@ Source: https://courses.joshwcomeau.com/joy-of-react/project-wordle/06-solution
 > }
 > ```
 >
-> 在目前这个阶段,我们仍然在对基本原理感到舒适,任何一种解决方案都是100%有效的. 你绝对可以这样解决的!
->
-> 这么说来,我的一个“快乐的做法”就是储存 *minimum amount* 在状态下,并尽可能地得到一些东西。
->
-> [Later in the course](https://courses.joshwcomeau.com/joy-of-react/05-happy-practices/03-deriving-state)我同意为什么我宁愿将“粗略”猜想储存在状态中。 你现在不必担心了
+> 对这个项目而言，这种方案能够工作。不过，更容易维护的默认策略是让状态保持最小，只保存原始猜测，并在渲染时派生判定结果。这样不会同时维护“原始值”和“计算结果”两份可能失去同步的数据。
 
-> 进口而不是传递道具?
+> 直接导入答案可以吗？
 >
-> 在我的解决办法中,我通过了 `answer` 通过应用程序,以便我们 `Guess` 组件可以判断该猜测是否正确。
+> 如果答案是永远不变的模块常量，`Guess` 组件可以直接导入它，代码也会更短。但导入绑定不适合表示运行期间会变化的数据。
 >
-> 有些学生则通过输出正确答案并输入到 `Guess.js` ,并想知道这是否是一个可以接受的方法。
->
-> **This is totally valid.** 老实说,它使代码更简单!
->
-> **So why didn't I do it this way?** 好吧,这是捕捉: 它只工作于 *immutable data.* 我们不能更新或更改进口品
->
-> 这个项目的拉伸目标之一是实施"重新开始"的功能,用户可以再次从全新的单词开始. 这样的话 `answer` 因此我们不能依赖进出口。
->
-> 同样,在现实世界的项目中, 我们经常处理从数据库中提取的数据, 然后通过网络发送。 在这种情况下,我们也不能依赖进出口,因为数据不是 *known* 一开始。
->
-> 因此,对于这次演习, **either approach is acceptable.** 如果你想给拉伸球一个机会,你总能晚点再重构!
+> “重新开始”功能需要替换答案；真实应用中的答案也可能异步来自服务器。此时答案必须进入状态或来自上层数据源，并通过 props 或 context 传给需要它的组件。因此，本练习直接导入并非错误，但通过 props 传递更能支持后续扩展。
 
-## 第5次演习:输赢
+## 练习 5：胜负状态
 
 > 提示
 >
-> 为了追踪游戏的状态,我建议创建一个 `status` 可持有3个可能值的变量: `running`, `won`,以及 `lost`.
->
-> 然后,我们可以有条件地根据这一地位制作一个旗帜。 没有横幅 `running`,为 `won`,并有一个丢失的横幅 `lost`.
->
-> 你不妨回顾一下 [Conditional Rendering with &&](https://courses.joshwcomeau.com/joy-of-react/01-fundamentals/07.02-and-and).
+> 可以派生一个 `status` 变量，取值为 `running`、`won` 或 `lost`。`running` 时不显示横幅，`won` 显示获胜信息，`lost` 显示失败信息。
 
-> 视频跳过 。
+若最后一次猜测等于答案，状态为 `won`；否则，当猜测数量达到 6 时为 `lost`；其余情况为 `running`。游戏结束后应禁用或移除输入区域，避免第七次提交。失败横幅应显示正确答案，获胜横幅可以显示尝试次数。
 
-- 查看解决方案代码 Github
+## 参考实现
 
-您可以查看所有最终代码 [on the “solution” branch](https://github.com/joy-of-react/project-wordle/compare/solution) 打开 Github.
+下面几份核心代码构成完整数据流。`GuessInput` 只拥有尚未提交的文本：
 
-## 扩展目标
+```jsx
+function GuessInput({ gameStatus, onSubmitGuess }) {
+  const [tentativeGuess, setTentativeGuess] = React.useState('');
 
-- 查看解决方案代码 Github
+  function handleSubmit(event) {
+    event.preventDefault();
+    onSubmitGuess(tentativeGuess);
+    setTentativeGuess('');
+  }
 
-这个解决方案解决了所提供的两个拉伸目标实例:
+  return (
+    <form onSubmit={handleSubmit} className="guess-input-wrapper">
+      <label htmlFor="guess-input">Enter guess:</label>
+      <input
+        id="guess-input"
+        type="text"
+        required
+        disabled={gameStatus !== 'running'}
+        minLength={5}
+        maxLength={5}
+        pattern="[a-zA-Z]{5}"
+        title="5 letter word"
+        value={tentativeGuess}
+        onChange={(event) => {
+          setTentativeGuess(event.target.value.toUpperCase());
+        }}
+      />
+    </form>
+  );
+}
+```
 
-1. 添加可见的键盘 。
-2. 在游戏结束时添加“ 重新开始” 按钮 。
+棋盘始终渲染六行。已提交的行通过 `checkGuess` 派生字母状态，未使用的行则渲染五个空格：
+
+```jsx
+function Cell({ letter, status }) {
+  const className = status ? `cell ${status}` : 'cell';
+
+  return (
+    <span className={className} aria-hidden="true">
+      {letter}
+    </span>
+  );
+}
+
+function Guess({ value, answer }) {
+  const result = checkGuess(value, answer);
+  const accessibleLabel = result
+    ? result
+        .map(({ letter, status }) => `${letter}: ${status}`)
+        .join(', ')
+    : 'Empty guess row';
+
+  return (
+    <p className="guess" aria-label={accessibleLabel}>
+      {range(5).map((index) => (
+        <Cell
+          key={index}
+          letter={result?.[index].letter}
+          status={result?.[index].status}
+        />
+      ))}
+    </p>
+  );
+}
+
+function GuessResults({ guesses, answer }) {
+  return (
+    <div className="guess-results" aria-label="Guess results">
+      {range(NUM_OF_GUESSES_ALLOWED).map((index) => (
+        <Guess
+          key={index}
+          value={guesses[index]}
+          answer={answer}
+        />
+      ))}
+    </div>
+  );
+}
+```
+
+`Game` 拥有已提交猜测。胜负状态由现有数据派生，不需要通过第二个 setter 手动同步：
+
+```jsx
+const answer = sample(WORDS);
+
+function Game() {
+  const [guesses, setGuesses] = React.useState([]);
+
+  const gameStatus =
+    guesses.at(-1) === answer
+      ? 'won'
+      : guesses.length >= NUM_OF_GUESSES_ALLOWED
+        ? 'lost'
+        : 'running';
+
+  function handleSubmitGuess(tentativeGuess) {
+    if (gameStatus !== 'running') {
+      return;
+    }
+
+    setGuesses((currentGuesses) => [
+      ...currentGuesses,
+      tentativeGuess,
+    ]);
+  }
+
+  return (
+    <>
+      <GuessResults guesses={guesses} answer={answer} />
+      <GuessInput
+        gameStatus={gameStatus}
+        onSubmitGuess={handleSubmitGuess}
+      />
+
+      {gameStatus === 'won' && (
+        <div className="happy banner" role="status">
+          <p>
+            <strong>Congratulations!</strong> Got it in{' '}
+            <strong>
+              {guesses.length === 1
+                ? '1 guess'
+                : `${guesses.length} guesses`}
+            </strong>
+            .
+          </p>
+        </div>
+      )}
+
+      {gameStatus === 'lost' && (
+        <div className="sad banner" role="status">
+          <p>
+            Sorry, the correct answer is{' '}
+            <strong>{answer}</strong>.
+          </p>
+        </div>
+      )}
+    </>
+  );
+}
+```
+
+判定工具处理重复字母时，必须先消耗完全匹配，再用答案中尚未使用的字母判断错位匹配。只用一轮 “答案是否包含这个字母” 会把重复字母计算过多。
+
+完整代码可在 GitHub 的 [solution 分支比较页](https://github.com/joy-of-react/project-wordle/compare/solution)查看。阅读时重点比较数据流和职责，不要把文件结构差异误认为实现错误。
+
+## 进阶目标
+
+可以继续实现两个实用扩展：
+
+1. 添加可见键盘，并根据已提交的猜测派生每个按键的状态。
+2. 游戏结束后显示“重新开始”按钮。重新开始时应同时选择新答案并清空猜测，避免棋盘与胜负状态失去同步。

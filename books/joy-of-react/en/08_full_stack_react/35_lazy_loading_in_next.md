@@ -1,98 +1,129 @@
-# Lazy Loading in Next
+# Lazy Loading in Next.js
 
-Source: https://courses.joshwcomeau.com/joy-of-react/06-full-stack-react/10.01-lazy-loading-in-next
+Next.js supports `React.lazy` and provides `next/dynamic`, a convenience API that combines dynamic imports with loading behavior.
 
-The `React.lazy()` method we've been learning about works in all React contexts, including in Next.js. That said, there's a slightly-more-conventional way to tackle this problem in Next apps.
+```tsx
+'use client';
 
-It has a familiar-looking API:
-
-```js
 import dynamic from 'next/dynamic';
 
-const Latex = dynamic(() => import('react-latex-next'));
+const Chart = dynamic(
+  () => import('./chart'),
+  {
+    loading: () => <ChartSkeleton />,
+  }
+);
 ```
 
-Under the hood, this `dynamic` function uses `React.lazy`. It's a drop-in replacement for it, and works exactly the same way. Everything we learned in the previous lesson applies here.
+The import loader must be declared explicitly so Next.js can associate the module with its generated chunk and preload it. Keep the `dynamic()` call at module scope.
 
-But by switching to `dynamic`, we get a couple small bells and whistles.
+## Client Components are the main target
 
-## Built-in loading state
+Server Components are automatically split as part of the server module graph. Lazy loading in the App Router primarily reduces JavaScript for Client Components and browser-only libraries.
 
-With `React.lazy`, we specify loading states by wrapping the lazy component in `<React.Suspense>`:
+```tsx
+'use client';
 
-```jsx
-const Latex = React.lazy(() => import('react-latex-next'));
+import { useState } from 'react';
+import dynamic from 'next/dynamic';
 
-<React.Suspense fallback={<Spinner />}>
-  {showMath && <Latex>{'$2^4 - 4$'}</Latex>}
-</React.Suspense>
-```
-
-With `dynamic`, we can pass a second argument for configuration. One of the config options is a loading component:
-
-```jsx
-const Latex = dynamic(
-  () => import('react-latex-next'),
-  { loading: Spinner }
+const SettingsPanel = dynamic(
+  () => import('./settings-panel')
 );
 
-<Latex>{'$2^4 - 4$'}</Latex>
-```
-
-The `dynamic` function wraps up the `<React.Suspense>` element for us, so we can “bake in” a loading state for this particular component. We don't have to set up our own Suspense boundary.
-
-This isn't necessarily *better*. With `React.lazy`, we have more control, since we're the ones that place the Suspense boundary. This allows us to “batch” multiple lazy-loaded components under one loading state:
-
-```js
-const Latex = React.lazy(() => import('react-latex-next'));
-const Fireworks = React.lazy(() => import('some-fireworks-package'));
-
-function App() {
-  const [showLatex, setShowLatex] = React.useState(false);
+export default function AccountMenu() {
+  const [open, setOpen] = useState(false);
 
   return (
     <>
-      <React.Suspense fallback={<Spinner />}>
-        <Latex />
-        <Fireworks />
-      </React.Suspense>
-      <button onClick={() => setShowLatex(!showLatex)}>
-        Toggle
+      <button type="button" onClick={() => setOpen(true)}>
+        Settings
       </button>
+      {open && <SettingsPanel />}
     </>
   );
 }
 ```
 
-In this scenario, we have *two* hefty third-party components: `<Latex>` and `<Fireworks>` (which, presumably, would render some flashy fireworks on the screen). With `React.lazy`, we can group both of these components under one Suspense boundary, showing a fallback UI until both have finished loading. It's the same general idea we saw with the Facebook Ads Manager example.
+When a Server Component dynamically imports a Client Component, automatic client code splitting is not currently guaranteed. Place the `dynamic()` boundary in a Client Component when splitting behavior matters, and verify the generated bundles.
 
-Now, honestly, it's hard to come up with realistic scenarios where we'd *want* to do this 😅. 99% of the time, the trade-off we make with `dynamic` is worth it. But every now and then, you might run into a situation where you need more control than `dynamic` offers.
+## Disable prerendering only when necessary
 
-## Disabling SSR
+Client Components are prerendered on the server by default. A browser-only dependency that accesses `window` at module initialization may require:
 
-Next gives us the option to disable server-side rendering for lazy-loaded components:
+```tsx
+'use client';
 
-```js
-const Fireworks = dynamic(() => import('../components/fireworks'), {
-  ssr: false,
-  loading: Spinner,
-});
+import dynamic from 'next/dynamic';
+
+const BrowserMap = dynamic(
+  () => import('./browser-map'),
+  {
+    ssr: false,
+    loading: () => <MapSkeleton />,
+  }
+);
 ```
 
-When we do this, Next will render the *fallback* component during the server-side render. The initial HTML will contain a spinner, and it'll be swapped out on the client once the bundle is loaded.
+`ssr: false` is only supported from a Client Component. It is not allowed in a Server Component.
 
-**We don't generally want to do this.** It's friggin’ awesome that we can include these heavy components in our HTML without affecting the initial JS bundle! But sometimes, we'll find ourselves working with third-party components that just don't work on the server.
+This option removes the component's real content from the server-rendered HTML. Use it as a compatibility boundary, not as the default fix for hydration mistakes. Prefer a server-safe module when possible, or move browser API access into an effect.
 
-In the [“SSR Gotchas” lesson](https://courses.joshwcomeau.com/joy-of-react/06-full-stack-react/03.05-ssr-gotchas), we saw that perfectly-valid JavaScript like `window.localStorage.getItem()` will crash the server, since there is no “window” object in Node.js.
+## Named exports
 
-Some NPM packages, *especially* ones from outside the React community, assume that they'll only be running in-browser. If you try to use them in a Next.js app, they'll explode.
+Select a named export from the module Promise:
 
-This `dynamic` function gives us a tool we can use to skip rendering a component on the server, and only on the client. It's not the only way to do this (we can also use the [two-pass rendering strategy](https://courses.joshwcomeau.com/joy-of-react/06-full-stack-react/03.05-ssr-gotchas#two-pass-rendering)), but it is a convenient way, especially if that third-party module is quite hefty!
+```ts
+const SalesChart = dynamic(() =>
+  import('./charts').then((module) => module.SalesChart)
+);
+```
 
----
+## Load a library at the interaction point
 
-Ultimately, both `React.lazy` and `dynamic` are appropriate tools to use for lazy loading in Next.js. Because they both use the same underlying technique, they have the exact same performance characteristics. It all comes down to which API you prefer. 😄
+Not every dynamic import needs to produce a component:
 
-You can learn more about `dynamic` in the Next.js docs:
+```tsx
+'use client';
 
-- “Lazy Loading” Next.js docs
+import { useState } from 'react';
+
+export default function SearchBox({ items }) {
+  const [results, setResults] = useState([]);
+
+  async function handleChange(event) {
+    const query = event.currentTarget.value;
+
+    if (!query) {
+      setResults([]);
+      return;
+    }
+
+    const { default: Fuse } = await import('fuse.js');
+    const fuse = new Fuse(items, { keys: ['name'] });
+    setResults(fuse.search(query));
+  }
+
+  return (
+    <>
+      <input type="search" onChange={handleChange} />
+      <SearchResults results={results} />
+    </>
+  );
+}
+```
+
+The search library is requested only after it is needed. For rapid input, cache the module Promise or debounce the work so repeated events do not create unnecessary computation.
+
+## `dynamic` or `React.lazy`?
+
+Use `next/dynamic` when its `loading` option or `ssr: false` behavior matches the requirement. Use `React.lazy` with an explicit Suspense boundary when several lazy components should reveal as a group or when framework-independent React code is preferable.
+
+Both approaches need:
+
+- A meaningful loading state.
+- An error boundary for chunk failures.
+- Stable layout dimensions.
+- Measurement of the real client bundle and interaction.
+
+See the current Next.js [lazy-loading guide](https://nextjs.org/docs/app/guides/lazy-loading). The behavior is version-sensitive, especially across Server and Client Component boundaries.

@@ -1,75 +1,124 @@
-# React 缓存
+# React Cache
 
-Source: https://courses.joshwcomeau.com/joy-of-react/06-full-stack-react/08-react-cache
+一棵 Server Component 组件树可能在多个位置需要同一条记录。例如，个人资料页面和 `generateMetadata` 都可能请求同一份资料：
 
-视频摘要
-
-之前,我们得知 [Next metadata API](https://courses.joshwcomeau.com/joy-of-react/06-full-stack-react/05-metadata),并看到如何使用 `generateMetadata` 从路由段动态计算页面标题的函数:
-
-```jsx
+```tsx
 export async function generateMetadata({ params }) {
   const { profileId } = await params;
-
-  const profile = await getProfileInfo(profileId);
-
-  return {
-    title: `${profile.name}’s profile`,
-  };
-}
-```
-
-用户访问时 `/profiles/3`, `profileId` 将等于 `"3"`,我们使用该参数获取用户的配置信息,这样我们就可以将用户的名字包括在文档标题中。
-
-这样做很有效,但问题在于它往往造成重复工作。 构成部分本身 *also* 需要获得概况信息!
-
-```jsx
-export async function generateMetadata({ params }) {
-  const { profileId } = await params;
-
-  const profile = await getProfileInfo(profileId);
+  const profile = await getProfile(profileId);
 
   return {
-    title: `${profile.name}’s profile`,
+    title: `${profile.name}'s profile`,
   };
 }
 
-async function ProfilePage({ params }) {
+export default async function ProfilePage({ params }) {
   const { profileId } = await params;
-  const profile = await getProfileInfo(profileId);
+  const profile = await getProfile(profileId);
 
-  // ✂️ Content removed for brevity
+  return <Profile profile={profile} />;
 }
 ```
 
-当一个用户访问这个页面时,我们会打电话 `getProfileInfo` 两次。
+如果没有去重，同一次服务器渲染中，数据库函数可能执行两次。React 的 `cache` API 可以为 Server Component 创建记忆化函数：
 
-现在,这并不像我最初担心的那么糟糕。 那个 `generateMetadata` 函数运行 *in parallel* 向组件渲染。 两项行动大约在同一时间开始,同时进行。
+```ts
+// src/data/get-profile.ts
+import { cache } from 'react';
+import { db } from '@/data/db';
 
-这么说,还是不好 这比我们数据库的紧张程度多了一倍 这可能会对性能产生消极影响,因为即使是相同的数据库查询也可能需要可变的时间. 和链条中最薄弱的环节一样,两个查询的慢点会减缓整个请求.
-
-幸运的是,这个问题有一个解决办法: **React.cache**.
-
-事情是这样的:
-
-```jsx
-import React from 'react';
-
-export const getProfileInfo = React.cache(
-  async (profileId) => {
-    await delay(Math.random() * 200 + 400);
-    return DATA[profileId];
-  }
-);
+export const getProfile = cache(async (profileId: string) => {
+  return db.profile.findUniqueOrThrow({
+    where: { id: profileId },
+  });
+});
 ```
 
-`React.cache` 允许我们记忆一个函数,这样当函数被多次调用相同的参数时,工作就不会重复.
+两个调用方必须导入这一个完全相同的 `getProfile` 函数。对于同一次服务器请求和同一参数，React 会返回相同结果或尚未完成的 Promise，而不会重复工作。
 
-我所听到的最好的解释就是 [React.memo](https://courses.joshwcomeau.com/joy-of-react/03-hooks/08.02-pure-components),但用于常规函数而不是组件。
+## 缓存边界
 
-`React.cache` 是一个 *per-request* 缓存。 它在向特定URL提出请求时旋转,一旦 HTML 发送给用户。 这意味着它不会服务于其他用户的缓存值,或者如果他们刷新页面,也不会服务于同一个用户.
+React 会在每次服务器请求时使所有记忆化函数的缓存失效。因此，`cache` 适合：
 
-这个API的酷点是 它不需要任何改变 React 代码。 我们唯一需要做的改变就是将任何可以多次调用的功能包起来.
+- 对单次渲染中的数据库调用去重。
+- 让多个 Server Component 共享一致的数据快照。
+- 提前启动工作，之后读取同一个 Promise。
 
-> 视频跳过 。
+它不是持久应用缓存，不会跨请求复用数据，也没有存活时间或标签失效 API。
 
-你可以更多地了解 `React.cache` API 输入 [the React docs](https://react.dev/reference/react/cache).
+`cache` 只支持 React Server Components。Client Component 应根据所需生命周期，使用合适的状态管理或客户端数据方案。
+
+## 只定义一次
+
+每次调用 `cache(fn)` 都会创建彼此独立的记忆化函数：
+
+```ts
+// Wrong: each component gets a separate cache.
+const getProfileA = cache(loadProfile);
+const getProfileB = cache(loadProfile);
+```
+
+应导出并复用同一个模块级函数：
+
+```ts
+// src/data/get-profile.ts
+export const getProfile = cache(loadProfile);
+```
+
+不要在组件内调用 `cache`。否则，组件渲染时会创建另一个包装函数，无法共享缓存。
+
+## 参数构成缓存键
+
+React 使用 `Object.is` 比较每一个参数。原始值最适合作为缓存键：
+
+```ts
+await getProfile('profile-42');
+await getProfile('profile-42'); // cache hit
+```
+
+即使内容相同，两个分别创建的对象也是不同缓存键：
+
+```ts
+await getProfileByOptions({ id: 'profile-42' });
+await getProfileByOptions({ id: 'profile-42' }); // different object
+```
+
+优先传入原始值；如果有意使用对象身份，则必须传入同一个对象引用。
+
+错误也会被缓存。如果函数针对某个键发生拒绝，同一请求中再次使用该键会收到相同拒绝。读取易失败数据的界面应放在合适的错误边界中。
+
+## 预加载而不重复查询
+
+因为尚未完成的 Promise 也会缓存，父组件可以在子组件需要数据之前启动工作：
+
+```tsx
+function preloadProfile(profileId: string) {
+  void getProfile(profileId);
+}
+
+export default function ProfileRoute({ profileId }) {
+  preloadProfile(profileId);
+
+  return (
+    <>
+      <ProfileHeader profileId={profileId} />
+      <ProfileActivity profileId={profileId} />
+    </>
+  );
+}
+```
+
+两个子组件之后都可以等待 `getProfile(profileId)`。预加载改变的是工作开始时间，不会改变它仅限单次请求的生命周期。
+
+## 不要混淆缓存层
+
+| API | 主要用途 | 典型生命周期 |
+| --- | --- | --- |
+| `React.cache` | 对 Server Component 工作去重 | 一次服务器请求或渲染 |
+| Next.js `"use cache"` | 复用函数或组件产物 | 由框架管理，可能跨请求 |
+| Next.js 缓存 `fetch` 或 `unstable_cache` | 在旧模型中持久缓存数据 | 配置的重新验证周期 |
+| `useMemo` | 避免客户端重复计算 | 一个已挂载组件 |
+
+使用与正确性要求相符的最窄缓存层。单次请求去重缓存不能被描述为持久缓存或全局最新数据。
+
+当前约束见 React 官方 [`cache` 参考](https://react.dev/reference/react/cache)。

@@ -1,7 +1,5 @@
 # 组合器
 
-Source: https://courses.joshwcomeau.com/css-for-js/00-recap/04.03-combinators
-
 仔细想想，普通的 `<a>` 标签其实承担着很多不同角色。同一个元素既要处理页头里的导航链接，也要处理文章中的行内链接。
 
 如果我们 *只想* 给导航链接设置样式呢？可以使用 **组合器（combinator）** 来做到：
@@ -55,7 +53,7 @@ Source: https://courses.joshwcomeau.com/css-for-js/00-recap/04.03-combinators
 
 如果我们只想选中子元素，而不想选中更深层的后代呢？
 
-下面这个例子使用了另一个组合器。花一分钟改一改、试一试。下面的视频会解释发生了什么。
+下面的例子使用子组合器（`>`），只选择直接子元素，不会选中更深层的后代元素：
 
 ```html
 <style>
@@ -81,7 +79,3 @@ Source: https://courses.joshwcomeau.com/css-for-js/00-recap/04.03-combinators
   </li>
 </ul>
 ```
-
-> 视频已跳过。
-
-**注意：** 这段视频使用的是旧版 code playground 录制的。代码相同，只是视觉样式有些差异。

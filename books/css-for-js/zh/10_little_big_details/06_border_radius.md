@@ -1,109 +1,112 @@
 # 边框半径
 
-Source: https://courses.joshwcomeau.com/css-for-js/09-little-big-details/02-radius
+`border-radius` 会用四分之一椭圆圆化每个角。一个角可以拥有不同的水平和垂直半径：
 
-正如我们所看到的, `border-radius` 财产让我们绕着盒子的角落:
+```html
+<article class="card"></article>
 
-喜欢这么多在 CSS,此属性 *appears* 很简单 但我们只看到冰山的一角 我们可以做一些很酷的事情 `border-radius`!
+<style>
+  .card {
+    inline-size: 18rem;
+    block-size: 9rem;
+    background: white;
+    border-start-start-radius: 2.5rem 1.25rem;
+  }
+</style>
+```
+
+![作为椭圆一部分的圆角示意图](../../images/10_little_big_details_06_01_the_above_playground_with_a_visual_ellipse_to_show_the_corner.svg)
+
+第一个半径沿水平轴延伸，第二个沿垂直轴延伸。`2rem` 这样的单值会同时提供两者。
 
 ## 百分比
 
-你有没有尝试过在非平方元素上使用一定比例的边线辐射?
-
-结果有点古怪:
-
-为了了解这里发生的事情,我们需要更深入地研究一下这个地产是如何运作的.
-
-那个 `border-radius` 属性实际上是 4 个不同的缩写 CSS 属性 :
-
-- 边框-左上-射线
-- 右上边光圈
-- 边框- 右下- 弧度
-- 边框- 左下- 弧度
-
-每一个属性都接受 *two values*:水平半径,和垂直半径.
-
-检查一下 如果我通过两个不同的值 左上角:
-
-```html
-<style>
-  .card {
-    width: 300px;
-    height: 150px;
-    background: white;
-    border-top-left-radius: 40px 20px;
-  }
-</style>
-
-<article class="card"></article>
-```
-
-第一个值用作椭圆的横向半径. 第二个值作为垂直半径:
-
-![The above playground, with a visual ellipse to show the corner](../../images/10_little_big_details_06_01_the_above_playground_with_a_visual_ellipse_to_show_the_corner.svg)
-
-就是这样 `border-radius` 工作在下层。 当我们传递一个值像 `32px`,该单值使用8次:
-
-![The above playground, with a visual ellipse to show the corner](../../images/10_little_big_details_06_02_the_above_playground_with_a_visual_ellipse_to_show_the_corner.svg)
-
-这里变得奇怪:当我们使用一个百分比时,水平半径将基于宽度,垂直半径将基于高度.
-
-比如说,这里的拐角是... `border-radius: 25%`:
-
-![The above playground, with a visual ellipse to show the corner](../../images/10_little_big_details_06_03_the_above_playground_with_a_visual_ellipse_to_show_the_corner.svg)
-
-以下是如何思考: 椭圆会与元素本身成正比. 如果我们的元素的宽度为300px,高度为150px,则其宽度比为2:1. 当我们使用单一百分比值时 `border-radius`,它产生一个椭圆形,其尺寸比例相同。
-
-如果我们设定 `border-radius` 改为: `50%`发生了一些特别的事
-
-如果半径为50%,则表示直径为100%. 因此,我们有一个椭圆, 它的宽度和高度与元素本身相同。 因此,我们的形状变成了椭圆形:
-
-![The above playground, with a visual ellipse to show the corner](../../images/10_little_big_details_06_04_the_above_playground_with_a_visual_ellipse_to_show_the_corner.svg)
-
-## 全速语法
-
-所以我们看到了 `border-radius` 实际需要8个单独的值:有4个角,每个角可以指定一个水平 *and* 垂直半径。
-
-我们可以把8个值都传给 `border-radius` 与我们的朋友, `/` 分隔符 :
+水平百分比相对于盒子宽度解析，垂直百分比则相对于高度解析。因此，在非正方形盒子上，相同百分比会产生椭圆而不是圆：
 
 ```css
-.box {
-  border-radius: 10% 20% 30% 40% / 50% 60% 70% 80%;
+.portrait {
+  inline-size: 18rem;
+  block-size: 9rem;
+  border-radius: 50%;
 }
 ```
 
-前4个数字都是 *horizontal radiuses*。从左上角开始,我们按顺时针顺序指定它们。
+当值为 `50%` 时，水平直径跨越整个宽度，垂直直径跨越整个高度，最终形成完整椭圆。
 
-最后四个数字是 *vertical radiuses*,也从左上方按顺时针顺序指定。
+![百分之五十圆角半径把长方形变成椭圆](../../images/10_little_big_details_06_04_the_above_playground_with_a_visual_ellipse_to_show_the_corner.svg)
 
-如果只提供前4个号码,它们会被复制到最后4:
+结果必须是圆时，应使用正方形宽高比：
 
 ```css
-.box {
-  /* These two declarations are equivalent: */
-  border-radius: 10% 20% 30% 40%;
-  border-radius: 10% 20% 30% 40% / 10% 20% 30% 40%;
+.avatar {
+  inline-size: 8rem;
+  aspect-ratio: 1;
+  border-radius: 50%;
 }
 ```
 
-如果只提供一个值,它被复制到所有8个值:
+对于长度会随标签变化的胶囊形元素，使用大于短边的半径：
 
 ```css
-.box {
-  /* These two declarations are equivalent: */
-  border-radius: 100px;
-  border-radius: 100px 100px 100px 100px / 100px 100px 100px 100px;
+.pill {
+  padding: 0.5rem 1rem;
+  border-radius: 100vmax;
 }
 ```
 
-## 布局形状
+如果相邻半径会互相重叠，浏览器会按比例缩小它们。正因为存在这种归一化，极大数值也能安全解析为可能的最大圆角端部。
 
-通过使用所有8个边框射线值,我们可以创造出一些可爱的blobby形状!
+## 简写语法
 
-检查出来 [this neat tool by 9Elements](https://9elements.github.io/fancy-border-radius):
+不使用斜杠时，一到四个值会按与 margin 相同的扩展规则顺时针分配给四角：
 
-通过沿周边拖动手柄,我们可以定制我们元素的特定形状. 一旦我们得到一个我们满意的价值, 我们可以复制/复制 CSS 进入我们的申请!
+```css
+.box {
+  /* top-left, top-right, bottom-right, bottom-left */
+  border-radius: 1rem 2rem 3rem 4rem;
+}
+```
 
-[Visit “Fancy Border Radius”](https://9elements.github.io/fancy-border-radius)
+斜杠会把水平半径与垂直半径分开：
 
-(不幸的是,这个工具不支持键盘交互,需要使用指针设备. )
+```css
+.blob {
+  border-radius:
+    45% 55% 35% 65%
+    /
+    60% 35% 65% 40%;
+}
+```
+
+斜杠两侧的四个值都从左上角开始顺时针排列。这套完整语法可以创建有机形状，但应保持为装饰；关键内容或点击目标不能依赖不可预测的轮廓。
+
+逻辑角属性可以适配书写模式：
+
+```css
+.callout {
+  border-start-start-radius: 1rem;
+  border-start-end-radius: 1rem;
+}
+```
+
+只有当“左上角”确实属于图形本身，而不是阅读方向时，才应使用物理角属性。
+
+## 裁剪后代
+
+圆角会裁剪元素自身的背景和边框，但发生 overflow 的后代仍可能绘制到圆角之外。组件确实需要这一边界时，应明确裁剪：
+
+```css
+.media-card {
+  border-radius: 1rem;
+  overflow: clip;
+}
+
+.media-card img {
+  display: block;
+  inline-size: 100%;
+}
+```
+
+裁剪也可能截断阴影、焦点环、popover 和定位后代。应把它应用到真正拥有视觉裁切的最小包装器，而不是自动应用到每个圆角容器。
+
+测试大号文字、长标签、不同书写模式和嵌套背景。最可靠的圆角，是能够保留组件内容与交互边界的最简单取值。

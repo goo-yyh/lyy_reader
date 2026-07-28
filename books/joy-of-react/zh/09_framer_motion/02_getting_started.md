@@ -1,216 +1,160 @@
-# 开始
+# Motion 入门
 
-Source: https://courses.joshwcomeau.com/joy-of-react/07-framer-motion/02-framer-motion-basics
+Motion 组件会渲染普通 HTML 或 SVG 元素，同时增加动画属性。`motion.div` 渲染 `<div>`，`motion.button` 渲染 `<button>`，二者都接受对应元素的普通属性。
 
-在开始使用“Hello World”的例子之前, 让我们谈谈如何滑动 DOM 节点周围。
+## 状态驱动动画
 
-视频摘要
-
-因此,我们的目标是移动一个黄色球 当我们点击按钮:
-
-我们合作的设定如下:
+下面的组件会在按下按钮时移动圆点：
 
 ```jsx
-import React from 'react';
+import { useState } from 'react';
+import { motion } from 'motion/react';
 
-function App() {
-  const [isEnabled, setIsEnabled] = React.useState(false);
+export default function MovingDot() {
+  const [moved, setMoved] = useState(false);
 
   return (
-    <>
-      <div className="yellow ball" />
-      <button onClick={() => setIsEnabled(!isEnabled)}>
-        Toggle
+    <section>
+      <div className="track">
+        <motion.div
+          className="dot"
+          initial={false}
+          animate={{ x: moved ? 120 : 0 }}
+          transition={{
+            type: 'spring',
+            stiffness: 320,
+            damping: 28,
+          }}
+        />
+      </div>
+
+      <button
+        type="button"
+        onClick={() => setMoved((current) => !current)}
+      >
+        Move dot
       </button>
-    </>
+    </section>
   );
 }
-
-export default App;
 ```
 
-何时 `isEnabled` 这是 `true`我想把球往下移60像素
+`animate` 是声明式目标。`moved` 变化后，React 会渲染新的 `x` 目标，Motion 再从当前视觉值动画到目标值。
 
-第一步是导入 `motion` 工具栏 :
+`x` 是变换快捷方式。数字表示像素，因此 Motion 会应用相当于 `translateX(120px)` 的效果，却不会改变文档布局。兄弟元素仍会把圆点视为位于原始盒子中。
 
-```jsx
-import { motion } from 'motion/react';
-```
+`initial={false}` 会关闭进入动画。圆点直接从当前 `animate` 目标开始，只在状态变化后移动。
 
-然后,我们需要交换 我们希望的元素 与它的动能 `motion` 对应单位。 而不是制作 `<div>`我们会做一个 `<motion.div>`:
+## 弹簧与补间
 
-```jsx
-<motion.div className="yellow ball" />
-```
+Motion 会根据属性类型选择实用默认值。`x` 与 `scale` 等物理变换通常使用弹簧，透明度等属性则使用基于时长的缓动。
 
-`motion.div` 是一个围绕原始元素的组件 `<div>`它做的一切 一个 `<div>` 它会沿着我设定的任何属性前进
+物理弹簧主要由以下参数控制：
 
-`motion` 可以环绕任意 HTML 标记。 如果我做一个 `<motion.button>`它会产生一个 HTML `<button>`.
-
-> 代理魔法
->
-> 原本我以为 运动有这个巨大的指数 每个有效的 DOM 节点,数百个近乎相同的组件包裹. 结果发现他们在做一些更聪明的事
->
-> 使用代理(就像我们和Immer一起看到的!), Motion能够拦截财产进入器. 然后,它把地产传递到Motion组件,并以此作为标记。
->
-> 所以,我们从不担心 运动是否知道一些全新的或模糊 HTML 标记。 我们甚至可以用它 SVG 标签!
-
-运动包装组件 给我们一些新的超能力。 我们可以应用一个动画与 `animate` 道具 :
-
-就我们而言 我们希望球能根据 `isEnabled` 道具,所以我们这样结构:
+- `stiffness`：朝目标加速的强度。
+- `damping`：抵抗振荡的强度。
+- `mass`：数值拥有的惯性。
 
 ```jsx
 <motion.div
-  className="example"
-  animate={{
-    y: isEnabled ? 0 : 60,
-  }}
-/>
-```
-
-何时 `isEnabled` 这是 `false`球向下移动60px。 具体来说,它将应用 CSS 变身, `translateY(60px)`.
-
-默认情况下, Motion 使用 *spring physics.* 这比我们得到的贝塞尔曲线 更流畅 更像生命的动画 CSS 过渡。 默认的动画相当不错,但非常春润,这也许不是我们希望的.
-
-我们可以用它定制 `transition` 属性。 例如,我们如何设置它来使用贝塞尔曲线:
-
-```jsx
-<motion.div
-  className="example"
-  transition={{
-    type: 'tween',
-    ease: 'easeInOut',
-  }}
-  animate={{
-    y: isEnabled ? 0 : 60,
-  }}
-/>
-```
-
-不过,我强烈建议坚持春季物理学。 我们可以使用 `stiffness` 和 `damping` 属性 :
-
-```jsx
-<motion.div
-  className="example"
+  animate={{ x: active ? 120 : 0 }}
   transition={{
     type: 'spring',
-    stiffness: 200,
-    damping: 25,
-  }}
-  animate={{
-    y: isEnabled ? 0 : 60,
+    stiffness: 240,
+    damping: 24,
+    mass: 0.8,
   }}
 />
 ```
 
-我意识到这些数字可能是完全随机的, 你可以开始建立直觉 如何春物理工作在我的博客文章中, [A Friendly Introduction to Spring Physics](https://www.joshwcomeau.com/animation/a-friendly-introduction-to-spring-physics/).
-
-但是,我们刚刚完成了“你好世界”的执行工作。 还有一件事要说
-
-当第一页上载时,我们的黄球滑下:
-
-这是因为 `animate` 道具包括一个输入动画的外框. 它能动画到最初指定的值.
-
-在许多情况下,这其实是一件好事,但并不总是我们想要的. 我们可以用这个来禁用 `initial` 道具 :
+设计明确要求固定时长与缓动曲线时，使用补间：
 
 ```jsx
 <motion.div
-  initial={false}
-  className="example"
+  animate={{ opacity: visible ? 1 : 0 }}
   transition={{
     type: 'tween',
-    ease: 'easeInOut',
-  }}
-  animate={{
-    y: isEnabled ? 0 : 60,
+    duration: 0.2,
+    ease: 'easeOut',
   }}
 />
 ```
 
-这是典型的动静! 我们进口我们的 `motion` 工具,交换 DOM 节点我们要为它们激活 `motion.x` 过渡过程 `transition` Prop,并定制动画. 那个 `animate` 当我们有特定值时,便使用道具,或者我们可以使用 `layout` 道具,稍后再谈
+不要一次调整所有可用参数。调整弹簧时，可以先从刚度与阻尼开始。提供刚度、阻尼或质量等物理参数后，`duration` 与 `bounce` 等基于时长的弹簧选项会被覆盖。
 
-> 视频跳过 。
+## 进入、更新与退出
 
-你可以开始建立直觉 如何春季物理工作 我的博客文章, [A Friendly Introduction to Spring Physics](https://www.joshwcomeau.com/animation/a-friendly-introduction-to-spring-physics/)您也可以更多地了解 `motion` 构成部分 [Motion docs](https://motion.dev/docs/react-motion-component).
+`initial` 与 `animate` 描述组件如何进入与更新：
 
-以下是以上视频的最终代码:
+```jsx
+<motion.article
+  initial={{ opacity: 0, y: 8 }}
+  animate={{ opacity: 1, y: 0 }}
+/>
+```
 
-> 打破大组件规则?
->
-> 早在模块一,我们得知 [“big component rule”](https://courses.joshwcomeau.com/joy-of-react/01-fundamentals/03.02-basic-syntax): 组件必须以大写字母开头。
->
-> 例如,这行不通:
->
-> ```jsx
-> function greeting() {
->   return <p>Hi there!</p>;
-> }
->
-> root.render(<greeting />);
-> ```
->
-> 当这个 JSX 编译为 JavaScript它认为 `<greeting>` 是一个本地人 HTML 标记。 因此,它将使用一个字符串,而不是引用我们的组件:
->
-> ```js
-> root.render(React.createElement('greeting'));
-> ```
->
-> 为了解决这个问题,我们的部分必须从大写字母开始:
->
-> ```jsx
-> function Greeting() { ... }
->
-> root.render(<Greeting />);
-> // Compiles to:
-> // React.createElement(Greeting);
-> ```
->
-> 开始了 现在, `Greeting` 这是对我们职能的参考。
->
-> 不过... 那个 `motion` 助手组件没有大写字母! 不知何故,它仍然正确编译:
->
-> ```jsx
-> root.render(<motion.div />);
-> // Compiles to:
-> // React.createElement(motion.div);
-> ```
->
-> “大组件规则”之所以存在,是因为编译器可以辨别我们是否想要使内置标记像 `<button>`,或自定义组件,例如 `Button`. **But this rule doesn't apply when our components are properties on an object.**
->
-> 内 HTML标签上不允许有期 `<motion.div>` 无效 HTML 语法. 这样编译器就不会 *need* 依赖资本化;它立即知道,这必须是一个组成部分。
+React 会立即移除组件，因此 `exit` 属性需要 `AnimatePresence` 保持节点挂载，直到动画完成：
 
-> 动议+ styled-components
+```jsx
+import { AnimatePresence, motion } from 'motion/react';
+
+<AnimatePresence>
+  {open && (
+    <motion.dialog
+      key="settings"
+      open
+      initial={{ opacity: 0, scale: 0.98 }}
+      animate={{ opacity: 1, scale: 1 }}
+      exit={{ opacity: 0, scale: 0.98 }}
+    >
+      Settings
+    </motion.dialog>
+  )}
+</AnimatePresence>
+```
+
+`AnimatePresence` 的直接子元素需要稳定且有意义的键。对于可以重排的集合，数组索引不是稳定身份。
+
+## 手势状态
+
+手势属性会暂时覆盖动画值，并在手势结束后返回当前目标：
+
+```jsx
+<motion.button
+  type="button"
+  whileHover={{ scale: 1.03 }}
+  whileFocus={{ scale: 1.03 }}
+  whileTap={{ scale: 0.97 }}
 >
-> 如果你用过 styled-components 以前,这个API应该看起来很熟悉。 我们利用帮手 `styled.div` 或 `styled.h1` 创建微型 React 带有烤箱样式的组件。
->
-> 你可能会想,我们怎么用这两个工具?
->
-> 我们可以用 *composition:*
->
-> ```jsx
-> const RedButton = styled(motion.button)`
->   color: red;
-> `;
-> ```
->
-> `RedButton` 仍然会使 `motion.button`,以及任何被宣布的风格。
->
-> 在某些情况下,您可能想要根据某种道具选择性地制作一个运动组件 。 我们可以使用 `as` 道具 :
->
-> ```jsx
-> function Button({ isAnimated, ...delegated }) {
->   return (
->     <RedButton
->       {...delegated}
->       as={isAnimated ? motion.button : 'button'}
->     >
->     </RedButton>
->   )
-> }
->
-> const RedButton = styled.button`
->   color: red;
-> `;
-> ```
->
-> 如果 `isAnimated` 道具是事实, `RedButton` 将使用 `motion.button` 作为样式的组件。 否则, `<button>`.
+  Save
+</motion.button>
+```
+
+悬停不能成为发现必要行为的唯一方式。应为键盘用户提供焦点处理，保留按钮的语义状态，并确保禁用变换后交互仍能理解。
+
+## 用变体命名状态
+
+变体能让重复或协调后的状态更易阅读：
+
+```jsx
+const panel = {
+  closed: { opacity: 0, y: -8 },
+  open: { opacity: 1, y: 0 },
+};
+
+<motion.section
+  variants={panel}
+  initial={false}
+  animate={open ? 'open' : 'closed'}
+/>
+```
+
+变体标签可以沿后代 Motion 组件传播，适合协调列表动画。只有命名能改善状态模型时才使用它；只有两个值的单一元素通常只需要 `animate`。
+
+## 性能边界
+
+变换与透明度通常不会触发文档重排，是良好的首选。滤镜、大型阴影与大面积半透明图层仍可能带来昂贵绘制。布局动画还要执行测量与投影，因此需要在代表性内容和较慢设备上测试。
+
+Motion 只改变呈现方式，应用状态仍应由 React 管理。不要把动画回调当作业务状态变正确的唯一位置。
+
+进一步阅读当前 [动画指南](https://motion.dev/docs/react-animation)、[过渡参考](https://motion.dev/docs/react-transitions) 与 [`AnimatePresence` 参考](https://motion.dev/docs/react-animate-presence)。

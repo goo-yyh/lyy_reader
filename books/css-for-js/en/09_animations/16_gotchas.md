@@ -1,301 +1,219 @@
-# Gotchas
+# Animation Gotchas
 
-Source: https://courses.joshwcomeau.com/css-for-js/08-animations/15-gotchas
+Most animation bugs are state, geometry, or rendering-context bugs that become visible over time. Debug the static endpoints first, then inspect how the browser travels between them.
 
-When working with 3D transforms, there are lots of speed bumps we have to watch out for. This lesson will dig into some of the problems I've run into. We'll also learn more about how 3D rendering contexts work!
+## Moving the trigger
 
-## Applying perspective to descendants
+If an element moves away while its own `:hover` selector is active, it can lose hover, return, regain hover, and flicker. Keep the trigger stationary and animate a child:
 
-In the “flip cards” demo, you might've noticed that we can trigger a [“doom flicker”](https://courses.joshwcomeau.com/css-for-js/08-animations/02-transitions#doom-flicker) depending on where we hover:
+```css
+.trigger {
+  display: inline-block;
+}
 
-**Why does this happen?** Well, when we hover over the card, we cause it to rotate. If our cursor is near the bottom of the card, this means that it'll rotate *away from the cursor*, which means that it'll no longer be hovered. And so the element keeps flickering between the hover and non-hover states.
+.trigger__surface {
+  display: block;
+  transition: transform 160ms ease-out;
+}
 
-This is the same problem we saw when we talked about doom flickers [with 2D transitions](https://courses.joshwcomeau.com/css-for-js/08-animations/02-transitions#doom-flicker). And we can solve it using the same strategy: we should apply the `transform` to a *child*, so that the element listening for `:hover` doesn't move.
+.trigger:is(:hover, :focus-visible) .trigger__surface {
+  transform: translateY(-0.25rem);
+}
+```
 
-For whatever reason, this effect is even worse in Firefox, causing the hover event to trigger sporadically and inconsistently.
+This also preserves a stable keyboard focus outline and pointer target.
 
-Essentially, then, we need:
+## Overwriting transforms
 
-1. A shared parent that sets
-  
-  perspective
-2. A wrapper over each individual card that listens for hover/focus
-3. A child that applies the transition when its wrapper is hovered/focus
+`transform` is one property. Two rules do not merge their function lists:
 
-Here's my first shot at setting this up:
+```css
+.card {
+  transform: translateY(-0.5rem);
+}
 
-With these changes, you should see something like this:
+.card.is-selected {
+  transform: scale(1.05);
+}
+```
 
-So, the good news is that there's no more doom flicker… the bad news is that we seem to have broken the perspective projection! It doesn't appear to be rotating in 3D anymore.
+The selected rule removes the translation. Combine all functions in one state, use individual `translate`, `rotate`, and `scale` properties, or split effects across wrappers.
 
-**Here's the problem:** the `transform-style` property is *not inheritable*. It creates a 3D rendering context, but only *direct children* can participate in this context by default.
+Keyframe interpolation is also easiest when endpoints use compatible transform-function lists. If lists diverge, matrix conversion can produce a path or rotation different from the one implied by the source text.
 
-In the previous demo, this wasn't a problem, since there was a direct parent-child relationship:
+## `display`, DOM removal, and first render
+
+An element with `display: none` is not rendered, so ordinary transitions cannot show an exit after it is hidden. Removing a node immediately has the same result.
+
+Options include:
+
+- keep the node rendered until an exit effect settles, then remove it;
+- use `opacity` and `visibility` with carefully matched timing;
+- progressively enhance with `transition-behavior: allow-discrete` and `@starting-style`;
+- use the Web Animations API and close or remove only after its effect settles.
+
+`@starting-style` supplies a starting value for newly rendered elements, but target engines have adopted this behavior at different times. The final state must remain usable without it.
+
+## Intrinsic sizes
+
+Values such as `height: auto` and `width: max-content` depend on layout and cannot generally interpolate against a numeric length. Common strategies are:
+
+- measure a concrete start and end size in JavaScript;
+- animate a compatible grid track for a disclosure;
+- animate a clipped visual wrapper while layout changes immediately;
+- use a newer intrinsic-size feature only as progressive enhancement after verifying target browsers.
+
+Every technique has tradeoffs for dynamic content, resize, writing mode, and nested focusable elements. Do not hide interactive descendants visually while leaving them reachable by keyboard.
+
+## Positioned descendants
+
+A transformed ancestor can establish the containing block for absolutely positioned and fixed descendants. A fixed child may become fixed to that ancestor rather than the viewport.
+
+If an overlay must belong to the viewport or top layer, move it outside the transformed subtree or use a platform primitive such as `dialog` or popover where appropriate.
+
+## Clipping and scrollbars
+
+Transforms do not change normal flow, but transformed content can extend overflow bounds. An entrance that starts off-screen can create an unwanted scrollbar.
+
+Apply clipping at a wrapper that does not break required 3D depth. Test both axes, zoom, right-to-left layout, and narrow viewports. Hiding all overflow on the animated element can clip shadows, focus outlines, or 3D content.
+
+## Text and pixel rounding
+
+Scaling or translating text can expose rasterization and subpixel rounding differences. The midpoint may look softer than the endpoint, especially with a large scale range.
+
+Keep text near its natural size, favor modest transforms, and test real fonts across engines and device pixel ratios. Do not add `translateZ(0)` blindly; a new layer can change rendering without solving the root issue.
+
+## Events and reduced motion
+
+`transitionend` and `animationend` are observations, not guaranteed timers. Cancellation, removal, changed properties, or reduced-motion overrides can alter event delivery.
+
+When application work must continue:
+
+1. Commit semantic state immediately.
+2. Observe actual `Animation.finished` promises when available.
+3. Handle cancellation.
+4. Provide a bounded fallback for cleanup, not for core correctness.
+
+Never assume a global “tiny duration” reduced-motion rule will preserve event-driven logic.
+
+## Browser differences
+
+The specification defines animation types and rendering rules, but complex combinations can still expose engine differences. High-risk areas include:
+
+- SVG reference boxes and transform origins;
+- discrete transitions and first-render transitions;
+- intrinsic-size interpolation;
+- 3D flattening with clipping, filters, and opacity;
+- text rasterization and backface edges.
+
+Use progressive enhancement, feature detection, and visual tests. Avoid precise support percentages that become stale.
+
+## Practice
+
+Repair this flickering and fragile menu:
+
+```css
+.menu-button:hover {
+  transform: translateY(-8px);
+}
+
+.menu {
+  display: none;
+  transition: all 300ms;
+}
+
+.menu-button:hover + .menu {
+  display: block;
+  height: auto;
+}
+```
+
+The trigger must stay still, keyboard users must be able to open the menu, and the solution must not depend on animating `display` or `height: auto`.
+
+## Solution
 
 ```html
-<div class="wrapper"> <!-- Creates a 3D rendering context -->
-  <a class="card-link"></a> <!-- Applies a 3D transform -->
+<div class="menu-control" data-open="false">
+  <button
+    class="menu-control__button"
+    type="button"
+    aria-expanded="false"
+    aria-controls="account-menu"
+  >
+    <span>Account</span>
+  </button>
+  <nav class="menu-control__panel" id="account-menu">
+    <a href="/profile">Profile</a>
+    <a href="/settings">Settings</a>
+  </nav>
 </div>
 ```
 
-*Now,* though, the transformed element is a *grand*child of the `.wrapper` that creates the 3D rendering context:
+```css
+.menu-control {
+  position: relative;
+  display: inline-block;
+}
 
-```html
-<div class="wrapper"> <!-- Creates a 3D rendering context -->
-  <a class="card-link"> <!-- Listens for hover/focus -->
-    <article class="card"></article> <!-- Applies a 3D transform -->
-  </a>
-</div>
+.menu-control__button > span {
+  display: block;
+  transition: transform 160ms ease-out;
+}
+
+.menu-control__button:is(:hover, :focus-visible) > span {
+  transform: translateY(-0.15rem);
+}
+
+.menu-control__panel {
+  position: absolute;
+  inset: calc(100% + 0.4rem) 0 auto auto;
+  display: grid;
+  min-width: 10rem;
+  padding: 0.5rem;
+  border: 1px solid #c7d2df;
+  border-radius: 0.5rem;
+  background: white;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transform: translateY(-0.35rem);
+  transition:
+    opacity 140ms ease-in,
+    transform 140ms ease-in,
+    visibility 0s 140ms;
+}
+
+.menu-control[data-open='true'] .menu-control__panel {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  transform: translateY(0);
+  transition:
+    opacity 180ms ease-out,
+    transform 180ms ease-out,
+    visibility 0s;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .menu-control__button > span,
+  .menu-control__panel {
+    transition: none;
+    transform: none;
+  }
+}
 ```
 
-The really frustrating thing about this is that *it recently changed.* Until 2021, this demo would have worked fine in all browsers except Firefox. It turns out that Firefox was the only one actually following the spec, however, and so even though it's *way* less convenient, this is actually the correct behaviour.
+```js
+const menu = document.querySelector('.menu-control');
+const menuButton = menu.querySelector('.menu-control__button');
 
-**So how do we fix it?** We need to apply `transform-style: preserve-3d` to the middle layer, `.card-link`:
+menuButton.addEventListener('click', () => {
+  const open = menu.dataset.open === 'true';
+  const nextOpen = !open;
 
-```html
-<style>
-  .wrapper {
-    perspective: 500px;
-    transform-style: preserve-3d;
-  }
-  .card-link {
-    display: block;
-    /* 👇 This is the key change: */
-    transform-style: preserve-3d;
-  }
-</style>
-
-<div class="wrapper">
-  <a href="/" class="card-link">
-    <article class="card">
-      <img
-        src="https://courses.joshwcomeau.com/images/logos/chrome.svg"
-      />
-    </article>
-  </a>
-  <a href="/" class="card-link">
-    <article class="card">
-      <img
-        src="https://courses.joshwcomeau.com/images/logos/firefox.svg"
-      />
-    </article>
-  </a>
-  <a href="/" class="card-link">
-    <article class="card">
-      <img
-        src="https://courses.joshwcomeau.com/images/logos/safari.png"
-      />
-    </article>
-  </a>
-  <a href="/" class="card-link">
-    <article class="card">
-      <img
-        src="https://courses.joshwcomeau.com/images/logos/edge.svg"
-      />
-    </article>
-  </a>
-  <a href="/" class="card-link">
-    <article class="card">
-      <img
-        src="https://courses.joshwcomeau.com/images/logos/opera.svg"
-      />
-    </article>
-  </a>
-</div>
+  menu.dataset.open = String(nextOpen);
+  menuButton.setAttribute('aria-expanded', String(nextOpen));
+});
 ```
 
-**This was bewildering to me at first, but I've figured out what's going on here.** Let's unpack it.
-
-By default, `transform-style: preserve-3d` creates a brand-new 3D rendering context. This is what's happening on `.wrapper`.
-
-**But!** If a direct child *also* sets `transform-style: preserve-3d`, it doesn't create a *new* context, it *forwards the context downwards,* extending the 3D rendering context so that grandchildren can participate.
-
-In other words, `transform-style: preserve-3d` acts as a sort of bridge, allowing descendants to participate in an ancestor's 3D rendering context. We can repeat this trick as many times as we wish; as long as each layer sets `transform-style: preserve-3d`, the 3D rendering context will be chained along.
-
-*What about `perspective`?* This property isn't inheritable either, but fortunately, we don't have to worry about it. The perspective applies directly to the 3D rendering context. As long as our descendants have access to the 3D rendering context, the perspective will apply automatically.
-
-If you find yourself running into this bug, and you're not sure how to fix it, **I have a quick set of steps you can follow:**
-
-1. Locate the ancestor that creates the 3D rendering context (this will be the element that sets
-  
-  perspective
-  
-  ).
-2. Locate the descendant that applies a 3D transform (eg.
-  
-  transform: rotateX()
-  
-  ).
-3. Apply the following CSS declaration to each element between the two:
-  
-  transform-style: preserve-3d;
-  
-  . This will ensure that the 3D rendering context is passed through all the layers, and can be used by the transformed descendant.
-
-> The “inherit” keyword
->
-> Instead of setting `transform-style: preserve-3d` on the child, we can also use the special `inherit` keyword:
->
-> ```css
-> .wrapper {
->   perspective: 500px;
->   transform-style: preserve-3d;
-> }
-> .card-link {
->   transform-style: inherit;
-> }
-> ```
->
-> As we learned [way back in Module 1](https://courses.joshwcomeau.com/css-for-js/01-rendering-logic-1/01-built-ins-and-inheritance#forcing-inheritance), `inherit` copies the value for this property from its parent.
->
-> I like this approach, because it feels like it communicates my intent, semantically. The children aren't creating a brand-new 3D rendering context, they're inheriting the one created by their parent/ancestor!
->
-> To be clear, though, both approaches work exactly the same way. The `inherit` keyword copy/pastes the `preserve-3d` value.
-
-## Scrollburglars and broken rendering contexts
-
-Alright, let's look at another issue from our original demo.
-
-As we mouse over the final card, you may have noticed a scrollburglar sneak in:
-
-Curiously, this only seems to happen on Chrome, and only on our original demo (moving the transforms to the grandchild appears to fix it?). I believe that this is likely a browser bug, but unfortunately, these sorts of bugs aren't so rare. I imagine it's tough to correctly identify when a 3D transform overflows!
-
-Let's suppose we want to fix it. Maybe we can do this by clamping the overflow with `overflow: hidden`?
-
-Well, let's see:
-
-```html
-<style>
-  .wrapper {
-    perspective: 500px;
-    transform-style: preserve-3d;
-    /* 👇 This is the new declaration */
-    overflow: hidden;
-  }
-</style>
-
-<div class="wrapper">
-  <a href="/" class="card-link">
-    <article class="card">
-      <img
-        src="https://courses.joshwcomeau.com/images/logos/chrome.svg"
-      />
-    </article>
-  </a>
-  <a href="/" class="card-link">
-    <article class="card">
-      <img
-        src="https://courses.joshwcomeau.com/images/logos/firefox.svg"
-      />
-    </article>
-  </a>
-  <a href="/" class="card-link">
-    <article class="card">
-      <img
-        src="https://courses.joshwcomeau.com/images/logos/safari.png"
-      />
-    </article>
-  </a>
-  <a href="/" class="card-link">
-    <article class="card">
-      <img
-        src="https://courses.joshwcomeau.com/images/logos/edge.svg"
-      />
-    </article>
-  </a>
-  <a href="/" class="card-link">
-    <article class="card">
-      <img
-        src="https://courses.joshwcomeau.com/images/logos/opera.svg"
-      />
-    </article>
-  </a>
-</div>
-```
-
-This fixes the scrollburglar, **but it breaks the 3D rendering context:**
-
-It turns out that the element that creates the 3D rendering context (`.wrapper`, in this case) is a bit temperamental?. There are a *whole bunch* of CSS properties that, when applied to the same element, will disable the 3D rendering context.
-
-The list includes:
-
-- overflow
-- clip-path
-- opacity
-- filter
-- mix-blend-mode
-
-**How do we fix it?** We need to move these properties to a different element.
-
-For example, to fix our scrollburglar, maybe we can add `overflow: hidden` to a new parent element:
-
-```html
-<style>
-  /* 👇 Applied to a new selector */
-  .outer-wrapper {
-    overflow: hidden;
-  }
-  .wrapper {
-    perspective: 500px;
-    transform-style: preserve-3d;
-  }
-  .card-link {
-    transform-style: inherit;
-  }
-</style>
-
-<!-- 👇 Brand new “outer-wrapper” tag: -->
-<div class="outer-wrapper">
-  
-  <!-- Unchanged “wrapper”: -->
-  <div class="wrapper">
-    <a href="/" class="card-link">
-      <article class="card">
-        <img
-          src="https://courses.joshwcomeau.com/images/logos/chrome.svg"
-        />
-      </article>
-    </a>
-    <a href="/" class="card-link">
-      <article class="card">
-        <img
-          src="https://courses.joshwcomeau.com/images/logos/firefox.svg"
-        />
-      </article>
-    </a>
-    <a href="/" class="card-link">
-      <article class="card">
-        <img
-          src="https://courses.joshwcomeau.com/images/logos/safari.png"
-        />
-      </article>
-    </a>
-    <a href="/" class="card-link">
-      <article class="card">
-        <img
-          src="https://courses.joshwcomeau.com/images/logos/edge.svg"
-        />
-      </article>
-    </a>
-    <a href="/" class="card-link">
-      <article class="card">
-        <img
-          src="https://courses.joshwcomeau.com/images/logos/opera.svg"
-        />
-      </article>
-    </a>
-  </div>
-</div>
-```
-
-Ana Tudor has an incredible blog post that documents all of these concerns, and includes workarounds:
-
-- Things to Watch Out for When Working with CSS 3D
-
-Ultimately, it can take a bit of time to get comfortable with some of the limitations and edge-cases with 3D transforms in CSS, but once you get the hang of it, it unlocks a ton of incredible possibilities.
-
-For example, a few years ago I recreated Windows 98's "file transfer" animation:
-
-The "moon" that rotates around the earth slips neatly behind the planet because it's using `transform-style: preserve-3d`. No z-indexes needed to be juggled for this effect.
-
-The code for this demo is beyond the scope of the course, but you can [view its source on Github](https://github.com/joshwcomeau/guppy/blob/master/src/components/WhimsicalInstaller/WhimsicalInstaller.js).
+Application code should also close the menu on Escape and outside interaction, then return focus according to the component's interaction contract.

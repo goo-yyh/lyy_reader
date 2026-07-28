@@ -1,201 +1,96 @@
-# Multi Checkbox
+# Challenge: Multi-Checkbox Range Selection
 
-Source: https://courses.joshwcomeau.com/joy-of-react/bonus-job-hunting-kit/05.09-multi-checkbox-select
+Build a checkbox group that preserves ordinary native behavior and adds Shift-click range selection. This replaces a fragile click-and-drag design that interferes with focus, labels, text selection, touch, and expected checkbox events.
 
-In this challenge, you'll build a `MultiCheckbox` component which allows the user to click and drag to check/uncheck multiple checkboxes:
+## Acceptance criteria
 
-## Difficulty
+- Render options from data with a stable key and a unique input ID.
+- Keep every checkbox controlled by React state.
+- Ordinary click, touch, and Space toggle one checkbox through `onChange`.
+- Shift-click selects the inclusive range from the previous anchor to the current checkbox.
+- Every checkbox in the range receives the current checkbox's new value; mixed ranges do not invert unpredictably.
+- Use a fieldset and legend, and do not remove native input behavior.
 
-This challenge is way trickier than I was originally expecting it to be. There are lots of little gotchas with this one.
+## Hints
 
-## Rules
+1. Store selected values in an object keyed by option value.
+2. Keep the most recently changed index in a ref; changing it should not render.
+3. During a Shift-click, copy the current object and assign the target `checked` value to every index between the anchor and target.
 
-- Immer has been installed in this playground, if you wish to use it. Otherwise, no third-party libraries are allowed.
-- Feel free to google anything you'd like.
+## Reference solution
 
-## Playground
+```jsx
+import * as React from 'react';
 
-> Hint
->
-> Inside the `MultiCheckbox` component, we have a hardcoded set of days. This isn't ideal; instead, we should be using the `options` prop to dynamically render a list item for each option.
->
-> Check out the [“Mapping Over Data” lesson](https://courses.joshwcomeau.com/joy-of-react/01-fundamentals/06.01-mapping) from Module 1 if you need a quick refresher on how to do this.
+const DAYS = [
+  { value: 'monday', label: 'Monday' },
+  { value: 'tuesday', label: 'Tuesday' },
+  { value: 'wednesday', label: 'Wednesday' },
+  { value: 'thursday', label: 'Thursday' },
+  { value: 'friday', label: 'Friday' },
+];
 
-> Hint
->
-> In order for the multi-select gesture to work, we need to be controlling the checkboxes with React state.
->
-> The [Input Cheatsheet](https://courses.joshwcomeau.com/joy-of-react/02-state/11-bonus-cheatsheet#multiple-checkbox-example) has an example of how to work with multiple controlled checkboxes.
+function MultiCheckbox({ options = DAYS }) {
+  const [selected, setSelected] = React.useState({});
+  const anchorIndex = React.useRef(null);
+  const groupId = React.useId();
 
-> Hint
->
-> Typically, checkboxes are checked and unchecked using the `onChange` event, which is timed to the "mouseup" event. The user has to click *and release* the mouse button to toggle the checkbox.
->
-> This doesn't work for us, in this particular use case.
->
-> Instead, let's remove the `onChange` event, and instead use `onMouseDown`. We can move the `onMouseDown` event to the parent `<li>`, so that it fires whether the user clicks the checkbox or the label.
->
-> **NOTE:** This will break the experience for keyboard users, so you'll need to come up with an alternative for them.
+  function handleChange(index, event) {
+    const checked = event.target.checked;
+    const isRangeSelection =
+      event.nativeEvent.shiftKey && anchorIndex.current !== null;
 
-> Hint
->
-> For the main interaction, you can listen for `onMouseEnter` events, to tell when the user has moused over a particular checkbox.
->
-> You'll want to track whether the user currently has the mouse depressed, to decide whether to toggle the checkbox or not. You can do this either by tracking it with a state variable, or by using the `event.buttons` property.
+    setSelected((current) => {
+      const next = { ...current };
 
-> Hint
->
-> If you toggle each checkbox to its opposite value when the user uses the multi-select gesture, you'll get weird stuff like this:
->
-> Instead, we want to track the current “selecting mode”, based on the value of the first checkbox that was toggled:
->
-> - If we're checking that first checkbox, then all hovered checkboxes should also become checked.
-> - If we're unchecking that first checkbox, then all hovered checkboxes should also become unchecked.
+      if (isRangeSelection) {
+        const start = Math.min(anchorIndex.current, index);
+        const end = Math.max(anchorIndex.current, index);
 
-> Hint
->
-> To restore functionality for keyboard users, we can listen for the `onKeyDown` event on the checkboxes. If the user presses the "Space" key when focusing a checkbox, that checkbox should be toggled.
+        for (
+          let optionIndex = start;
+          optionIndex <= end;
+          optionIndex += 1
+        ) {
+          next[options[optionIndex].value] = checked;
+        }
+      } else {
+        next[options[index].value] = checked;
+      }
 
-## My attempt
+      return next;
+    });
 
-Full disclosure: I recorded my attempt solving this problem, and then accidentally deleted it when I was doing some hard drive cleanup. 🙈
+    anchorIndex.current = index;
+  }
 
-So, this isn't my *first* attempt to solve this problem, but I waited about 2 months between attempts, so that I had pretty much entirely forgotten what my original approach looked like.
+  return (
+    <fieldset>
+      <legend>Delivery days</legend>
+      {options.map((option, index) => {
+        const inputId = `${groupId}-${option.value}`;
 
-> Video skipped.
+        return (
+          <div key={option.value}>
+            <input
+              id={inputId}
+              type="checkbox"
+              checked={Boolean(selected[option.value])}
+              onChange={(event) => handleChange(index, event)}
+            />
+            <label htmlFor={inputId}>{option.label}</label>
+          </div>
+        );
+      })}
+    </fieldset>
+  );
+}
 
-> Attempt code
->
+export default MultiCheckbox;
+```
 
->
-> I forgot to fix the key warning in my attempt video! This has been fixed in the code below.
->
-> ```jsx
-> // App.js
-> import React from 'react';
->
-> import MultiCheckbox from './MultiCheckbox';
->
-> const DAYS = [
->   { label: 'Monday', value: 'monday' },
->   { label: 'Tuesday', value: 'tuesday' },
->   { label: 'Wednesday', value: 'wednesday' },
->   { label: 'Thursday', value: 'thursday' },
->   { label: 'Friday', value: 'friday' },
->   { label: 'Saturday', value: 'saturday' },
->   { label: 'Sunday', value: 'sunday' },
-> ];
->
-> function App() {
->   const [selectedDays, setSelectedDays] = React.useState({});
->
->   function handleToggle(value, nextChecked) {
->     setSelectedDays({
->       ...selectedDays,
->       [value]:
->         typeof nextChecked === 'boolean'
->           ? nextChecked
->           : !selectedDays[value],
->     });
->   }
->
->   return (
->     <>
->       <h1>Foodorama Order Form</h1>
->       <p>Sign up to receive daily meal delivery service.</p>
->       <form>
->         <h2>Select days:</h2>
->         <MultiCheckbox
->           options={DAYS}
->           selectedValues={selectedDays}
->           handleToggle={handleToggle}
->         />
->
->         <button>Confirm Order</button>
->       </form>
->       <footer>Copyright Foodorama. All Rights Reserved.</footer>
->     </>
->   );
-> }
->
-> export default App;
-> ```
->
-> ```jsx
-> // MultiCheckbox.js
-> import React from 'react';
->
-> import styles from './MultiCheckbox.module.css';
->
-> function MultiCheckbox({ options, selectedValues, handleToggle }) {
->   const id = React.useId();
->   // true | false | null
->   const [selectingMode, setSelectingMode] = React.useState(false);
->
->   React.useEffect(() => {
->     if (typeof selectingMode !== 'boolean') {
->       return;
->     }
->
->     function handleMouseUp() {
->       setSelectingMode(null);
->     }
->
->     window.addEventListener('mouseup', handleMouseUp);
->
->     return () => {
->       window.removeEventListener('mouseup', handleMouseUp);
->     };
->   }, [selectingMode]);
->
->   return (
->     <ol className={styles.wrapper}>
->       {options.map(({ label, value }) => {
->         const optionId = `multi-checkbox-${value}-${id}`;
->         const currentChecked = !!selectedValues[value];
->         const nextChecked = !currentChecked;
->
->         return (
->           <li
->             key={value}
->             className={styles.option}
->             onMouseDown={() => {
->               handleToggle(value);
->               setSelectingMode(nextChecked);
->             }}
->             onMouseEnter={() => {
->               if (selectingMode === null) {
->                 return;
->               }
->               handleToggle(value, selectingMode);
->             }}
->           >
->             <input
->               type="checkbox"
->               id={optionId}
->               value={value}
->               checked={currentChecked}
->               onKeyDown={(event) => {
->                 if (event.code === 'Space') {
->                   handleToggle(value);
->                 }
->               }}
->             />
->             <label htmlFor={optionId}>{label}</label>
->           </li>
->         );
->       })}
->     </ol>
->   );
-> }
->
-> export default MultiCheckbox;
-> ```
+## Edge cases and tests
 
-> Don't actually do this
->
-> I chose this challenge because it touches on lots of complex ideas, but honestly, I don't think we *actually* want to do things like this in real apps.
->
-> I'm always very wary when it comes to changing the default input modalities for form controls. People expect checkboxes to work in certain ways, and by not using `onChange`, we may be subtly breaking conventions we don't even know about.
->
-> If you do want to implement something like this, please do lots of additional testing to make sure you haven't accidentally broken the experience in some way.
+Select from top to bottom and bottom to top. Start with a mixed range, then Shift-click an unchecked target and confirm the whole range becomes unchecked. Recreate the component with two instances and verify IDs do not collide. Use Tab and Space without a mouse and confirm each native checkbox remains usable.
+
+Shift-click is an enhancement that some touch and keyboard users cannot invoke, so individual toggling must remain efficient. If bulk selection is central to the task, add explicit “select all,” “clear,” or group actions rather than relying only on a hidden modifier gesture.

@@ -1,110 +1,104 @@
-# 环绕
+# Flex 换行
 
-Source: https://courses.joshwcomeau.com/css-for-js/04-flexbox/08-wrapping
+Flex 项目默认保持在一条线上，因为 `flex-wrap` 的初始值是 `nowrap`。项目会在允许的范围内收缩，无法继续收缩时就会溢出。设置 `flex-wrap: wrap` 后，容器可以创建更多 Flex 行。
 
-在单元一,我们看到 `inline` Flow布局中的元素具有超强能力: [they can line-wrap](https://courses.joshwcomeau.com/css-for-js/01-rendering-logic-1/09-flow-layout#inline-elements-can-line-wrap)。就像寿司卷被切成碎块一样,内线元素可以被分解,以分布在多行.
+```css
+.cards {
+  display: flex;
+  flex-wrap: wrap;
+}
+```
 
-内 Flexbox,通过 `flex-wrap` 属性。
+`flex-flow` 可以同时设置方向与换行：
 
-让我们更多地了解它是如何运作的:
+```css
+.cards {
+  display: flex;
+  flex-flow: row wrap;
+}
+```
 
-> 视频跳过 。
+## 项目换行，盒子不会被拆开
 
-以下是影片的最终结果:
+普通行内布局中的文字可以分散到多个行盒中。Flex 项目不同：整个项目会移动到另一条 Flex 行。项目内部的内容仍可按照自身布局规则换行，但 Flexbox 不会把同一个项目拆到两条线上。
 
-## 内容与项目
+浏览器根据每个项目的外部假设主尺寸决定在哪里换行。因此，`flex-basis`、`width` 或 `height`、最小和最大约束、外边距以及间距都可能影响换行阈值。
 
-> 视频跳过 。
+```css
+.cards {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+}
 
-这是这段视频的演示单元:
+.card {
+  flex: 1 1 16rem;
+}
+```
 
-主轴
+每张卡片希望从 `16rem` 基准尺寸开始。如果当前行放不下另一张卡片和它前面的间距，这张卡片就会移到下一行。随后，项目只会在**自己所在的行内**增长或收缩。
 
-横轴
+各行相互独立会带来一个重要结果：最后一行的项目往往更少；如果 `flex-grow` 为正，它们可能比上面几行的项目更宽。Flexbox 不会在多行之间协调列轨道。如果重复列必须对齐，应使用 Grid。
 
-弹性方向:行
+## 多行之间的对齐
 
-弹性方向:列
+三个属性分别回答不同问题：
 
-弹性方向:行
+- `justify-content` 沿主轴分配**每一行内部**的项目；
+- `align-items` 沿交叉轴对齐**项目所在行内部**的项目；
+- `align-content` 沿容器交叉轴分配多条 Flex 行。
 
-参数内容: 弹性启动
+只有容器存在多行，而且交叉轴还有额外空间时，`align-content` 才会产生可见效果：
 
-参数内容: 弹性结束
+```css
+.gallery {
+  min-height: 30rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-content: center;
+  gap: 1rem;
+}
+```
 
-参数内容: 中
+单行 Flex 容器没有可供 `align-content` 分配的多条行。如果多行容器的交叉轴尺寸恰好由各行决定，也不存在可分配的额外交叉轴空间。
 
-参数内容: 间距
+`wrap-reverse` 会互换各行在交叉轴上的起点与终点。它只改变视觉布局，不改变文档顺序或键盘顺序，因此不应被用来修补错误的源代码顺序。
 
-参数内容: 绕行
+[MDN Flexbox 基础概念](https://developer.mozilla.org/en-US/docs/Web/CSS/Guides/Flexible_box_layout/Basic_concepts#multi-line_flex_containers_with_flex-wrap)介绍了多行容器以及每条 Flex 行相互独立的特点。
 
-参数内容:空间均匀
+## 练习：解构式薄饼布局
 
-参数内容: 弹性启动
-
-对齐项目:长度
-
-对齐项目:灵活启动
-
-对齐项目:弹性终端
-
-对齐项目: 中
-
-对齐项目:基准
-
-对齐项目:灵活启动
-
-对齐内容: 伸展
-
-对齐内容:灵活启动
-
-对齐内容: 弹性结束
-
-对齐内容: 中
-
-对齐内容:基准
-
-对齐内容:灵活启动
-
-> 两个维度
->
-> 在这个教训之前,我们看到的所有例子都存在于一个维度中. `flex-wrap` 允许我们把脚趾插入二维布局.
->
-> 但最终我们不会去 *too* 深入此经. 原因是 CSS Grid 为二维布局提供了更令人信服的故事.
->
-> CSS Grid 在所有主要浏览器中都得到了很好的支持,但在Internet Explorer中则没有. 如果你还需要支持IE,我建议对该浏览器进行合理的倒置(例如,不要把东西放入网格,把元素堆放在大柱子中). 支持浏览器 *not* 意味着经验必须100%相同。
-
-## 锻炼
-
-### 解开的煎饼
-
-这里的布局,我敢打赌,你在营销页面上见过:
-
-现在我们可以通过媒体查询来解决, 但我宁愿用 Flexbox我们应该能够用弹性包装来重建这种效果!
-
-试试看:
+创建一组卡片：空间足够时位于同一行，空间不足时自动换行，并在每条行内增长以填满空间。列数变化不需要媒体查询。
 
 ```html
-<style>
-  main {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: center;
-  }
-  article {
-    flex: 0 1 150px;
-  }
-</style>
-
-<main>
-  <article></article>
-  <article></article>
-  <article></article>
+<main class="features">
+  <article>
+    <h2>Fast</h2>
+    <p>Optimized for common tasks.</p>
+  </article>
+  <article>
+    <h2>Clear</h2>
+    <p>Every state has an explanation.</p>
+  </article>
+  <article>
+    <h2>Flexible</h2>
+    <p>Adapts to the available space.</p>
+  </article>
 </main>
 ```
 
-**Solution:**
+```css
+.features {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+}
 
-> 视频跳过 。
+.features article {
+  flex: 1 1 15rem;
+}
+```
 
-这种布局被称为 [“Deconstructed pancake”](https://web.dev/articles/one-line-layouts#02_the_deconstructed_pancake_flex_grow_shrink_basewidth).
+这种模式常被称为[解构式薄饼布局](https://web.dev/articles/one-line-layouts#02_the_deconstructed_pancake_flex_grow_shrink_basewidth)：基准尺寸定义期望的最小列宽，换行决定列数，增长则填满每一行。
+
+请在“能放两张卡片，第三张移到下一行”的宽度下测试，并判断最后一张卡片占满整行是否符合设计。如果每行都必须保持对应列宽，应把外层布局改为 Grid，而不要试图让相互独立的 Flex 行模拟共享轨道。

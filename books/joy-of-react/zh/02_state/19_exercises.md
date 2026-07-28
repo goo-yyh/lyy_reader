@@ -1,30 +1,20 @@
 # 练习
 
-Source: https://courses.joshwcomeau.com/joy-of-react/02-state/06.02-state-exercises
+## 渐变生成器
 
-## 渐变发生器
+继续完善渐变生成器。这一次不再把用户限制在两种颜色，而是允许他们添加最多五种颜色。
 
-我们继续研究梯度生成工具! 与其将用户限制在2种颜色,不如让他们加5种颜色.
+**验收标准：**
 
-**Acceptance Criteria:**
+- 颜色输入控件应能正常工作；选择新颜色后，渐变随之更新。
+- 点击 “Add color” 时，在数组末尾添加一种新颜色。
+- 点击 “Remove color” 时，删除数组中的最后一种颜色。
+- 新添加的颜色默认为 `#FF0000`，也就是亮红色。
+- 颜色数量始终保持在 2 到 5 之间，不能更多，也不能更少。
 
-- 颜色输入应起作用;选择新的颜色应相应更新梯度。
-- 点击“ 添加颜色” 应该在数组末尾添加新的颜色 。
-- 点击“ 移除颜色” 应该删除阵列中的最后颜色 。
-- 当添加新颜色时,它们应默认为
-  
-  {\fn方正黑体简体\fs18\b1\bord1\shad1\3cH2F2F2F}FF1000: 00:
-  
-  (赤红).
-- 应总有二五色. 无余无余.
+**解答：**
 
-**Solution:**
-
-> 视频跳过 。
-
-> 解决方案代码
->
-
+> 解答代码
 >
 > ```jsx
 > import React from 'react';
@@ -113,31 +103,27 @@ Source: https://courses.joshwcomeau.com/joy-of-react/02-state/06.02-state-exerci
 > export default App;
 > ```
 
-> 避免 `window.alert`
+> 避免使用 `window.alert`
 >
-> 在上述解决方案中,我向用户反馈为什么某些行动不能使用 `window.alert`.
+> 上面的解答使用 `window.alert`，向用户说明为什么某些操作不被允许。
 >
-> 这是给用户一些反馈的快速而肮脏的方式, 相反,我们应该想出某种错误 UI(工具提示,横幅等),我们应该有条件的显示/隐藏这个 UI,使用额外的一点 React 状态。
+> 这是一种快速但粗糙的反馈方式，不建议在真实应用中使用。更合适的做法是设计错误提示界面，例如工具提示或横幅，再使用额外的 React state 有条件地显示或隐藏它。
 >
-> 这已经超出了这个课程的范围, 但我们会看到几个例子, [word game project](https://courses.joshwcomeau.com/joy-of-react/project-wordle) 和 [Toast component project](https://courses.joshwcomeau.com/joy-of-react/project-toast).
+> 具体实现超出了本课范围，不过后面的[猜词游戏项目](../03_project_wordle/01_about_this_project.md)和 [Toast 组件项目](../06_project_toast/01_about_this_project.md)都会展示相关示例。
 
-## 扩展目标
+## 进阶目标
 
-当用户删除然后重新添加一个颜色时,应当恢复到先前设定的值,而不是重置到 `#FF0000`.
+用户删除一种颜色后，如果再次把它加回来，应恢复之前设置的值，而不是重置为 `#FF0000`。
 
-举个例子 注意蓝色和绿色的颜色是如何被"记住"的,而不是被重新添加为亮红色:
+换句话说，曾经设置过的蓝色、绿色等颜色需要被“记住”；减少可见颜色数量时不应丢弃这些值。
 
-如果你的解决方案已经用完了,你就完了! 但我怀疑大多数学生 需要做一些相当大的调整 来实施这一新的要求。
+如果你的解答已经满足这个要求，就不需要继续修改。否则，为了实现这一行为，通常需要对状态结构做出较大调整。
 
-你可以继续工作 **in the sandbox above.** 而且,我们覆盖一些 *very interesting* 在下面的“悬浮”解决方案视频中,
+下面的解答包含一个很重要的思路：始终保留五种颜色的数据，再用另一份状态控制当前显示多少种颜色。
 
-**Stretch goal solution:**
+**进阶目标解答：**
 
-> 视频跳过 。
-
-> 解决方案代码
->
-
+> 解答代码
 >
 > ```jsx
 > import React from 'react';

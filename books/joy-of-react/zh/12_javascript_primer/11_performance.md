@@ -1,37 +1,108 @@
-# 业绩
+# 推理 JavaScript 性能
 
-Source: https://courses.joshwcomeau.com/joy-of-react/10-javascript-primer/08.01-performance
+不存在在所有情况下都最快的语法。JavaScript 引擎优化代码的方式不同，微基准测试测量的行为也可能与真实界面无关。
 
-当学习数组迭代方法时 `forEach` 和 `map`你可能会听到他们很慢 例如,有些人会说: `for` 循环更迅速地执行同样的任务:
+先选择最清晰且正确的实现。只有在代表性设备上测量了代表性负载之后，才进行优化。
+
+## 成本如何随输入增长
+
+大 O 表示法描述工作量如何增长。单次遍历通常是 `O(n)`：
 
 ```js
-const students = [
-  { name: 'Aisha', grade: 89 },
-  { name: 'Bruno', grade: 55 },
-  { name: 'Carlos', grade: 68 },
-  { name: 'Dacian', grade: 71 },
-  { name: 'Esther', grade: 40 },
-];
+const activeUsers = users.filter((user) => user.active);
+```
 
-const passedStudentNames = [];
+在一次遍历中嵌套完整搜索，可能变成 `O(n × m)`：
 
-for (let i = 0; i < students.length; i++) {
-  const student = students[i];
+```js
+const rows = users.map((user) => {
+  const userOrders = orders.filter(
+    (order) => order.userId === user.id
+  );
 
-  if (student.grade >= 60) {
-    passedStudentNames.push(student.name);
+  return { user, userOrders };
+});
+```
+
+对于小列表，这完全可能已经足够。对于大列表或频繁重复的操作，可以先用 `Map` 为订单建立一次索引。
+
+## 分配与遍历次数
+
+串联 `filter` 和 `map` 会创建一个中间数组：
+
+```js
+const labels = users
+  .filter((user) => user.active)
+  .map((user) => user.name);
+```
+
+通常，这种内存分配是换取可读性的良好取舍。只有性能分析证明这条路径很热时，才用单次循环避免它：
+
+```js
+const labels = [];
+
+for (const user of users) {
+  if (user.active) {
+    labels.push(user.name);
   }
 }
 ```
 
-这种方法更快吗? 很难说 JavaScript 引擎总是被优化, 非常令人惊讶的是哪些方法慢,哪些方法快。 答案总是在变化,它可能因浏览器而异. **But, honestly, it doesn't matter.**
+不要为了节省人类无法感知的几分之一毫秒而牺牲清晰度。
 
-当人们说 `for` 循环比数组方法等效的要快,它们一般共享一些可以证明它的基准. 这些基准通常超过 *tens of millions of items*。如果您的数据集只有1,000或10,000个长项,那么这两种方法都将为0毫秒。
+## 前端瓶颈
 
-当我们在前端工作时, **we're never working with millions of items.** 假设我们在建立搜索结果页面. 我们可能会显示10、20或100项, 但我们永远不会显示 *millions*。为了向用户显示项目,我们需要从后端API中获取。 如果我们试图获取 *millions* API的东西, 请求会永远需要, 而且我们可能会耗尽 本地记忆。
+用户界面中更大的成本通常来自：
 
-宽宏大量,并说API发送1000项数据. 即使是一个10年的预算智能手机,也可以在不到一毫秒的时间里将1000多件物品进行电传,无论你选择哪种方法. JavaScript 是一种最优化的语言,即使是低端设备也应该能够一秒钟管理数百万个操作.
+- 网络延迟和过大的响应；
+- 解析并执行很大的 JavaScript bundle；
+- 渲染过多 DOM 节点；
+- 重复进行布局、样式计算或绘制；
+- 每次渲染都重复执行昂贵工作；
+- 图片、字体和其他静态资源。
 
-那个 `for` 循环方法可能是两倍的速度,但如果两个选项在不到一毫秒内完成,那真的不重要. **Humans can't perceive time differences at this scale.**
+对于长列表，分页或虚拟化通常比选择 `for` 还是 `map` 更重要。对于重复计算，应先问它为什么会再次运行，以及是否可以为数据建索引或复用结果。
 
-关于前端的网络表现,我们还有其他问题,影响到用户体验到 *much* 更高级。 这就像确保我们 CSS 动画精致优化,缩小了我们静态资产的规模,懒散装 JS 不需要的代码, 使用虚拟化, 类似的东西。
+## 测量真实操作
+
+Performance API 可以测量同步操作：
+
+```js
+const start = performance.now();
+const result = transformLargeDataset(data);
+const duration = performance.now() - start;
+
+console.log({ duration, resultSize: result.length });
+```
+
+预热、垃圾回收、浏览器扩展、开发工具和后台任务都可能扭曲单次测量。应收集多个样本、测试生产构建，并在得出结论前查看浏览器性能分析器。
+
+## 练习
+
+下面的代码会为每个用户扫描全部订单。重写它，让订单在一次遍历中完成分组，每个用户都能直接查找。
+
+```js
+const rows = users.map((user) => ({
+  user,
+  orders: orders.filter((order) => order.userId === user.id),
+}));
+```
+
+## 解答
+
+```js
+const ordersByUserId = new Map();
+
+for (const order of orders) {
+  const userOrders = ordersByUserId.get(order.userId) ?? [];
+  userOrders.push(order);
+  ordersByUserId.set(order.userId, userOrders);
+}
+
+const rows = users.map((user) => ({
+  user,
+  orders: ordersByUserId.get(user.id) ?? [],
+}));
+```
+
+构建 map 是 `O(m)`，创建行是 `O(n)`，不再为 `n` 个用户分别扫描 `m` 个订单。只有数据量或执行频率让原实现的成本可以测量时，这项优化才值得。

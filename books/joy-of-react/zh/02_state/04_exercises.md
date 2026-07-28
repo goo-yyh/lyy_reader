@@ -1,39 +1,29 @@
 # 练习
 
-Source: https://courses.joshwcomeau.com/joy-of-react/02-state/02.02-event-exercises
+## 点击小球
 
-## 点击球
+下面构建一个简单游戏。
 
-让我们建立一个简单的游戏!
+界面中有一个随机移动的小球。目标是点击它，并在成功后通过 `window.alert()` 显示获胜消息。
 
-在下面的操场里,一个球随意移动. 比赛的目标是点击球. 我们希望在成功点击球时显示警告 :
+**验收条件：**
 
-我们可以用 `window.alert()` 以显示消息。
+- 用户点击小球时，应显示获胜消息。
+- 应专门处理 `click` 事件。这个事件既会由鼠标点击和触控轻点触发，也会在键盘聚焦元素后按 Enter 时触发。
 
-**Acceptance Criteria:**
+  - 不使用指针设备时，可以通过键盘完成测试。
 
-- 用户点击球时,应当显示中标信息.
-- 您应该特别处理“ 点击” 事件, 因为事件是点击、 点击、 甚至在用户用键盘聚焦元素并点击“ Enter” 键时触发的 。
-  
-  - 如果不使用指针设备,可以使用键盘方法测试您的代码.
+**如果移动效果让你分心，可以关闭它。** 在 CSS 区域注释掉第一段样式即可。
 
-**NOTE: If you find the ball movement distracting, you can disable it.** 跳过去 *CSS* 选项卡并注释 CSS.
-
-> 没看到球在动吗?
+> 小球没有移动？
 >
-> 如果粉色球不是为你运动的,你很可能在操作系统的无障碍设置中勾选了“减少运动”的复选框。
+> 如果粉色小球保持静止，操作系统的无障碍设置很可能启用了“减少动态效果”。
 >
-> 幸运的是,这个动议实际上并不需要你来解决这个运动. 自由离开运动障碍!
->
-> 我们再多学习运动无障碍 [towards the end of the course](https://courses.joshwcomeau.com/joy-of-react/07-framer-motion/05-accessibility).
+> 移动并不是完成练习的必要条件，可以保持关闭。后面的[动态效果无障碍章节](../09_framer_motion/10_motion_accessibility.md)会深入讨论这一主题。
 
-**Solution:**
+**解答：**
 
-> 视频跳过 。
-
-> 解决方案代码
->
-
+> 解答代码
 >
 > ```jsx
 > function ClickBallGame() {

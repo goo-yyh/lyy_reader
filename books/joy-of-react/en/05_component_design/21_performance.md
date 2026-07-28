@@ -1,432 +1,153 @@
-# Performance
+# Context and Performance
 
-Source: https://courses.joshwcomeau.com/joy-of-react/04-component-design/08.06-context-performance
-
-In the last module, we learned how to create “pure” components with [React.memo](https://courses.joshwcomeau.com/joy-of-react/03-hooks/08.02-pure-components). A pure component is one that doesn't re-render unless its props or state changes.
-
-**But what happens when a pure component consumes a context?** For example:
+`React.memo` can skip some renders caused by a parent, but it does not block Context updates:
 
 ```jsx
-import { FavouriteColorContext } from './App';
+import {
+  memo,
+  useContext,
+} from 'react';
 
-function Sidebar() {
-  const favouriteColor = React.useContext(FavouriteColorContext);
+import {
+  FavouriteColorContext,
+} from './FavouriteColorProvider';
 
-  return (
-    <div style={{ backgroundColor: favouriteColor }}>
-      Sidebar
-    </div>
-  )
-}
-
-export default React.memo(Sidebar);
-```
-
-By wrapping `Sidebar` with `React.memo`, we produce a *pure component*, but what effect does that have? When will this component re-render?
-
-**Essentially, you can think of context as “internal props”.** It follows all the same rules as props. If the value held in context changes, this component will re-render.
-
-It's functionally equivalent to this:
-
-```jsx
-function Sidebar({ favouriteColor }) {
-  return (
-    <div style={{ backgroundColor: favouriteColor }}>
-      Sidebar
-    </div>
-  )
-}
-
-export default React.memo(Sidebar);
-```
-
-So, here's our updated definition for how pure components work:
-
-A pure component will re-render if a
-
-prop, state variable,
-
-or
-
-context value
-
-changes.
-
-## Memoizing context values
-
-In 90% of situations, we won't be passing a single value through context. We'll pass several things, packaged up in an object.
-
-Here's a more realistic example:
-
-```jsx
-export const FavouriteColorContext = React.createContext();
-
-function App() {
-  const [
+const Sidebar = memo(function Sidebar() {
+  const {
     favouriteColor,
-    setFavouriteColor
-  ] = React.useState('#EBDEFB');
+  } = useContext(FavouriteColorContext);
 
   return (
-    <FavouriteColorContext.Provider
-      value={{ favouriteColor, setFavouriteColor }}
-    >
-      <Home />
-    </FavouriteColorContext.Provider>
+    <aside style={{ backgroundColor: favouriteColor }}>
+      Sidebar
+    </aside>
   );
-}
+});
+
+export default Sidebar;
 ```
 
-We're passing the state value, `favouriteColor`, as well as the state-setter function, `setFavouriteColor`.
+When the closest provider receives a different `value`, React schedules renders for components that read that context. Previous and next context values are compared with `Object.is`. `memo` cannot make a consumer ignore a fresh context value.
 
-When we pass multiple values like this, it tends to wreak havoc? on our pure components.
+A memoized component can therefore render when:
 
-**Let's solve a mystery.** Below, you'll find a playground with a `ColorPicker` component that consumes the `FavouriteColor` context. There's also an unrelated piece of state, `count`.
+- its own state changes;
+- one of its props compares different;
+- a context it reads receives a different value;
+- React needs to render it for another implementation reason.
 
-`ColorPicker` is a pure component, and it doesn't depend at all on the `count` variable, **but it re-renders when `count` changes.**
+Memoization is a performance optimization, never a correctness requirement.
 
-Your mission is to figure out why this happens, and to fix it, so that `ColorPicker` only re-renders when the `favouriteColor` state changes.
+## The object-identity trap
 
-**Acceptance Criteria:**
-
-- Clicking the “Count: 0” button should not cause the
-  
-  ColorPicker
-  
-  component to re-render.
-- A “ColorPicker rendered!” message is logged whenever
-  
-  ColorPicker
-  
-  re-renders, and so you'll know you've succeeded once clicking the “Count” button doesn't spawn a console message.
-
-> Hint
->
-> You might want to review the [“Memoization” lessons](https://courses.joshwcomeau.com/joy-of-react/03-hooks/08-memoization) from the last module.
-
-```html
-import React from 'react';
-
-import FavouriteColorProvider from './FavouriteColorProvider';
-import Counter from './Counter';
-import ColorPicker from './ColorPicker';
-
-function App() {
-  const [count, setCount] = React.useState(0);
-
-  return (
-    <>
-      <FavouriteColorProvider>
-        <Counter count={count} setCount={setCount} />
-        <ColorPicker />
-      </FavouriteColorProvider>
-      
-      <p>
-        Current count: {count}
-      </p>
-    </>
-  );
-}
-
-export default App;
-```
-
-Let's dig into this!
-
-**Note:** In the video below, you might notice that there is no `<p>` showing the current count. I added this paragraph after recording the video, to make clear that the state shouldn't be moved into a child component. Sorry for any confusion!
-
-Video Summary
-
-To briefly explain what's going on here: we have an application with two pieces of state.
-
-- count
-  
-  lives in
-  
-  App
-  
-  and is exclusively used by
-  
-  Counter
-  
-  .
-- favouriteColor
-  
-  lives in our
-  
-  FavouriteColorProvider
-  
-  provider component, and is passed along with its setter function through context.
-
-The `ColorPicker` component consumes this context, and uses it to control a color input.
-
-`ColorPicker` is also a pure component, thanks to `React.memo`. This means that it'll only re-render when its props, state, or context changes.
-
-**And yet,** this component is re-rendering when the `count` state variable changes! This is bewildering because neither `ColorPicker` nor `FavouriteColorProvider` depend on `count`.
-
-**Here's the key:** the context value itself is an object with two key/value pairs. We can see this if we split it out:
+Context values often bundle state and actions in an object:
 
 ```jsx
+export const FavouriteColorContext =
+  createContext(null);
+
 function FavouriteColorProvider({ children }) {
-  const [favouriteColor, setFavouriteColor] = React.useState(
-    '#EBDEFB'
-  );
-
-  // This is the object getting passed through context:
-  const value = { favouriteColor, setFavouriteColor };
+  const [favouriteColor, setFavouriteColor] =
+    useState('#EBDEFB');
 
   return (
-    <FavouriteColorContext.Provider value={value}>
+    <FavouriteColorContext
+      value={{
+        favouriteColor,
+        setFavouriteColor,
+      }}
+    >
       {children}
-    </FavouriteColorContext.Provider>
+    </FavouriteColorContext>
   );
 }
 ```
 
-Whenever `count` changes, the `App` component re-renders, which re-renders `FavouriteColorProvider`. This generates a brand new `value` object.
+Every render creates a new object literal. Even if `favouriteColor` is unchanged and the setter is stable, `Object.is(previousValue, nextValue)` is `false` because the object references differ.
 
-`ColorPicker` receives this `value` object through context, and it re-renders when this object changes:
+This matters when the provider re-renders for an unrelated reason. Every consumer sees a new context value and renders again.
 
-```jsx
-function ColorPicker() {
-  const id = React.useId();
+## Exercise: stabilize the context value
 
-  // This component re-renders when `value` changes:
-  const value = React.useContext(FavouriteColorContext);
+The following application keeps an unrelated `count` in `App`. `ColorPicker` logs whenever it renders.
 
-  // We destructure the values we need from this `value` object:
-  const { favouriteColor, setFavouriteColor } = value;
+### Acceptance criteria
 
-  // The rest omitted for brevity
-}
-```
+- Clicking the count button must update the displayed count.
+- Clicking the count button should not render `ColorPicker`.
+- Changing the color should render `ColorPicker` with the new value.
+- The context consumer must fail clearly when used outside its provider.
 
-I mentioned above that context is like “internal props”. But it's the overall object, *not* the individual values inside that object, that are considered in pure component calculations.
-
-```jsx
-// It's equivalent to this:
-function ColorPicker({ value }) {
-  const id = React.useId();
-
-  // We destructure the values we need from this `value` prop:
-  const { favouriteColor, setFavouriteColor } = value;
-
-  // The rest omitted for brevity
-}
-```
-
-**So, how do we fix this?** `React.useMemo` can help!
-
-Here's the solution:
+### Starting point
 
 ```jsx
 // FavouriteColorProvider.js
-function FavouriteColorProvider({ children }) {
-  const [favouriteColor, setFavouriteColor] = React.useState(
-    '#EBDEFB'
-  );
+import {
+  createContext,
+  useContext,
+  useState,
+} from 'react';
 
-  const value = React.useMemo(() => {
-    return { favouriteColor, setFavouriteColor };
-  }, [favouriteColor]);
+export const FavouriteColorContext =
+  createContext(null);
+
+export function FavouriteColorProvider({
+  children,
+}) {
+  const [favouriteColor, setFavouriteColor] =
+    useState('#EBDEFB');
+
+  const value = {
+    favouriteColor,
+    setFavouriteColor,
+  };
 
   return (
-    <FavouriteColorContext.Provider value={value}>
+    <FavouriteColorContext value={value}>
       {children}
-    </FavouriteColorContext.Provider>
+    </FavouriteColorContext>
   );
 }
+
+export function useFavouriteColor() {
+  const context = useContext(
+    FavouriteColorContext
+  );
+
+  if (context === null) {
+    throw new Error(
+      'useFavouriteColor must be used inside FavouriteColorProvider'
+    );
+  }
+
+  return context;
+}
 ```
-
-We're telling React to store a reference to this `value` object. This object will only be re-generated if `favouriteColor` changes, thanks to the dependency array.
-
-If `count` changes, it does cause `FavouriteColorProvider` to re-render, but `useMemo` will ignore this render, passing along the stored reference instead.
-
-As a result, `ColorPicker` receives the exact same reference, and does not re-render. It'll only re-render when the context value changes, which only happens when `favouriteColor` is set to a new value.
-
-**This stuff is confusing.** The memoization stuff is already complicated and hard to understand, and it gets even worse with context.
-
-The intuition will come with time, as you get more practice using context. In the meantime, here's a rule of thumb you can use as a shortcut: **When passing an object or array through context, always memoize it with `useMemo`.**
-
-> Video skipped.
-
-> Solution code
->
-
->
-> The trick to solving this problem is to memoize the `value` object being passed through context:
->
-> ```jsx
-> // FavouriteColorProvider.js
-> import React from 'react';
->
-> export const FavouriteColorContext = React.createContext();
->
-> function FavouriteColorProvider({ children }) {
->   const [favouriteColor, setFavouriteColor] = React.useState(
->     '#EBDEFB'
->   );
->
->   const value = React.useMemo(() => {
->     return { favouriteColor, setFavouriteColor };
->   }, [favouriteColor]);
->
->   return (
->     <FavouriteColorContext.Provider value={value}>
->       {children}
->     </FavouriteColorContext.Provider>
->   );
-> }
->
-> export default FavouriteColorProvider;
-> ```
-
-> Why are we using context here?
->
-> In the [“Context Syntax” lesson](https://courses.joshwcomeau.com/joy-of-react/04-component-design/08.02-syntax#when-to-use-context), I suggested using context when we find ourselves passing a prop “through” a component, over and over.
->
-> In this example, based on the code we have sitting in front of us, there isn't really a need for context. The `favouriteColor` state could be passed directly through props, and I think most folks would agree that things would be simpler that way.
->
-> **But this is a contrived example.** In order for us to focus on the mechanics of context, I decided to strip away all of the clutter.
->
-> **Think of this as a scaled-down model,** like a 1:8 scale React app. We're learning how to use context in this simplified setting, so that we can apply these skills in larger, more unwieldy codebases.
-
-### Memoizing the provider component?
-
-One of the more common ideas, when trying to solve the mystery above, is to memoize the `FavouriteColorProvider` component, with `React.memo`.
-
-This approach turns out to be pretty counter-intuitive. Let's discuss.
-
-Video Summary
-
-Instead of memoizing the `value` to be passed through context, what if we memoize the component, like this?
 
 ```jsx
-function FavouriteColorProvider({ children }) {
-  const [favouriteColor, setFavouriteColor] = React.useState(
-    '#EBDEFB'
-  );
+// App.js
+import {
+  useState,
+} from 'react';
 
-  // Don't memoize the `value`...
-  const value = { favouriteColor, setFavouriteColor };
-
-  return (
-    <FavouriteColorContext.Provider value={value}>
-      {children}
-    </FavouriteColorContext.Provider>
-  );
-}
-
-// ...memoize the entire component!
-export default React.memo(FavouriteColorProvider);
-```
-
-This *seems* like it should work! But the problem is that `children` prop.
-
-As I've mentioned before, we tend to think that `children` is a special thing, but really it's a prop like any other.
-
-Inside `App`, we see how `children` is defined:
-
-```jsx
-function App() {
-  const [count, setCount] = React.useState(0);
-
-  return (
-    <FavouriteColorProvider>
-      <Counter count={count} setCount={setCount} />
-      <ColorPicker />
-    </FavouriteColorProvider>
-  );
-}
-```
-
-The JSX obfuscates this a bit, but let's take that `<Counter>` element as an example.
-
-In pure JS, this would be:
-
-```js
-React.createElement(Counter, { count, setCount });
-```
-
-When we render this component, the `createElement` function returns a “React element”, which is really a JS object:
-
-```js
-{
-  $$typeof: Symbol(react.element),
-  type: ƒ Counter,
-  props: { count, setCount },
-},
-```
-
-Because `FavouriteColorProvider` has two child elements, the actual `children` prop is an array, like this:
-
-```js
-[
-  {
-    $$typeof: Symbol(react.element),
-    type: ƒ Counter,
-    props: { count, setCount },
-  },
-  {
-    $$typeof: Symbol(react.element),
-    type: ƒ ColorPicker,
-    props: {},
-  },
-]
-```
-
-**Here's the catch:** Every time `App` renders, we re-run all this code, generating a brand-new array containing two brand-new elements.
-
-If a React component takes a React element as a prop (often `children`, but as we learned in the [“Slots” lesson](https://courses.joshwcomeau.com/joy-of-react/04-component-design/07-slots), it can be any prop), that React element will be regenerated on every render.
-
-**Can we memoize a React element?** What if we do something like this?
-
-```jsx
-function App() {
-  const [count, setCount] = React.useState(0);
-
-  const counterElem = React.useMemo(() => {
-    return <Counter count={count} setCount={setCount} />
-  }, [count]);
-
-  console.log(count)
-
-  return (
-    <FavouriteColorProvider>
-      {counterElem}
-      <ColorPicker />
-    </FavouriteColorProvider>
-  );
-}
-```
-
-This is a *weird* idea, and not something I've ever seen anyone try.
-
-It also doesn't work (at least, not in this case), because the element will be regenerated whenever `count` changes – it's needed by the `<Counter>` element!
-
-This stuff is funky as heck, but here's the takeaway: **When it comes to context providers, we should memoize the `value`. We can't memoize the component itself.**
-
-> Video skipped.
-
-Here's the sandbox with our attempted solution, if you'd like to poke around:
-
-```html
-import React from 'react';
-
-import FavouriteColorProvider from './FavouriteColorProvider';
-import Counter from './Counter';
+import {
+  FavouriteColorProvider,
+} from './FavouriteColorProvider';
 import ColorPicker from './ColorPicker';
 
 function App() {
-  const [count, setCount] = React.useState(0);
-
-  const counterElem = React.useMemo(() => {
-    return <Counter count={count} setCount={setCount} />;
-  }, [count]);
+  const [count, setCount] = useState(0);
 
   return (
     <FavouriteColorProvider>
-      {counterElem}
+      <button
+        type="button"
+        onClick={() => {
+          setCount((current) => current + 1);
+        }}
+      >
+        Count: {count}
+      </button>
       <ColorPicker />
     </FavouriteColorProvider>
   );
@@ -434,3 +155,128 @@ function App() {
 
 export default App;
 ```
+
+```jsx
+// ColorPicker.js
+import {
+  memo,
+  useId,
+} from 'react';
+
+import {
+  useFavouriteColor,
+} from './FavouriteColorProvider';
+
+const ColorPicker = memo(function ColorPicker() {
+  console.info('ColorPicker rendered');
+
+  const id = useId();
+  const {
+    favouriteColor,
+    setFavouriteColor,
+  } = useFavouriteColor();
+
+  return (
+    <label htmlFor={id}>
+      Favourite color
+      <input
+        id={id}
+        type="color"
+        value={favouriteColor}
+        onChange={(event) => {
+          setFavouriteColor(event.target.value);
+        }}
+      />
+    </label>
+  );
+});
+
+export default ColorPicker;
+```
+
+### Solution
+
+Memoize the object passed as the context value:
+
+```jsx
+// FavouriteColorProvider.js
+import {
+  createContext,
+  useContext,
+  useMemo,
+  useState,
+} from 'react';
+
+export const FavouriteColorContext =
+  createContext(null);
+
+export function FavouriteColorProvider({
+  children,
+}) {
+  const [favouriteColor, setFavouriteColor] =
+    useState('#EBDEFB');
+
+  const value = useMemo(() => {
+    return {
+      favouriteColor,
+      setFavouriteColor,
+    };
+  }, [favouriteColor]);
+
+  return (
+    <FavouriteColorContext value={value}>
+      {children}
+    </FavouriteColorContext>
+  );
+}
+
+export function useFavouriteColor() {
+  const context = useContext(
+    FavouriteColorContext
+  );
+
+  if (context === null) {
+    throw new Error(
+      'useFavouriteColor must be used inside FavouriteColorProvider'
+    );
+  }
+
+  return context;
+}
+```
+
+`setFavouriteColor` has a stable identity, so `favouriteColor` is the only changing dependency. An unrelated parent render can now reuse the same `value` reference. Because `ColorPicker` is memoized and its context value is unchanged, it can skip that parent-driven render.
+
+When `favouriteColor` changes, `useMemo` returns a new object. The context update reaches `ColorPicker`, as it should.
+
+## Do not turn this into a universal rule
+
+“Always memoize every Context object” is too broad:
+
+- If the provider only renders when the context state changes, memoizing the object may not avoid anything.
+- Small consumer trees may be cheaper to render than the extra memoization is to maintain.
+- React Compiler can automatically preserve many values and component results.
+- `useMemo` is a performance optimization whose cache React may discard; code must remain correct without it.
+
+Use a stable context value when profiling or architecture shows that unrelated provider renders are causing meaningful consumer work.
+
+## Why memoizing the provider is different
+
+Wrapping the provider component in `memo` does not replace stabilizing its `value`:
+
+```jsx
+export default memo(FavouriteColorProvider);
+```
+
+`memo` compares the provider component's props. In this example, `children` contains React element objects created again whenever `App` renders, so the `children` prop changes and the provider still renders.
+
+Memoizing a provider can help when **all** of its props are stable, but it targets parent-driven provider renders. Memoizing the `value` targets the subscription boundary that Context consumers observe. These are different optimizations.
+
+Often the best fix is structural:
+
+- move the provider above the component with unrelated state;
+- push unrelated state down;
+- pass stable children from a parent that does not re-render;
+- split a broad context into narrower state and action contexts.
+
+Choose the smallest boundary that removes measured work while keeping the data flow clear.

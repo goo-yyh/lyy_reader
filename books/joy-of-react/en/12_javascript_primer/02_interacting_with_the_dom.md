@@ -1,140 +1,162 @@
-# Interacting With The DOM
+# Interacting With the DOM
 
-Source: https://courses.joshwcomeau.com/joy-of-react/10-javascript-primer/01-dom-operations
+The Document Object Model represents an HTML document as a tree of nodes. Browser APIs let JavaScript select, create, update, move, and remove those nodes.
 
-One of the best things about using a framework like React is that we don't have to fuss with the DOM directly. We tell React what the DOM should look like, and React takes care of creating/modifying/moving/deleting the DOM nodes for us.
+React usually performs these operations from a declarative description. Direct DOM work is still useful for understanding what React coordinates and for integrating focus, measurement, media, and third-party widgets.
 
-That said, I believe it's still worth knowing a little bit about how these operations work. React is using them under-the-hood for us, after all!
+## Selecting elements
 
-In this lesson, we'll dig into some of the most common DOM operations.
-
-## Selecting nodes
-
-Let's say we want to grab a reference to an element that already exists on the page.
-
-We can do this with the `querySelector` method:
+`querySelector` returns the first matching element, or `null` when nothing matches:
 
 ```js
-// Grab the <body> tag:
-const body = document.querySelector('body');
+const dialog = document.querySelector('[data-dialog]');
+
+if (dialog === null) {
+  throw new Error('Expected the dialog to exist');
+}
 ```
 
-`querySelector` uses CSS selectors like `.some-class` and `#some-id`. If you've written it in CSS, it will work with `querySelector`:
+The argument is a CSS selector. A search can begin at `document` or at a specific element:
 
 ```js
-const enabledButton =
-  document.querySelector('button:not(:disabled)');
-
-const thirdNavLink =
-  document.querySelector('.nav-link:nth-of-type(3)');
+const header = document.querySelector('header');
+const firstHeaderLink = header?.querySelector('a');
 ```
 
-It's common to call this method on `document`, since it's the top-level DOM node on the page, but we can actually call it on any DOM node! This allows us to search in a more-precise way:
+Optional chaining makes the second result `undefined` when `header` is `null`. It does not prove that the element exists; code that requires the node should check and fail explicitly.
+
+`querySelectorAll` returns a static `NodeList` containing every current match:
 
 ```js
-// Grab the header
-const header = document.querySelector('#header');
+const enabledButtons = document.querySelectorAll(
+  'button:not(:disabled)'
+);
 
-// Find the first `<a>` tag inside the header
-const firstLink = header.querySelector('a');
-//                ^^^^^^ header, not document!
+enabledButtons.forEach((button) => {
+  button.classList.add('ready');
+});
 ```
 
-Sometimes, multiple elements on the page will match the provided query. `querySelector` will grab the very first one it finds. There's another method, [querySelectorAll](https://developer.mozilla.org/en-US/docs/Web/API/Document/querySelectorAll), which will collect an array-like object of all the matched elements.
+The list does not automatically gain elements added after the query. Run the query again when a fresh snapshot is required.
 
-If `querySelector` can't find a matching element, it'll return `null`.
+## Updating elements safely
 
-Once we've captured a reference to a DOM node, we can do a bunch of stuff with it. Let's examine some of the operations at our disposal.
+Prefer the API that describes the intended change:
 
-## Editing nodes
+```js
+const status = document.querySelector('[data-status]');
 
-Let's imagine that we have a list of users in our HTML. If the user is currently online, a little green dot is shown. The markup looks like this:
+if (status !== null) {
+  status.textContent = 'Online';
+  status.classList.remove('offline');
+  status.classList.add('online');
+  status.setAttribute('aria-live', 'polite');
+  status.dataset.state = 'connected';
+}
+```
+
+- `textContent` reads or writes text without parsing HTML.
+- `classList` adds, removes, toggles, or replaces individual classes.
+- `setAttribute` handles attributes such as `aria-live`.
+- `dataset.state` corresponds to the `data-state` attribute.
+
+Avoid inserting untrusted strings with `innerHTML`. It parses markup and can create a cross-site-scripting vulnerability. Use `textContent` for text and `createElement` for structure.
+
+## Creating, attaching, and removing elements
+
+`createElement` creates a detached element. It becomes visible only after it is attached to the document:
+
+```js
+const list = document.querySelector('[data-items]');
+
+if (list === null) {
+  throw new Error('Expected an item list');
+}
+
+const item = document.createElement('li');
+item.textContent = 'Learn DOM fundamentals';
+item.classList.add('item');
+
+list.append(item);
+```
+
+`append` accepts nodes and strings. Related methods include `prepend`, `before`, `after`, and `replaceWith`.
+
+An attached node can be moved by appending it somewhere else; a DOM node can have only one parent. Remove it with `remove()`:
+
+```js
+item.remove();
+```
+
+For many insertions, build the nodes in a `DocumentFragment` and append the fragment once:
+
+```js
+const fragment = document.createDocumentFragment();
+
+for (const label of ['Alpha', 'Beta', 'Gamma']) {
+  const item = document.createElement('li');
+  item.textContent = label;
+  fragment.append(item);
+}
+
+list.append(fragment);
+```
+
+## DOM ownership in React
+
+Do not routinely mutate nodes that React owns. React may overwrite the change during its next render because the JSX tree remains the source of truth.
+
+Use state and JSX for application UI. Use a ref and an effect for a narrow imperative operation:
+
+```jsx
+import { useEffect, useRef } from 'react';
+
+function SearchField() {
+  const inputRef = useRef(null);
+
+  useEffect(() => {
+    inputRef.current?.focus();
+  }, []);
+
+  return <input ref={inputRef} aria-label="Search" />;
+}
+```
+
+The effect runs in the browser after React commits the element. Event subscriptions and third-party widgets also belong in effects with corresponding cleanup.
+
+## Practice
+
+Given this HTML, make the button add numbered list items. A second button should remove the most recently added item. Do not use `innerHTML`.
 
 ```html
-<ul>
-  <li id="user-andrew" class="offline">
-    Andrew
-  </li>
-  <li id="user-beatrice" class="offline">
-    Beatrice
-  </li>
-  <li id="user-chen" class="online">
-    Chen
-  </li>
-</ul>
+<button type="button" data-add>Add item</button>
+<button type="button" data-remove>Remove last</button>
+<ul data-items></ul>
 ```
 
-Suppose we want to toggle the first user, Andrew, from offline to online, by changing the `class` attribute. We can do this with the `setAttribute` method:
-
-```html
-const node = document.querySelector('#user-andrew');
-
-node.setAttribute('class', 'online');
-```
-
-What if we want to change the text within an element? For example, maybe we want to change Andrew's username to `Andrew (online)`.
-
-We can do that with the `innerText` property:
+## Solution
 
 ```js
-const node = document.querySelector('#user-andrew');
+const addButton = document.querySelector('[data-add]');
+const removeButton = document.querySelector('[data-remove]');
+const list = document.querySelector('[data-items]');
 
-node.innerText = 'Andrew (online)';
+if (addButton === null || removeButton === null || list === null) {
+  throw new Error('The item controls are incomplete');
+}
+
+let nextNumber = 1;
+
+addButton.addEventListener('click', () => {
+  const item = document.createElement('li');
+  item.textContent = `Item ${nextNumber}`;
+  nextNumber += 1;
+  list.append(item);
+});
+
+removeButton.addEventListener('click', () => {
+  list.lastElementChild?.remove();
+});
 ```
 
-`innerText` is a writeable property, not a method. Instead of calling it as a function, we re-assign its value to the text content we want to include.
-
-## Creating and appending nodes
-
-Finally, let's talk about creating brand-new DOM nodes from scratch!
-
-We can do that using the `document.createElement`:
-
-```js
-const element = document.createElement('div');
-```
-
-`createElement` takes 1 parameter, which serves as the tag to be created. We can pass any valid HTML tag (eg. `'a'`, `'ul'`, `'footer'`).
-
-A newly-created element has no attributes and no content. We can enhance it using the methods and tools we've seen so far. For example:
-
-```html
-const element = document.createElement('div');
-
-element.setAttribute('style', 'color: red;');
-element.innerText = "Hello world!";
-
-// Something's missing...
-```
-
-**Something curious is happening here, though…** We've created an element, but we don't see it anywhere on the page!
-
-The reason for this is that while we've *created* a DOM node, we haven't *attached* it anywhere. It's in limbo right now, floating in space.
-
-We can fix this with the `appendChild` method:
-
-```js
-const body = document.querySelector('body');
-body.appendChild(element);
-```
-
-**Try copying this code to the playground above,** underneath the code that's already there. The red "Hello world!" text should show up!
-
-Most of the methods we've seen, like `querySelector` and `appendChild`, can be called on any DOM node. `createElement` is different: it can only be called on the `document` object.
-
-In order for a DOM node to be visible to the user, it needs to be within the `<body>` tag. The user won't see any HTML tags in other parts of the page. And so when we create an element, it's associated with the document, but it won't be visible until we append it somewhere within the `<body>`.
-
-## Destroying nodes
-
-We can destroy a node using the `remove` method:
-
-```js
-const elem = document.querySelector('#some-element');
-elem.remove(); /* No more element! 💨 */
-```
-
-## Letting React do it for us
-
-It's good to know that these sorts of methods exist, to give us a sense of what React is doing under-the-hood. Ultimately, though, we generally don't need to do a ton of DOM manipulation with React.
-
-**And that's a very good thing.** I've worked on large projects that involved a lot of hands-on DOM manipulation, and inevitably, we'd wind up with sticky spaghetti code. It becomes really hard to keep track of which code is doing which manipulations.
+The list owns its children, so `lastElementChild` identifies the node to remove. Optional chaining makes removal a no-op when the list is empty.

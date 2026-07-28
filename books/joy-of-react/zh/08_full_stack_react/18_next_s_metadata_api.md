@@ -1,138 +1,135 @@
-# 下一个元数据 API
+# Next.js 元数据 API
 
-Source: https://courses.joshwcomeau.com/joy-of-react/06-full-stack-react/05-metadata
+元数据为路由提供有意义的浏览器标题、搜索描述、规范 URL 与社交分享信息。App Router 会从路由树解析元数据，并生成对应的文档元素。
 
-视频摘要
+![缺少有效标题的浏览器标签页](../../images/08_full_stack_react_18_01_screenshot_of_the_previous_exercise_showing_a_chrome_window_with_a_nameless_tab.png)
 
-目前为止我们所看到的所有项目都漏掉了一件很重要的事: **a title!**
+应使用元数据 API，而不是手动编写路由的 `<head>`。它能够处理继承、去重、流式发送与基于文件的资源。
 
-![Screenshot of the previous exercise, showing a Chrome window with a nameless tab](../../images/08_full_stack_react_18_01_screenshot_of_the_previous_exercise_showing_a_chrome_window_with_a_nameless_tab.png)
+## 静态元数据
 
-发生这种情况是因为我们没有包括 `<title>` 输入 `<head>` 我们的文件。
+布局或页面服务器组件可以导出带类型的 `metadata` 对象：
 
-解决的方法之一是把它纳入我们 `layout.js`毕竟 React 拥有 *entire* DOM 我们和Next合作的时候!
+```tsx
+import type { Metadata } from 'next';
 
-```jsx
-function FlashMsgLayout({ children }) {
-  return (
-    <html lang="en">
-      <head>
-        <title>Inline title</title>
-      </head>
-      <body>
-        <ToastProvider>
-          {children}
-          <ToastShelf />
-        </ToastProvider>
-      </body>
-    </html>
-  );
-}
+export const metadata: Metadata = {
+  metadataBase: new URL('https://notes.example.com'),
+  title: {
+    default: 'Field Notes',
+    template: '%s | Field Notes',
+  },
+  description: 'Testable explanations of web concepts.',
+  alternates: {
+    canonical: '/',
+  },
+  openGraph: {
+    title: 'Field Notes',
+    description: 'Testable explanations of web concepts.',
+    images: ['/opengraph-image.png'],
+  },
+};
 ```
 
-这是一个完全可行的解决方案, 但有一个更常规的方式做到这一点 在下一个: *Metadata API*.
+全站默认值应放在根布局中。子页面可以导出 `title: 'Hydration'`，最近的父级模板会生成 `Hydration | Field Notes`。
 
-这就是它是如何工作的: 从任何 `layout.js` 或 `page.js` 我们可以导出一个 JS 包含页面元数据信息的对象:
+标题模板只应用于后代片段，不会应用于同一片段声明的标题，而且必须包含 `default`。
 
-```jsx
-export const metadata = {
-  title: 'Metadata Title',
+## 动态元数据
+
+元数据依赖路由参数或数据时，使用 `generateMetadata`：
+
+![带有资源专属浏览器标题的资料页面](../../images/08_full_stack_react_18_02_screenshot_of_the_social_network_showing_maria_s_profile_with_the_title_maria_jo.png)
+
+```tsx
+import type { Metadata } from 'next';
+import { cache } from 'react';
+import { notFound } from 'next/navigation';
+import { db } from '@/lib/db';
+
+type Props = {
+  params: Promise<{ profileId: string }>;
 };
 
-function FlashMsgLayout({ children }) {
-  return (
-    <html lang="en">
-      <body>
-        <ToastProvider>
-          {children}
-          <ToastShelf />
-        </ToastProvider>
-      </body>
-    </html>
-  );
-}
-```
+const getProfile = cache(async (profileId: string) => {
+  return db.profile.findUnique({
+    where: { id: profileId },
+    select: {
+      id: true,
+      displayName: true,
+      biography: true,
+    },
+  });
+});
 
-那个 `metadata` 对象可以包括很多东西:搜索引擎的页面标题,描述和其他元数据,OpenGraph图像,favicons... 也就是说,我大多用它来填充基于文字的标记;作为元数据API的一部分,如果我们把这些图像添加到元数据中,像favicons和OG图像之类的东西就会自动被包含在内. `/app` 目录。
+export async function generateMetadata({
+  params,
+}: Props): Promise<Metadata> {
+  const { profileId } = await params;
+  const profile = await getProfile(profileId);
 
-下一页就会发现我们出口了 `metadata` 对象,并使用它自动创建和注入 `<title>` 输入 `<head>` 页:1
-
-我们可以出口 `metadata` 多个文件中的对象 : `metadata` 在一个 `page.js` 将与元数据合并 `layout.js`,允许我们在布局中设置默认值,并覆盖在特定页面中的必要值。
-
-这在多数情况下是可行的, 但偶尔,你会遇到一个需要更多控制的情况。
-
-早些时候,我们建立了世界上最无聊的社交网络. 我觉得如果... `<title>` 具体针对当前概况。 推特上就是这样的!
-
-例如,当我们访问玛丽亚的简介时,我们应该在标题中看到她的名字:
-
-![Screenshot of the social network, showing Maria's profile, with the title “María José Ramirez’s profile”](../../images/08_full_stack_react_18_02_screenshot_of_the_social_network_showing_maria_s_profile_with_the_title_maria_jo.png)
-
-这很棘手,因为精确值将取决于动态段. 我们无法进入Page组件之外!
-
-幸运的是,Next有逃生舱 来应对这个情况 而不是导出静态 `metadata` 对象,我们可以导出动态 `generateMetadata` 函数。
-
-是这样的:
-
-```js
-export async function generateMetadata({ params }) {
-  const profile = await getProfileInfo(params.profileId);
+  if (!profile) {
+    notFound();
+  }
 
   return {
-    title: `${profile.name}’s profile`,
+    title: profile.displayName,
+    description: profile.biography,
+    alternates: {
+      canonical: `/profiles/${profile.id}`,
+    },
   };
+}
+
+export default async function ProfilePage({ params }: Props) {
+  const { profileId } = await params;
+  const profile = await getProfile(profileId);
+
+  if (!profile) {
+    notFound();
+  }
+
+  return <h1>{profile.displayName}</h1>;
 }
 ```
 
-当下一页打开时 它会注意到我们已经导出此功能 然后它用它传给我们部分的同样论点来引用这个功能!
+当前路由参数是 Promise，页面与 `generateMetadata` 都必须等待它。
 
-我们返回一个元数据对象, 和我们之前出口过的一样。 除了现在,它会根据路线参数进行动态重新计算!
+React 的 `cache` 包装器会在一次服务器渲染工作中去重这项非 `fetch` 数据读取。它是请求记忆化，不是持久的新鲜度策略。Next.js 会在渲染期间自动记忆化完全相同的 `fetch` 请求；持久缓存仍需要显式缓存选项。
 
-在这样的情况下 `generateMetadata` 函数是一个绝对的生命保护符。
+同一个路由片段只能使用 `metadata` 或 `generateMetadata` 其中一种，不能同时导出二者。
 
-> 视频跳过 。
+## 继承与合并
 
-> 下15次更新
->
-> 在接下来的15年中, 段落必须是 `await`-对 这是真实的 `generateMetadata` 函数以及:
->
-> ```jsx
-> export async function generateMetadata({ params }) {
->   const { userId } = await params;
->
->   const user = await db.getUser(params.userId);
->
->   return {
->     title: `${user.name}’s profile`,
->   };
-> }
-> ```
+元数据从根布局开始，逐层解析到最终页面。对象采用**浅合并**。如果子级定义了 `openGraph`，它会替换父级的整个 `openGraph` 对象，而不是逐个合并嵌套字段。
 
-您可以更多地了解元数据 API [in the Next docs](https://nextjs.org/docs/app/building-your-application/optimizing/metadata).
+如果子级需要保留父级图片，可以接收用于解析父元数据的 `parent` 参数，再显式加入所需值。它属于应用逻辑，并不会自动深合并。
 
-> 重复工作吗?
->
-> 有了我们最后的解决方案,你可能注意到 我们做同样的工作两次:
->
-> ```jsx
-> export async function generateMetadata({ params }) {
->   const { profileId } = await params;
->
->   const profile = await getProfileInfo(profileId);
->
->   return {
->     title: `${profile.name}’s profile`,
->   };
-> }
->
-> async function ProfilePage({ params, searchParams }) {
->   const { profileId } = await params;
->
->   const profile = await getProfileInfo(profileId);
->
->   // ✂️ Content removed for brevity
-> }
-> ```
->
-> 每当有人访问这个页面, 我们最终得到他们的数据 两次不同的!
->
-> 为了提高业绩,我们可以利用 React 缓存 API. 我们再多了解一些 [later in this module](https://courses.joshwcomeau.com/joy-of-react/06-full-stack-react/08-react-cache).
+基于文件的元数据优先级高于对象或函数元数据。
+
+## 文件约定
+
+把受支持的文件放进路由片段，可以自动创建元数据与公开资源：
+
+- `favicon.ico`、`icon.png` 或动态生成的 `icon.tsx`
+- `apple-icon.png`
+- `opengraph-image.png` 或动态生成的 `opengraph-image.tsx`
+- `twitter-image.png`
+- `robots.txt` 或 `robots.ts`
+- `sitemap.xml` 或 `sitemap.ts`
+
+路由树中更深层的文件只应用于对应子树，并覆盖较不具体的文件。
+
+## 流式发送与爬虫
+
+动态渲染页面可能在初始界面之后流式发送元数据。只能处理有限 HTML 的爬虫会收到阻塞式元数据，因此标签仍位于文档头部。预渲染路由则会在预渲染期间完成元数据解析。
+
+不要在 `generateMetadata` 执行缓慢且无关的工作。它应当根据页面使用的同一个规范资源推导准确元数据。
+
+## 元数据不是访问控制
+
+返回的标题、描述、URL 与图片全部属于公开响应数据。不要包含私密资料字段、不应公开的内部标识符，或未经处理的用户内容。
+
+应测试最终 HTML、规范 URL、社交图片、不存在路由与生产主机。`metadataBase` 必须与对应环境的公开来源一致。
+
+进一步阅读 [元数据与 OG 图片指南](https://nextjs.org/docs/app/getting-started/metadata-and-og-images) 与 [`generateMetadata` 参考](https://nextjs.org/docs/app/api-reference/functions/generate-metadata)。

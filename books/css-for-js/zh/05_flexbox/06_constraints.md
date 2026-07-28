@@ -1,170 +1,143 @@
-# 制约因素
+# 尺寸约束
 
-Source: https://courses.joshwcomeau.com/css-for-js/04-flexbox/06-constraints
+增长和收缩因子表达偏好，最小和最大尺寸则建立 Flex 算法必须遵守的边界。
 
-我们看过地产 `flex-grow`, `flex-shrink`,以及 `flex-basis` 可用于控制 *proportions* 兄弟姐妹之间在一个弹性容器。
+在 Flex 行中，最常见的约束是 `min-width` 和 `max-width`；在 Flex 列中则是 `min-height` 和 `max-height`。`min-inline-size`、`max-inline-size` 等逻辑属性可以在不同书写模式下表达同一意图。
 
-如果我们想设定硬限度,而不是比率呢?
+## 约束如何参与算法
 
-幸运的是,一套熟悉的地产 能够帮助我们在这里: `min-width`/`max-width` 和 `min-height`/`max-height`.
-
-在柔韧的一行, `flex-basis` 工作一样 `width`,这个 *also* 尊重《公约》规定的制约因素 `min-width` 和 `max-width`.
-
-例如:说我们有三个孩子有自己的比率,但我们想要把每个孩子的最小宽度限制在75px. 尝试调整这个游乐场的大小以看到效果 :
-
-我们实际上正在改变“最小内容大小”,使之成为一个硬码值,而不是依赖元素子孙的大小。
-
-我们也可以用 `max-width` 压制元素的生长! 在一个专栏里 `min-height` 和 `max-height` 一样的工作方式。
-
-## 练习
-
-### 侧边栏布局
-
-另一个内容+侧边栏布局的时间,但这次有不同的限制!
-
-规则如下:
-
-- 项目应横向居中
-- 导航应占总空间的三分之一,但不超过150px
-- 主要内容应最大于500px
-
-```html
-<style>
-  .wrapper {
-    display: flex;
-  }
-
-  nav {
-    /* TODO */
-    flex: 1;
-    max-width: 150px;
-  }
-
-  main {
-    /* TODO */
-    flex: 2;
-    max-width: 500px;
-  }
-</style>
-
-<div class="wrapper">
-  <nav></nav>
-  <main></main>
-</div>
-```
-
-**Solution:**
-
-> 视频跳过 。
-
-### Facebook 风格布局
-
-在他们的桌面应用上,Facebook有一个3栏的布局. 我添加了一些边框, 这样我们可以看到栏目如何摆动(以及模糊,
-
-3列布局,在一定阈值以下,左手导航消失. 事情的大小很有趣!
-
-看看你能否在下面的操场上再现这种效果. 隐藏侧边栏的媒体查询已被应用 。
-
-对于我们的版本,导航和侧边栏应该是 **same size**,并应当介于150px至250px之间。
-
-> 不止是见了眼
->
-> 乍一看,这似乎不是一个特别具有挑战性的问题,但问题在于细节。
->
-> 具体地说,在左手边栏消失后,观看录像末端发生的情况. 仔细注意余下两列的大小如何随着视门收缩而调整. **You can scrub through the video** 以准确的观察。
->
-> 说实话,这是 *surprisingly* 复杂工作,涉及一些与 `flex-shrink` 和最小内容大小。 它的本意是 一个巨大的挑战, 我认为它是超级有价值的, 即使你无法解决它(*especially* 如果你不能解决它,实际上。
->
-> 在解析视频中,我们将深入挖掘如何操作.
-
-```html
-<style>
-  .wrapper {
-    display: flex;
-  }
-  nav, aside.contacts {
-    /* TODO */
-    min-width: 150px;
-    max-width: 250px;
-    flex-shrink: 9999999;
-    flex-basis: 250px;
-  }
-  main {
-    /* TODO */
-    flex: 1;
-    flex-basis: 500px;
-  }
-  
-  @media (max-width: 700px) {
-    nav {
-      display: none;
-    }
-  }
-</style>
-
-<div class="wrapper">
-  <nav></nav>
-  <main></main>
-  <aside class="contacts"></aside>
-</div>
-```
-
-**Solution:**
-
-> 视频跳过 。
-
-解决方案的代码 :
+浏览器先计算 Flex 基准尺寸，再应用最小和最大约束形成假设主尺寸；伸缩过程中，项目到达约束后会被冻结。
 
 ```css
-.wrapper {
+.rail {
+  flex: 1 1 15rem;
+  min-width: 9rem;
+  max-width: 18rem;
+}
+```
+
+这条侧栏希望从 `15rem` 开始，可以增长或收缩，但最终不能小于 `9rem`，也不能大于 `18rem`。
+
+约束可以打破比例。三个 `flex-grow` 因子相同的项目，在其中一个到达 `max-width` 后不会继续等宽；剩余正自由空间会重新分给仍能增长的兄弟项目。
+
+## min-width: auto 陷阱
+
+在 Flex 行中，如果项目的溢出方式不可滚动，初始的 `min-width: auto` 往往会得到基于内容的最小尺寸。它可以保护内容可读性，却也可能让嵌套区域意外溢出：
+
+```html
+<section class="shell">
+  <aside class="sidebar">Filters</aside>
+  <main class="results">
+    <p class="long-value">order-2026-07-28-with-a-very-long-unbroken-identifier</p>
+  </main>
+</section>
+```
+
+```css
+.shell {
   display: flex;
 }
-nav, aside.contacts {
-  min-width: 150px;
-  max-width: 250px;
-  flex-shrink: 9999999;
-  flex-basis: 250px;
-}
-main {
-  flex: 1;
-  flex-basis: 500px;
+
+.sidebar {
+  flex: 0 0 12rem;
 }
 
-@media (max-width: 700px) {
-  nav {
+.results {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.long-value {
+  overflow-wrap: anywhere;
+}
+```
+
+`min-width: 0` 允许 `.results` 小于基于内容的自动最小尺寸；`overflow-wrap` 再规定文字如何处理。两条声明解决的是不同层次的问题。
+
+在 Flex 列中，如果某个可滚动子元素需要小于内容高度，对应修复通常是在这个子元素上设置 `min-height: 0`。
+
+规范细节可查阅 [CSS Flexbox 规范的自动最小尺寸章节](https://www.w3.org/TR/css-flexbox-1/#min-size-auto)。
+
+## 练习一：带上限的侧边栏布局
+
+要求如下：
+
+- 容器比内容更宽时，让整组内容居中；
+- 导航占一份，主内容占两份；
+- 导航最大为 `9.375rem`；
+- 主内容最大为 `31.25rem`。
+
+```html
+<div class="layout">
+  <nav aria-label="Sections">Navigation</nav>
+  <main>Main content</main>
+</div>
+```
+
+```css
+.layout {
+  display: flex;
+  justify-content: center;
+}
+
+.layout nav {
+  flex: 1 1 0;
+  min-width: 0;
+  max-width: 9.375rem;
+}
+
+.layout main {
+  flex: 2 1 0;
+  min-width: 0;
+  max-width: 31.25rem;
+}
+```
+
+零基准尺寸让正自由空间按 1:2 分配。任一项目到达最大值后，多余空间会留在整组内容外部，`justify-content: center` 则让受限后的项目组保持居中。
+
+## 练习二：三栏应用外壳
+
+创建两条相等的侧栏：它们希望保持 `15.625rem`，不能窄于 `9.375rem`，并且比主栏更积极地让出空间。在 `43.75rem` 以下隐藏主导航。
+
+```html
+<div class="app-shell">
+  <nav class="rail primary-nav" aria-label="Primary">
+    Navigation
+  </nav>
+  <main class="feed">Feed</main>
+  <aside class="rail" aria-label="Contacts">
+    Contacts
+  </aside>
+</div>
+```
+
+```css
+.app-shell {
+  display: flex;
+  justify-content: center;
+}
+
+.rail {
+  flex: 1 3 15.625rem;
+  min-width: 9.375rem;
+  max-width: 15.625rem;
+}
+
+.feed {
+  flex: 2 1 31.25rem;
+  min-width: 0;
+  max-width: 50rem;
+}
+
+@media (max-width: 43.75rem) {
+  .primary-nav {
     display: none;
   }
 }
 ```
 
-更常见的是 `flex` 可能是因为这是规格建议 是这样的:
+两条侧栏使用相同声明，因此只要内容没有引入不同约束，它们就会保持等宽。更大的收缩因子让它们承担更多负自由空间。由于缩放后的收缩因子还包含各自的基准尺寸，“因子大三倍”并不意味着所有布局中都会“恰好少掉三倍像素”。
 
-```css
-.wrapper {
-  display: flex;
-}
-nav, aside.contacts {
-  min-width: 150px;
-  max-width: 250px;
-  flex: 0 999999 250px;
-}
-main {
-  flex: 1 1 500px;
-}
+侧栏到达最小值后会被冻结，剩余缺口随即重新计算。导航被隐藏后不再参与布局，其余两栏会再次解析空间。
 
-@media (max-width: 700px) {
-  nav {
-    display: none;
-  }
-}
-```
-
-> “最大宽度”是否真的有必要?
->
-> 有几位学生问:我们真的需要具体说明吗? `max-width: 250px` 在两边栏? 没有它,解决方案似乎有效!
->
-> 这确实很合理,在这种情况下没有必要: 我们正在设定它的假设大小(通过 `flex-basis`)到250px,我们没有告诉它生长(没有) `flex-grow`),所以它没有任何理由变得大于250px!
->
-> 换句话说,我们限制它(与 `max-width`)),但它不是试图推动过这个极限反正!
->
-> 也就是说,在一个真正的应用中, 我可能会添加 `max-width` 无论如何 可能有一些边缘情况,它可以有所区别(例如,取决于这些列内的内容),而一点冗余永远不会伤害!
+如果设计确实需要切换布局模式，不要用极端因子代替断点。比例表达相对优先级，媒体查询或容器查询表达离散布局状态。

@@ -1,213 +1,260 @@
 # Modals
 
-Source: https://courses.joshwcomeau.com/joy-of-react/04-component-design/09-modals
+A modal dialog places a focused task above the current page and makes the rest of the interface temporarily unavailable.
 
-Just about every modern web application needs a good `<Modal>` component.
+The visual layer is straightforward: a full-screen backdrop and a centered panel. The interaction contract is not. A modal must work for keyboard, screen-reader, touch, and pointer users.
 
-A modal is an in-window popup that displays a message. Sometimes, it has buttons to confirm an action, in which case it's often called a “dialog box”.
+According to the [WAI-ARIA modal dialog pattern](https://www.w3.org/WAI/ARIA/apg/patterns/dialog-modal/), a modal should:
 
-Click the button to open an example modal:
+- move focus inside when it opens;
+- keep `Tab` and `Shift + Tab` inside the dialog;
+- close when the user presses `Escape`;
+- restore focus to the trigger, or another logical element, when it closes;
+- make the rest of the page inert;
+- expose `role="dialog"`, `aria-modal="true"`, and an accessible name;
+- include a visible button that closes the dialog.
 
-If you're reasonably comfortable with React and CSS, this sort of UI component might not seem too difficult. On the React side, we'll need an `isOpen` state variable and some conditional rendering. On the CSS side, a fixed-position parent with a centered child.
+Pointer users also expect a backdrop, optional outside-click dismissal, and disabled background scrolling.
 
-**Modals are deceptively tricky, though.** They have complex usability expectations and accessibility requirements.
+## Why portals matter
 
-## Building a modal
+A modal rendered inside an arbitrary layout container can be clipped by `overflow`, transformed stacking contexts, or a local `z-index`. `createPortal` places the modal DOM under `document.body` while keeping it in the same React tree.
 
-In the sandbox below, you've been given an incomplete `Modal` component. **Your job is to see how many issues you can find + fix.**
+Context still works through a portal, and events bubble according to the React tree rather than the physical DOM tree. See the official [`createPortal` reference](https://react.dev/reference/react-dom/createPortal).
 
-This is an *open-ended* exercise. There's no acceptance criteria, because part of the challenge is seeing if you can spot the problems.
+## A complete learning implementation
 
-**Some hints + tips:**
+This implementation uses:
 
-- Feel free to change any of the code, including the CSS — nothing is set in stone!
-- You're allowed to install + use NPM dependencies if you want. Click the “
-  
-  ” icon to open this playground in CodeSandbox, where you'll be able to install whichever NPM packages you wish.
-- Not sure where to start?
-  
-  Try to use the modal without touching your mouse/trackpad, or check out the
-  
-  WAI-ARIA guidelines for modals/dialogs
-  
-  .
-- If you'd prefer, you can skip straight to the video below, where we'll walk through the various issues and how to fix them.
+- `createPortal` for DOM placement;
+- `react-focus-lock` for focus containment and initial focus;
+- `react-remove-scroll` for scroll locking;
+- the native `inert` property to disable the application root;
+- explicit dialog semantics and labels.
 
-Alright, let's dig into this!
+Install the dependencies:
 
-Video Summary
+```bash
+npm install lucide-react react-focus-lock react-remove-scroll
+```
 
-A few years ago, [Ryan Florence](https://twitter.com/ryanflorence) (co-creator of React Router, Remix, Reach UI) gave a conference talk called [The Curse of React](https://www.youtube.com/watch?v=orq9XnHGTgQ).
+```jsx
+// App.js
+import {
+  useState,
+} from 'react';
 
-The core idea in his talk is that once you get comfortable with React, it starts to feel a bit like a super power. Building components like modals feels a lot easier than it did, back in the jQuery days. Instead of reaching for a library, many developers choose to implement these things ourselves, from scratch.
-
-The problem is that the libraries we used to depend on did a whole bunch of stuff for us that we weren't even aware of, critical usability and accessibility things.
-
-The modal we see above works pretty well for mouse users, but it fails catastrophically for folks who use a keyboard or screen reader. We have a ton of work to do to build something that could be considered production-ready.
-
-Here's a list of the problems we address in the video:
-
-- Being able to focus the modal's close button with the keyboard, by changing the
-  
-  <div>
-  
-  to
-  
-  <button>
-  
-  (and removing some default button styles).
-- Automatically focusing the close button when the modal is opened
-- Restoring focus to the last-focused element when the modal is closed
-- Locking focus to within the modal, while the modal is open
-- Disabling the scrollbar while the modal is open
-- Clicking the overlay with the mouse should close the modal
-- Hitting the "Escape" key should close the modal
-- Folks using screen readers should be aware that they're within a dialog box, with a title.
-- Folks using screen readers should be aware that the close button will dismiss the modal, with some visually-hidden text.
-
-(You can see the final code below, or watch the video to see how I tackle each problem individually.)
-
-This is a lot of stuff, and honestly **I might've even missed some things.** I'd say I have intermediate-level accessibility skills/knowledge. Getting this right is super hard. In the lessons that follow, we're going to see how accessibility-focused libraries can help us out here.
-
-That said, I do think it's worth having the skills to solve these sorts of problems from scratch. Not all problems can be solved with a library, and it really helps to be able to know how to build stuff like this from scratch.
-
-> Video skipped.
-
-In the video above, I reference a talk by Ryan Florence: [“The Curse of React”](https://www.youtube.com/watch?v=orq9XnHGTgQ).
-
-Here's our final implementation from the video:
-
-```html
-import React from 'react';
-
-import useToggle from './use-toggle';
 import Modal from './Modal';
 
 function App() {
-  const [isModalOpen, toggleIsModalOpen] = useToggle(false);
+  const [isOpen, setIsOpen] = useState(false);
+
   return (
-    <>
-      {isModalOpen && (
+    <main>
+      <button
+        type="button"
+        onClick={() => setIsOpen(true)}
+      >
+        Open account help
+      </button>
+
+      {isOpen && (
         <Modal
-          title="Hello world"
-          handleDismiss={toggleIsModalOpen}
+          title="Account help"
+          description="Choose a support option."
+          onDismiss={() => setIsOpen(false)}
         >
-          This is an example modal! It includes <a href="">several</a> <a href="">different</a> <a href="">links</a>.
+          <p>
+            Visit the help center or contact support.
+          </p>
+          <a href="/help">Open the help center</a>
         </Modal>
       )}
-      <button onClick={toggleIsModalOpen}>
-        Toggle modal
-      </button>
-      
-      <p>
-        Lorem Ipsum is simply dummy text of the printing and typesetting industry. Lorem Ipsum has been the industry's standard dummy text ever since the 1500s, when an unknown printer took a galley of type and scrambled it to make a type specimen book. It has survived not only five centuries, but also the leap into electronic typesetting, remaining essentially unchanged.
-      </p>
-      <p>
-        It was popularised in the 1960s with the release of Letraset sheets containing Lorem Ipsum passages, and more recently with desktop publishing software like Aldus PageMaker including versions of Lorem Ipsum.
-      </p>
-      <p>
-        <a href="https://www.lipsum.com/">Read more on lipsum.com</a>.
-      </p>
-    </>
-  )
+    </main>
+  );
 }
 
 export default App;
 ```
 
-> Preventing default behaviour
->
-> One thing I hadn’t considered when filming this video is that the “Escape” key might also trigger unwanted side effects. For example, if the user is in fullscreen mode in desktop Safari, “Escape” will pop them back into a normal window (thanks for the heads-up, Neil!). It could also dismiss browser notifications.
->
-> To make sure that our “Escape” key doesn’t trigger anything at the browser level while the modal is open, I’ve added an `event.preventDefault()` to the playground above.
+```jsx
+// Modal.js
+import {
+  useEffect,
+  useId,
+  useRef,
+  useState,
+} from 'react';
+import { createPortal } from 'react-dom';
+import { X } from 'lucide-react';
+import FocusLock from 'react-focus-lock';
+import {
+  RemoveScroll,
+} from 'react-remove-scroll';
 
-> Leveraging the FocusLock component
->
-> In the video above, we saw how the `<FocusLock>` component from the `react-focus-lock` library will block the user from focusing elements outside the modal.
->
-> It turns out, this component can solve just about all of our focus-related problems for us as well!
->
-> - It will automatically focus the first interactive child, when the component mounts, so we don't have to manually call
->
->   .focus()
->
->   on the close button.
-> - By passing
->
->   returnFocus={true}
->
->   , this component will automatically restore focus, so we don't need to track
->
->   document.activeElement
->
->   ourselves.
->
-> Here's how our code can be simplified by leveraging this library:
->
-> ```diff
-> function Modal({ title, handleDismiss, children }) {
-> - const closeBtnRef = React.useRef();
-> -
-> - React.useEffect(() => {
-> -   const currentlyFocusedElem = document.activeElement;
-> -
-> -   closeBtnRef.current.focus();
-> -
-> -   return () => {
-> -     currentlyFocusedElem?.focus();
-> -   };
-> - }, []);
-> -
->   React.useEffect(() => {
->     function handleKeyDown(event) {
->       if (event.code === 'Escape') {
->         handleDismiss();
->       }
->     }
->
->     window.addEventListener('keydown', handleKeyDown);
->
->     return () => {
->       window.removeEventListener('keydown', handleKeyDown);
->     };
->   }, [handleDismiss]);
->
->   return (
-> -   <FocusLock>
-> +   <FocusLock returnFocus={true}>
->       <RemoveScroll>
->         <div className={styles.wrapper}>
->           <div
->             className={styles.backdrop}
->             onClick={handleDismiss}
->           />
->           <div
->             className={styles.dialog}
->             role="dialog"
->             aria-modal="true"
->             aria-label={title}
->           >
->             <button
-> -             ref={closeBtnRef}
->               className={styles.closeBtn}
->               onClick={handleDismiss}
->             >
->               <Close />
->               <VisuallyHidden>
->                 Dismiss modal
->               </VisuallyHidden>
->             </button>
->             {children}
->           </div>
->         </div>
->       </RemoveScroll>
->     </FocusLock>
->   );
-> }
-> ```
->
-> (This view is known as a “diff”, and it shows how code changes compared to a previous version. Lines that start with - are removed, whereas lines that start with + are added.)
->
-> **To be clear, I don't think it was a waste of time for us to solve this problem manually.** Knowing how to manage focus is a really handy skill as a React developer! Libraries won't be able to help us in every case.
->
-> But, in cases where they *can* be used, it's generally a good idea to rely on them.
+import styles from './Modal.module.css';
+
+function Modal({
+  title,
+  description,
+  onDismiss,
+  children,
+}) {
+  const titleId = useId();
+  const descriptionId = useId();
+  const previouslyFocused = useRef(null);
+  const [portalRoot, setPortalRoot] = useState(null);
+
+  useEffect(() => {
+    setPortalRoot(document.body);
+  }, []);
+
+  useEffect(() => {
+    previouslyFocused.current =
+      document.activeElement;
+
+    const appRoot =
+      document.getElementById('root');
+
+    if (appRoot) {
+      appRoot.inert = true;
+    }
+
+    return () => {
+      if (appRoot) {
+        appRoot.inert = false;
+      }
+
+      previouslyFocused.current?.focus();
+    };
+  }, []);
+
+  useEffect(() => {
+    function handleKeyDown(event) {
+      if (event.key === 'Escape') {
+        onDismiss();
+      }
+    }
+
+    window.addEventListener(
+      'keydown',
+      handleKeyDown
+    );
+
+    return () => {
+      window.removeEventListener(
+        'keydown',
+        handleKeyDown
+      );
+    };
+  }, [onDismiss]);
+
+  if (portalRoot === null) {
+    return null;
+  }
+
+  return createPortal(
+    <FocusLock>
+      <RemoveScroll>
+        <div
+          className={styles.wrapper}
+          onClick={(event) => {
+            if (event.target === event.currentTarget) {
+              onDismiss();
+            }
+          }}
+        >
+          <section
+            aria-describedby={
+              description ? descriptionId : undefined
+            }
+            aria-labelledby={titleId}
+            aria-modal="true"
+            className={styles.dialog}
+            role="dialog"
+          >
+            <button
+              aria-label="Close dialog"
+              className={styles.closeButton}
+              type="button"
+              onClick={onDismiss}
+            >
+              <X aria-hidden="true" />
+            </button>
+
+            <h2 id={titleId}>{title}</h2>
+
+            {description && (
+              <p id={descriptionId}>
+                {description}
+              </p>
+            )}
+
+            <div className={styles.body}>
+              {children}
+            </div>
+          </section>
+        </div>
+      </RemoveScroll>
+    </FocusLock>,
+    portalRoot
+  );
+}
+
+export default Modal;
+```
+
+```css
+/* Modal.module.css */
+.wrapper {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: grid;
+  place-items: center;
+  overflow-y: auto;
+  padding: 24px;
+  background: hsl(220deg 20% 10% / 0.65);
+}
+
+.dialog {
+  position: relative;
+  width: min(100%, 560px);
+  max-height: calc(100dvh - 48px);
+  overflow-y: auto;
+  border-radius: 12px;
+  background: white;
+  color: hsl(220deg 20% 15%);
+  padding: 32px;
+  box-shadow: 0 24px 80px hsl(220deg 40% 2% / 0.4);
+}
+
+.closeButton {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+}
+
+.closeButton:focus-visible {
+  outline: 3px solid hsl(220deg 90% 55%);
+  outline-offset: 2px;
+}
+
+.body {
+  margin-top: 16px;
+}
+```
+
+The close button is the first interactive element, so `FocusLock` focuses it when the dialog mounts. In a confirmation dialog, initial focus may belong on the least destructive action instead. For long, structured content, focus the dialog heading or a `tabIndex={-1}` container so users can read from the beginning.
+
+The outside-click handler only dismisses when the wrapper itself is clicked. A click inside the dialog bubbles to the wrapper, but `event.target !== event.currentTarget`, so it does not close the modal.
+
+## Production guidance
+
+This implementation is useful for understanding the responsibilities, but dialog behavior has many browser and assistive-technology edge cases. Prefer the native HTML [`<dialog>` technique](https://www.w3.org/WAI/WCAG22/Techniques/html/H102) or a maintained accessible primitive for production work.
+
+An unstyled dialog library can manage portals, focus, inert background content, outside clicks, Escape handling, and scroll locking while leaving visual design to the application. The following lessons compare current options and migrate this API to one of them.

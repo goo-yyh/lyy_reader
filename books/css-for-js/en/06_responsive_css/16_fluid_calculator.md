@@ -1,79 +1,87 @@
-# Fluid Calculator
+# Deriving a Fluid Type Formula
 
-Source: https://courses.joshwcomeau.com/css-for-js/05-responsive-css/16-fluid-calculator
+A fluid formula can be derived from two design points:
 
-So we've seen how the `vw` unit lets us scale the font size with the viewport width… but what if we want to change the *rate of change*?
+- at viewport width `20rem`, the heading should be `2rem`;
+- at viewport width `80rem`, the heading should be `4rem`.
 
-To show you what I mean, try resizing the playground below. Both headings use fluid typography, but they change at very different rates:
+Treat the preferred size as a line:
 
-The trick is that we can *play with the ratio* between viewport and relative units.
+```text
+font size = intercept + slope × viewport width
+```
 
-I explain this technique in this video:
+## Step 1: Calculate the slope
 
-> Video skipped.
+```text
+slope = (4rem - 2rem) / (80rem - 20rem)
+      = 2 / 60
+      = 0.033333
+```
 
-Here's the tool from the video:
+Because `1vw` is 1% of the viewport width, multiply the slope by 100 to obtain the viewport coefficient:
 
-Minimum Size
+```text
+viewport coefficient = 0.033333 × 100 = 3.333vw
+```
 
-2
+## Step 2: Calculate the intercept
 
-rem
+Substitute the minimum design point:
 
-Maximum Size
+```text
+intercept = 2rem - 0.033333 × 20rem
+          = 1.333rem
+```
 
-3
-
-rem
-
-Fluid font size
-
-2
-
-vw
-
-Relative mixin
-
-1
-
-rem
-
-Root font size?
-
-16
-
-px
-
-Displayed as?
-
-px
-
-rem
+## Step 3: Add the bounds
 
 ```css
-.wrapper {
+.heading {
   font-size: clamp(
     2rem,
-    2vw + 1rem,
+    1.333rem + 3.333vw,
+    4rem
+  );
+}
+```
+
+At `20rem`, the preferred expression produces roughly `2rem`; at `80rem`, it produces roughly `4rem`. Outside that interval, `clamp()` holds the chosen bound.
+
+## A reusable calculation
+
+For minimum size `Fmin`, maximum size `Fmax`, minimum viewport `Wmin`, and maximum viewport `Wmax`:
+
+```text
+slope = (Fmax - Fmin) / (Wmax - Wmin)
+vw coefficient = slope × 100
+intercept = Fmin - slope × Wmin
+```
+
+Use consistent units for the four design values. `rem` is convenient because it keeps the text sizes, thresholds, and intercept responsive to the user's initial font size.
+
+Avoid a negative font-relative intercept unless the bounded result has been tested carefully. An expression such as `10vw - 2rem` becomes smaller when a user increases the default font size, which reverses the intended relationship. A minimum bound may prevent microscopic text, but a positive relative contribution is easier to reason about.
+
+## Exercise
+
+Create a formula that scales from `1.5rem` at `24rem` to `3rem` at `72rem`.
+
+### Solution
+
+```text
+slope = (3 - 1.5) / (72 - 24) = 0.03125
+vw coefficient = 3.125vw
+intercept = 1.5 - 0.03125 × 24 = 0.75rem
+```
+
+```css
+.exercise-heading {
+  font-size: clamp(
+    1.5rem,
+    0.75rem + 3.125vw,
     3rem
   );
 }
 ```
 
-> A correction about accessibility
->
-> In the video above, I warn never to pick a “Relative mixin” value between -1 and 1, but this turns out to not be necessary *as long as you specify a reasonable minimum value*.
->
-> Consider this declaration:
->
-> ```css
-> .problematic {
->   font-size: calc(10vw - 2rem);
-> }
-> ```
->
-> By default, each `rem` is equal to 16px, and so if we do the math on a viewport which is 1000px wide, the font-size will be 68px (`100px - 16px * 2`).
->
-> But suppose the user has poor vision, and so they crank up their default font size in the browser settings. Now, each `rem` is equal to 48px instead of 16px. Because we’re *subtracting* the `rem` value, the calculation is now `100px - 48px * 2`, which means our text will be a microscopic `4px` tall! Paradoxically, subtracting rems means that the text gets *smaller* as the user bumps up their default font size. 😬
->
-> With `clamp`, however, we can specify a minimum font size. If we specify that minimum value in `rem`s, and don’t pick an absurdly small value, the user will still be able to scale it up as much as they want. Just make sure the specified minimum value is at least `1rem`, or whatever value you’re using for paragraphs. That way, this text will always be at least as large as the main body text, regardless of the user’s font scaling.
+Round only enough for maintainability, then test the actual computed values at both endpoints and between them.

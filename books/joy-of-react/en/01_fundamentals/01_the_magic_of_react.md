@@ -1,7 +1,5 @@
 # The Magic of React
 
-Source: https://courses.joshwcomeau.com/joy-of-react/01-fundamentals/00-magic-of-react
-
 ![React Fundamentals cover](../../images/01_fundamentals_01_cover.png)
 
 In the early 2010s, Facebook had a problem. Thousands of people were complaining about "phantom messages".
@@ -18,15 +16,13 @@ This might seem like a trivial problem to solve, but Facebook is a tremendously 
 
 The team eventually solved this problem by migrating to an experimental new internal tool: React. This problem, along with so many others, disappeared.
 
-If you're interested in hearing a more-detailed version, this story is told by Jing Chen in a talk, [Rethinking Web App Development at Facebook](https://youtu.be/nYkdrAPrdcw?t=624)*.
-
 ---
 
 The truly magical thing about React is that we don't have to worry about keeping our state (held in JavaScript) and our UI (in the DOM?) in sync.
 
 With React, we're describing what we want the UI to be, based on the current application state. React takes those descriptions and makes it real.
 
-I started building with React in 2015. I've had the privilege of working on a number of large React codebases, including Khan Academy, which was one of the first large applications outside of Facebook to migrate to it, and Unsplash, the internet's 250th most popular website*.
+I started building with React in 2015. I've had the privilege of working on a number of large React codebases, including Khan Academy, which was one of the first large applications outside of Facebook to migrate to it, and Unsplash, once one of the internet's most popular websites.
 
 I can honestly say that I never want to build dynamic web applications any other way. Once you get comfortable with React, it becomes *such* a powerful tool.
 

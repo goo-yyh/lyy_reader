@@ -1,213 +1,260 @@
-# 模块
+# 模态对话框
 
-Source: https://courses.joshwcomeau.com/joy-of-react/04-component-design/09-modals
+模态对话框会把一项需要专注处理的任务放到当前页面上方，并暂时阻止用户操作界面的其他部分。
 
-几乎每个现代的网络应用都需要一个好的 `<Modal>` 组件。
+它的视觉层很直观：一个铺满屏幕的遮罩和一个居中的面板。真正复杂的是交互契约。模态对话框必须同时服务键盘、屏幕阅读器、触摸和指针设备用户。
 
-一个模式是显示消息的窗口内弹出. 有时,它有按钮来确认一个动作,在这种情况下它经常被称为“对话框”。
+根据 [WAI-ARIA 模态对话框模式](https://www.w3.org/WAI/ARIA/apg/patterns/dialog-modal/)，模态对话框应该：
 
-单击按钮打开示例模式:
+- 打开时把焦点移入对话框；
+- 让 `Tab` 和 `Shift + Tab` 始终在对话框内循环；
+- 在用户按下 `Escape` 时关闭；
+- 关闭后把焦点还给触发元素，或另一个符合操作逻辑的元素；
+- 让页面其余部分处于不可交互状态；
+- 提供 `role="dialog"`、`aria-modal="true"` 和无障碍名称；
+- 包含一个可见的关闭按钮。
 
-如果你觉得很舒服的话 React 和 CSS,这种UI组件似乎并不难。 打开 React 边,我们需要一个 `isOpen` 状态变量和有条件的渲染。 打开 CSS 侧面,一个固定位置的父母,有一个中心的孩子。
+指针设备用户通常还会期待背景遮罩、可选的点击外部关闭行为，以及对背景页面滚动的禁用。
 
-**Modals are deceptively tricky, though.** 它们具有复杂的可用性预期和无障碍要求。
+## 为什么需要 Portal
 
-## 构建模式
+如果模态对话框渲染在任意布局容器内部，它可能被 `overflow` 裁切，也可能受变换生成的层叠上下文或局部 `z-index` 影响。`createPortal` 可以把对话框的 DOM 放到 `document.body` 之下，同时让它仍处于原来的 React 树中。
 
-在下面的沙盒里,你得到了一个不完整的 `Modal` 组件。 **Your job is to see how many issues you can find + fix.**
+Context 可以穿过 Portal 正常工作，事件也会按照 React 树而不是物理 DOM 树冒泡。详情参见官方 [`createPortal` 参考文档](https://react.dev/reference/react-dom/createPortal)。
 
-这个是 *open-ended* 运动。 没有接受标准,因为部分挑战在于你能否发现问题.
+## 一个完整的学习实现
 
-**Some hints + tips:**
+下面的实现使用：
 
-- 随时可以更改任何代码,包括 CSS - 没有什么是石块!
-- 您可以安装 + 使用 NPM 依赖性,如果你想的话。 单击“
-  
-  打开此游乐场的图标 CodeSandbox,可以在这里安装 NPM 软件包。
-- 不知道从哪里开始?
-  
-  尝试使用模式而不碰鼠标/轨迹板,或者检查
-  
-  WAI-ARIA 模式/对话准则
-  
-  .
-- 如果你愿意的话,你可以直接跳到下面的视频, 在那里我们将走过各种问题以及如何解决它们。
+- `createPortal` 控制 DOM 放置位置；
+- `react-focus-lock` 约束焦点并设置初始焦点；
+- `react-remove-scroll` 锁定滚动；
+- 原生 `inert` 属性禁用应用根节点；
+- 明确的对话框语义和标签。
 
-好吧,让我们挖这个!
+安装依赖：
 
-视频摘要
+```bash
+npm install lucide-react react-focus-lock react-remove-scroll
+```
 
-几年前,我们... [Ryan Florence](https://twitter.com/ryanflorence) (联合创作者) React 路由器,Remix,Reach UI)提供一个会议演讲,叫做: [The Curse of React](https://www.youtube.com/watch?v=orq9XnHGTgQ).
+```jsx
+// App.js
+import {
+  useState,
+} from 'react';
 
-他谈话的核心思想是 一旦你适应了 React感觉有点像超级力量 像模式一样的建筑组件 感觉比它容易得多 早在jQuery时代 许多开发者选择自己从头到尾执行这些东西,而不是到达一个库。
-
-问题是,我们过去依赖的图书馆 为我们做了很多事情, 我们甚至不知道, 关键的可用性和无障碍性。
-
-上面我们看到的模式对鼠标用户来说相当有效,但对于使用键盘或屏幕读取器的人来说,它灾难性的失败. 我们要做很多工作来做一些可以认为可以做好生产准备的工作。
-
-以下是我们在视频中谈到的问题:
-
-- 通过改变键盘,可以将模式的关闭按钮与键盘集中
-  
-  <div>
-  
-  改为:
-  
-  <button>
-  
-  (并删除一些默认按钮样式).
-- 打开模式时自动聚焦关闭按钮
-- 在模式关闭时将焦点重新放在最后重点要素上
-- 在模式内锁定焦点, 而模式是打开的
-- 在打开模式时禁用滚动条
-- 用鼠标单击覆盖应关闭模式
-- 击中“ 逃逸” 键应关闭模式
-- 使用屏幕阅读器的民众应该意识到他们在一个对话框中,有一个标题.
-- 使用屏幕阅读器的民众应该意识到,关闭按钮会排除模式,并带有一些遮蔽视觉的文字.
-
-(您可以看到下面的最终代码,或者观看视频,看看我如何单独处理每个问题).
-
-这是很多东西,说实话 **I might've even missed some things.** 可以说我有中级无障碍技能/知识. 找对地方太难了 在接下来的教训中,我们将看到注重无障碍的图书馆如何帮助我们。
-
-虽然如此,我确实认为应该有从头解决这类问题的技能。 并不是所有的问题都可以用一个图书馆来解决,它真的帮助人们知道如何从零开始建造这样的东西.
-
-> 视频跳过 。
-
-在以上影片中, [“The Curse of React”](https://www.youtube.com/watch?v=orq9XnHGTgQ).
-
-下面是视频中我们最后的执行:
-
-```html
-import React from 'react';
-
-import useToggle from './use-toggle';
 import Modal from './Modal';
 
 function App() {
-  const [isModalOpen, toggleIsModalOpen] = useToggle(false);
+  const [isOpen, setIsOpen] = useState(false);
+
   return (
-    <>
-      {isModalOpen && (
+    <main>
+      <button
+        type="button"
+        onClick={() => setIsOpen(true)}
+      >
+        Open account help
+      </button>
+
+      {isOpen && (
         <Modal
-          title="Hello world"
-          handleDismiss={toggleIsModalOpen}
+          title="Account help"
+          description="Choose a support option."
+          onDismiss={() => setIsOpen(false)}
         >
-          This is an example modal! It includes <a href="">several</a> <a href="">different</a> <a href="">links</a>.
+          <p>
+            Visit the help center or contact support.
+          </p>
+          <a href="/help">Open the help center</a>
         </Modal>
       )}
-      <button onClick={toggleIsModalOpen}>
-        Toggle modal
-      </button>
-      
-      <p>
-        Lorem Ipsum is simply dummy text of the printing and typesetting industry. Lorem Ipsum has been the industry's standard dummy text ever since the 1500s, when an unknown printer took a galley of type and scrambled it to make a type specimen book. It has survived not only five centuries, but also the leap into electronic typesetting, remaining essentially unchanged.
-      </p>
-      <p>
-        It was popularised in the 1960s with the release of Letraset sheets containing Lorem Ipsum passages, and more recently with desktop publishing software like Aldus PageMaker including versions of Lorem Ipsum.
-      </p>
-      <p>
-        <a href="https://www.lipsum.com/">Read more on lipsum.com</a>.
-      </p>
-    </>
-  )
+    </main>
+  );
 }
 
 export default App;
 ```
 
-> 防止默认行为
->
-> 我拍这部影片时没有考虑过一件事, 例如,如果用户在桌面 Safari 中处于全屏模式,“ 逃逸” 将会将他们弹回普通窗口( 感谢提醒, Neil!) 。 还可以解除浏览器通知。
->
-> 为了保证我们的“逃逸”密钥不会在浏览器层面触发任何东西, `event.preventDefault()` 到上面的操场。
+```jsx
+// Modal.js
+import {
+  useEffect,
+  useId,
+  useRef,
+  useState,
+} from 'react';
+import { createPortal } from 'react-dom';
+import { X } from 'lucide-react';
+import FocusLock from 'react-focus-lock';
+import {
+  RemoveScroll,
+} from 'react-remove-scroll';
 
-> 利用焦点锁定组件
->
-> 上面的视频中,我们看到 `<FocusLock>` 构成部分 `react-focus-lock` 库将阻止用户在模式之外聚焦元素。
->
-> 结果,这个组成部分也能解决我们所有与焦点有关的问题!
->
-> - 它会自动聚焦第一个互动的孩子, 当组件挂载, 所以我们不需要手动呼叫
->
->   重点( )
->
->   在关闭按钮。
-> - 路过
->
->   返回焦点
->
->   ,此组件将自动恢复焦点,所以我们不需要跟踪
->
->   文档。活动元素
->
->   我们自己
->
-> 我们的代码可以通过这个库来简化:
->
-> ```diff
-> function Modal({ title, handleDismiss, children }) {
-> - const closeBtnRef = React.useRef();
-> -
-> - React.useEffect(() => {
-> -   const currentlyFocusedElem = document.activeElement;
-> -
-> -   closeBtnRef.current.focus();
-> -
-> -   return () => {
-> -     currentlyFocusedElem?.focus();
-> -   };
-> - }, []);
-> -
->   React.useEffect(() => {
->     function handleKeyDown(event) {
->       if (event.code === 'Escape') {
->         handleDismiss();
->       }
->     }
->
->     window.addEventListener('keydown', handleKeyDown);
->
->     return () => {
->       window.removeEventListener('keydown', handleKeyDown);
->     };
->   }, [handleDismiss]);
->
->   return (
-> -   <FocusLock>
-> +   <FocusLock returnFocus={true}>
->       <RemoveScroll>
->         <div className={styles.wrapper}>
->           <div
->             className={styles.backdrop}
->             onClick={handleDismiss}
->           />
->           <div
->             className={styles.dialog}
->             role="dialog"
->             aria-modal="true"
->             aria-label={title}
->           >
->             <button
-> -             ref={closeBtnRef}
->               className={styles.closeBtn}
->               onClick={handleDismiss}
->             >
->               <Close />
->               <VisuallyHidden>
->                 Dismiss modal
->               </VisuallyHidden>
->             </button>
->             {children}
->           </div>
->         </div>
->       </RemoveScroll>
->     </FocusLock>
->   );
-> }
-> ```
->
-> (这个观点被称为“diff”,它显示与前一个版本相比代码是如何变化的. 从 - 开始的行被删除,而从 + 开始的行被添加。 )
->
-> **To be clear, I don't think it was a waste of time for us to solve this problem manually.** 知道如何管理焦点 是一种非常实用的技巧 React 开发者! 图书馆在每一个案件中都帮不了我们
->
-> 但是,如果他们 *can* 使用,一般依靠它们是一个好主意.
+import styles from './Modal.module.css';
+
+function Modal({
+  title,
+  description,
+  onDismiss,
+  children,
+}) {
+  const titleId = useId();
+  const descriptionId = useId();
+  const previouslyFocused = useRef(null);
+  const [portalRoot, setPortalRoot] = useState(null);
+
+  useEffect(() => {
+    setPortalRoot(document.body);
+  }, []);
+
+  useEffect(() => {
+    previouslyFocused.current =
+      document.activeElement;
+
+    const appRoot =
+      document.getElementById('root');
+
+    if (appRoot) {
+      appRoot.inert = true;
+    }
+
+    return () => {
+      if (appRoot) {
+        appRoot.inert = false;
+      }
+
+      previouslyFocused.current?.focus();
+    };
+  }, []);
+
+  useEffect(() => {
+    function handleKeyDown(event) {
+      if (event.key === 'Escape') {
+        onDismiss();
+      }
+    }
+
+    window.addEventListener(
+      'keydown',
+      handleKeyDown
+    );
+
+    return () => {
+      window.removeEventListener(
+        'keydown',
+        handleKeyDown
+      );
+    };
+  }, [onDismiss]);
+
+  if (portalRoot === null) {
+    return null;
+  }
+
+  return createPortal(
+    <FocusLock>
+      <RemoveScroll>
+        <div
+          className={styles.wrapper}
+          onClick={(event) => {
+            if (event.target === event.currentTarget) {
+              onDismiss();
+            }
+          }}
+        >
+          <section
+            aria-describedby={
+              description ? descriptionId : undefined
+            }
+            aria-labelledby={titleId}
+            aria-modal="true"
+            className={styles.dialog}
+            role="dialog"
+          >
+            <button
+              aria-label="Close dialog"
+              className={styles.closeButton}
+              type="button"
+              onClick={onDismiss}
+            >
+              <X aria-hidden="true" />
+            </button>
+
+            <h2 id={titleId}>{title}</h2>
+
+            {description && (
+              <p id={descriptionId}>
+                {description}
+              </p>
+            )}
+
+            <div className={styles.body}>
+              {children}
+            </div>
+          </section>
+        </div>
+      </RemoveScroll>
+    </FocusLock>,
+    portalRoot
+  );
+}
+
+export default Modal;
+```
+
+```css
+/* Modal.module.css */
+.wrapper {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: grid;
+  place-items: center;
+  overflow-y: auto;
+  padding: 24px;
+  background: hsl(220deg 20% 10% / 0.65);
+}
+
+.dialog {
+  position: relative;
+  width: min(100%, 560px);
+  max-height: calc(100dvh - 48px);
+  overflow-y: auto;
+  border-radius: 12px;
+  background: white;
+  color: hsl(220deg 20% 15%);
+  padding: 32px;
+  box-shadow: 0 24px 80px hsl(220deg 40% 2% / 0.4);
+}
+
+.closeButton {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+}
+
+.closeButton:focus-visible {
+  outline: 3px solid hsl(220deg 90% 55%);
+  outline-offset: 2px;
+}
+
+.body {
+  margin-top: 16px;
+}
+```
+
+关闭按钮是第一个可交互元素，因此 `FocusLock` 会在对话框挂载时聚焦它。对于确认对话框，初始焦点可能更适合放在破坏性最小的操作上。对于较长且结构复杂的内容，可以聚焦对话框标题，或聚焦一个设置了 `tabIndex={-1}` 的容器，让用户从开头开始阅读。
+
+点击外部的处理函数只会在 wrapper 本身被点击时关闭对话框。对话框内部的点击也会冒泡到 wrapper，但此时 `event.target !== event.currentTarget`，因此不会关闭。
+
+## 生产环境建议
+
+这个实现有助于理解模态对话框的各项职责，但对话框行为涉及许多浏览器和辅助技术的边缘情况。在生产项目中，优先考虑原生 HTML [`<dialog>` 技术](https://www.w3.org/WAI/WCAG22/Techniques/html/H102)，或使用仍在维护的无障碍基础组件。
+
+无样式对话框库可以处理 Portal、焦点、背景不可交互状态、点击外部、Escape 键和滚动锁定，同时把视觉设计留给应用。接下来的几节会比较当前可用的方案，并把这个 API 迁移到其中一种方案上。

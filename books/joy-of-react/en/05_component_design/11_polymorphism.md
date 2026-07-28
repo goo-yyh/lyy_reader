@@ -1,260 +1,144 @@
-# Polymorphism
+# Polymorphic Components
 
-Source: https://courses.joshwcomeau.com/joy-of-react/04-component-design/05-polymorphism
+A polymorphic component can render different element types while preserving one visual or behavioral API. This is useful only when the chosen element still communicates the correct meaning.
 
-In order to build usable, accessible interfaces, it's important that we understand the semantics of different HTML tags.
+## Semantics come before appearance
 
-For example: if an element can be clicked to perform an action in JS, **it should be a button!** Unless that action changes the URL, in which case, it should be an anchor (`<a>`).
+Consider a transaction dashboard with several controls:
 
-(If you'd like to learn more about *why* adding a click-handler to a `<div>` is such a bad idea, I recommend checking out React Podcast #34, [“Just Use A Button”](https://www.devshows.dev/podcasts/react-podcast/34-just-use-a-button-with-jen-luker), with superstar developer Jen Luker. The entire episode is worth listening to, but the button-specific part is around 26:30.)
+![A dashboard mockup with transaction actions in the upper-right corner](../../images/05_component_design_11_01_mockup_of_a_dashboard_showing_a_list_of_transactions_with_some_actions_in_the_to.png)
 
-When choosing an HTML tag, **it's much more important to focus on the *semantics* than the *aesthetics*.** You should use a `<button>` even if you don't want it to *look* like a button. With CSS, we can strip away all of those built-in button styles. It's much easier to remove a handful of CSS rules than it is to recreate all of the usability benefits built into the `<button>` tag.
+![A closer view of Add Transaction, View Report, and Export All Data controls](../../images/05_component_design_11_02_zoom_in_of_the_previous_image_showing_3_actions_add_transaction_view_report_and.png)
 
-With all of that in mind, let's suppose our designer wants us to build the following UI:
+They can share the same visual style without sharing the same HTML element:
 
-![Mockup of a dashboard showing a list of transactions, with some actions in the top right](../../images/05_component_design_11_01_mockup_of_a_dashboard_showing_a_list_of_transactions_with_some_actions_in_the_to.png)
+- Use an anchor when activating the control navigates to a URL or resource.
+- Use a button when activating it performs an action in the current interface.
 
-In the top right, there are some actions the user can take:
+For example, “View report” is an anchor if it opens `/reports/current`. “Export all data” is a button if JavaScript starts a background export, but it can be an anchor if the server already provides a downloadable URL.
 
-![Zoom-in of the previous image, showing 3 actions: “Add Transaction”, “View Report”, and “Export All Data”](../../images/05_component_design_11_02_zoom_in_of_the_previous_image_showing_3_actions_add_transaction_view_report_and.png)
+Native semantics provide keyboard behavior, focus behavior, browser features, and assistive-technology roles. The [WAI-ARIA Button Pattern](https://www.w3.org/WAI/ARIA/apg/patterns/button/) and [Link Pattern](https://www.w3.org/WAI/ARIA/apg/patterns/link/) describe the expected distinction. Styling a `<div>` to look clickable does not recreate these contracts.
 
-These *look* like links, but are they? It depends on whether clicking them changes the URL or not. *“Export All Data”* doesn't sound like a link to me; I imagine it generating a .csv and emailing it to the user.
+## A semantic `LinkButton`
 
-**So, here's what we're going to do.** We're going to build a `LinkButton` component. It's always going to look like a link, but it's going to be flexible in its implementation: it can either render an `<a>` tag, or a `<button>` tag, depending on whether an `href` is supplied.
-
-Spend a few minutes tinkering, and then watch the video below to see how I'd approach this problem.
-
-**Acceptance Criteria:**
-
-- The
-  
-  LinkButton
-  
-  component has an optional prop,
-  
-  href
-  
-  .
-- If an
-  
-  href
-  
-  is provided,
-  
-  LinkButton
-  
-  should render an
-  
-  <a>
-  
-  tag. Otherwise, it should render a
-  
-  <button>
-  
-  tag.
-
-Let's explore:
-
-Video Summary
-
-So there's a few ways we could solve this problem.
-
-We could create a separate "branch" based on the `href`:
+`LinkButton` can share one visual style while selecting its element from `href`:
 
 ```jsx
+import styles from './LinkButton.module.css';
+
 function LinkButton({
+  ref,
   href,
   children,
+  className = '',
+  type = 'button',
+  ...elementProps
 }) {
-  // Branch 1: anchor
-  if (href) {
+  const appliedClassName = [
+    styles.linkButton,
+    className,
+  ].filter(Boolean).join(' ');
+
+  if (href != null) {
     return (
       <a
+        {...elementProps}
+        ref={ref}
         href={href}
-        className={styles.button}
+        className={appliedClassName}
       >
         {children}
       </a>
     );
   }
 
-  // Branch 2: button
-  return (
-    <button className={styles.button}>
-      {children}
-    </button>
-  );
-}
-```
-
-This works, but it's a bit of a bummer. Whenever I make a change to this component, I have to remember to edit *both* branches. For example, adding a `...delegated` object:
-
-```jsx
-function LinkButton({
-  href,
-  children,
-  ...delegated
-}) {
-  // Branch 1: anchor
-  if (href) {
-    return (
-      <a
-        href={href}
-        className={styles.button}
-        {...delegated}
-      >
-        {children}
-      </a>
-    );
-  }
-
-  // Branch 2: button
   return (
     <button
-      className={styles.button}
-      {...delegated}
+      {...elementProps}
+      ref={ref}
+      type={type}
+      className={appliedClassName}
     >
       {children}
     </button>
   );
 }
+
+export default LinkButton;
 ```
 
-Instead, I prefer to solve this problem using a technique known as *polymorphism*.
+The nullish check is deliberate. An empty string is still an explicitly supplied link target, so `href=""` renders an anchor. Only `null` and `undefined` select the button branch.
 
-The first time you see this approach, it looks a little funky, but fear not! I'll explain everything.
+Branching repeats a small amount of markup, but each branch has a clear native contract:
 
-First, here's what it looks like:
+- The anchor receives `href` and link-specific props such as `target`, `rel`, and `download`.
+- The button receives a safe default `type="button"` and button-specific props such as `disabled`.
+- In React 19, `ref` reaches whichever native element the selected variant renders.
 
-```jsx
-function LinkButton({
-  href,
-  children,
-  ...delegated
-}) {
-  const Tag = typeof href === 'string'
-    ? 'a'
-    : 'button';
+JavaScript cannot prevent a caller from passing an inappropriate attribute to a branch, so documentation and tests still matter. TypeScript can make the variants mutually exclusive.
 
-  return (
-    <Tag
-      href={href}
-      className={styles.button}
-      {...delegated}
-    >
-      {children}
-    </Tag>
-  );
+## Styling both elements
+
+The same class can normalize their appearance without erasing visible focus:
+
+```css
+.linkButton {
+  appearance: none;
+  margin: 0;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  color: royalblue;
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.linkButton:focus-visible {
+  outline: 3px solid currentColor;
+  outline-offset: 3px;
 }
 ```
 
-To understand what's going on here, it's helpful to look at the plain JS one, without the JSX making it harder to understand:
+CSS makes the elements look related; HTML preserves their different meaning.
+
+## The dynamic-tag technique
+
+Polymorphism can also be controlled with an explicit `as` prop:
 
 ```jsx
-// This code:
-React.createElement(
-  Tag,
-  {
-    href,
-    className: styles.button,
-    ...delegated
-  },
-  children
-);
-
-// Is the same as this code:
-<Tag
-  href={href}
-  className={styles.button}
-  {...delegated}
->
-  {children}
-</Tag>
+function Box({
+  as: Tag = 'div',
+  ...elementProps
+}) {
+  return <Tag {...elementProps} />;
+}
 ```
 
-The `Tag` variable will resolve either to the string `"a"` or `"button"`. The type is dynamic, but either way, it's a string.
+`Tag` begins with a capital letter because lowercase JSX names are interpreted as literal HTML tag names. At runtime, `Tag` can hold `'section'`, `'article'`, a router link component, or another React component.
 
-It's confusing because we generally reserve uppercase variable names for *components* like `App` or `Slider`. So it's weird that an uppercase variable is rendering a "native" DOM node.
+This concise technique is appropriate when the variants truly share one prop contract. Branches are often clearer when different elements require different defaults, validation, accessibility behavior, or types. Polymorphism is the design capability; a single dynamic JSX tag is only one implementation technique.
 
-Why does `Tag` have to be uppercase? Wouldn't it be more natural to make our variable `"tag"` instead?
+## Describing the variants in TypeScript
 
-Well, if we try that, we'll render *literal* `<tag>` HTML elements. 😬
+A discriminated union can associate each variant with the correct native props and ref type:
 
-```html
-<tag href="/add-transaction" class="button">
-  Add Transaction
-</tag>
+```tsx
+type AnchorVariant =
+  React.ComponentPropsWithRef<'a'> & {
+    href: string;
+  };
+
+type ButtonVariant =
+  React.ComponentPropsWithRef<'button'> & {
+    href?: never;
+  };
+
+type LinkButtonProps =
+  | AnchorVariant
+  | ButtonVariant;
 ```
 
-As we learned in [Module 1](https://courses.joshwcomeau.com/joy-of-react/01-fundamentals/03.02-basic-syntax#the-big-component-rule), lowercase JSX tags are treated *verbatim*, while capitalized JSX tags are treated *dynamically*:
+With this contract, `href` selects an anchor and button-only usage omits `href`. Editors can then suggest the relevant attributes, and a ref resolves to `HTMLAnchorElement` or `HTMLButtonElement` according to the chosen variant.
 
-```jsx
-<Button/> // React.createElement(Button)
-<button/> // React.createElement('button')
-```
-
-We need to use a capital letter so that the JSX compiler creates an element using the `Tag` variable, and not the `"tag"` string.
-
-I know that this pattern is a bit of a headscratcher the first time you see it, but I think it's a pretty elegant solution to a tough problem.
-
-> Video skipped.
-
-Here's the final code from the video:
-
-> Solution code
->
-
->
-> ```jsx
-> import React from 'react';
->
-> import styles from './LinkButton.module.css';
->
-> function LinkButton({
->   href,
->   children,
->   ...delegated
-> }) {
->   const Tag = typeof href === 'string'
->     ? 'a'
->     : 'button';
->
->   return (
->     <Tag
->       href={href}
->       className={styles.button}
->       {...delegated}
->     >
->       {children}
->     </Tag>
->   );
-> }
->
-> export default LinkButton;
-> ```
-
-> Is the typeof check necessary?
->
-> In the code above, I perform the following check:
->
-> ```js
-> const Tag = typeof href === 'string'
->   ? 'a'
->   : 'button';
-> ```
->
-> One student asked: “is the `typeof` check really necessary?”. They wondered if they could do this instead:
->
-> ```js
-> const Tag = href ? 'a' : 'button';
-> ```
->
-> The subtle bug with this approach is that it's possible for `href` to be an empty string. `<a href="">` will create a link to the current page, essentially acting as a refresh button. This is a rare but valid use case. Because [empty strings are falsy 👀](https://courses.joshwcomeau.com/joy-of-react/10-javascript-primer/09-truthy-falsy), however, this alternative approach would create a *button*, not an anchor.
->
-> **Now, I'll be honest:** I hadn't actually considered this when I wrote this lesson. 😅
->
-> When we opt for “broad” checks like `href`, we need to think carefully about all of the different edge cases. What if they pass a falsy string? Or a truthy value that *isn't* a string?
->
-> I'm lazy, and I don't want to have to consider all of these possibilities. And so, over the years, I've learned to use a “precise” check by default. **It's a bit more typing, but a heck of a lot less thinking.**
->
-> (That said, there are likely quite a few places in this course where I use “broad” checks. The slightly-more-complicated truth is that my intuition suggests different approaches depending on the situation. As a general rule, though, I prefer to use precise checks unless it's immediately obvious to me that a broad check is fine.)
+Avoid making every component polymorphic. Each additional element type expands the semantic, styling, testing, and typing surface. Use the pattern when several valid semantic variants genuinely need the same component API.

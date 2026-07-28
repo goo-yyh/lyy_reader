@@ -1,20 +1,16 @@
-# 谅解 JSX
+# 理解 JSX
 
-Source: https://courses.joshwcomeau.com/joy-of-react/01-fundamentals/02-jsx
+上一节使用普通 JavaScript 创建了一个 React 元素。
 
-在最后一课,我们看到如何创造一个 React 使用平面元素, 每天 JavaScript.
+实际开发中，很少有人直接调用 `React.createElement` 来编写所有元素。更常见的做法是使用一种专门语法：**JSX**。
 
-在现实中,很少有开发者以这种方式创建元素. 使用专门的语法更常见一些 *JSX*.
+同一个例子改用 JSX 后，不再调用 `React.createElement`，而是用类似 HTML 的语法创建 React 元素。
 
-这是同样的例子,但使用 JSX 改为 JavaScript:
+**为什么要使用 JSX？** 在很小的例子中，差异可能不明显；随着标记结构增长，JSX 的可读性优势会越来越突出。
 
-而不是写 `React.createElement`,我们使用 HTML- 喜欢创建语法 React 元素。
+React 元素可以像 HTML 元素一样组成树形结构。使用 `React.createElement` 时，这意味着把另一个 React 元素传给元素的 `children` 参数。
 
-**Why do we use JSX?** 从这个小例子可能不明显,但随着我们积分的增加,越来越清楚的是, JSX 只是比较容易阅读。
-
-记得我是怎么提到的吗? React 元素可以形成树状结构,就像 HTML 元素吗? 当我们设定“儿童”参数时, React 元素到另一个 React 键。
-
-在实践中,我们经常在树结构中发现 React 代码。 举个例子,用简单的 JavaScript:
+真实应用中的元素树往往很深。下面先用普通 JavaScript 表示一段导航结构：
 
 ```js
 const element = React.createElement(
@@ -45,7 +41,7 @@ const element = React.createElement(
 );
 ```
 
-很难看,对不对? 同样的例子是 JSX:
+多层嵌套让这段代码很难快速理解。相同结构用 JSX 表示如下：
 
 ```jsx
 // In JSX:
@@ -67,11 +63,11 @@ const element = (
 );
 ```
 
-无论什么原因 HTML- 就像语法 更容易我们的大脑处理。 读之更美,写之更美.
+类似 HTML 的层级更符合人脑识别界面结构的方式，因此 JSX 通常更容易阅读和编写。
 
-> 为什么是括号?
+> 为什么要加圆括号？
 >
-> 从上面的例子来看, JSX 在括号中,像这样:
+> 上面的例子用圆括号包住 JSX：
 >
 > ```jsx
 > const element = (
@@ -83,11 +79,9 @@ const element = (
 > );
 > ```
 >
-> 这样做纯粹是为了格式化目的。 它让我们可以推 JSX 转到下一行。
+> 圆括号只服务于排版，让 JSX 可以从下一行开始。
 >
-
->
-> 如果我们想,我们可以跳过括号 并保持它的"内线",像这样:
+> 也可以省略圆括号，把开头保留在赋值语句同一行：
 >
 > ```jsx
 > const element = <nav id="main-nav">
@@ -97,9 +91,9 @@ const element = (
 > </nav>;
 > ```
 >
-> 这完全正确,但读起来有点困难;事情并不那么“直线”。 所以,这是公约在 React 来推动 JSX 并用括号确保它正确工作。
+> 这段代码完全合法，但各行不如前一种写法整齐。因此，React 代码通常会把多行 JSX 单独换行，并用圆括号保证语法正确。
 >
-> 这个把戏就算在外也可以用 JSX/React。括号可用于改进格式,例如:
+> 这个排版技巧并不限于 React 或 JSX。例如，普通 JavaScript 字符串也可以这样写：
 >
 > ```js
 > const friendlyGreeting = (
@@ -107,29 +101,21 @@ const element = (
 > );
 > ```
 
-## 编译 JSX 输入 JavaScript
+## 把 JSX 编译成 JavaScript
 
-如果我们尝试运行这个 JSX 浏览器中的代码,我们会得到一个错误。 JavaScript 发动机不懂 JSX他们只理解 JavaScript因此,我们需要"将我们的代码编译成简单的 JS.
+如果把 JSX 直接交给浏览器执行，会得到语法错误。JavaScript 引擎只认识 JavaScript，并不认识 JSX，因此需要先把 JSX 编译成普通 JavaScript。
 
-这通常是一个建设步骤的一部分, 使用巴贝尔这样的工具;我们稍后会更多地谈论这个问题。
+这一步通常属于构建流程，由 Babel、SWC 或 TypeScript 等编译器完成。
 
-**Here's the important thing to understand for now:** 那个 JSX 我们写作被转换成 `React.createElement`。当我们的代码在用户的浏览器中运行时,所有 JSX 我们被困在了外头 只剩下一个 JS 文件已嵌入 `React.createElement` 电话
+当前最重要的事实是：JSX 会被转换成创建 React 元素的 JavaScript 函数调用。经典 JSX 转换会生成 `React.createElement`；现代自动转换则从 `react/jsx-runtime` 导入辅助函数。浏览器最终收到的是 JavaScript，而不是 JSX。
 
-> “翻译”与“编译”
+> “转译”与“编译”
 >
-> 转换过程 JSX 输入方便浏览器 JS 有时被称为“翻译”,而不是“汇编”。 这些术语是同义词,还是有区别?
+> 把 JSX 转换为浏览器可执行 JavaScript 的过程，有时称为“转译”（transpiling），有时称为“编译”（compiling）。二者严格来说并不完全相同，但在这里可以视为近义词。
 >
-> 那边 *is* 区别,但在我看来, 区别并不真正重要。 你可以把它们当作同义词。 在此课程中,我将只使用"编译".
+> 计算机科学中的“编译”通常指把人类可读的高级语言转换为机器可执行的低级代码。例如，编译器可能把高级语言转换成这样的机器指令：
 >
-> 如果你好奇,你可以在这里读到更多的区别:
->
-
->
-> 在正式的计算机科学语言中,"编译"一般是指将人可读代码转换为机可读代码的过程.
->
-> 例如,一个编译器可能会使用像Python这样的高层次语言,然后将其转换成"机器代码",低层次的指令,在我们看来,这些指令看起来像是胡言乱语:
->
-> ```
+> ```text
 > // An example of machine code, courtesy of Wikipedia:
 >    6      5     5     5     5      6 bits
 > [  op  |  rs |  rt |  rd |shamt| funct]  R-type
@@ -137,33 +123,25 @@ const element = (
 > [  op  |        target address        ]  J-type
 > ```
 >
-> 相比之下,"译文"一词一般是指取一种高级语言,将其转化为另一种高级语言. 例如,我们可能"传送" JavaScript 进入Python。
+> “转译”通常指从一种高级语言转换成另一种高级语言，例如把 JavaScript 转换成 Python。
 >
-> 因此,如果我们想要真正严格和有恋童癖,哪个词更适合 JSX → JS 变换?
+> 如果严格区分，JSX → JavaScript 应该使用哪个词并不十分明确。浏览器不认识 JSX，却认识 JavaScript，因此转换后的代码更接近机器可执行形式；但转换结果仍是开发者可以阅读的高级语言，不像机器码那样难以理解。
 >
-> 很难说! 浏览器不懂 JSX但他们明白 JS,所以我们肯定得到 "关闭到金属" 当我们处理 JSX我们使它更不易人读 更易机器读
->
-> 另一方面,大多数 React 开发者能够理解 JS 程序生成的代码。 读起来有点难,但这不是胡言乱语。 当一个Python开发者将其应用编译为机器代码时,他们绝对无法理解输出.
->
-> 记住:我们在谈论的是正式的计算机科学术语. 对我们大多数人来说,"编译"没有那么精确的定义. 我认为,当大多数开发者使用“编译”一词时, 我们真的只是在谈论把代码从一种形式转换到另一种形式。
->
-> 为此,我更喜欢使用"编译"一词. 我们大多数人都会理解我们"拼凑"的意思 JSX 改为: JS",这是最重要的事情.
+> 日常开发中，“编译”往往只是泛指把代码从一种形式转换成另一种形式。下文统一使用“编译 JSX”这一说法。
 
-> 文件扩展名和 JSX
+> 文件扩展名与 JSX
 >
-> 在上面的操场,文件被命名为 `index.js`. 几个学生问:文件不应该被命名 `index.*jsx*`,因为它不是一个“纯粹” JS 档案?
+> 示例文件名是 `index.js`。既然文件中包含 JSX，它是否必须命名为 `index.jsx`？
 >
-> 提供一点上下文: React,包含 JSX 必须使用 `.jsx` 文件扩展名。 我们就是这样对编译者说:“嘿! 这个文件有些 JSX ,需要编译成 JS.”
+> React 早期确实要求包含 JSX 的文件使用 `.jsx` 扩展名，以便告诉编译器：“这个文件需要转换为 JavaScript。”
 >
-> 结果有点烦人 还有一件事需要思考, 发展过程中的一点摩擦。 添加/ 移动时必须重命名文件 JSX 有点痛!
+> 现在不同工具有不同约定。有些构建工具会解析 `.js` 中的 JSX，另一些则要求使用 `.jsx` 或显式配置。应遵循项目编译器、linter 和编辑器共同支持的约定。
 >
-> 因此,规则被放宽了。 这些天,我们可以包括 JSX 在一个 `.js` 文档,而且一切都会完美地工作*。 编译者假定任何 `.js` 文件可以包含 JSX.
->
-> 现在,一些开发者 *prefer* 继续使用 `.jsx` 扩展名,以澄清哪些文件实际包含 JSX如果你愿意的话 绝对欢迎你这么做 两种方法都很好
+> `.jsx` 可以明确标出含 JSX 的文件；`.js` 则能减少加入或移除 JSX 时的重命名。只要工具链支持并且项目内部保持一致，两种约定都合理。
 
-## 跳过 React 导入?
+## 可以省略 React 导入吗？
 
-让我们再看看这个代码片段:
+再看一次这段代码：
 
 ```jsx
 import React from 'react';
@@ -180,11 +158,9 @@ const root = createRoot(container);
 root.render(element);
 ```
 
-首先,我们输入 `React`但是我们没有在任何地方使用它... 是吗? 我们能省略一下吗?
+第一行导入了 `React`，但源码中似乎没有显式使用它。这个导入可以省略吗？
 
-事实上,我们 *are* 使用 React 导入! 收拾一下这里发生的事
-
-我们整理完之后 JSX,我们留下以下代码:
+在传统 JSX 编译方式下，代码实际上会使用这项导入。编译 JSX 后，结果如下：
 
 ```js
 import React from 'react';
@@ -201,19 +177,17 @@ const root = createRoot(container);
 root.render(element);
 ```
 
-当 JSX 已编译为 plain JS,依赖本身是清楚的。 那个 `<p>` 标记变为一个 `React.createElement` 打电话!  It乎? 由 JSX.
+`<p>` 被转换成了 `React.createElement` 调用，只是 JSX 源码把这项依赖隐藏了起来。
 
-在以前的版本中, React如果你忘记包括 React 导入 :
+在早期 React 版本中，如果忘记导入 React，会看到：
 
-错误 : React 未定义
+`Error: React is not defined`
 
-这个错误消息给初学者造成了很多混乱. 大部分的教程都掩盖了 JSX 实际上是可行的。 所以,如果你不明白这一点 `<p>` 变成 `React.createElement('p')`,您不会知道这个错误信息是什么, 或怎样修复它。
+这条错误曾让很多初学者困惑。如果不知道 `<p>` 会变成 `React.createElement('p')`，就很难理解错误从何而来。
 
-这对初学者来说 是个常见的绊脚石 React 团队决定花一些时间看看 如何改善事物。 他们想出了一个非常聪明的解决方案!
+React 17 引入了新的“JSX 转换器”，由 Babel 等编译器使用。它会在构建过程中自动注入所需的导入。
 
-与 React 17号, React 团队引入了一个新的“JSX 变压器”,由Babel和其他编译器使用。 基本上,这是 *automatically injects the import* 在建设过程中。
-
-例如,假设我们有这个代码:
+假设源码是：
 
 ```jsx
 const element = (
@@ -223,22 +197,22 @@ const element = (
 );
 ```
 
-利用现代 JSX 变压器,将编译为:
+使用现代 JSX 转换器后，会编译为：
 
 ```jsx
 import { jsx as _jsx } from 'react/jsx-runtime';
 
 const element = _jsx(
   'p',
-  { id: 'hello' },
-  'Hello World!'
+  {
+    id: 'hello',
+    children: 'Hello World!',
+  }
 );
 ```
 
-注意,我们的原始代码 *didn't* 包括该导入语句。 它被编译器自动包含.
+原始代码并没有导入 `_jsx`，这条语句由编译器自动加入。
 
-`_jsx` 是一个精致的优化版本 `React.createElement`。它包括一些快捷键,当我们使用某些 React 特征如裂缝或门户. 否则,它做同样的事情 `React.createElement`: 它创造了一个 React 键。
+`_jsx` 是面向编译器的 React 元素创建辅助函数。注意，元素内容会成为 props 对象中的 `children`；可选的第三个参数保留给元素的 key。
 
-所以,这些天,我们 *don't* 必须导入 React编辑 JSX 编译器会为我们解决这个问题.
-
-不过,我个人继续进口 React 当我工作的时候 JSX部分是旧习惯很难打破 部分是我们仍然 *do* 需要导入 React 为了使用许多 React 特征,如钩子(深度包括在模块2和模块3中)。 总是进口 React我知道每当我需要它的时候 它都会在那里
+使用自动 JSX 转换时，仅仅编写 JSX 不需要在源码中保留 `React` 绑定。使用 React API 时仍需导入，例如 `import { useState } from 'react'`，或先 `import React from 'react'` 再调用 `React.useState`。应遵循项目的编译配置和统一导入风格。

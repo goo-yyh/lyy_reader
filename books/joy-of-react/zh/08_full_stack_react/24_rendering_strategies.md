@@ -1,170 +1,169 @@
-# 制定战略
+# 渲染策略
 
-Source: https://courses.joshwcomeau.com/joy-of-react/06-full-stack-react/07-rendering-strategies
+“服务器渲染”并没有说明服务器在什么时候生成结果，也没有说明结果会复用多久。应把三个决定分开：
 
-我们首先对Next做的一件事就是建立一个“服务器时间戳”。 我们这样做的方式是在我们的脚印上约会 `layout.js` 组件,即服务器组件:
+1. **渲染时机：**在请求之前，还是请求到达时。
+2. **复用方式：**不缓存、按时间缓存，还是按需失效。
+3. **交付方式：**一次返回完整响应，还是逐步流式发送。
 
-但是,如果你尝试部署这个项目, 会发生一些怪事:
+同一路由可以同时拥有预渲染外壳、缓存数据和请求时个性化区域。
 
-注意时间戳没有改变, 即使我刷新页面?
+## 预渲染与请求时渲染
 
-**Here's the deal:** 当我们处于“发展模式”,下一个总是使用“动力” SSR 战略。 根据请求,每个路线都按需提供。
+预渲染会在某个具体请求之前创建产物，可以发生在构建期间，也可以发生在重新验证期间。结果能够快速返回并在请求之间共享。
 
-内 *“production* 但是,情况不同。
+请求时渲染会在请求到达后执行。读取请求 Cookie、请求头或真正实时的数据时，需要这种方式。
 
-之前我们谈过几个 [different flavors of SSR](https://courses.joshwcomeau.com/joy-of-react/06-full-stack-react/01.02-taste-the-rainbow)我们看到三种不同的策略:
+开发模式为快速迭代而优化，可能掩盖缓存行为。验证渲染策略时，应使用生产构建并检查路由汇总。
 
-1. “按需” SSR时, HTML 按请求生成。
-2. “Statistic site 生成”,其中: HTML 用于创建应用程序时的每个路径。
-3. “递增静态再生”,每条路线都是按要求提出的,但 HTML 用于未来的请求。
+## 当前 Next.js 的两套缓存模型
 
-在过去,框架必须选择一个策略,并在整个应用中的每一条路线都使用它. 但是,与下一个, **it uses different strategies depending on the route.**
+Next.js 不同版本的渲染与缓存默认值发生过变化。首先检查安装版本和 `next.config.*`。
 
-因此,对于我们的“服务器时间戳”例子来说,一切都很好。 *development*因为它正在做 SSR 动态,点播。 但是,当我们部署应用程序, 它使用 *production* 建设。 而对于这一特定路线,下一个选择的是“静态”渲染策略。 那个 HTML 在建构过程中生成,脚印被冻结。
+### 已启用 Cache Components
 
-当我们建立我们的应用程序时, 下一个试图找出每个路线的最佳策略。 默认行为是使用一种"静态"策略,因为它更能表现. 如果我们正在做一些在构建过程中无法计算到的事情(比如试图读取请求的饼干,访问请求头等),它就会翻转到“动态”策略.
+Next.js 16 提供一套可选启用的模型：
 
-总结如下:
+```js
+// next.config.mjs
+const nextConfig = {
+  cacheComponents: true,
+};
 
-- 在开发中,Next总是使用“动态”点播 SSR 战略
-- 在生产中,Next将尝试逐条选择最佳策略.
-- 那个
-  
-  默认
-  
-  战略是“静态的”,预先生成所有 HTML 在建设过程中。
-- 使用某些 Next API 会导致 Next 转换为特定路径的“ 动态” 策略 。 例如,如果我们试图访问饼干, Next知道它需要做 SSR 每一次请求都要充满活力
-- 因为我们的“服务时间戳”例子没有使用任何这些API, 下一个无法说我们希望它能动态地完成。
+export default nextConfig;
+```
 
-好消息是,我们不必依赖Next来正确推断我们的意图。 我们可以明确告诉它该用什么策略!
+在这套模型中：
 
-## 切换渲染策略
-
-我们可以指示下一步使用“按需” SSR 通过导出一个特殊的变量来导出此路由 :
+- 页面默认是动态的。
+- Next.js 仍会把组件树中能够同步完成的部分预渲染为静态外壳。
+- 未缓存的异步工作和请求时 API 必须放在 `<Suspense>` 后面。
+- 对需要复用并包含在外壳中的函数或组件添加 `"use cache"`。
+- 旧的 `dynamic`、`revalidate` 和 `fetchCache` 等路由导出由 `"use cache"` 和 `cacheLife` 取代。
 
 ```jsx
-// src/app/layout.js
-export const dynamic = 'force-dynamic';
+import { Suspense } from 'react';
+import { cacheLife } from 'next/cache';
+import { connection } from 'next/server';
 
-function RootLayout({ children }) {
+async function ProductDetails({ id }) {
+  'use cache';
+  cacheLife('hours');
+
+  const product = await db.product.findUnique({ where: { id } });
+  return <ProductCard product={product} />;
+}
+
+async function RequestTimestamp() {
+  await connection();
+  return <time>{new Date().toISOString()}</time>;
+}
+
+export default function Page() {
   return (
-    <html lang="en">
-      <body>
-        {children}
-        <footer>
-          Page rendered on{' '}
-          {new Date().toLocaleString()}
-        </footer>
-      </body>
-    </html>
+    <>
+      <Suspense fallback={<ProductSkeleton />}>
+        <ProductDetails id="featured" />
+      </Suspense>
+      <Suspense fallback={<span>Preparing timestamp…</span>}>
+        <RequestTimestamp />
+      </Suspense>
+    </>
   );
 }
 ```
 
-我们可以导出这个 `dynamic` 任意变量 `page.js` 或 `layout.js` 文档。 有几个有效的值:
+缓存函数的参数类型应保持可序列化。普通 `"use cache"` 作用域不能直接读取 `cookies()` 和 `headers()` 等请求 API；应在外部读取，并且只有在该值适合缓存时，才把必要值作为参数传入。
 
-- 自动
-  
-  (default) — Next将尝试并选择基于代码的最优化渲染策略.
-- 动力学
-  
-  下一步将使用“按需”服务器侧渲染。
-- 强态静态
-  
-  ——下一步将在构建过程中进行服务器侧渲染,就像静态站点生成器一样.
-- 错误
-  
-  - 类似
-  
-  强态静态
-  
-  ,但如果代码尝试做动态事项(例如尝试访问 cookie),则会丢出错误。
+参阅 [Cache Components](https://nextjs.org/docs/app/getting-started/partial-prerendering) 和 [`use cache`](https://nextjs.org/docs/app/api-reference/directives/use-cache)。
 
-请注意, 你并不总是需要设置这个值 。 在许多情况下,Next将正确选择最佳办法。 这个配置选项是作为逃生舱提供的,在这种情况下,Next不能推断它需要切换到动态渲染策略.
+### 未启用 Cache Components
 
-你可以多了解这些 [in the Next docs](https://nextjs.org/docs/app/api-reference/file-conventions/route-segment-config).
-
-## 动态片段
-
-早些时候,我们看到如何使用 [dynamic segments](https://courses.joshwcomeau.com/joy-of-react/06-full-stack-react/04.03-dynamic-segments) 创建与各种URL相匹配的“包罗万象”路径,捕捉作为变量的值,并提供给我们的组件。
-
-我们使用的例子是一个社交网络,其中URL采用了格式 `/profile/[profileId]`.
-
-![Screenshot of a social media profile](../../images/08_full_stack_react_24_01_screenshot_of_a_social_media_profile.png)
-
-当我们使用动态段时, Next 将自动切换到“按需”渲染策略。
-
-这有道理,当我们考虑它。 与“事先编译的”特别工作组? 战略,我们需要创建 HTML 每一个可能的 URL 的文件,如果 URL 的一部分是动态的, 并且可以是任何东西, 我们不能做到这一点 !
-
-尽管如此,还有其他一些情况 可能性并不巨大。
-
-例如,我们 [Screen Saver exercise](https://courses.joshwcomeau.com/joy-of-react/06-full-stack-react/04.04-routing-exercises#screensaver)我们用的是动态部分,但只有140个 HTML 颜色 理论上,我们 *could* 全部放弃 HTML 文件在构建时, 用于最佳性能 !
-
-我们能做到这一点 在帮助 `generateStaticParams` 函数 :
+未启用 `cacheComponents` 时，之前的 App Router 模型仍然可用。在当前 Next.js 版本中，`fetch` 默认不会持久缓存；需要明确选择：
 
 ```jsx
-import React from 'react';
+const response = await fetch('https://api.example.com/products', {
+  cache: 'force-cache',
+});
+```
 
-import ScreenSaver from '../../components/ScreenSaver';
+按时间重新验证：
 
-async function ScreenSaverExercise({ params }) {
-  const { color } = await params;
+```jsx
+const response = await fetch('https://api.example.com/products', {
+  next: { revalidate: 3600 },
+});
+```
 
-  return (
-    <main className="screen-saver-wrapper">
-      <ScreenSaver color={color} />
-    </main>
-  );
-}
+请求时数据：
 
-const COLORS = [
-  "AliceBlue",
-  "AntiqueWhite",
-  "Aqua",
-  // ...
-  "WhiteSmoke",
-  "Yellow",
-  "YellowGreen",
-];
+```jsx
+const response = await fetch('https://api.example.com/stock', {
+  cache: 'no-store',
+});
+```
 
-export function generateStaticParams() {
-  return COLORS.map((color) => ({
-    color,
+在这套模型中，路由段导出仍然可用：
+
+```jsx
+export const dynamic = 'force-dynamic';
+```
+
+应谨慎使用覆盖整条路由的配置。逐项配置缓存通常更容易解释混合路由。准确行为见[旧缓存模型指南](https://nextjs.org/docs/app/guides/caching-without-cache-components)。
+
+## 动态路由段
+
+`app/products/[id]/page.jsx` 这样的动态路径，并不表示所有取值都必须在请求时渲染。如果有限集合可以提前获知，就从 `generateStaticParams` 返回它：
+
+```jsx
+export async function generateStaticParams() {
+  const products = await listProducts();
+
+  return products.map((product) => ({
+    id: product.id,
   }));
 }
 
-export default ScreenSaverExercise;
+export default async function ProductPage({ params }) {
+  const { id } = await params;
+  const product = await getProduct(id);
+
+  return <ProductCard product={product} />;
+}
 ```
 
-下一个预期 `generateStaticParams` 返回包含所有有效动态段数据的数组。 在这种情况下,生成的数组会像这样:
+执行 `next build` 时，Next.js 会先调用 `generateStaticParams`，再渲染对应页面。当前 Next.js 中，页面里的 `params` 是异步的。
 
-```json
-[
-  { "color": "AliceBlue" },
-  { "color": "AntiqueWhite" },
-  { "color": "Aqua" },
-  { "color": "Aquamarine" },
-  // ...and so on, for all 140 options
-]
+还要决定构建时未返回的 ID 应该如何处理。在旧模型中，`dynamicParams = false` 会把路由限制为已经生成的值：
+
+```jsx
+export const dynamicParams = false;
 ```
 
-建造期间,下一个将生成140个 HTML 每个文件 `ScreenSaverExercise` 具有不同值的组件 `color` 参数,由此数组指定。
+启用 Cache Components 后，动态路由规则不同：`generateStaticParams` 必须至少返回一个值，Next.js 才能验证该路由。采用旧的空数组模式之前，应查看当前的 [`generateStaticParams` 参考](https://nextjs.org/docs/app/api-reference/functions/generate-static-params)。
 
-**We don't have to set the `dynamic` constant in this case.** 通过指定 `generateStaticParams`我们给了Next足够多的提示 它可以使用静电生成。
+## 渲染不等于持久化
 
-我冒昧创建和部署这个项目。 你可以自己检查出来在这里:
+缓存渲染产物，不会把本地文件或进程变量变成持久存储。请求时路由仍可能运行在临时实例上；预渲染路由也可以在重新验证时读取持久数据库。
 
-- 源代码于 Github
-- 在Vercel上部署的版本
+应根据正确性选择存储：
 
-您可以更多地了解此功能 [in the Next docs](https://nextjs.org/docs/app/building-your-application/routing/dynamic-routes#generating-static-params).
+- 应用状态使用数据库或持久键值存储。
+- 可复用的派生数据或渲染产物使用框架缓存。
+- 单次服务器渲染内的去重使用 `React.cache`。
+- 不需要服务器读取的设备偏好使用浏览器存储。
 
-> 有用吗?
->
-> 你可以通过检查建筑输出来判断是否正确配置了东西.
->
-> 例如,当我部署这个屏幕保护应用程序时,它记录了以下表格:
->
-> ![Screenshot of the Next build output, showing individual SSG routes for each named HTML color](../../images/08_full_stack_react_24_02_screenshot_of_the_next_build_output_showing_individual_ssg_routes_for_each_named.png)
->
-> 我看到每个名字都生成的网页 HTML 颜色,填充的圆圈告诉我它使用SSG. 看上去不错!
+这些层解决不同问题，也有不同的失效边界。
+
+## 验证策略
+
+使用生产环境证据：
+
+1. 运行 `next build`，检查每条路由是静态还是动态。
+2. 启动构建并进行多次请求。
+3. 在安全测试环境中记录数据源调用。
+4. 在重新验证和新部署之后测试。
+5. 通过限速连接验证流式 fallback。
+6. 每次升级 Next.js 后重新验证。
+
+不要根据开发模式推断生产数据新鲜度。缓存意图应明确表达，并记录项目是否启用了 Cache Components。

@@ -1,152 +1,166 @@
-# Fit and Position
+# Fitting and Positioning Images
 
-Source: https://courses.joshwcomeau.com/css-for-js/06-typography-and-media/14-img-fit
+An image has natural dimensions, while its `<img>` element has a CSS content box. When those aspect ratios differ, `object-fit` determines how the image data fits inside the box.
 
-It's important to understand that the `<img>` tag is fundamentally *weird*.
-
-`img` is known as a "replaced element". Unlike other DOM nodes, the browser replaces the `<img>` tag with a foreign entity: the image itself. Images aren't like other DOM nodes, and they don't always follow the rules.
-
-For example, images are inline elements, and inline elements "go with the flow"; we generally can't give an inline element a `height`, since that would mess with the layout. And yet, images can be given a height.
-
-Images come with their own intrinsic size, based on the dimensions of the image file. In this example, our image has a natural size of 400 × 300:
-
-Images also have an *intrinsic aspect ratio*. This means that if we only supply one dimension, either `width` or `height`, the other dimension scales up or down as-needed, to preserve the aspect ratio:
-
-Even though we haven't set a `height`, it scales down to 150px, to preserve the same proportions.
-
-What happens if we provide both a width *and* a height? What if it doesn't match the image's natural aspect ratio?
-
-By default, the image will distort, stretching like a sock being pulled over a foot:
+![A 400 by 300 image resource](../../images/07_typography_and_media_14_01_blank_image_showing_its_own_measurements_400_by_300.png)
 
 ```html
-<style>
-  img {
-    width: 200px;
-    height: 250px;
-  }
-</style>
-
 <img
-  alt="Blank image showing its own measurements, 400 by 300"
-  src="https://courses.joshwcomeau.com/cfj-mats/size-400-300.png"
+  class="thumbnail"
+  src="../../images/07_typography_and_media_14_01_blank_image_showing_its_own_measurements_400_by_300.png"
+  alt="A diagram labelled 400 by 300"
+  width="400"
+  height="300"
 />
 ```
 
-This may seem like a weird decision for the browser to make, but there isn't really a "right" answer. It's impossible to display an image accurately when we change its proportions. Something's gotta give.
-
-That said, this default behaviour is almost never what we want it to do. A better alternative in most cases is to crop the image, trimming off any excess that can't fit in the specified rectangle.
-
-For many years, this was only possible with background images. Fortunately, modern CSS includes a couple tools that can help us out in this case. First, let's look at `object-fit`:
-
-> Video skipped.
-
-Here's the widget from the video:
-
-![Blank image showing its own measurements, 400 by 300](../../images/07_typography_and_media_14_01_blank_image_showing_its_own_measurements_400_by_300.png)
-
-object-fit
-
-fill (default)
-
-contain
-
-cover
-
-none
-
-Show image “ghost”
-
-Yes
-
-No
-
-> “Object”?
->
-> The `object-fit` property works on images, but it isn't exclusive to images: it can also be used on `<video>` tags!
->
-> In general, it's less relevant with videos, but it can come in handy when working with "video GIFs" (short videos that look/act like animated GIFs, but come in at a fraction of the size).
-
-### Object Position
-
-When using an `object-fit` value like `cover`, the browser will crop our image so that we see the very center of the image, and trim off the edges. But in some cases, we'll want to use a different anchor point.
-
-`object-position` lets us specify how the image should be translated or cropped within its available space. It's very similar to `background-position`, if you're familiar with that property.
-
-In its purest form, `object-position` takes two numbers: one for the horizontal offset, and one for the vertical offset. Play around with the horizontal position here, with the different `object-fit` values, to get a sense of how it works:
-
-![Blank image showing its own measurements, 400 by 300](../../images/07_typography_and_media_14_02_blank_image_showing_its_own_measurements_400_by_300.png)
-
-object-fit
-
-fill
-
-contain
-
-cover
-
-none
-
-object-position
-
-We can also use keywords:
-
 ```css
-.thing {
-  /* Anchor to the top-left corner */
-  /* Same as "0% 0%" */
-  object-position: left top;
+.thumbnail {
+  inline-size: 18rem;
+  block-size: 10rem;
+  object-fit: cover;
 }
 ```
 
-> Browser support
->
-> The `object-fit` and `object-position` properties are supported across every browser except Internet Explorer, [according to caniuse](https://caniuse.com/object-fit).
->
-> The good news is that images will still work for IE users, they'll just be a bit stretched.
+The CSS box is `18 / 10`, while the image is `4 / 3`; a decision is required.
 
-## Exercises
+## The `object-fit` values
 
-### Swoops
+```css
+.fill {
+  object-fit: fill;
+}
 
-One of my little design tricks is to use SVG swoops like this one for decorative effect:
+.contain {
+  object-fit: contain;
+}
 
-![Decorative blue swoops](../../images/07_typography_and_media_14_03_decorative_blue_swoops.svg)
+.cover {
+  object-fit: cover;
+}
 
-I generally want this image to grow wider and wider on larger monitors. On smaller devices, though, it looks a bit *too* swoopy, so I'd prefer to crop it.
+.natural {
+  object-fit: none;
+}
 
-Here's the effect we're after:
+.smaller-only {
+  object-fit: scale-down;
+}
+```
 
-Update the playground to achieve this result:
+- `fill` is the initial value. It stretches independently in both axes and can distort the image.
+- `contain` preserves the ratio and shows the whole image, leaving unused space when necessary.
+- `cover` preserves the ratio and fills the box, cropping overflow.
+- `none` draws at the natural size without scaling.
+- `scale-down` chooses whichever is smaller: the result of `none` or `contain`.
+
+`object-fit` changes the rendered object, not the element's dimensions. The border, background, and layout size still belong to the `<img>` box.
+
+For product photos and editorial images, prefer `contain` when the entire object matters. Use `cover` for consistently shaped thumbnails only when cropping is acceptable.
+
+## Choose the focal point with `object-position`
+
+The default position is `50% 50%`, the center. Move the crop when the subject is elsewhere:
+
+```css
+.portrait {
+  inline-size: 16rem;
+  aspect-ratio: 4 / 5;
+  object-fit: cover;
+  object-position: 65% 30%;
+}
+```
+
+The first component positions the object horizontally; the second positions it vertically. Keywords are often clearer:
+
+```css
+.portrait {
+  object-position: right top;
+}
+```
+
+Reusable image data can expose a focal point:
 
 ```html
-<style>
-  body {
-    margin: 0;
-    padding: 0;
-  }
-
-  img {
-    width: 100%;
-    /* TODO */
-  }
-</style>
-
 <img
-  alt=""
-  src="https://courses.joshwcomeau.com/cfj-mats/swoops.svg"
+  class="crop"
+  style="--focal-x: 72%; --focal-y: 28%"
+  src="/images/musician.jpg"
+  alt="A cellist performing on stage"
+  width="1200"
+  height="800"
 />
 ```
 
-> The right solution
->
-> There are lots of valid solutions to this problem, but for this exercise, you should try to solve it using the tools we've been learning about in this lesson. You shouldn't need to use media queries, or `overflow: hidden`.
+```css
+.crop {
+  inline-size: 100%;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  object-position: var(--focal-x, 50%) var(--focal-y, 50%);
+}
+```
 
-**Solution:**
+If a crop removes information needed to understand the image, repositioning is not enough. Provide a purpose-made crop through `<picture>` art direction or show the complete image.
 
-> Video skipped.
+The sizing algorithm is specified in [CSS Images](https://www.w3.org/TR/css-images-4/#the-object-fit).
 
-> Scaling and vector images
->
-> You may be wondering: isn't it bad to have an image stretch like this, growing to any possible size? Won't it get pixellated and blurry on large monitors?
->
-> This is indeed a concern for raster images, formats like `jpg`, `gif`, and `png`. The swoops above, however, are stored as SVGs. One of the neat things about SVG images is that they can grow to any size without loss of quality. As we saw in the previous lesson, SVGs contain instructions for how to draw the image, not raw color values for individual pixels.
+## `background-size` is related but not equivalent
+
+`background-size: cover` and `background-position` use a similar fitting model for CSS backgrounds. The semantic choice still comes first:
+
+- content image: `<img>` plus `object-fit`;
+- decorative layer: `background-image` plus `background-size`.
+
+Switching to a background only to get cropping discards image semantics, alternative text, natural dimensions, and responsive image features.
+
+## Practice: scalable decorative swoops
+
+The SVG below should span the entire hero width, stay at the bottom, and crop symmetrically without stretching:
+
+```html
+<section class="hero">
+  <div class="hero__content">
+    <h1>Design systems that bend without breaking</h1>
+    <p>Stable content, flexible presentation.</p>
+  </div>
+
+  <img
+    class="hero__swoops"
+    src="../../images/07_typography_and_media_14_03_decorative_blue_swoops.svg"
+    alt=""
+  />
+</section>
+```
+
+```css
+.hero {
+  position: relative;
+  display: grid;
+  min-block-size: 28rem;
+  place-items: center;
+  overflow: clip;
+  color: white;
+  background: hsl(225deg 70% 35%);
+}
+
+.hero__content {
+  position: relative;
+  z-index: 1;
+  max-inline-size: 40rem;
+  padding: 2rem;
+  text-align: center;
+}
+
+.hero__swoops {
+  position: absolute;
+  inset: auto 0 0;
+  inline-size: 100%;
+  block-size: 45%;
+  object-fit: cover;
+  object-position: center bottom;
+  pointer-events: none;
+}
+```
+
+The SVG can scale without raster blur. `alt=""` is correct because the swoops do not add content, and `pointer-events: none` prevents the layer from blocking interaction.

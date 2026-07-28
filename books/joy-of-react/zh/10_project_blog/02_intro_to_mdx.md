@@ -1,126 +1,124 @@
-# 介绍到 MDX
+# MDX：可以嵌入组件的内容
 
-Source: https://courses.joshwcomeau.com/joy-of-react/project-blog/01-mdx
+Markdown 针对文字内容做了优化。它用简洁的语法表达段落、标题、列表、链接和代码：
 
-这个博客使用我们还没有学过的关键技术: *MDX*在创建交互内容时,它是一个绝对不可或缺的工具.
+```md
+## Remainders
 
-师便悟.
+`17 % 5` evaluates to **2**.
+```
 
-视频摘要
+MDX 是 Markdown 的超集，还允许使用 JSX：
 
-当我们想要建立一个内容繁忙的网站,比如博客或技术文件时,我们必须作出决定:我们将把内容本身视为 *code* 或 *data*.
+```mdx
+## Explore the operation
 
-让我们看看我的博客,
+Change both values and watch the remainder:
 
-![Screenshot of a blog design showing a blog post titled “Dynamic Bezier Curves”. It has a big green hero with swoopy curves](../../images/10_project_blog_02_01_screenshot_of_a_blog_design_showing_a_blog_post_titled_dynamic_bezier_curves_it.png)
+<DivisionGroupsDemo initialDividend={17} initialDivisor={5} />
+```
 
-总体来说,这个设计在我看来并不特别古老,但有一件事我喜欢:在你卷起来的时候,绿色的闪烁变平了:
+编译器会把文档转换为 React 组件。普通 Markdown 元素会变成 React 元素，`DivisionGroupsDemo` 则从显式的组件映射中解析。结果仍然是一篇文档，但其中选定的部分可以交互。
 
-当我在2018年建立博客时, 它包括这样的嵌入式演示:
+## 将内容视为数据或代码
 
-在这个项目中,内容被视为 **code.** 是这样的:
+传统 CMS 把文章视为数据。应用获取结构化字段，再决定如何渲染。当内容由非开发人员编辑、工作流需要审批，或者同一份内容要提供给多个客户端时，这种模式很合适。
+
+由仓库管理的 MDX 则把文章的一部分视为代码。它带来以下能力：
+
+- 内容修改和组件实现可以一起进行版本管理；
+- 可以直接组合经过批准的 React 组件；
+- 可以在构建阶段验证和预览；
+- 可以严格控制排版和语法高亮。
+
+它也会承担代码所具有的成本：
+
+- 作者需要使用仓库工作流；
+- 错误的导入或表达式可能让构建失败；
+- 组件 API 变化时可能需要迁移内容；
+- 任意 MDX 都必须被视为可执行输入。
+
+这是一个架构选择，而不是立场之争。产品可以让普通文章使用 CMS，只在交互式教程中使用 MDX。
+
+## 元数据应与文档放在一起
+
+文章通常需要标题、摘要、发布日期和 slug。一种常见约定是 YAML frontmatter：
+
+```md
+---
+title: Understanding the Modulo Operator
+abstract: A visual model for quotients and remainders.
+publishedOn: 2026-07-28
+---
+
+The modulo operator returns the remainder after integer division.
+```
+
+Frontmatter 不是 Markdown 或 MDX 的核心语法。`gray-matter` 这样的解析器可以把它与文档正文分开：
+
+```js
+import matter from 'gray-matter';
+
+const { data: frontmatter, content } = matter(rawFile);
+```
+
+解析步骤应该验证结果，而不是直接信任字符串字段。尤其要明确解析日期、拒绝重复 slug，并在报错时指出包含无效数据的文件名。
+
+MDX 也可以直接导出 JavaScript 值：
+
+```mdx
+export const metadata = {
+  title: 'Understanding the Modulo Operator',
+  publishedOn: '2026-07-28',
+}
+
+# Understanding the Modulo Operator
+```
+
+当 MDX 文件由 bundler 导入时，ES 模块导出非常自然；当应用通过文件系统发现原始文件时，frontmatter 通常更方便。应选择一种规范表示；同时维护两份元数据会产生漂移。
+
+## 组件映射是一套 API
+
+MDX 渲染器接收一份名称映射和元素覆盖：
 
 ```jsx
-// src/components/DynamicBezierCurve.js
-function DynamicBezierCurves() {
+const components = {
+  pre: CodeSnippet,
+  DivisionGroupsDemo,
+  CircularColorsDemo,
+};
+
+<MDXRemote source={content} components={components} />
+```
+
+这份映射就是提供给内容作者的公共 API。因为每篇文章都可能依赖它，所以稳定的名称、清晰记录的 props 和向后兼容的变更非常重要。不要为了“以后可能用到”而暴露整个应用命名空间；小而明确的允许列表更容易审查和保护。
+
+元素覆盖还能统一语义。例如，自定义 `a` 组件可以区分内部和外部导航，自定义 `pre` 组件可以集中处理高亮和复制控件。替换元素时要保留原有的可访问性，不要只追求视觉相似而削弱语义。
+
+## 服务端与客户端边界
+
+在 App Router 中渲染的 MDX 可以是服务端组件。大部分文字内容不产生客户端 JavaScript；只有嵌入的交互组件会增加客户端边界：
+
+```jsx
+'use client';
+
+import { useState } from 'react';
+
+export default function CounterDemo() {
+  const [count, setCount] = useState(0);
+
   return (
-    <>
-      <p>
-        First off - woohoo! This is my first published post on the
-        new blog. I'm super excited. Thanks for checking it out! 🥂
-      </p>
-
-      <p>
-        While building this blog, I wanted it to feel whimsical, with
-        plenty of charming interactions and animations. I built this
-        while working on my React Europe talk,{' '}
-        <TextLink href="https://www.youtube.com/watch?v=Z2d9rw9RwyE">
-          The Case for Whimsy
-        </TextLink>
-        , and so it was very much on my mind.
-      </p>
-
-      <p>
-        In this maiden blog post, we'll go through the basics of
-        working with Bézier curves and SVG in React.js. We'll learn
-        how to build dynamic curves that respond to user input:
-      </p>
-
-      <SingleAxisDemo
-        id="flattenable-curve"
-        showNote={true}
-        defaultValue={20}
-      >
-        {(value) => (
-          <InitialCurve
-            percentStraightened={value}
-            color={COLORS.pink[500]}
-          />
-        )}
-      </SingleAxisDemo>
-
-      <Divider />
-      <SectionHeading anchorId="understanding-svg-paths">
-        A Quick SVG Refresher
-      </SectionHeading>
-      <p>
-        For achieving this effect, we'll use SVG. We could also use
-        HTML Canvas, but I generally prefer to work with SVG. It's
-        more React-like in its API, there's less complexity in
-        setting it up, and it's more a11y-friendly.
-      </p>
-      {/* ✂️ content trimmed for brevity */}
-    </>
+    <button type="button" onClick={() => setCount((value) => value + 1)}>
+      Count: {count}
+    </button>
   );
 }
 ```
 
-每个博客文章都有自己的大规模组件;这个组件的真实版本是>700行长!
+从服务端渲染的 MDX 树传入该组件的 props 必须可序列化。可以传字符串、数字、布尔值、数组和普通对象；不要传仅服务端函数或 Node 资源。
 
-写博客文章, JSX我有一个 *ton* 灵活性。 我可以做任何事情,我会在任何其他 React 语境! 完全的权力 React 和 JavaScript 对我来说是可用的。 这就是我如何嵌入 说话? 组件类 `SingleAxisDemo`.
+## 信任边界
 
-但以这种方式创建内容有两大缺点:
+MDX 可以执行 JavaScript。只有当内容可信、可以使用应用权限运行时，它才安全。不要把用户提交或任意远程文档直接编译为 MDX。对于不受信任的内容，应使用禁用原始 HTML 并清理结果树的 Markdown 流水线，或者定义无法执行代码的受限内容 schema。
 
-首先,写作的经验是可怕的。 这么多额外的语法! 需要包含所有的关闭标记和处理 JSX 特殊之处 `{' '}` 变得真的很烦人。
-
-无法“汇总”或收集博客文章的数据。
-
-大多数博客文章都有索引页面,
-
-![Screenshot showing 3 posts listed on a blog homepage](../../images/10_project_blog_02_02_screenshot_showing_3_posts_listed_on_a_blog_homepage.png)
-
-我用第一个版本的博客, 我不得不将这篇文章的列表 硬化,编辑 `index.js` 列入最新员额的另一个清单项目。 理想的情况是,这份清单应该根据内容动态地为我编写。
-
-**Alternatively, we can treat the content as *数据*.**
-
-其中一个方法就是使用CMS? 像WordPress或Contentful一样。 另一种方法是使用 *Markdown*.
-
-Markdown是一种标记语言. 我们一直用它 `README.md` 文档。 看起来是这样的:
-
-![screenshot of an example Markdown document](../../images/10_project_blog_02_03_screenshot_of_an_example_markdown_document.png)
-
-Markdown 意在编译到 HTML。语法对应 HTML 标记。
-
-其设计是为了通过最低语法提供更好的写作经验. 段落自动创建。 符号用于启用打字较少的标记(例如, `**note**` 远短于 `<strong>note</strong>`).
-
-Markdown 还包括一种存储方式 *metadata* 关于帖子,使用 **frontmatter**。这是文件顶端的数据让我们可以存储博客文章的标题和发布日期等内容。
-
-最大的缺点是 我们被限制在 少数内置 HTML 标记。 我们可以制作图像、列表和表格,但无法创建自定义的嵌入部件,例如 `SingleAxisDemo`:
-
-但是,如果我们 *could* 包含 React Markdown 文件中的组件吗 ?
-
-这正是我们得到的MDX。 它是Markdown的超级集:每个有效的Markdown文档也是有效的MDX文档. 唯一的区别是,与MDX, 我们可以制造任何 JSX 我们想要。 这是 **M**方舟**D**自身 + JS**X**.
-
-此是两世之最. 我们有马克唐的愉快的写作经历 *and* 拥有充分权力的国家 React老实说,这是相当神奇的, 我不能想象试图建立一个博客没有它。
-
-**How does it work though?** 这取决于MDX的执行. 下课时我们会学到更多
-
-> 视频跳过 。
-
-> MDX的缺点?
->
-> 上面的视频中,我画了一张MDX的漂亮优美的照片. 什么是缺点? 我们什么时候可以 *not* 用它吗?
->
-> 最大的缺点是它是一种非三角技术. 我们需要用一个第三方包来使它发挥作用,这些第三方包将来可能会贬值,或者开始抛出怪异的错误.
->
-> 另一件事是,如果你期望非开发者写内容,那就不太合适了. Markdown也是如此:我们作为开发者已经习惯了, 但对于那些习惯与微软Word等富文本编辑者合作的人来说,这是一个恐吓语法。 在这样的情况下,最好使用CMS? 像WordPress或Contentful一样。 也许可以把它连接起来 这样CMS就可以使用定制组件, 虽然这不是我有很多经验。
+[MDX 文档](https://mdxjs.com/docs/what-is-mdx/)解释了这种语言模型。下一章将重点讨论 Next.js 中的集成选择。

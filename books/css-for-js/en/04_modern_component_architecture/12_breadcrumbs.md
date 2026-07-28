@@ -1,31 +1,24 @@
 # Breadcrumbs
 
-Source: https://courses.joshwcomeau.com/css-for-js/03-components/11-breadcrumbs
+Breadcrumbs show a page's position within a content hierarchy and provide links back to broader parent sections. They are common in stores, documentation, and other deeply nested information architectures.
 
-Alright, enough theory: let's build some components!
+![An Amazon listing page with the breadcrumbs highlighted](../../images/04_modern_component_architecture_12_01_a_screenshot_of_an_amazon_listing_page_with_the_breadcrumbs_highlighted.png)
 
-We'll start with a `Breadcrumbs` component. Breadcrumbs are the helpful navigation links you often find near the top of e-commerce listing pages. They show the hierarchy of the content's structure, and let you quickly hop up to the parent or grandparent category page.
+![A yo-yo store listing page with the breadcrumbs highlighted](../../images/04_modern_component_architecture_12_02_a_screenshot_of_a_yoyo_store_listing_page_with_the_breadcrumbs_highlighted.png)
 
-![A screenshot of an Amazon listing page with the breadcrumbs highlighted](../../images/04_modern_component_architecture_12_01_a_screenshot_of_an_amazon_listing_page_with_the_breadcrumbs_highlighted.png)
+## Structure and accessibility
 
-![A screenshot of a yoyo store listing page, with the breadcrumbs highlighted](../../images/04_modern_component_architecture_12_02_a_screenshot_of_a_yoyo_store_listing_page_with_the_breadcrumbs_highlighted.png)
+The [WAI-ARIA breadcrumb pattern](https://www.w3.org/WAI/ARIA/apg/patterns/breadcrumb/) recommends:
 
-In this lesson, we’ll build a component that can render breadcrumbs. Here’s the UI we’ll be creating:
+- a navigation landmark with an accessible label;
+- an ordered list that represents the hierarchy;
+- links for previous levels;
+- `aria-current="page"` on the item representing the current page;
+- decorative separators that are not exposed as navigation content.
 
-**For this lesson, you have a choice:**
+The DOM order should match the hierarchy from broadest to most specific. Visual reordering would make the component harder to understand for keyboard and screen-reader users.
 
-- You can treat this as an exercise, and attempt to implement the UI shown in that clip.
-- Or, you can treat this like a typical video lesson, and see how I would implement this UI.
-
-Here's the blank canvas we’ll start with:
-
-Here's the video, where I walk through how to build this component:
-
-> Video skipped.
-
-Check out the [WAI-ARIA guidelines for Breadcrumbs](https://www.w3.org/WAI/ARIA/apg/patterns/breadcrumb/), along with a [specific implementation](https://www.w3.org/TR/wai-aria-practices/examples/breadcrumb/index.html).
-
-In the video above, I neglected to add `aria-current="page"`, to indicate that the final breadcrumb is a reference to the current page. I've added it in the code below:
+## Implementation
 
 ```jsx
 import styled from 'styled-components';
@@ -38,12 +31,18 @@ const Breadcrumbs = ({ children }) => {
   );
 };
 
-const Crumb = ({ href, isCurrentPage, children }) => {
+const Crumb = ({
+  href,
+  isCurrentPage = false,
+  children,
+}) => {
   return (
     <CrumbWrapper>
       <CrumbLink
         href={href}
-        aria-current={isCurrentPage ? 'page' : undefined}
+        aria-current={
+          isCurrentPage ? 'page' : undefined
+        }
       >
         {children}
       </CrumbLink>
@@ -55,58 +54,74 @@ const App = () => (
   <Breadcrumbs>
     <Crumb href="/">Home</Crumb>
     <Crumb href="/living">Living Room</Crumb>
-    <Crumb href="/living/couch">Couches</Crumb>
-    <Crumb href="/living/couch/sectional">
+    <Crumb href="/living/couches">
+      Couches
+    </Crumb>
+    <Crumb
+      href="/living/couches/sectionals"
+      isCurrentPage
+    >
       Sectionals
     </Crumb>
   </Breadcrumbs>
 );
 
 const BreadcrumbList = styled.ol`
-  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
   margin: 0;
-  list-style-type: none;
+  padding: 0;
+  list-style: none;
 `;
 
 const CrumbWrapper = styled.li`
-  display: inline;
-  --spacing: 12px;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
 
-  &:not(:first-of-type) {
-    margin-left: var(--spacing);
-
-    &::before {
-      content: '/';
-      opacity: 0.25;
-      margin-right: var(--spacing);
-
-      /*
-        Note: The ideal version of this solution
-        would instead use a transformed border,
-        to avoid using a real character which
-        could be announced by screen readers.
-
-        For example, something like this:
-
-          content: '';
-          display: inline-block;
-          transform: rotate(15deg);
-          border-right: 1px solid;
-          margin-right: var(--spacing);
-          height: 0.8em;
-       */
-    }
+  & + &::before {
+    content: '';
+    width: 0.45em;
+    height: 0.45em;
+    border-top: 1px solid;
+    border-right: 1px solid;
+    opacity: 0.45;
+    transform: rotate(45deg);
   }
 `;
 
 const CrumbLink = styled.a`
   color: inherit;
-  text-decoration: none;
+  text-underline-offset: 0.2em;
+
+  &[aria-current='page'] {
+    font-weight: 700;
+    text-decoration: none;
+  }
 
   &:hover {
-    text-decoration: revert;
+    text-decoration-thickness: 0.15em;
+  }
+
+  &:focus-visible {
+    outline: 3px solid royalblue;
+    outline-offset: 3px;
+    border-radius: 2px;
   }
 `;
 
 export default App;
 ```
+
+The separator is drawn with borders on an empty pseudo-element, so it does not introduce a slash character that could be announced as content. The adjacent-sibling selector `& + &::before` adds a separator only before crumbs that follow another crumb.
+
+## Exercise
+
+Extend the component without weakening its semantics:
+
+1. Add a `maxItems` option that collapses middle crumbs into an ellipsis menu on narrow layouts.
+2. Ensure the hidden crumbs remain keyboard accessible through a real button and menu implementation.
+3. Test long translated labels and wrapping.
+4. Verify that the current page remains identifiable without relying on color alone.

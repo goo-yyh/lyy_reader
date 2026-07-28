@@ -1,100 +1,237 @@
-# One Last Exercise
+# Exercise: Animate a Reading List
 
-Source: https://courses.joshwcomeau.com/joy-of-react/07-framer-motion/04.03-reading-list
+Build a book browser with an available grid and a reading list. Selecting a book moves the same logical item between the two layouts.
 
-Alright, let's take what we've learned so far and use it to build a more real-world UI:
+This exercise combines stable state ordering, `layout`, `layoutId`, `LayoutGroup`, and `AnimatePresence`.
 
-As with previous exercises, we'll start with an implementation that includes all of the standard React logic, but no animation. Your job is to set up the layout animation.
+## Requirements
 
-Like with all layout animations, the devil is in the details here. There are a couple of things to pay attention to.
+- Every book movement uses a shared layout animation.
+- Books moving into the reading list use a slower spring than books returning to the grid.
+- Remaining reading-list rows and their Remove buttons slide into place instead of snapping.
+- A newly selected book is appended to the reading list.
+- A removed book is appended to the available grid.
+- The reading-list panel enters and exits without delaying the underlying state update.
+- Multiple `BookPage` instances can coexist without sharing layout identities.
+- Controls have clear accessible names and work without animation.
 
-When a book is moving from the grid to the reading list, it should have a **slower transition.** Notice in the GIF above that the selected book is still moving after the grid has settled.
+## Data and state
 
-Also, the “Close” buttons in the reading list shouldn't jump up or down awkwardly:
+Keep ordered IDs for both destinations:
 
-And finally, like we dealt with in the `WidgetProcessor` exercise, we want to **be intentional about the order of the books.** You'll find the exact specification in the Acceptance Criteria:
+```jsx
+const BOOKS = [
+  { isbn: '9780143127741', title: 'Sapiens', author: 'Yuval Noah Harari' },
+  { isbn: '9780062316097', title: 'The Body Keeps the Score', author: 'Bessel van der Kolk' },
+  { isbn: '9780262533058', title: 'Introduction to Algorithms', author: 'Cormen et al.' },
+  { isbn: '9781617294433', title: 'Grokking Simplicity', author: 'Eric Normand' },
+];
 
-**Acceptance Criteria:**
+const INITIAL_COLUMNS = {
+  available: BOOKS.map((book) => book.isbn),
+  reading: [],
+};
+```
 
-- Layout animations should be used for all book movement, including transitioning to/from the Reading List.
-- A smoother, more lethargic transition should be used for books moving to the reading list. You can use the default transition for when books shift around in the grid.
-- When books are removed from the reading list, the “X” buttons should smoothly slide as well, they shouldn't snap to their new position.
-- When adding a new book to the reading list, it should always be added to the
-  
-  end
-  
-  of the stack.
-- When dismissing a book from the reading list, it should always return to the
-  
-  end
-  
-  of the grid.
+## Complete solution
 
-```html
-import React from 'react';
-
-import DATA from './data';
-
-import BookGrid from './BookGrid';
-import ReadingList from './ReadingList';
+```jsx
+import { useId, useState } from 'react';
+import {
+  AnimatePresence,
+  LayoutGroup,
+  motion,
+} from 'motion/react';
 import styles from './BookPage.module.css';
 
-function BookPage() {
-  const [books, setBooks] = React.useState(DATA);
+const BOOKS = [
+  { isbn: '9780143127741', title: 'Sapiens', author: 'Yuval Noah Harari' },
+  { isbn: '9780062316097', title: 'The Body Keeps the Score', author: 'Bessel van der Kolk' },
+  { isbn: '9780262533058', title: 'Introduction to Algorithms', author: 'Cormen et al.' },
+  { isbn: '9781617294433', title: 'Grokking Simplicity', author: 'Eric Normand' },
+];
 
-  function toggleBook(toggledBook) {
-    const nextBooks = books.map((book) => {
-      if (book.isbn !== toggledBook.isbn) {
-        return book;
+const BOOK_BY_ID = new Map(
+  BOOKS.map((book) => [book.isbn, book])
+);
+
+const INITIAL_COLUMNS = {
+  available: BOOKS.map((book) => book.isbn),
+  reading: [],
+};
+
+const QUICK_SPRING = {
+  type: 'spring',
+  stiffness: 420,
+  damping: 38,
+};
+
+const READING_SPRING = {
+  type: 'spring',
+  stiffness: 170,
+  damping: 26,
+};
+
+export default function BookPage() {
+  const groupId = useId();
+  const [columns, setColumns] = useState(INITIAL_COLUMNS);
+
+  function moveBook(isbn, from, to) {
+    setColumns((current) => {
+      if (!current[from].includes(isbn)) {
+        return current;
       }
 
       return {
-        ...book,
-        selected: !book.selected,
+        ...current,
+        [from]: current[from].filter((id) => id !== isbn),
+        [to]: [
+          ...current[to].filter((id) => id !== isbn),
+          isbn,
+        ],
       };
-    })
-    
-    setBooks(nextBooks);
+    });
   }
 
-  const selectedBooks = books.filter(book => book.selected);
-  const unselectedBooks = books.filter(book => !book.selected);
+  const availableBooks = columns.available.map(
+    (isbn) => BOOK_BY_ID.get(isbn)
+  );
+  const readingBooks = columns.reading.map(
+    (isbn) => BOOK_BY_ID.get(isbn)
+  );
 
   return (
-    <div className={styles.wrapper}>
-      <BookGrid
-        className={styles.grid}
-        books={unselectedBooks}
-        handleSelectBook={toggleBook}
-      />
-      {selectedBooks.length > 0 && (
-        <ReadingList
-          books={selectedBooks}
-          handleRemoveBook={toggleBook}
-        />
-      )}
-    </div>
+    <LayoutGroup id={groupId}>
+      <main className={styles.page}>
+        <section>
+          <h1>Available books</h1>
+          <motion.ul layout className={styles.grid}>
+            {availableBooks.map((book) => (
+              <BookItem
+                key={book.isbn}
+                book={book}
+                transition={QUICK_SPRING}
+                actionLabel={`Add ${book.title} to reading list`}
+                actionText="Add"
+                onAction={() =>
+                  moveBook(book.isbn, 'available', 'reading')
+                }
+              />
+            ))}
+          </motion.ul>
+        </section>
+
+        <AnimatePresence initial={false}>
+          {readingBooks.length > 0 && (
+            <motion.aside
+              key="reading-list"
+              layout
+              className={styles.readingList}
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+            >
+              <h2>Reading list</h2>
+              <motion.ul layout className={styles.stack}>
+                {readingBooks.map((book) => (
+                  <BookItem
+                    key={book.isbn}
+                    book={book}
+                    transition={READING_SPRING}
+                    actionLabel={`Remove ${book.title} from reading list`}
+                    actionText="Remove"
+                    onAction={() =>
+                      moveBook(book.isbn, 'reading', 'available')
+                    }
+                  />
+                ))}
+              </motion.ul>
+            </motion.aside>
+          )}
+        </AnimatePresence>
+      </main>
+    </LayoutGroup>
   );
 }
 
-export default BookPage;
+function BookItem({
+  book,
+  transition,
+  actionLabel,
+  actionText,
+  onAction,
+}) {
+  return (
+    <motion.li
+      layout
+      layoutId={`book-${book.isbn}`}
+      className={styles.book}
+      transition={transition}
+      style={{ borderRadius: 12 }}
+    >
+      <motion.div layout="position" transition={transition}>
+        <h3>{book.title}</h3>
+        <p>{book.author}</p>
+      </motion.div>
+      <button
+        type="button"
+        aria-label={actionLabel}
+        onClick={onAction}
+      >
+        {actionText}
+      </button>
+    </motion.li>
+  );
+}
 ```
 
-**Solution:**
+```css
+.page {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(16rem, 22rem);
+  gap: 2rem;
+  align-items: start;
+}
 
-> Video skipped.
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr));
+  gap: 1rem;
+  padding: 0;
+  list-style: none;
+}
 
-> Unique layout IDs?
->
-> In the earlier examples, we've guaranteed that each `layoutId` was unique to each component instance with the `useId` hook. You might be wondering why I didn't do something like that here!
->
-> In this particular case, we need to *share* the layout ID across multiple components, `BookGrid` and `ReadingList`. And so, I don't *want* them to be fully unique!
->
-> I suppose the “proper” thing to do would be to lift `useId()` into the parent `BookPage` component. I could then pass that unique ID down to both children, to integrate it into both layout IDs.
->
-> But honestly, that seems like more trouble than it's worth. It protects us against the hypothetical scenario of rendering multiple `<BookPage>` elements, but I can't imagine a case where I'd want to do that.
->
-> This is why it's good to understand the *reasoning* behind “best practices”. We can keep our code a bit simpler by bending the rules, because we know that the drawbacks don't really apply in this situation.
+.readingList {
+  position: relative;
+  padding: 1rem;
+  border: 1px solid hsl(220deg 15% 75%);
+  border-radius: 1rem;
+}
 
-> Solution code
->
+.stack {
+  display: grid;
+  gap: 0.75rem;
+  padding: 0;
+  list-style: none;
+}
+
+.book {
+  display: grid;
+  gap: 0.75rem;
+  padding: 1rem;
+  background: white;
+  box-shadow: 0 8px 24px hsl(220deg 20% 20% / 0.12);
+}
+```
+
+## Why the transition changes by destination
+
+For a shared layout animation, the transition on the element being animated **to** controls that leg of the movement. Reading-list items use `READING_SPRING`, so selection feels deliberate. Grid items use the quicker spring when a book returns.
+
+Every remaining reading-list item also has `layout`, so its whole row, including the Remove button, moves as one box when a sibling leaves.
+
+## State correctness
+
+`moveBook` removes an ID from the source and appends it to the destination. The ordering requirement is therefore true in state and DOM order, not only in the animation.
+
+Run the interaction with reduced motion forced on. Books should jump to the same destinations in the same order, and the controls should remain understandable.

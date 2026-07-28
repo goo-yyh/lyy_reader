@@ -1,119 +1,54 @@
-# 菲兹布兹
+# 挑战：FizzBuzz
 
-Source: https://courses.joshwcomeau.com/joy-of-react/bonus-job-hunting-kit/05.01-fizz-buzz
+FizzBuzz 足够小，可以集中考察控制流决策，不需要任何框架知识。
 
-好吧,让我们从最著名的技术访谈挑战开始。
+## 题目
 
-传说这个挑战的产生是为了让雇主们看看最近的计算机科学毕业生是否对编程基本原理感到自在. 显然,CS方案在教授学生很多理论,但没有帮助他们建立解决问题的技能.
+为整数 `n` 实现 `fizzbuzz(n)`。
 
-挑战是这样的:
+## 验收标准
+
+- `n` 同时能被 3 和 5 整除时，返回 `"FizzBuzz"`。
+- 只能被 3 整除时，返回 `"Fizz"`。
+- 只能被 5 整除时，返回 `"Buzz"`。
+- 其他情况返回 `undefined`。
+- 不要打印结果，也不要遍历一个范围；函数一次只处理一个值。
+
+示例：`fizzbuzz(2)` 是 `undefined`，`fizzbuzz(3)` 是 `"Fizz"`，`fizzbuzz(30)` 是 `"FizzBuzz"`。
+
+## 提示
+
+1. 当一个整数能整除另一个整数时，余数运算符 `%` 的结果为零。
+2. 先检查组合情况，否则 `15` 会过早匹配“能被 3 整除”的分支。
+3. 优先选择直接映射需求的代码，不必追求聪明的压缩写法。
+
+## 参考实现
 
 ```js
-/*
-  Write a function that takes a number as a parameter.
-
-  • If that number is a multiple of 3, it should return "Fizz".
-  • If that number is a multiple of 5, it should return "Buzz".
-  • If that number is a multiple of both 3 AND 5, it should return "FizzBuzz".
-  • Otherwise, it should return `undefined`.
-*/
-
-fizzbuzz(2);    // undefined
-fizzbuzz(3);    // "Fizz"
-fizzbuzz(5);    // "Buzz"
-fizzbuzz(15);   // "FizzBuzz"
-fizzbuzz(40);   // "Buzz"
-fizzbuzz(45);   // "FizzBuzz"
-```
-
-## 困难
-
-这是你在本节中要处理的最具挑战性的问题。 我想从比较直接的开始
-
-虽然如此,它也依赖于 JS 解决问题的技能,这不是我们在课程中直接处理的。
-
-## 游戏场
-
-为应对这一挑战,您将为 `fizzbuzz` 函数如下。
-
-您可以使用 **Result** 显示您的解决方案是否有效 。
-
-```html
-/*
-  Requirements:
-
-  • If `n` is a multiple of 3, it should return "Fizz".
-  • If `n` is a multiple of 5, it should return "Buzz".
-  • If `n` is a multiple of both 3 AND 5, it should return "FizzBuzz".
-  • Otherwise, it should return `undefined`.
-*/
-
 function fizzbuzz(n) {
-  // TODO
+  const isDivisibleByThree = n % 3 === 0;
+  const isDivisibleByFive = n % 5 === 0;
+
+  if (isDivisibleByThree && isDivisibleByFive) {
+    return 'FizzBuzz';
+  }
+
+  if (isDivisibleByThree) {
+    return 'Fizz';
+  }
+
+  if (isDivisibleByFive) {
+    return 'Buzz';
+  }
+
+  return undefined;
 }
 
 export default fizzbuzz;
 ```
 
-> 提示
->
-> 别太复杂了 这个问题可以通过一个如果/else-if语句的链条来解决.
+函数只执行固定数量的工作，因此时间和空间复杂度都是 `O(1)`。
 
-## 我的尝试
+## 边界情况与测试
 
-> 视频跳过 。
-
-> 尝试代码
->
-
->
-> 我最后在录像里说:
->
-> ```js
-> function fizzbuzz(n) {
->   if (n % 3 === 0 && n % 5 === 0) {
->     return 'FizzBuzz';
->   } else if (n % 3 === 0) {
->     return 'Fizz';
->   } else if (n % 5 === 0) {
->     return 'Buzz';
->   }
-> }
-> ```
->
-> 想想看,我想我们可以 *even clearer.* 我有点喜欢做这样的事情:
->
-> ```js
-> function fizzbuzz(n) {
->   const isDivisibleByThree = n % 3 === 0;
->   const isDivisibleByFive = n % 5 === 0;
->
->   if (isDivisibleByThree && isDivisibleByFive) {
->     return 'FizzBuzz';
->   } else if (isDivisibleByThree) {
->     return 'Fizz';
->   } else if (isDivisibleByFive) {
->     return 'Buzz';
->   }
-> }
-> ```
->
-> 正如我在录影带中提到的, 我们肯定可以做一些更聪明的事。 例如,我们可以通过建立字符串来减少重复:
->
-> ```js
-> function fizzbuzz(n) {
->   let output = '';
->
->   if (n % 3 === 0) {
->     output += 'Fizz';
->   }
->
->   if (n % 5 === 0) {
->     output += 'Buzz';
->   }
->
->   return output || undefined;
-> }
-> ```
->
-> 不过,就个人而言,我觉得这是朝着错误方向迈出的一步。 我必须燃烧更多的卡路里 才能把密码转换成原来的要求
+应从每个分支各选一个值测试：`2`、`3`、`5` 和 `15`。再加入 `-3`、`-10` 之类的负数；它们能被整除时，余数仍然是零。在题目约定的整数范围内，`0` 同时能被两个数整除，因此返回 `"FizzBuzz"`。如果产品需求要拒绝零、非整数或非数字，就应显式加入验证，而不是依赖类型强制转换。

@@ -1,89 +1,92 @@
-# 阴影
+# CSS 阴影
 
-Source: https://courses.joshwcomeau.com/css-for-js/09-little-big-details/03-shadows
+阴影可以表达分隔、高度、焦点或假想光源的方向。它应服务于界面层级，而不是装饰每一个盒子。
 
-在现实世界,阴影是 *everywhere*它们使我们的环境具有照明感和深度。
+CSS 提供三种相关工具：
 
-我们希望我们的网络应用能感受到有形的和真实的,而阴影是谜题中的一个重要部分!*
+- `box-shadow` 跟随元素盒子。
+- `text-shadow` 跟随文字字形。
+- `filter: drop-shadow()` 跟随元素及其后代渲染结果的 Alpha 轮廓。
 
-喜欢这么多在 CSS影子兔子洞的深度令人惊讶 在这个课中,我们要学会如何有效地使用阴影, 并拿起一些整洁的技巧沿途!
+## `box-shadow`
 
-## 贸易工具
+盒阴影可以包含水平偏移、垂直偏移、模糊半径、扩张半径、颜色，以及可选的 `inset` 关键字：
 
-有三种主要的应用 阴影在 CSS: `box-shadow`, `text-shadow`,以及 `filter: drop-shadow`.
-
-### 框阴影
-
-`box-shadow` 是将阴影应用到 CSS.
-
-以盒型为主. 申请时 `box-shadow` 对于一个元素,该元素的盒子会给它投下一个模拟的阴影.
-
-这里有一个快速的演示:
-
-`box-shadow` 通常有四个论点:
-
-1. 水平偏移
-2. 页:1
-3. 模糊半径
-4. 颜色
-
-模糊半径是模糊效应的强度.
-
-颜色可以是任何有效的颜色值,但我强烈建议使用 `hsl`/`hsla`。使用像 `black` 生成一个 *very* 攻击性的影子。 我们想要更加微妙。
-
-### 过滤器: 投影
-
-正如我们所看到的, `filter` 属性允许我们访问 SVG 滤波器 CSS 语言。 `drop-shadow` 是那种过滤器!
-
-一开始脸红,看起来有点像 `box-shadow`:
-
-```html
-<style>
-  .card {
-    filter: drop-shadow(
-      2px 4px 8px hsl(0deg 0% 0% / 0.25)
-    );
-  }
-</style>
-
-<article class="card">
-  <h2>Hello World</h2>
-</article>
+```css
+.card {
+  box-shadow:
+    0 0.75rem 1.5rem -0.5rem hsl(220deg 40% 10% / 0.28);
+}
 ```
 
-API看起来相当相似:它也接受4个值,类型相同,顺序相同. 但是它们并不完全一样
+按顺序理解这些值：
 
-在车盖下 `drop-shadow` 过滤函数使用 *Gaussian blurring*。这是计算模糊性的一种不同的数学方法,它所产生的结果略有不同。 第三个论点是“标准偏差”,而不是简单的模糊半径:
+1. `0`：水平偏移。
+2. `0.75rem`：垂直偏移。
+3. `1.5rem`：模糊半径。
+4. `-0.5rem`：扩张半径。
+5. 最后一个值：阴影颜色。
 
-## 顿!
+正扩张值会扩大阴影的初始形状，负值会收缩它；模糊半径不能为负数。
 
-阴影
+多个阴影用逗号分隔，最先列出的绘制在最上层：
 
-过滤器
-
-框阴影
-
-无
-
-请注意: `filter` 产生一个更柔软,更混合的阴影.
-
-两种影子技术都有各自的取舍,两者都能够做对方不能做的事情. 我们在此课中探索.
-
-### 文本阴影
-
-`text-shadow` 是一个仅适用于选定元素内打字的阴影。
-
-```html
-<style>
-  p {
-    text-shadow:
-      2px 4px 8px hsl(0deg 0% 0% / 0.25);
-  }
-</style>
-
-<p>
-  This text has a subtle shadow!
-</p>
+```css
+.card {
+  box-shadow:
+    0 1px 2px hsl(220deg 40% 10% / 0.14),
+    0 1rem 3rem hsl(220deg 40% 10% / 0.18),
+    inset 0 0 0 1px hsl(0deg 0% 100% / 0.18);
+}
 ```
 
-最常见的使用案例之一 `text-shadow` 是要增加浅色文本和浅色背景之间的对比。 我们稍后会看到这方面的例子。 接下来的几课,我们主要侧重于 `box-shadow` 和 `filter: drop-shadow`.
+把紧贴表面的接触阴影与更柔和的环境阴影叠加，通常比一层很深的模糊更自然。
+
+## `drop-shadow()`
+
+该滤镜使用两个偏移、模糊标准差和颜色：
+
+```css
+.sticker {
+  filter: drop-shadow(
+    0.25rem 0.5rem 0.7rem hsl(220deg 40% 10% / 0.35)
+  );
+}
+```
+
+第三个长度的定义与 `box-shadow` 模糊半径不同，因此相同数字不会产生完全相同的柔和度。`drop-shadow()` 没有扩张距离或内阴影模式；它的主要优势是[轮廓阴影](10_contoured_shadows.md)一章介绍的不规则轮廓。
+
+## `text-shadow`
+
+文字阴影接受水平偏移、垂直偏移、可选模糊半径和颜色：
+
+```css
+.hero-title {
+  color: white;
+  text-shadow:
+    0 1px 2px hsl(220deg 40% 10% / 0.75),
+    0 0.35rem 1rem hsl(220deg 40% 10% / 0.35);
+}
+```
+
+轻微阴影可以帮助文字在内容变化的图片上保持可读，但它不能替代足够对比度。当底层媒体差异很大时，应优先使用稳定的遮罩或背景。
+
+## 实用的阴影系统
+
+定义少量语义层级，不要为每个组件临时发明数值：
+
+```css
+:root {
+  --shadow-color: 220deg 40% 10%;
+  --shadow-low:
+    0 1px 2px hsl(var(--shadow-color) / 0.16);
+  --shadow-medium:
+    0 0.5rem 1rem -0.25rem hsl(var(--shadow-color) / 0.22);
+  --shadow-high:
+    0 1.5rem 3rem -0.75rem hsl(var(--shadow-color) / 0.3);
+}
+```
+
+应在每种主题中测试阴影。为白色表面调整的阴影在深色表面上可能消失或显得污浊；深色主题可能需要更低透明度、不同色相或一条淡色边框。
+
+大面积模糊阴影和滤镜会扩大绘制区域，并可能增加合成成本。滚动期间避免为大模糊半径制作动画，也要在有代表性的设备上测量复杂表面。

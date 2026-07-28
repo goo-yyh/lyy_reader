@@ -1,25 +1,90 @@
-# Animations
+# Animating Clipping Paths
 
-Source: https://courses.joshwcomeau.com/css-for-js/09-little-big-details/08.01-animated-clip-path
+Basic `clip-path` shapes can interpolate when their structures are compatible. For `polygon()`, the start and end should have the same number of points in corresponding order.
 
-Even as a static property, `clip-path` is very cool. The fact that it can be animated using `transition` or keyframe animations makes it even cooler!
+```html
+<button class="shape-button" type="button">
+  <span class="shape-button__icon" aria-hidden="true"></span>
+  <span class="visually-hidden">Play</span>
+</button>
+```
 
-**Try focusing or hovering over this triangle** to see the effect:
+```css
+.shape-button__icon {
+  display: block;
+  inline-size: 2rem;
+  aspect-ratio: 1;
+  background: currentColor;
+  clip-path: polygon(
+    10% 0%,
+    90% 50%,
+    90% 50%,
+    10% 100%
+  );
+  transition: clip-path 180ms ease-out;
+}
 
-In order for `transition` to work, both `polygon` definitions need to have the same number of points. It works by interpolating each point; in the example above, the first point goes from (0%, 100%) to (0%, 50%), moving straight up by half of the available height.
+.shape-button:hover .shape-button__icon,
+.shape-button:focus-visible .shape-button__icon {
+  clip-path: polygon(
+    0% 0%,
+    100% 0%,
+    100% 100%,
+    0% 100%
+  );
+}
+```
 
-If you do wish to animate between two elements with a different number of points, you'll need to cheat by adding multiple points in the same spot. For example, here's how to transform a 4-pointed “stop” button into a 3-pointed “play” button:
+The apparent triangle still has four declared points: the middle two share the same position. That lets it interpolate to a four-cornered square without adding or removing a point during the transition.
 
-The end state still has 4 points, but the middle two points are in exactly the same spot, and so it appears to produce a 3-sided shape.
+Keep point order consistent. If one polygon walks clockwise and the other jumps between unrelated corners, the intermediate shape may twist through itself.
 
-Animated `clip-paths` unlock a ton of interesting options for unique micro-interactions and animations.
+## Keyframes
 
-> Layer promotion
->
-> You may have noticed something a bit curious: we're changing the `clip-path` property, but we've set `will-change: transform`! Why not `will-change: clip-path`?
->
-> In Chrome (and possibly other browsers), setting `will-change: transform` will promote the element to its own layer. Curiously, setting `will-change: clip-path` doesn't have the same effect. As a result, a larger surface area needs to be painted on each frame.
->
-> In my anecdotal experience, setting `will-change: transform` appears to cut the average paint time from ~20ms to ~0.5ms.
->
-> Incidentally, Chrome has signaled that they're [working on implementing hardware acceleration for clip-path](https://developer.chrome.com/blog/hardware-accelerated-animations/).
+Keyframes can pass through several compatible silhouettes:
+
+```css
+@keyframes pulse-shape {
+  0%,
+  100% {
+    clip-path: polygon(50% 0%, 100% 100%, 50% 82%, 0% 100%);
+  }
+
+  50% {
+    clip-path: polygon(50% 12%, 88% 88%, 50% 100%, 12% 88%);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .status-mark[data-active='true'] {
+    animation: pulse-shape 900ms ease-in-out infinite;
+  }
+}
+```
+
+For reduced motion, keep the meaningful final shape or state without the repeating interpolation. Do not make status understandable only through movement.
+
+## Focus and hit targets
+
+The clipped visual region may be smaller than the layout box, and outside portions are not dependable pointer targets. Keep the semantic button large enough, and clip a decorative child rather than the focusable element. This also prevents the focus outline from being cut into the same shape.
+
+## Performance
+
+The rendering path for an animated clip depends on the shape, browser, hardware, element size, and surrounding effects. Do not add `will-change: transform` as an unrelated layer-promotion trick; that behavior is engine-specific and can consume memory without improving the actual clip animation.
+
+If profiling shows that advance preparation helps, use the property that changes and limit its lifetime:
+
+```css
+.shape-button__icon {
+  will-change: clip-path;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .shape-button__icon {
+    transition: none;
+    will-change: auto;
+  }
+}
+```
+
+For a small icon, `will-change` may be unnecessary. Measure paint and composite work in browser performance tools, remove the hint when idle if many elements are involved, and prefer simpler shapes or shorter motion when frame time is unstable.

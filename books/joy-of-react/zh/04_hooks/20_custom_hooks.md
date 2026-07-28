@@ -1,42 +1,10 @@
-# 自定义钩
+# 自定义 Hooks
 
-Source: https://courses.joshwcomeau.com/joy-of-react/03-hooks/06-custom-hooks
+自定义 Hook 是调用其他 Hooks 的普通 JavaScript 函数。它把一组有状态的 React 逻辑封装在表达业务含义的名称后，例如 `useInterval`、`useMousePosition` 或 `useOnlineStatus`。
 
-React 支持 *custom hooks*。这意味着除了钩子之外, React喜欢 `useState` 和 `useEffect`,我们可以创建 *our own* 钩子之类的 `useInterval` 和 `useOnScroll`.
+## 从组件中提取有状态逻辑
 
-**Custom hooks are the best thing about React hooks.** 他们让整个API闪耀,说实话,我一直焦急地等待着我们到达航线的这个点,以便我能够与你们分享!
-
-如果你一直在努力去理解 为什么人们喜欢钩子, 希望这个教训会使它清楚!
-
-## 没有听起来那么可怕
-
-首先要明白的是,我们不是 *really* 发明我们自己的钩子。
-
-当我第一次听到“海关钩”这个词时,听起来很吓人,就像只有最先进的电力用户才会使用的东西。 钩子用默认的就够硬了!
-
-当我开始想他们 **custom hook combos.**
-
-举个例子
-
-视频摘要
-
-- 所以在过去的几堂课里 我们一直面对着现代最恐怖的部分 React编辑
-  
-  使用效果
-  
-  钩子是
-  
-  臭名昭著地说
-  
-  难搞!
-- 虽然钩子肯定有其缺点, 它们有一个不可思议的颠倒:
-  
-  能够创建自定义钩。
-- 在这部影片中,我们重温我们之前看到的一次演习,我们
-  
-  数字时钟
-  
-  :
+下面的数字时钟包含状态、interval 设置和清理。实现正确，但 UI 与计时逻辑混在同一个组件中：
 
 ```jsx
 import React from 'react';
@@ -63,7 +31,7 @@ function Clock() {
 }
 ```
 
-自定义钩子允许我们 *bundle* 多个 React 钩入一. 事情是这样的:
+把时间状态与 interval 提取到 `useTime` 后，`Clock` 只负责显示：
 
 ```jsx
 function Clock() {
@@ -97,36 +65,20 @@ function useTime() {
 }
 ```
 
-我创立了一个新的功能 `useTime`,该函数管理与 `time` 状态,包括保持状态的效果!
-
-函数返回 `time` 状态变量,因为那是在 `Clock` 组件 :
+调用方像调用函数一样取得 Hook 暴露的结果：
 
 ```jsx
 const time = useTime();
 ```
 
-定制钩有两个优点:
+自定义 Hook 主要带来两项价值：
 
-1. 代码组织. 通过将状态/效果从组件中移出,更容易理解什么是
-  
-  时钟
-  
-  组件有。 给钩子起个名字
-  
-  时间
-  
-  我们可以说清楚它的作用
-2. 代码重复使用。 因为我已经把逻辑 移到它自己的功能,我可以
-  
-  份额
-  
-  与其它组件一起运行。 如果任何组件需要知道时间,则自动与 React 状态,我只需要导入此函数。
+1. **组织代码：**组件名称说明 UI 职责，Hook 名称说明状态逻辑。读 `Clock` 时不必先穿过定时器细节。
+2. **复用逻辑：**任何组件都可以调用 `useTime`，获得相同的设置、更新与清理行为。
 
-乍一看,这似乎并不令人印象深刻。 毕竟,我们可以 *already* 使用 plain ol 来共享组件之间的逻辑 JavaScript 函数。 什么让"海关钩子"特别?
+## 它与普通工具函数有何不同
 
-确实,常规函数允许我们重新使用逻辑,但让我们再看看这个自定义的钩子.
-
-我强调过"纯粹" JS" 逻辑:
+普通函数适合纯计算：输入相同就返回相同输出，不接入组件生命周期。自定义 Hook 则能组合 React 状态和 Effects：
 
 ```jsx
 function useTime() {
@@ -150,35 +102,34 @@ function useTime() {
 }
 ```
 
-我们确实有一些"纯" JS 这里的东西——创建 `Date()` 对象,起始间隔——但 *most* 这些东西是“React 逻辑”。
+这些 `useState` 与 `useEffect` 仍属于调用 `useTime` 的组件实例。组件挂载时建立 interval，卸载时执行清理。自定义 Hook 没有绕过 React 生命周期，只是把相关 Hook 调用组合到一个可读边界中。
 
-使定制钩子特别的是它们 *integrate with the React lifecycle*.
+## 命名与调用规则
 
-我们 `useTime` 钩子不是用来计算输出的,像典型的纯度 JS 函数。 相反,它创造了一个 React 状态变量,并管理一个长期运行的间隔,包括当母组件卸载时对其进行清理。 这不是典型的 JS 函数可以。
+自定义 Hook 名称必须以 `use` 开头，后接大写字母，例如 `useTime`。如果改名为 `getTime`，lint 会识别出它既不是组件，也不是合法自定义 Hook，并阻止内部调用 `useState`。
 
-**One final gotcha:** 您的习惯钩必须从“使用”一词开始。 如果我们把自定义的钩子改名为 `getTime`举例来说,我们会得到这样的警告:
+[Hooks 的调用规则](../04_hooks/03_rules_of_hooks.md)允许在两个位置调用 Hooks：
 
-React 钩子 "React.usestate"在函数中称为"GetTime",它既不是一个 React 函数组件或自定义 React 钩功能.
+1. React 函数组件。
+2. 其他自定义 Hooks。
 
-(这个提示没有在视频中显示,因为当这段视频被拍摄时,我还没有将一个插件融入游乐场.
+自定义 Hook 不是规则例外。它本身必须在顶层调用内部 Hooks，组件也必须在顶层调用自定义 Hook，不能根据条件、循环或事件临时改变调用顺序。
 
-记得我们谈论 [Rules of Hooks](https://courses.joshwcomeau.com/joy-of-react/03-hooks/02-rules-of-hooks)第一条规则是:
+## 共享逻辑，不共享状态
 
-1. 钩子必须被调用在一个范围 React 应用。 我们不能叫他们出去 React 组件。
+两个组件分别调用 `useTime` 时，会创建两套独立状态和两个 interval。它们复用了实现逻辑，但没有共享同一个 `time` 槽位。
 
-此规则的一个例外是定制钩. 我们被允许使用 React 钩子 `useState` 和 `useEffect` 函数 *if* 函数是一个自定义钩子。 我们声明,一种功能是一种习惯钩,它从“使用”一词开始,并确保它遵循《虎克规则》(例如,我们不能叫它“使用”) `useTime` - 有条件的,在我们的组成部分之内)。
+如果多个组件必须读取和更新同一份状态，应把状态提升到共同父组件，或使用 context、外部 store 等共享所有权方案。自定义 Hook 可以封装这些方案的访问逻辑，但仅仅调用同一个 Hook 不会自动合并实例。
 
-> 视频跳过 。
+完整代码如下：
 
-这是上面视频的代码:
-
-```html
+```jsx
 import React from 'react';
 import format from 'date-fns/format';
 
 function Clock() {
   const time = useTime();
-  
+
   return (
     <p className="clock">
       {format(time, 'hh:mm:ss a')}
@@ -190,21 +141,23 @@ function useTime() {
   const [time, setTime] = React.useState(
     new Date()
   );
-  
+
   React.useEffect(() => {
     // Effect logic
     const intervalId = window.setInterval(() => {
       setTime(new Date());
     }, 1000);
-    
+
     return () => {
       // Cleanup logic
       window.clearInterval(intervalId);
     };
   }, []);
-  
+
   return time;
 }
 
 export default Clock;
 ```
+
+一个好的自定义 Hook 应围绕单一、可命名的状态职责，并返回调用方真正需要的最小接口。不要仅为了缩短组件而把无关 Effects 塞进同一个 Hook。

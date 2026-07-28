@@ -1,100 +1,173 @@
-# Fetch
+# The Fetch API
 
-Source: https://courses.joshwcomeau.com/joy-of-react/10-javascript-primer/17-fetch
-
-Data-fetching is a huge part of most React applications. We often have a bunch of data that lives in a database somewhere, and we need to retrieve or update it from our React application. One of the most straightforward ways to make a network request is to use Fetch.
-
-Fetch is a built-in part of the web platform, a modern replacement for the clunky `XMLHttpRequest`. It allows us to make requests over the network.
-
-## Retrieving data
-
-Let's look at a “hello world” example using fetch:
+`fetch` starts an HTTP request and returns a promise for a `Response`:
 
 ```js
-async function getData() {
-  const response = await fetch('/api/data');
-  const json = await response.json();
+const response = await fetch('/api/articles');
+```
 
-  // `json` is the raw data returned from the API
+The promise normally fulfills once response headers are available. The response body is a stream that is consumed separately.
+
+## Checking the response
+
+Fetch rejects for failures such as an invalid URL, network failure, blocked CORS request, or abort. It does **not** reject merely because the server returned `404` or `500`.
+
+Check `response.ok`, which is true for status codes from 200 through 299:
+
+```js
+async function getArticles() {
+  const response = await fetch('/api/articles');
+
+  if (!response.ok) {
+    throw new Error(`Request failed: ${response.status}`);
+  }
+
+  return response.json();
 }
 ```
 
-We're calling `fetch` with the API endpoint, `/api/data`. Fetch is promise-based, and so this expression starts the request and produces a promise.
+Methods such as `json`, `text`, `blob`, and `arrayBuffer` consume the body asynchronously. A body can normally be consumed only once unless the response is cloned first.
 
-We wait for this response to resolve with `await`. `response` is an object that describes the response. It includes information about headers, the status code, and other networky stuff like that.
+Do not call `json()` for `204 No Content`. When response formats vary, inspect the status and `Content-Type`.
 
-In order to get the raw data, we call `response.json()`, which provides whatever the server responded with.
+## Query parameters
 
-Perhaps the most confusing thing about fetch is that `response.json()` *also* produces a promise. Why do we need to `await` that call? We already have the response!
-
-Well, here's the thing: it's possible for servers to "stream" the response. If the JSON payload is large enough, it might come in multiple batches. And so even though we've completed our round trip to the API endpoint, we might not have the full response yet.
-
-(In practice, `response.json()` usually resolves immediately, but we nevertheless need to `await` it.)
-
-## Request options
-
-By default, `fetch` will send a GET request. But what if we want to send a POST, or any of the other valid HTTP methods?
-
-We can do this by specifying a second argument:
+Use `URL` and `URLSearchParams` to encode user input:
 
 ```js
-async function submitData() {
-  const response = await fetch('/api/data', {
-    method: 'POST',
+async function searchArticles({ query, page }) {
+  const url = new URL('/api/search', window.location.origin);
+
+  url.search = new URLSearchParams({
+    query,
+    page: String(page),
   });
-  const json = await response.json();
-
-  // `json` is the raw data returned from the API
-}
-```
-
-This second argument allows us to specify all sorts of useful options. For example, we can specify headers like this:
-
-```js
-async function submitData() {
-  const response = await fetch('/api/data', {
-    method: 'POST',
-    headers: {
-      'Authorization': 'bearer abc123',
-    },
-  });
-  const json = await response.json();
-
-  // `json` is the raw data returned from the API
-}
-```
-
-## Query and body params
-
-When making network requests, we often need to send along some data. This is typically done with query params (for GET requests) or body params (for POST/PUT/PATCH/DELETE requests).
-
-For query params, we can specify them right in the URL:
-
-```js
-async function search({ name, city }) {
-  const url = `/api/search?name=${name}&city=${city}`;
 
   const response = await fetch(url);
-  const json = await response.json();
+
+  if (!response.ok) {
+    throw new Error(`Search failed: ${response.status}`);
+  }
+
+  return response.json();
 }
 ```
 
-Query parameters always start with a question mark (`?`), and key/value pairs are separated with an ampersand (`&`).
+This correctly escapes characters such as spaces, `&`, and `=`.
 
-For body params, we can include them in the fetch options:
+## Sending JSON
+
+Specify the method, content type, and serialized body:
 
 ```js
-async function login({ username, password }) {
-  const response = await fetch(`/api/login`, {
+async function createArticle(article) {
+  const response = await fetch('/api/articles', {
     method: 'POST',
-    body: JSON.stringify({
-      username,
-      password,
-    }),
+    headers: {
+      'Accept': 'application/json',
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify(article),
   });
 
-  const json = await response.json();
+  if (!response.ok) {
+    throw new Error(`Create failed: ${response.status}`);
+  }
+
+  return response.json();
 }
 ```
 
-We need to stringify the data first, because we're only able to send strings over the network, not objects or arrays. `JSON.stringify` turns it into a string, and the back-end server can use `JSON.parse` to transform it back into an object.
+HTTP transmits bytes, not JavaScript objects. `JSON.stringify` creates JSON text, and the header tells the server how to interpret it.
+
+Fetch sends same-origin credentials by default. Cross-origin cookies require `credentials: 'include'` and server CORS headers that explicitly allow credentials. Authentication and CSRF protection remain application concerns.
+
+## Abort and timeout behavior
+
+Fetch has no universal duration after which it fails automatically. Use an `AbortController` when the application needs cancellation:
+
+```js
+async function getWithTimeout(url, milliseconds) {
+  const controller = new AbortController();
+  const timeoutId = window.setTimeout(() => {
+    controller.abort();
+  }, milliseconds);
+
+  try {
+    const response = await fetch(url, {
+      signal: controller.signal,
+    });
+
+    if (!response.ok) {
+      throw new Error(`Request failed: ${response.status}`);
+    }
+
+    return await response.json();
+  } finally {
+    window.clearTimeout(timeoutId);
+  }
+}
+```
+
+Aborting rejects the fetch, so callers should distinguish an expected cancellation from a network error when the UI behavior differs.
+
+## A reusable JSON helper
+
+A helper can centralize status checking and body parsing:
+
+```js
+async function requestJson(url, options = {}) {
+  const response = await fetch(url, options);
+  const contentType =
+    response.headers.get('content-type') ?? '';
+  const normalizedContentType = contentType.toLowerCase();
+  const hasBody = response.status !== 204;
+  const isJson =
+    normalizedContentType.includes('/json') ||
+    normalizedContentType.includes('+json');
+
+  let body = null;
+
+  if (hasBody && isJson) {
+    body = await response.json();
+  } else if (hasBody) {
+    body = await response.text();
+  }
+
+  if (!response.ok) {
+    const error = new Error(
+      `Request failed with status ${response.status}`
+    );
+    error.status = response.status;
+    error.body = body;
+    throw error;
+  }
+
+  return body;
+}
+```
+
+Application code may use a typed error class instead of adding fields to `Error`. Preserve enough response context to show a useful message without exposing secrets.
+
+## Practice
+
+Implement `updateProfile(userId, changes)` with `requestJson`. Send a `PATCH` request to `/api/users/:id`, encode the ID safely, and send JSON.
+
+## Solution
+
+```js
+async function updateProfile(userId, changes) {
+  const encodedId = encodeURIComponent(userId);
+
+  return requestJson(`/api/users/${encodedId}`, {
+    method: 'PATCH',
+    headers: {
+      'Accept': 'application/json',
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify(changes),
+  });
+}
+```
+
+Encoding protects the path structure, while JSON serialization and the content-type header define the request representation.

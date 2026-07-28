@@ -1,7 +1,5 @@
 # Other Form Controls
 
-Source: https://courses.joshwcomeau.com/joy-of-react/02-state/04.03-other-form-controls
-
 In addition to the text inputs we've been using so far, the web platform provides *lots* of additional form controls. They include:
 
 - Textareas
@@ -41,36 +39,24 @@ As another example, select tags use a `selected` prop on one of the `<option>` c
 
 Essentially, all form controls follow the same pattern:
 
-1. The current value is locked using either
-  
-  value
-  
-  (for most inputs) or
-  
-  checked
-  
-  (for checkboxes and radio buttons).
-2. We respond to changes with the
-  
-  onChange
-  
-  event listener.
+1. The current value is locked using either `value` (for most inputs) or `checked` (for checkboxes and radio buttons).
+2. We respond to changes with the `onChange` event listener.
 
-In this lesson, we're going to go over a couple of common examples. You'll also find a [bonus cheatsheet](https://courses.joshwcomeau.com/joy-of-react/02-state/11-bonus-cheatsheet) at the end of this module that provides a quick reference for all form controls!
+In this lesson, we're going to go over a couple of common examples. You'll also find a [bonus cheatsheet](../02_state/26_bonus_input_cheatsheet.md) at the end of this module that provides a quick reference for all form controls!
 
 > Quick terminology clarification
 >
-> In the [“Data Binding” lesson](https://courses.joshwcomeau.com/joy-of-react/02-state/04.01-data-binding), we learned about “controlled inputs”. The word *input* in this case refers not only to the `<input>` HTML element, but to *any* form control, including `<textarea>`, `<select>`, etc.
+> In the [“Data Binding” lesson](../02_state/12_data_binding.md), we learned about “controlled inputs”. The word *input* in this case refers not only to the `<input>` HTML element, but to *any* form control, including `<textarea>`, `<select>`, etc.
 >
 > In fact, when I talk about “inputs”, you can generally assume I mean any form element that accepts user input. If I'm referring specifically to the `<input>` tag, I'll say “text input”.
 
 ## Select tag
 
-The `<select>` tag allows the user to select a single option from a list of predefined options.*
+The `<select>` tag allows the user to select a single option from a list of predefined options.
 
 When working with select tags in React, they work pretty much exactly like text inputs. We use `value` and `onChange`. Here's an example:
 
-```html
+```jsx
 import React from 'react';
 
 function App() {
@@ -85,7 +71,7 @@ function App() {
         <legend>
           What is your favourite color?
         </legend>
-        
+
         <select
           value={selectedOption}
           onChange={event => {
@@ -103,7 +89,7 @@ function App() {
           </option>
         </select>
       </fieldset>
-      
+
       <p>
         Selected value:
         <br />
@@ -132,42 +118,10 @@ Let's start by looking at an example of a controlled radio button group in React
 
 Phew, that's a lot of properties! Let's look at each one in turn.
 
-- name
-  
-  — The browser needs to know that each button is part of the same group, so that ticking one option will untick the others. This is done through the
-  
-  name
-  
-  prop. Each radio button in a group should share the same
-  
-  name
-  
-  .
-- value
-  
-  — Each radio button has its own value. This property will be copied over to our React state when the option is ticked. This is the definition / meaning for each radio button.
-- id
-  
-  — like other form controls, this is needed so that the
-  
-  <label>
-  
-  can be associated with the right input, so that clicking the label focuses the input.
-- checked
-  
-  — This is the prop that binds a given radio button to our React state, making it a controlled value. It should be set to a boolean value:
-  
-  true
-  
-  if it's ticked,
-  
-  false
-  
-  if it's not. Only one radio button should be set to
-  
-  true
-  
-  at a time.
+- name — The browser needs to know that each button is part of the same group, so that ticking one option will untick the others. This is done through the `name` prop. Each radio button in a group should share the same `name`.
+- value — Each radio button has its own value. This property will be copied over to our React state when the option is ticked. This is the definition / meaning for each radio button.
+- id — like other form controls, this is needed so that the `<label>` can be associated with the right input, so that clicking the label focuses the input.
+- checked — This is the prop that binds a given radio button to our React state, making it a controlled value. It should be set to a boolean value: `true` if it's ticked, `false` if it's not. Only one radio button should be set to `true` at a time.
 
 Even though it looks quite different, it does follow the same rough formula. We use an `onChange` event listener to detect when a given option is ticked. When that happens, we update the React state.
 
@@ -181,18 +135,10 @@ For most other inputs, we bind React state to the `value` prop. In this case, th
 >
 > There are no hard rules for this stuff, but here are some of the guidelines I follow:
 >
-> - If there are lots of options, like a list of every country in the world, it makes sense to use a
->
->   <select>
->
->   , so that we can "tuck away" the choices and not flood the screen with possibilities.
+> - If there are lots of options, like a list of every country in the world, it makes sense to use a `<select>`, so that we can "tuck away" the choices and not flood the screen with possibilities.
 > - If you want the user to read every possible option before deciding (eg. selecting appropriate privacy controls), use radio buttons. People tend to take radio buttons more seriously.
-> - If the default option is recommended for most users, a
->
->   <select>
->
->   input can help keep the user moving smoothly through the form.
+> - If the default option is recommended for most users, a `<select>` input can help keep the user moving smoothly through the form.
 >
 > If you're still feeling a bit unsure around which input is right for a given circumstance, check out this blog post: [7 Rules of Using Radio Buttons vs Drop-Down Menus](https://blog.prototypr.io/7-rules-of-using-radio-buttons-vs-drop-down-menus-fddf50d312d1).
 
-There are lots of other form controls, but React does a good job making sure that they all follow the same conventions. For a complete reference, check out the [bonus cheatsheet at the end of the module](https://courses.joshwcomeau.com/joy-of-react/02-state/11-bonus-cheatsheet)
+There are lots of other form controls, but React does a good job making sure that they all follow the same conventions. For a complete reference, check out the [bonus cheatsheet at the end of the module](../02_state/26_bonus_input_cheatsheet.md)

@@ -1,20 +1,16 @@
-# 范围工具
+# range 工具函数
 
-Source: https://courses.joshwcomeau.com/joy-of-react/01-fundamentals/08-range-util
+`.map` 可以遍历数据数组，并为每一项渲染一个 React 元素。但有时界面只需要重复指定次数，手头并没有现成数据数组。
 
-正如我们所见 [a couple of lessons ago](https://courses.joshwcomeau.com/joy-of-react/01-fundamentals/06.01-mapping),我们可以使用 `.map` 在一系列数据上添加,以生成 1 React 每个项目的元素。
+但如果手头**没有**数组呢？
 
-但是,如果我们不这样做 *have* 阵列?
+例如，评分系统经常采用五星制。假设我们希望根据评分值，渲染 0 到 5 个小星星图标。
 
-例如,收视率通常使用5星系统. 假设我们想把0到5个小明星图标 取决于评级
+目标是在 `StarRating` 组件中渲染 `n` 颗星，其中 `n` 是整数 `rating`。
 
-**Spend a few minutes poking at the problem here.** 你的目标是使 `n` 内部的恒星 `StarRating` 组成部分,其中 `n` 值为 `rating`:
+在 JavaScript 中，处理这类任务最常用的工具是 `for` 循环。但我们已经知道，`for` 是语句，不能直接写在 JSX 中。
 
-这是一个棘手的问题!
-
-我们的默认工具 JavaScript 做这种事情是 `for` 循环。 正如我们所得知的, `for` 我们无法使用我们内部的声明 JSX.
-
-**Here's one solution:** 我们可以使用一个 `for` 循环 *above* 联合国 JSX,以创建我们的一系列要素:
+**一种解决方案**是在 JSX 上方使用 `for` 循环，预先创建元素数组：
 
 ```jsx
 function StarRating({ rating }) {
@@ -26,7 +22,7 @@ function StarRating({ rating }) {
         key={i}
         alt=""
         className="gold-star"
-        src="https://sandpack-bundler.vercel.app/img/gold-star.svg"
+        src="/images/gold-star.svg"
       />
     );
   }
@@ -39,17 +35,15 @@ function StarRating({ rating }) {
 }
 ```
 
-我们创建一系列图像元素,其中包含 `for` 循环,然后我们把阵列 内部我们 JSX如我们所见 `.map`, React 只要我们提供一种独特的 `key` 每个元素。
+我们先通过 `for` 循环创建一个图像元素数组，再在 JSX 中渲染这个数组。与 `.map` 的结果相同，只要为每个元素提供唯一的 `key`，React 就能替我们“展开”数组并逐一渲染其中的元素。
 
-## 功能选项
+## 函数式替代方案
 
-这种做法没有问题,但我有一个更好的选择: `range` 函数。
+这段循环完全有效。`range` 函数则提供了一个可以直接与 `.map` 组合的表达式。
 
-`range` 是一个工具函数。 这不属于 JavaScript 语言(不幸),但它 *is* 像罗达什这样的公用图书馆的主食。
+`range` 是一个工具函数。遗憾的是，它不是 JavaScript 语言的一部分，但在 lodash 等工具库中十分常见。
 
-**This is one of my favourite utilities.** 我用在每一个项目上(事实上,我已经用过20多次这个课程平台的代码库!) 我喜欢它。
-
-为了了解它是如何运作的,让我们看看一些例子:
+当我们需要生成可预测的数字序列用于映射或迭代时，这个函数很实用。先看几个例子：
 
 ```js
 // Create an array from 0 (inclusive) to 2 (exclusive):
@@ -69,9 +63,9 @@ range(2, 10, 2);
 // Produces: [2, 4, 6, 8]
 ```
 
-其实, **it's the expression version of a “for” loop statement,** 喜欢如何 `&&` 可用作“如果”声明的表达式。 也就是说我们可以用到我们 JSX.
+本质上，`range` 是 `for` 循环语句的**表达式版本**，就像 `&&` 可以充当 `if` 语句的表达式版本一样。因此，我们能够在 JSX 中使用它。
 
-这就是我们如何使用它:
+具体写法如下：
 
 ```jsx
 function StarRating({ rating }) {
@@ -82,7 +76,7 @@ function StarRating({ rating }) {
           key={num}
           alt=""
           className="gold-star"
-          src="https://sandpack-bundler.vercel.app/img/gold-star.svg"
+          src="/images/gold-star.svg"
         />
       ))}
     </div>
@@ -90,34 +84,46 @@ function StarRating({ rating }) {
 }
 ```
 
-`range(rating)` 将生成从 0 到 (但不包含) 的数组 `n`时, `n` 是所提供的评级。 然后,我们使用 `.map` 骗我们 [learned about](https://courses.joshwcomeau.com/joy-of-react/01-fundamentals/06.01-mapping) 以在阵列上排列,为每个阵列创建我们恒星图像的副本。
+`range(rating)` 会生成一个从 0 开始、到 `rating` 之前结束的数组。映射这个数组，就能为每个数字创建一张星星图片。
 
-对于 `key`,我们使用数组内产生的数字,因为我们知道这些数字将是独一无二的。
+数组中的数字彼此唯一，因此可以直接把它们用作 `key`。
 
-## 范围函数代码
+## range 函数的实现
 
-这是如何 `range` 函数定义 :
+`range` 函数的定义如下：
 
 ```js
 const range = (start, end, step = 1) => {
-  let output = [];
+  const output = [];
 
   if (typeof end === 'undefined') {
     end = start;
     start = 0;
   }
 
-  for (let i = start; i < end; i += step) {
-    output.push(i);
+  if (step === 0) {
+    throw new RangeError('step cannot be 0');
+  }
+
+  const shouldContinue = step > 0
+    ? (value) => value < end
+    : (value) => value > end;
+
+  for (
+    let value = start;
+    shouldContinue(value);
+    value += step
+  ) {
+    output.push(value);
   }
 
   return output;
 };
 ```
 
-这里有一个完整的解决方案 来证明这个功能:
+下面是一份使用这个函数的完整解答：
 
-```html
+```jsx
 function StarRating({ rating }) {
   return (
     <div className="star-wrapper">
@@ -126,7 +132,7 @@ function StarRating({ rating }) {
           key={num}
           alt=""
           className="gold-star"
-          src="https://sandpack-bundler.vercel.app/img/gold-star.svg"
+          src="/images/gold-star.svg"
         />
       ))}
     </div>
@@ -134,15 +140,27 @@ function StarRating({ rating }) {
 }
 
 const range = (start, end, step = 1) => {
-  let output = [];
+  const output = [];
 
   if (typeof end === 'undefined') {
     end = start;
     start = 0;
   }
 
-  for (let i = start; i < end; i += step) {
-    output.push(i);
+  if (step === 0) {
+    throw new RangeError('step cannot be 0');
+  }
+
+  const shouldContinue = step > 0
+    ? (value) => value < end
+    : (value) => value > end;
+
+  for (
+    let value = start;
+    shouldContinue(value);
+    value += step
+  ) {
+    output.push(value);
   }
 
   return output;
@@ -151,26 +169,22 @@ const range = (start, end, step = 1) => {
 export default StarRating;
 ```
 
-相关时,这个 `range` 函数将在此课程平台上为您提供。
+在应用中，可以把共享的 `range` 放进工具模块，并测试它的输入契约。已经依赖 Lodash 的项目也可以直接使用其文档中的 [`range`](https://lodash.com/docs/4.17.15#range) 实现。
 
-在现实世界中,我喜欢用它来创造 `utils.js` 收集此和其他工具的文件 JS 函数。 您还可以使用 [the lodash “range” function](https://lodash.com/docs/4.17.15#range) 从 NPM.
-
-> 更简单的选择?
+> 只需要计数时的替代方案
 >
-> 许多学生都指出,我们可以通过现代内置的阵列方法解决这个问题.
->
-> 有几种方法可以做到这一点,但是我看到的最直接的选择是:
+> 如果唯一需求只是得到从 `0` 到 `rating - 1` 的索引数组，`Array.from` 可以直接表达这个更窄的操作：
 >
 > ```jsx
 > function StarRating({ rating }) {
 >   return (
 >     <div className="star-wrapper">
->       {Array(rating).fill().map((_, index) => (
+>       {Array.from({ length: rating }, (_, index) => (
 >         <img
 >           key={index}
 >           alt=""
 >           className="gold-star"
->           src="https://sandpack-bundler.vercel.app/img/gold-star.svg"
+>           src="/images/gold-star.svg"
 >         />
 >       ))}
 >     </div>
@@ -178,32 +192,18 @@ export default StarRating;
 > }
 > ```
 >
-> 这确实可行,没有 *wrong* 不过我想我不知道为什么你会这样 *want* 当你可以使用可爱的灵活 `range` 函数 !
+> 对纯计数需求来说，这种写法简洁清楚。调用方需要任意起点、排他终点或步长时，可复用的 `range` 才值得多写一些代码。
 >
-> 我个人更喜欢依靠一套核心设施, 我用过这个 `range` 也为我提供了很好的服务。 只要我需要数字, 这就是一个坚实的公约的美。
->
-> 这也是一个相对简单的案例;我们并不关心产生的具体数字。 在其他情况下,像我们在下一次练习中将遇到的一样,我们需要产生具体的数组数字和我们的 `range` 公用功能可以处理它而不断汗.
->
-> ---
->
-> **But surely there’s a better way to implement our `range` function, using modern JS?** 许多学生也伸出援手,
+> 也可以用 `Array.from` 写出很紧凑的版本：
 >
 > ```js
 > const range = (start, stop, step = 1) => Array.from(
->   { length: (stop - start) / step + 1 },
+>   { length: Math.ceil((stop - start) / step) },
 >   (_, i) => start + i * step
 > );
 > ```
 >
-> 你觉得这个选择怎么样? 是好还是坏?
->
-> 在我职业生涯的早些时候, 我会告诉你这是更好的。 精致简洁,表示打字机和其他bug的机会较少. 它使用功能编程原理:它不会改变任何变量,例如.
->
-> 如果那天我感到特别诚实的话 我会承认 *real* 我之所以喜欢这个替代代码 是因为感觉很复杂 这是比我作为初级开发者 写的基本作品的一步。 这让我觉得很聪明。
->
-> 从那时起,我的想法发生了很大变化。 这些天,我 *want* 我的密码是尽可能基本。 当我在6个月后回到这个代码时,我想能够尽可能迅速和轻松地理解它. 我也希望确保我写的代码能被我团队中最年轻的成员轻易理解.
->
-> 更难在密码中发现错误。 例如,你是否注意到,如果你只指定一个 `start` 价值?
+> 这个较短版本具有更窄、但没有写明的输入契约。它不支持单参数形式：
 >
 > ```js
 > range(0, 5);
@@ -215,6 +215,4 @@ export default StarRating;
 > // Produces []
 > ```
 >
-> 我的旧酒 `range` 定义是动词和基础的,但它是完美无缺的,我可以在不燃烧任何卡路里的情况下理解它。 这是对我最重要的事情。
->
-> 我在博客上写道: [“Clever Code Considered Harmful”](https://www.joshwcomeau.com/career/clever-code-considered-harmful/).
+> 它还需要显式处理步长为 0 和方向不匹配的情况。只有在支持的输入范围清晰之后，简洁才有价值。应选择契约明显、经过测试且足以满足调用方需求的实现。

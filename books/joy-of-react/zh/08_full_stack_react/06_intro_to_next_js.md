@@ -1,50 +1,58 @@
-# 介绍 Next.js
+# Next.js 简介
 
-Source: https://courses.joshwcomeau.com/joy-of-react/06-full-stack-react/03-nextjs
+Next.js 是一个全栈 React 框架。它把 React 与文件系统路由、服务器执行、打包、流式渲染、缓存控制和生产部署约定组合在一起。
 
-正如我在模块顶部提到的, Next.js (通常缩短到刚刚的下一个) 是一个流行的全塞 React 元架构。 2023年年中我写这封信时 *only* 框架,充分利用 React新的全层模型,包括: React 服务器组件.
+本章以 **Next.js 16 与 App Router** 为基线。App Router 围绕服务器组件、Suspense 和服务器函数构建。
 
-在这一系列的教训中,我们将了解下个应用的基本结构. 你会学习如何创建页面和布局,如何构建服务器对客户端组件,并学习如何避免一些带有服务器侧面渲染功能的cades.
+## 框架协调哪些部分
 
-> 两个不同的下一个
->
-> 接下来一件很重要的事就是它改变了 *dramatically* (原始内容存档于2023年). In 2023.
->
-> 2023年5月4日,接下来发布了v13.4,标志着官方稳定地发布了"App路由器". 这基本上是一个完全重写 Next.js,以整合所有新的 React 功能类 React 服务器组件.
->
-> **In this course, we're going to focus exclusively on the new App Router.** 这是未来 Next.js老实说,我认为这是一个很大的改进。
->
-> 我想教你最新和最伟大的东西, 让你在这个课程中学到的技能 尽可能持久。 这里的权衡是,你会 *ahead* 有很多教育资源 Next 13. 4+ 的故障解答可能比较困难, 因为没有太多的教程 / Stack Overflow 答案 / 等 。
->
-> “Next”的“原始”版本称为“Next” *Pages Router.* 尚未正式贬值,但我想这只是时间问题.
->
-> **How can you tell if an online resource is out of date?** 这里有些东西需要注意:
->
-> - 包含
->
->   /页
->
->   目录。
-> - 命名方法
->
->   获取服务软件
->
->   和
->
->   获取StaticProps
->
->   .
-> - 名为文件
->
->   app.js (帮助)
->
->   和
->
->   文档( J)
->
->   .
-> - “API路线”。
->
-> 如果你在网络辅导中看到这些东西, 意味着它们正在使用经典 *Pages* 路由器;任何与路由相关的都会过时.
->
-> 这些天,"Next"目前的主要版本是15,于2024年10月发行. 幸运的是,事情已经 *relatively* 自App路由器推出以来,
+Next.js 应用可以包含：
+
+- 在浏览器之外读取数据并生成界面的服务器组件。
+- 保存状态并响应浏览器事件的客户端组件。
+- 暴露 HTTP 端点的路由处理器。
+- 让客户端交互调用可信服务器工作的服务器函数。
+- 静态资源、元数据、优化后的图片与字体。
+- 预渲染、动态渲染、缓存以及流式发送的路由片段。
+
+这些能力共用同一棵路由树。文件夹标识 URL 片段，特殊文件定义该片段如何渲染、加载、处理错误和展示缺失状态。
+
+常见的 App Router 文件包括：
+
+- `page.tsx`：让一条路由可以公开访问。
+- `layout.tsx`：为后代路由提供共享界面。
+- `loading.tsx`：片段流式加载时提供 Suspense 后备界面。
+- `error.tsx`：提供客户端错误边界。
+- `not-found.tsx`：渲染资源不存在的状态。
+- `route.ts`：处理 HTTP 请求，但不渲染页面。
+
+放在 `app` 文件夹里的普通文件不会自动公开。只有片段包含 `page` 或 `route` 文件时，它才可以访问。
+
+## App Router 与 Pages Router
+
+Next.js 仍支持两套路由系统：
+
+- **App Router** 使用 `app` 目录与现代 React 服务器能力。
+- **Pages Router** 使用 `pages` 目录，以及 `getServerSideProps` 等 API。
+
+Pages Router 仍受支持，因此它的 API 不能简单地称为“错误”。它们属于另一套路由系统，不应混入 App Router 路由。阅读示例时，应先识别它使用哪套路由，再复制代码。
+
+本章统一遵循以下约定：
+
+- 从 `next/navigation` 导入 App Router 导航 Hook。
+- 在当前页面 API 中，把 `params` 与 `searchParams` 视为 Promise。
+- 页面与布局默认是服务器组件，除非显式声明客户端边界。
+- 采用旧版本的缓存建议之前，先对照当前文档。
+
+## Next.js 不会替你决定什么
+
+框架提供能力，却不会替应用完成架构决策。你仍需要判断：
+
+- 哪些数据可以安全发送到浏览器。
+- 在哪里强制执行身份验证与授权。
+- 哪些工作可以缓存，又如何失效。
+- 哪些交互值得创建客户端组件。
+- 错误、缓慢数据与空状态应当怎样展示。
+- 选择的部署方式是否支持全部运行时能力。
+
+[App Router 文档](https://nextjs.org/docs/app) 是最权威的起点。[项目结构参考](https://nextjs.org/docs/app/getting-started/project-structure) 列出了当前全部文件约定。

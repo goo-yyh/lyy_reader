@@ -1,12 +1,10 @@
-# 清理
+# 清理 Effect
 
-Source: https://courses.joshwcomeau.com/joy-of-react/03-hooks/05.06-cleanup
+长期运行的外部过程需要对称的建立与清理。每当 React 准备用新的设置替换旧设置，或移除组件时，Effect 都应停止、撤销或断开自己启动的工作。
 
-视频摘要
+## 卸载不会自动撤销浏览器 API
 
-我们一直在学习如何启动长期进程 `useEffect` 钩子,但我们的解决方案还没有完成!
-
-为了显示问题,我们已经从 [“Running On Mount” lesson](https://courses.joshwcomeau.com/joy-of-react/03-hooks/05.04-running-on-mount) 这样可以有条件的:
+考虑一个按条件渲染的鼠标跟踪组件：
 
 ```jsx
 function App() {
@@ -27,13 +25,9 @@ function App() {
 }
 ```
 
-何时 `isTrackingMouse` 这是一个真实的价值,我们挂载组件。 正如我们所学到的 [“Component Instances” lesson](https://courses.joshwcomeau.com/joy-of-react/02-state/09-component-instances),这创造了一个组件实例,让我们可以存储与组件相关的数据。
+`isTrackingMouse` 为真时，React 挂载 `MouseTracker`；变为假时，React 卸载它并移除对应 DOM。
 
-何时 `isTrackingMouse` 这是 *falsy*然而,我们卸载了组件,摧毁了实例,并删除了所有相关的 DOM 节点。
-
-因此,人们直觉地认为,如果组件卸载的话,任何遗留效应也会被打断,但不幸的是,它不会这样运作.
-
-我们 `MouseTracker` 构成部分具有以下效果:
+但下面的监听器由浏览器管理，不会因为 React 组件卸载而自动消失：
 
 ```jsx
 React.useEffect(() => {
@@ -48,20 +42,12 @@ React.useEffect(() => {
 }, []);
 ```
 
-当组件卸载时,事件收听器仍保留,跟踪光标位置并呼叫 `setMousePosition` 已经不存在了!
+这会产生两个问题：
 
-这是一个问题,原因有两个:
+1. 组件每次重新挂载都会再添加一个监听器，旧监听器仍在响应事件。
+2. 浏览器事件系统继续保存回调及其闭包，相关对象无法按预期被垃圾回收，长期反复挂载会造成内存与行为泄漏。
 
-1. 每次组件重新挂载时,都会添加另一个事件听器,而不会删除前一个.
-2. 因为我们引用了部分 组件实例(通过呼叫
-  
-  设定
-  
-  页:1 JavaScript 垃圾收集者无法清理这个案例! 这意味着,每当我们上架这个组件时,我们都会创造一个永远不会被抹去的例子。
-
-这被称为 *memory leak.* 人用我们的应用程序花费的时间越长,它消耗的记忆就越多. 如果用户刷新页面, 内存将会被释放, 但通常人们会留下相同的标签, 运行数周或数月结束!
-
-**Why isn't the event listener removed automatically?** 问题是: React 实际上不知道我们的效果功能里发生了什么:
+React 只知道 Effect 返回了什么，无法推断函数内部调用了哪个浏览器 API：
 
 ```js
 // What React sees:
@@ -70,15 +56,11 @@ React.useEffect(() => {
 }, []);
 ```
 
-React 看到我们已经赋予它一个功能, 我们已经指定了什么时候应该叫它( 与依赖阵列), 但是 React 无法“ 见内设” 此功能 ! 根本不知道我们已经开始了一个活动听众, 因为活动听众的东西是其中的一部分 DOM.
+浏览器也不知道这个监听器属于哪个 React 实例。两个系统之间的生命周期必须由应用显式同步。
 
-同样, JavaScript 运行我们的事件倾听器的引擎并不知道它是在一个组件实例中创建的,并且它应该取决于是否存在该实例。
+## 返回清理函数
 
-基本上,我们这里有两个独立的系统, 由我们来同步它们。
-
-幸运的是 `useEffect` 提供实现以下目标的工具: **cleanup functions.**
-
-是这样的:
+Effect 的设置函数可以返回一个清理函数：
 
 ```jsx
 React.useEffect(() => {
@@ -93,23 +75,22 @@ React.useEffect(() => {
 
   return () => {
     window.removeEventListener('mousemove', handleMouseMove);
-  }
+  };
 }, []);
 ```
 
-在我们的效力职能范围内,我们返回一项包含有待完成的清理工作的职能。 React 将挂起此函数,并在适当的时间引用:在组件卸载前。
+这里的设置与清理严格对称：使用同一个事件名称和同一个函数引用订阅、退订。React 会在两种时机调用清理：
 
-这通常是任何订阅/长期进程的模式。 我们 *subscribe* 在效果函数中,以及 *unsubscribe* 在清理函数中。 React 将在组件卸载前立即调用清理功能,停止进程并确保我们不会出现内存泄漏。
+1. 依赖变化、即将运行下一次设置之前。
+2. 组件从界面移除时，执行最后一次清理。
 
-> 视频跳过 。
+每组设置与清理都应自包含、可重复。这样无论依赖变化、组件重新挂载，还是开发环境 Strict Mode 进行额外检查，外部系统最终都只保留当前组件需要的连接。
 
-在最后一个模块中,我们谈到了组件实例,以及有条件渲染组件将如何创建和摧毁这些实例。 如果你仍然觉得这个概念模糊, 你可以审查 [“Component Instances” lesson](https://courses.joshwcomeau.com/joy-of-react/02-state/09-component-instances) 从模块2。
+## 为什么由设置函数返回清理函数
 
-以下是视频中的沙盒,其中的清理功能加入了:
-
-> 返回函数 QQ
+> 函数返回函数
 >
-> 对我来说最令人困惑的事情之一, 在我职业生涯的早些时候, 是什么时候函数会恢复功能。 像这样的东西会让我的头旋转:
+> JavaScript 允许函数把另一个函数作为返回值：
 >
 > ```jsx
 > function doSomething() {
@@ -121,7 +102,7 @@ React.useEffect(() => {
 > }
 > ```
 >
-> 这里也发生了类似的事情 `useEffect` 清净API. 我们的主要效果功能是返回一个函数:
+> `useEffect` 使用的正是这个结构：
 >
 > ```jsx
 > React.useEffect(() => {
@@ -134,22 +115,9 @@ React.useEffect(() => {
 > });
 > ```
 >
-> **Here's the good news:** 这实际上更是一个执行细节。 我们不需要被这个奇怪的语法绊倒
+> React 接收设置函数；设置执行后，React 保存它返回的清理函数，并在需要替换或撤销这次设置时调用。
 >
-> 最重要的是你明白这个基本想法: **We give React two functions, an effect function and a cleanup function, and React calls these functions for us at the appropriate time.**
->
-> 说到这里 *is* 以这种方式建立它是一个很好的理由。 如果你好奇,你可以扩展这个旁注 深潜:
->
-
->
-> 假设我们有魔杖 我们可以改变 React API 任何我们想要的方式。
->
-> 唯一的硬要求是开发商需要能够提供两种不同的功能:
->
-> - 主效果函数
-> - 清理函数
->
-> 满足这些要求的方法很多。 例如,我们可以这样构建它:
+> 为什么不把两个函数并列放进对象？设想 API 是下面这样：
 >
 > ```jsx
 > React.useEffect({
@@ -163,11 +131,7 @@ React.useEffect(() => {
 > }, []);
 > ```
 >
-> 在这个假设的选择中, `useEffect` 需要一个 *object* 分别用两种方法:一种是效果,一种是清理.
->
-> 我不知道关于你, 但对我来说,这似乎更容易理解。 但不幸的是, **it doesn't work.** 😬
->
-> 看看能不能发现问题 一旦我们用鼠标跟踪的解决方案填充它:
+> 看似更直观，但设置阶段创建的资源只存在于 `effect` 函数作用域：
 >
 > ```jsx
 > React.useEffect({
@@ -188,13 +152,7 @@ React.useEffect(() => {
 > }, []);
 > ```
 >
-> 若为 React 其实是用这种方式设计的, 我们运行这个代码作为 - 是,我们会得到一个错误:
->
-> 未抓取参考文件 Error: handle MouseMove 未定义 。
->
-> 我们 *are* 定义 a `handleMouseMove` 函数, *but it's scoped to the effect function*. 我们的清理功能无法使用!
->
-> 以下是一个简单的例子,显示了同样的问题:
+> `cleanup` 无法访问另一个函数内部的 `handleMouseMove`，因此会得到 `ReferenceError`。普通对象也有同样的作用域问题：
 >
 > ```js
 > const someObject = {
@@ -207,9 +165,7 @@ React.useEffect(() => {
 > }
 > ```
 >
-> 这是 **super common** 我们的清理功能需要访问效果函数中创建的东西。
->
-> 我们再次审视一下正式的执行情况,我们发现它允许清理功能访问由此产生的所有变量/功能:
+> 让清理函数从设置函数内部返回，就能通过闭包保留这次设置创建的精确资源：
 >
 > ```jsx
 > React.useEffect(() => {
@@ -230,19 +186,11 @@ React.useEffect(() => {
 > }, []);
 > ```
 >
-> 这就是为什么 React 团队采取了这个方法——他们不只是试图炫耀自己的功能编程技能!
->
-> 如上所述,这是执行细节,不是我们需要担心太多的事情。
+> 每次设置都有自己的闭包，清理时不会误删另一次设置创建的处理函数。
 
-## 用依赖性清理
+## 依赖变化时的清理
 
-视频摘要
-
-在以上的例子中,我们看到了如何开始和停止一种与组件生命周期相连的长期效应. 但是,如果我们的效果有依赖性呢? 它们如何与这种清理功能相互作用?
-
-让我们看看最新的例子。 而不是有一个母组件来挂载/卸载 `MouseTracker` 组件,如果一切发生 *within* 组件?
-
-这是新的代码:
+现在让用户在 `MouseTracker` 内部开关跟踪。初始组件有 `mousePosition` 与 `isEnabled` 两个状态：
 
 ```jsx
 import React from 'react';
@@ -288,9 +236,7 @@ function MouseTracker() {
 export default MouseTracker;
 ```
 
-基本上,我想注册 事件听众当 `isEnabled` 这是 `true`,然后在用户点击按钮、翻转时解除注册 `isEnabled` 改为: `false`.
-
-当我第一次开始 效果, 我的直觉是做这样的事情:
+需求是：`isEnabled` 为真时订阅，为假时退订。不能在条件中调用 Hook：
 
 ```jsx
 if (isEnabled) {
@@ -311,9 +257,7 @@ if (isEnabled) {
 }
 ```
 
-有条件地叫它 `useEffect` 钩子. 不幸的是,正如我们所知,这违反了“虎克规则”。 我们不允许有条件地打电话 *any* 钩子.
-
-这个嘛 如果我们移动 `if` 钩子里的情况是这样的?
+这样会让不同渲染调用不同数量的 Hooks，破坏 Hooks 的顶层调用规则。条件应放进始终调用的 Effect 内：
 
 ```jsx
 React.useEffect(() => {
@@ -334,9 +278,7 @@ React.useEffect(() => {
 }, []);
 ```
 
-如果我们运行这个代码,我们得到一个 *different* 警告:我们缺少一个依赖! 就像我们看到的 [Effect Lint Rules](https://courses.joshwcomeau.com/joy-of-react/03-hooks/05.03-effect-lint-rules) 教训,我们需要将所有状态变量添加到依赖数组中.
-
-当我们加入 `isEnabled` 到依赖阵列,我们解决了所有提示... 我们也解决了问题!
+不过，这段 Effect 读取了 `isEnabled`，依赖数组却为空。[Effect lint 规则](../04_hooks/11_effect_lint_rules.md)会正确指出遗漏。补齐依赖后，数据流与行为同时正确：
 
 ```jsx
 // ✅ This code does exactly what we want!
@@ -358,64 +300,30 @@ React.useEffect(() => {
 }, [isEnabled]);
 ```
 
-这到底有什么用?
+执行顺序如下：
 
-(这部分很难总结,我建议观看/重新观看视频!)
+1. 首次提交时 `isEnabled` 为真，设置函数注册监听器并返回清理函数。
+2. 鼠标移动只更新 `mousePosition`；它不是依赖，因此不会重建订阅。
+3. 用户关闭跟踪，下一次提交中的 `isEnabled` 变为假。
+4. React 先运行上一次设置留下的清理函数，移除监听器。
+5. React 再运行本次设置；条件为假，不建立订阅，也不返回清理。
+6. 再次开启时，设置重新注册监听器。
 
-- 当组件挂载时,我们运行效果,注册事件收听器,并移交 React 清理功能, 就像一个等待打开的礼物
-- 当用户移动鼠标时,
-  
-  鼠标位置
-  
-  状态将会更新快速火力, 但效果不会重新运行,因为
-  
-  鼠标位置
-  
-  这不是依赖。
-- 如果用户点击按钮,
-  
-  已启用
-  
-  翻为假. 从
-  
-  已启用
-  
-  是一个依赖,这意味着效果会重新运行。
-- 首先,虽然, React 引用清理功能!
-- 活动听众被删除,因为
-  
-  已启用
-  
-  这是
-  
-  虚假
-  
-  ,效果是无。
-- 此过程每次用户点击按钮都会重复.
+Effect 不会把多次设置无限叠加。依赖变化后总是先清理旧连接，再按新快照建立连接。
 
-这里的关键诀窍是 效果不是用来"装"的 在此之前 React 可以重运行效果,它将引用缓存的清理功能,以确保我们从"清理板"开始.
+三张图分别展示首次设置、依赖变化和卸载时序：
 
-影片最后用几个图表来说明这一概念. 其内容如下:
+![首次提交后设置；依赖变化时先清理再设置；卸载时只清理](../../images/04_hooks_14_01_a_diagram_showing_3_rows_row_1_initial_render_render_then_effect_row_2_subsequen.svg)
 
-> 视频跳过 。
+![每个清理函数只负责前一次渲染创建的 Effect](../../images/04_hooks_14_02_a_diagram_showing_how_cleanup_functions_affect_the_effect_from_the_previous_rend.svg)
 
-以下是影片中的图表:
+并非所有 Effect 都需要返回清理函数；只有设置创建了需要撤销的外部过程时才需要：
 
-**The order of operations:**
+![没有外部资源时，Effect 可以不提供清理函数](../../images/04_hooks_14_03_a_diagram_showing_how_cleanup_functions_affect_the_effect_from_the_previous_rend.svg)
 
-![A diagram showing 3 rows. Row 1, initial render: Render, then Effect. Row 2, subsequent renders: Render, then Cleanup, then Effect. Row 3, unmount: Render, then Cleanup.](../../images/04_hooks_14_01_a_diagram_showing_3_rows_row_1_initial_render_render_then_effect_row_2_subsequen.svg)
+完整实现如下：
 
-**A view of snapshots and cleanup:**
-
-![A diagram showing how cleanup functions affect the effect from the previous render.](../../images/04_hooks_14_02_a_diagram_showing_how_cleanup_functions_affect_the_effect_from_the_previous_rend.svg)
-
-**Cleanup functions aren't always provided:**
-
-![A diagram showing how cleanup functions affect the effect from the previous render.](../../images/04_hooks_14_03_a_diagram_showing_how_cleanup_functions_affect_the_effect_from_the_previous_rend.svg)
-
-最后,这里的沙盒 从视频。 我修改了按钮的文字,使其更加清晰:
-
-```html
+```jsx
 import React from 'react';
 
 function MouseTracker() {
@@ -461,25 +369,22 @@ function MouseTracker() {
 export default MouseTracker;
 ```
 
-> 校对和清理功能 React 19
->
-> 开始于 React 19号 `ref` 我们之前看到的属性可以 *also* 被赋予清理功能 :
->
+## React 19 的 callback ref 清理
+
+React 19 允许 callback ref 返回清理函数：
+
 > ```jsx
 > <input
 >   ref={(element) => {
->     // This callback will be called on every render
+>     // Called when this ref is attached.
 >
 >     return () => {
->       // This cleanup function will be called right before
->       // every re-render, and when the element is destroyed.
+>       // Called when the ref is detached.
 >     }
 >   }}
 > />
 > ```
->
-> **Personally, I haven’t really found a use for this yet.** 与 `useEffect`, ref callbacks不能被赋予依赖阵列,这意味着ref callback + 每次清除火灾.
->
-> 可能我还没有找到合适的用法。 试试看吧!
->
-> 你可以多学一点 [React 19 patch notes](https://react.dev/blog/2024/12/05/react-19#cleanup-functions-for-refs).
+
+React 在目标节点出现时连接 callback ref，在节点移除或改用另一个回调时执行其清理。上面的内联箭头函数每次渲染都会产生新身份，因此 React 会分离旧 ref 并连接新 ref；稳定的 callback ref 可以避免这种反复。
+
+callback ref 没有依赖数组，它适合只与特定 DOM 节点连接和分离相关的资源。一般外部同步仍应使用 Effect。更多细节见 [React 19 发布说明](https://react.dev/blog/2024/12/05/react-19#cleanup-functions-for-refs)。

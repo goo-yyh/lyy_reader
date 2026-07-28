@@ -1,95 +1,91 @@
-# 安装和设置
+# 安装与配置
 
-Source: https://courses.joshwcomeau.com/css-for-js/03-components/04-setup
-
-## (备选课程)
-
-styled-components 是一个专门的工具, 我们可以做一些事情来改进我们写它的经验。 本文章涵盖如何安装和运行,如何优化开发者体验!.
-
-说清楚,如果你想用的话,这个课中包含的东西是有用的 styled-components 在自己的项目。 *This information isn't necessary for completing the exercises and workshops in this course.*
-
-## 安装
-
-styled-components 是一个 [NPM package](https://www.npmjs.com/package/styled-components)。您可以通过运行安装它 :
+styled-components 以 [npm 包](https://www.npmjs.com/package/styled-components)的形式发布：
 
 ```bash
 npm install styled-components
 ```
 
-如果你不熟悉的话 NPM您可以读取关于 [getting set up with Node and React](https://courses.joshwcomeau.com/css-for-js/guides/installing-node-and-react)
+随后在定义局部样式的组件中导入 `styled`：
 
-## Babel 插件
+```jsx
+import styled from 'styled-components';
 
-当你写一个 styled component,运行时间将把这个组件变成一个 CSS 随机生成名称的类, 如 `.a5gsgpzvq`正如你可能想象的,这可能会有点令人沮丧 当你在元素的窗帘里 和试图匹配一个 HTML 元素及其源组件。
+const Button = styled.button`
+  padding: 0.5rem 1rem;
+`;
+```
 
-为了让生活变得更容易, styled-components 团队还发布了一个 Babel 插件,该插件在开发中选择了意义深远的类名(由于性能原因,行为在生产上并没有改变).
+## 编译器集成
 
-![Source code before the plugin: all class names are gibberish, like NGJNT or cUCqLa](../../images/04_modern_component_architecture_04_01_source_code_before_the_plugin_all_class_names_are_gibberish_like_ngjnt_or_cucqla.png)
+不配置编译器插件也能使用 styled-components，但正确的集成可以改善调试体验和服务端渲染。开发环境中的生成类名可以包含文件名与组件名，便于从 DOM 追踪回源代码。
 
-![Source code after the plugin: all class names are semantically meaningful, like ShoeIndex__Wrapper](../../images/04_modern_component_architecture_04_02_source_code_after_the_plugin_all_class_names_are_semantically_meaningful_like_shoeindex_wrapper.png)
+![启用插件前，类名主要由 NGJNT、cUCqLa 等哈希组成](../../images/04_modern_component_architecture_04_01_source_code_before_the_plugin_all_class_names_are_gibberish_like_ngjnt_or_cucqla.png)
 
-类别名称的结构安排如下: `Filename_componentName-hash`因此,如果 HTML 这是 `<header class="ShoeIndex__Header-sc-123">`你可以寻找 `const Header` 内部 `ShoeIndex.js`.
+![启用插件后，类名包含 ShoeIndex__Wrapper 等语义信息](../../images/04_modern_component_architecture_04_02_source_code_after_the_plugin_all_class_names_are_semantically_meaningful_like_shoeindex_wrapper.png)
 
-如果您可以访问您的项目的构建工具( 如 Webpack), 插件可以与其他 Babel 插件一起安装 。
+开发环境中的类名可能类似 `ShoeIndex__Header-sc-123`，它能指向 `ShoeIndex` 文件中的 `Header` 定义。
 
-如果使用的话 [Create React App](https://github.com/facebook/create-react-app),该构建配置将被隐藏,除非您退出。 那个 styled-components 团队覆盖了您, 但是: 您可以使用 Babel 插件 *without ejecting* 用这个诡计
-
-首先,将插件安装为 dev 依赖 :
+使用 Babel 的项目可以安装官方插件：
 
 ```bash
 npm install --save-dev babel-plugin-styled-components
 ```
 
-在你身边 React 应用程序,修改所有导入以匹配以下内容:
+然后把它加入 Babel 配置：
 
-```jsx
-// From this:
-import styled from 'styled-components';
-
-// ...to this:
-import styled from 'styled-components/macro';
+```json
+{
+  "plugins": [
+    [
+      "babel-plugin-styled-components",
+      {
+        "displayName": true,
+        "ssr": true
+      }
+    ]
+  ]
+}
 ```
 
-通过从宏导入来获得 Babel 插件的好处,而不需要弹出,或者用构建配置大惊小怪.
+旧的 `styled-components/macro` 导入已经从当前版本中移除。应继续从 `styled-components` 正常导入，并直接配置 Babel 或框架集成。
 
-这样做是因为创建 React 应用程序支持 [Babel macros](https://github.com/kentcdodds/babel-plugin-macros)。其他锅炉/启动器可能不支持它,因此这种伎俩默认可能行不通。
+Next.js 内置对应的 SWC 转换，可以在 `next.config.js` 中启用：
 
-## 编辑集成
+```js
+const nextConfig = {
+  compiler: {
+    styledComponents: true,
+  },
+};
 
-styled-components 使用标记的模板文字进行工作。 默认情况下, 这意味着您的风格会被像其它字符串一样对待 : 一个坚实的,无生命的颜色 :
+module.exports = nextConfig;
+```
 
-![Screenshot of a code snippet with zero syntax highlighting within the styled-component string](../../images/04_modern_component_architecture_04_03_screenshot_of_a_code_snippet_with_zero_syntax_highlighting_within_the_styled_component_string.png)
+应始终按照项目实际使用的框架和 styled-components 主版本选择集成方式；不同构建工具的配置不能直接互换。
 
-幸运的是,编辑集成的存在! 这意味着你可以有适当的 CSS 语法在使用时突出显示 styled-components:
+## 编辑器集成
 
-![Screenshot of a code snippet with zero syntax highlighting within the styled-component string](../../images/04_modern_component_architecture_04_04_screenshot_of_a_code_snippet_with_zero_syntax_highlighting_within_the_styled_component_string.png)
+如果编辑器不了解 tagged template，模板中的 CSS 可能只会像普通 JavaScript 字符串一样显示：
 
-也不仅仅是语法高亮:你也会得到适当的自动完成,
+![styled-component 模板中的 CSS 没有语法高亮](../../images/04_modern_component_architecture_04_03_screenshot_of_a_code_snippet_with_zero_syntax_highlighting_within_the_styled_component_string.png)
 
-![Screenshot of a code snippet with zero syntax highlighting within the styled-component string](../../images/04_modern_component_architecture_04_05_screenshot_of_a_code_snippet_with_zero_syntax_highlighting_within_the_styled_component_string.png)
+安装编辑器扩展后，可以得到正确的 CSS 语法高亮：
 
-我个人使用VS代码(可以全心全意推荐) [the official `vscode-styled-components` plugin](https://marketplace.visualstudio.com/items?itemName=styled-components.vscode-styled-components)但是,大多数受欢迎的IDE都存在一体化。 最新名单请查看 [the official list of resources](https://styled-components.com/docs/tooling#syntax-highlighting).
+![styled-component 模板中的 CSS 已获得语法高亮](../../images/04_modern_component_architecture_04_04_screenshot_of_a_code_snippet_with_zero_syntax_highlighting_within_the_styled_component_string.png)
 
-## 服务器侧渲染
+同时还能获得自动补全和校验：
 
-我用这个 styled-components 在我的博客上, [joshwcomeau.com](https://www.joshwcomeau.com/).
+![styled-component 模板中的 CSS 自动补全](../../images/04_modern_component_architecture_04_05_screenshot_of_a_code_snippet_with_zero_syntax_highlighting_within_the_styled_component_string.png)
 
-这里有些酷:看看我禁用时会发生什么 JavaScript,并尝试访问它:
+VS Code 可以使用官方的 [`vscode-styled-components` 扩展](https://marketplace.visualstudio.com/items?itemName=styled-components.vscode-styled-components)。styled-components 文档还维护了一份更完整的[语法高亮集成列表](https://styled-components.com/docs/tooling#syntax-highlighting)。
 
-虽然我残疾了 JS,大部分网站仍然有效*. 所有的风格仍然出现!
+## 服务端渲染
 
-这怎么可能? 我们了解到 styled-components 运行 *in-browser*,并生成飞行课。
+采用服务端渲染时，服务器会输出初始 HTML 以及已渲染组件所需的 CSS。因此，即使客户端 JavaScript 尚未完成 hydration，页面也能先以正确样式显示。
 
-styled-components 已经 **server-side rendering support**,这意味着初始 HTML/CSS 是预先生成的。 我的博客使用 Next.js也就是说,我可以再走一步, 做所有这些工作 当我建造这个网站。
+服务端和客户端必须生成一致的组件标识符。应优先使用框架或 styled-components 文档提供的集成方案；除非框架明确要求，否则不要自行拼装样式收集流程。
 
-从某种意义上说,这就像 Sass 我可以预先编译所有 HTML 和 CSS 在我部署现场之前! 更厉害,虽然,因为它 *also* 在浏览器中运行。 我可以做动态的东西 否则是不可能的。
+当前 styled-components 版本也支持 [React Server Components](https://styled-components.com/docs/advanced#react-server-components)。但这并不意味着客户端 API 都能直接用于服务端组件：服务端组件中没有 React context，因此 `ThemeProvider` 无法向其提供运行时上下文。需要兼容 RSC 的主题时，应采用文档中的 `createTheme()` 方案或 CSS 自定义属性。
 
-学习如何融合 styled-components 进入您的 SSR 过程超出了本课程的范围,将取决于您所使用的元框架。
-
-> styled-components 和 React 服务器组件
->
-> 你可能听说过 styled-components 与 React 19号或 Next.js这并非完全正确, *is* 使用 styled-components 与 Next.js.
->
-> 在博客文章中,
->
-> - CSS 输入 React 服务器组件
+服务端渲染、流式输出和内容安全策略的配置会随框架而异。验证时要覆盖完整生产链路，包括服务端输出、样式顺序、hydration 和客户端导航，而不能只检查开发构建。

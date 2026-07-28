@@ -1,162 +1,248 @@
 # Exercises
 
-Source: https://courses.joshwcomeau.com/joy-of-react/04-component-design/10.02-library-exercises
+## Build an accessible FAQ
 
-## Building a FAQ
+An FAQ is visually simple, but its headings, buttons, expanded state, keyboard behavior, and content relationships all need to remain accessible.
 
-Let's suppose we're building a “Frequently Asked Questions” component:
+Use the maintained [Radix Accordion](https://www.radix-ui.com/primitives/docs/components/accordion) primitive so the exercise can focus on composition and styling rather than rebuilding its interaction model.
 
-On the surface, this sort of UI component might *seem* straightforward, but there are a bunch of usability/accessibility concerns here. Rather than try to tackle them all ourselves, we'll use the [Radix Primitive “Accordion” component](https://www.radix-ui.com/docs/primitives/components/accordion).
+### Acceptance criteria
 
-Your mission is to use this component to implement the Frequently Asked Questions.
+- Render all four FAQ entries from data.
+- Use a single-value accordion that allows the open item to collapse.
+- Each item has a stable key and Radix `value`.
+- Question triggers use the correct heading level for the page.
+- The component works with pointer and keyboard input and produces no key warnings.
+- Apply the supplied CSS classes without removing visible focus styles.
 
-**Acceptance Criteria:**
+### Solution
 
-- Using the
-  
-  Accordion component
-  
-  from Radix Primitives, wire it up so that we see the 4 Kendama-related questions. Clicking the question should reveal the answer.
-- The component should be styled so that it matches the example above. The classes are provided in
-  
-  FrequentlyAskedQuestions.module.css
-  
-  , but you'll need to apply them to the correct elements.
-- No key warnings should be present in the console.
+```jsx
+// FrequentlyAskedQuestions.js
+import { Accordion } from 'radix-ui';
 
-> Hint
->
-> Each Accordion sub-component has its own set of props. **Some of these props are required.** Required props are marked with an asterisk. You can learn all about them in the [“API Reference” section](https://www.radix-ui.com/docs/primitives/components/accordion#api-reference).
+import styles from './FrequentlyAskedQuestions.module.css';
 
-**Solution:**
+const FAQ_DATA = [
+  {
+    id: 'what-is-kendama',
+    question: 'What is a kendama?',
+    answer:
+      'A kendama is a Japanese skill toy with cups, a spike, and a ball connected by string.',
+  },
+  {
+    id: 'beginner-size',
+    question: 'Which kendama is best for a beginner?',
+    answer:
+      'Start with a standard competition-size kendama with a grippy finish and a visible tracking mark on the ball.',
+  },
+  {
+    id: 'first-trick',
+    question: 'Which trick should I learn first?',
+    answer:
+      'Practice catching the ball in the large cup before moving to the small cup, base cup, and spike.',
+  },
+  {
+    id: 'replace-string',
+    question: 'When should I replace the string?',
+    answer:
+      'Replace it when it frays, knots repeatedly, or no longer moves freely through the handle.',
+  },
+];
 
-> Video skipped.
+function FrequentlyAskedQuestions({
+  data = FAQ_DATA,
+}) {
+  return (
+    <Accordion.Root
+      className={styles.root}
+      type="single"
+      collapsible
+    >
+      {data.map(({ id, question, answer }) => (
+        <Accordion.Item
+          key={id}
+          className={styles.item}
+          value={id}
+        >
+          <Accordion.Header asChild>
+            <h3 className={styles.heading}>
+              <Accordion.Trigger
+                className={styles.trigger}
+              >
+                {question}
+              </Accordion.Trigger>
+            </h3>
+          </Accordion.Header>
+          <Accordion.Content
+            className={styles.content}
+          >
+            <div className={styles.contentInner}>
+              {answer}
+            </div>
+          </Accordion.Content>
+        </Accordion.Item>
+      ))}
+    </Accordion.Root>
+  );
+}
 
-> Solution code
->
-
->
-> ```jsx
-> import React from 'react';
-> import * as Accordion from '@radix-ui/react-accordion';
->
-> import styles from './FrequentlyAskedQuestions.module.css';
->
-> function FrequentlyAskedQuestions({ data }) {
->   return (
->     <Accordion.Root type="single" collapsible={true}>
->       {data.map(({ id, question, answer }) => (
->         <Accordion.Item key={id} value={id} className={styles.item}>
->           <Accordion.Header>
->             <Accordion.Trigger className={styles.trigger}>
->               {question}
->             </Accordion.Trigger>
->           </Accordion.Header>
->           <Accordion.Content className={styles.content}>
->             {answer}
->           </Accordion.Content>
->         </Accordion.Item>
->       ))}
->     </Accordion.Root>
->   );
-> }
->
-> export default FrequentlyAskedQuestions;
-> ```
-
-### Stretch goal: Add an icon
-
-Most accordions like this have a caret or chevron that swivels when the item is expanded. It's a nice little detail that makes clear what the expected interaction is.
-
-Update your solution to include a chevron:
-
-For the icon, you can use the `ChevronDown` icon from React Feather:
-
-```js
-import { ChevronDown } from 'react-feather';
+export default FrequentlyAskedQuestions;
 ```
 
-To flip it to an upwards-pointing chevron, you can apply the following CSS:
-
 ```css
-svg {
-  transform: rotate(180deg);
+/* FrequentlyAskedQuestions.module.css */
+.root {
+  width: min(100%, 720px);
+}
+
+.item {
+  overflow: hidden;
+  border: 2px solid;
+  border-bottom: 0;
+  background: white;
+}
+
+.item:last-child {
+  border-bottom: 2px solid;
+}
+
+.heading {
+  margin: 0;
+}
+
+.trigger {
+  display: flex;
+  justify-content: space-between;
+  width: 100%;
+  border: 0;
+  background: transparent;
+  padding: 12px 16px;
+  color: inherit;
+  font: inherit;
+  font-weight: 650;
+  text-align: left;
+  cursor: pointer;
+}
+
+.trigger:focus-visible {
+  position: relative;
+  z-index: 1;
+  outline: 3px solid hsl(220deg 90% 55%);
+  outline-offset: -3px;
+}
+
+.content {
+  overflow: hidden;
+  border-top: 1px solid hsl(0deg 0% 0% / 0.75);
+  background: hsl(130deg 100% 95%);
+}
+
+.content[data-state="open"] {
+  animation: slideDown 200ms ease-out;
+}
+
+.content[data-state="closed"] {
+  animation: slideUp 200ms ease-out;
+}
+
+.contentInner {
+  padding: 12px 16px 16px;
+}
+
+@keyframes slideDown {
+  from {
+    height: 0;
+  }
+  to {
+    height: var(--radix-accordion-content-height);
+  }
+}
+
+@keyframes slideUp {
+  from {
+    height: var(--radix-accordion-content-height);
+  }
+  to {
+    height: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .content {
+    animation: none;
+  }
 }
 ```
 
-**This is a tricky problem,** But the docs should help. Be sure to check out the [“Styling” page](https://www.radix-ui.com/docs/primitives/guides/styling) from the Radix Primitives docs!
+Radix supplies the `button`, `aria-expanded`, `aria-controls`, panel relationship, and keyboard navigation. The application still owns the heading level, readable content, visible focus style, and visual states.
 
-**Solution:**
+## Stretch goal: add a stateful chevron
 
-> Video skipped.
+Add a decorative chevron that rotates when its item opens. Radix exposes `data-state="open"` on the trigger, so no duplicate React state is required.
 
-> Solution code
->
+### Solution
 
->
-> ```jsx
-> // FrequentlyAskedQuestions.js
-> import React from 'react';
-> import * as Accordion from '@radix-ui/react-accordion';
-> import { ChevronDown } from 'react-feather';
->
-> import styles from './FrequentlyAskedQuestions.module.css';
->
-> function FrequentlyAskedQuestions({ data }) {
->   return (
->     <Accordion.Root type="single" collapsible={true}>
->       {data.map(({ id, question, answer }) => (
->         <Accordion.Item
->           key={id}
->           value={id}
->           className={styles.item}
->         >
->           <Accordion.Header>
->             <Accordion.Trigger className={styles.trigger}>
->               {question}
->               <ChevronDown />
->             </Accordion.Trigger>
->           </Accordion.Header>
->           <Accordion.Content className={styles.content}>
->             {answer}
->           </Accordion.Content>
->         </Accordion.Item>
->       ))}
->     </Accordion.Root>
->   );
-> }
->
-> export default FrequentlyAskedQuestions;
-> ```
->
-> ```css
-> /* FrequentlyAskedQuestions.module.css */
-> .item {
->   border: 2px solid;
->   border-bottom: 0px;
->   background: white;
->   overflow: hidden;
-> }
-> .trigger {
->   display: flex;
->   justify-content: space-between;
->   width: 100%;
->   background: transparent;
->   border: none;
->   cursor: pointer;
->   padding: 8px 16px;
->   text-align: left;
->   outline: none;
-> }
-> .content {
->   border-top: 1px solid hsl(0deg 0% 0% / 0.75);
->   background: hsl(130deg 100% 95%);
->   padding: 8px 16px 16px;
->   animation: fadeIn 200ms;
-> }
-> .trigger[data-state="open"] svg {
->   transform: rotate(180deg);
-> }
->
-> /* Other styles omitted for brevity */
-> ```
+```jsx
+// FrequentlyAskedQuestions.js
+import { Accordion } from 'radix-ui';
+import { ChevronDown } from 'lucide-react';
+
+import styles from './FrequentlyAskedQuestions.module.css';
+
+function FrequentlyAskedQuestions({ data }) {
+  return (
+    <Accordion.Root type="single" collapsible>
+      {data.map(({ id, question, answer }) => (
+        <Accordion.Item
+          key={id}
+          className={styles.item}
+          value={id}
+        >
+          <Accordion.Header asChild>
+            <h3 className={styles.heading}>
+              <Accordion.Trigger
+                className={styles.trigger}
+              >
+                <span>{question}</span>
+                <ChevronDown
+                  aria-hidden="true"
+                  className={styles.chevron}
+                />
+              </Accordion.Trigger>
+            </h3>
+          </Accordion.Header>
+          <Accordion.Content
+            className={styles.content}
+          >
+            <div className={styles.contentInner}>
+              {answer}
+            </div>
+          </Accordion.Content>
+        </Accordion.Item>
+      ))}
+    </Accordion.Root>
+  );
+}
+
+export default FrequentlyAskedQuestions;
+```
+
+```css
+.chevron {
+  flex: 0 0 auto;
+  transition: transform 200ms ease;
+}
+
+.trigger[data-state="open"] .chevron {
+  transform: rotate(180deg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chevron {
+    transition: none;
+  }
+}
+```
+
+The chevron is hidden from assistive technology because the trigger's expanded state is already communicated semantically. The icon reinforces the visual state without becoming a second, redundant label.

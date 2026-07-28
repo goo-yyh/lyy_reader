@@ -1,114 +1,159 @@
-# Exercises
+# Exercise: Pricing Plans
 
-Source: https://courses.joshwcomeau.com/joy-of-react/05-happy-practices/01.01-key-exercises
+A pricing selector currently keys its animation by `price`:
 
-## Pricing Woes
+```jsx
+function PriceDisplay({ price }) {
+  return (
+    <p className={styles.wrapper}>
+      <span
+        key={price}
+        className={styles.animated}
+      >
+        ${price}
+      </span>
+    </p>
+  );
+}
+```
 
-The solution we came up with in the previous lesson has one potential issue: if multiple plans share the *same price*, the price won't animate:
+This fails when a user switches between two distinct plans with the same price. The selected plan changed, but the key did not.
 
-Update the sandbox below so that the price animates when the user changes plans, even if those plans have the same price.
+## Requirements
 
-**Acceptance Criteria:**
+- Restart the price animation whenever the selected plan identity changes.
+- Keep `PriceDisplay` independent of the complete plan object.
+- Implement the plan choices as a controlled radio group with a `fieldset` and `legend`.
+- Use stable plan IDs for radio IDs, list keys, and animation identity.
+- Respect the user's reduced-motion preference.
 
-- The displayed price should animate
-  
-  whenever the user changes the plan,
-  
-  even if the price doesn't change.
+## Solution
 
-**Solution:**
+```jsx
+// PlanSelection.js
+import React from 'react';
 
-> Video skipped.
+import PriceDisplay from './PriceDisplay';
+import styles from './PlanSelection.module.css';
 
-> Solution code
->
+function PlanSelection({ plans }) {
+  const groupName = React.useId();
+  const [
+    selectedPlanId,
+    setSelectedPlanId,
+  ] = React.useState(plans[0]?.id ?? null);
 
->
-> ```jsx
-> // PlanSelection.js
-> import React from 'react';
->
-> import PriceDisplay from './PriceDisplay';
-> import styles from './PlanSelection.module.css';
->
-> function PlanSelection({ plans }) {
->   const id = React.useId();
->
->   const [plan, setPlan] = React.useState(plans[0]);
->
->   return (
->     <>
->       <PriceDisplay id={plan.id} price={plan.price} />
->
->       <fieldset className={styles.fieldset}>
->         <legend>Select plan:</legend>
->         <div className={styles.optionGroup}>
->           {plans.map((plan) => {
->             const uniquePlanId = `${id}-${plan.id}`;
->
->             return (
->               <div className={styles.option} key={plan.id}>
->                 <input
->                   type="radio"
->                   name={id}
->                   id={uniquePlanId}
->                   value={plan.value}
->                   onChange={() => setPlan(plan)}
->                 />
->                 <label htmlFor={uniquePlanId}>
->                   {plan.label}
->                 </label>
->               </div>
->             );
->           })}
->         </div>
->       </fieldset>
->     </>
->   );
-> }
->
-> export default PlanSelection;
-> ```
->
-> ```jsx
-> // PriceDisplay.js
-> import React from 'react';
-> import styles from './PriceDisplay.module.css';
->
-> function PriceDisplay({ id, price }) {
->   const formattedPrice = new Intl.NumberFormat('en-US', {
->     style: 'currency',
->     currency: 'USD',
->   }).format(price);
->
->   return (
->     <div className={styles.wrapper}>
->       <div key={id} className={styles.animated}>
->         {formattedPrice}
->       </div>
->     </div>
->   );
-> }
->
-> export default PriceDisplay;
-> ```
+  const selectedPlan =
+    plans.find(
+      (plan) => plan.id === selectedPlanId
+    ) ??
+    plans[0] ??
+    null;
 
-> Passing the entire “plan”?
->
-> Our `PriceDisplay` component is using 2 of the 3 properties on the `plan` object (both `id` and `price`). You might be wondering, might it be a bit simpler to pass the entire `plan` through?
->
-> ```jsx
-> // Instead of this…
-> <PriceDisplay id={plan.id} price={plan.price} />
->
-> // …why not do this?
-> <PriceDisplay plan={plan} />
-> ```
->
-> In the last module, we learned about the [“Spectrum of Components” 👀](https://courses.joshwcomeau.com/joy-of-react/04-component-design/01-spectrum-of-components). I shared my mental model about how each component should fit neatly on the spectrum between generic, reusable LEGO bricks and high-level business-logic template-like components.
->
-> The `PriceDisplay` component feels to me like a pretty low-level component; I might use it anywhere I want to display a nicely-formatted animated price.
->
-> If we pass the entire `plan` object in, we're *saddling* the `PriceDisplay` component. It now has to know exactly how this object is structured, that it has an `id` field and a `price` field.
->
-> I prefer to pass individual props in situations like this, to keep the low-level component disconnected from any particular higher-level use case.
+  if (selectedPlan === null) {
+    return <p>No plans are available.</p>;
+  }
+
+  return (
+    <section>
+      <PriceDisplay
+        animationKey={selectedPlan.id}
+        price={selectedPlan.price}
+      />
+
+      <fieldset className={styles.fieldset}>
+        <legend>Select a plan</legend>
+        <div className={styles.optionGroup}>
+          {plans.map((plan) => {
+            const optionId =
+              `${groupName}-${plan.id}`;
+
+            return (
+              <div
+                key={plan.id}
+                className={styles.option}
+              >
+                <input
+                  id={optionId}
+                  type="radio"
+                  name={groupName}
+                  value={plan.id}
+                  checked={
+                    plan.id === selectedPlan.id
+                  }
+                  onChange={() => {
+                    setSelectedPlanId(plan.id);
+                  }}
+                />
+                <label htmlFor={optionId}>
+                  {plan.label}
+                </label>
+              </div>
+            );
+          })}
+        </div>
+      </fieldset>
+    </section>
+  );
+}
+
+export default PlanSelection;
+```
+
+```jsx
+// PriceDisplay.js
+import styles from './PriceDisplay.module.css';
+
+const priceFormatter = new Intl.NumberFormat(
+  'en-US',
+  {
+    style: 'currency',
+    currency: 'USD',
+  }
+);
+
+function PriceDisplay({
+  animationKey,
+  price,
+}) {
+  return (
+    <p
+      className={styles.wrapper}
+      aria-live="polite"
+    >
+      <span
+        key={animationKey}
+        className={styles.animated}
+      >
+        {priceFormatter.format(price)}
+      </span>
+    </p>
+  );
+}
+
+export default PriceDisplay;
+```
+
+```css
+/* PriceDisplay.module.css */
+@keyframes price-enter {
+  from {
+    opacity: 0;
+    transform: translateY(0.25rem);
+  }
+}
+
+.animated {
+  animation: price-enter 300ms ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animated {
+    animation: none;
+  }
+}
+```
+
+`selectedPlanId` is the only selection state. `selectedPlan` is calculated from that ID and the current plan list. Passing `animationKey` separately lets the low-level display use identity without learning the plan object's shape.
+
+The key is attached to the animated span, so only that node is replaced. Putting `key={selectedPlan.id}` on `PriceDisplay` would also restart the animation, but it would reset the component's entire subtree instead of the smallest necessary node.

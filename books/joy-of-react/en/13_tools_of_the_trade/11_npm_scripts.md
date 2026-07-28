@@ -1,53 +1,48 @@
-# NPM Scripts
+# npm Scripts
 
-Source: https://courses.joshwcomeau.com/joy-of-react/11-tools-of-the-trade/03.02-npm-scripts
-
-The `package.json` manifest file has one more interesting feature: it defines commands that can be run through the `npm` CLI. These are known as *scripts*
-
-The “Word Game” project in this course, for example, comes with the following scripts:
+The `scripts` field in `package.json` gives a project stable, memorable command names:
 
 ```json
 {
   "scripts": {
-    "dev": "parcel public/index.html",
-    "build": "parcel build public/index.html",
-    "new-component": "new-component"
-  },
+    "dev": "vite",
+    "build": "vite build",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "lint": "eslint .",
+    "format:check": "prettier . --check"
+  }
 }
 ```
 
-We run these scripts by typing `npm run [scriptName]`. For example, we can start a development server by running `npm run dev`.
+Run a script with:
 
-While there are some conventional script names, like `dev` and `build`, we can name scripts whatever we want. They're like variable names.
-
-Scripts can be any valid shell command. For example, we can define our own “hello world” script like this:
-
-```json
-{
-  "scripts": {
-    "hello-world": "echo 'Hello World!'",
-  },
-}
+```sh
+npm run build
 ```
 
-When we run this script, the shell command will run, printing the string:
+`start`, `stop`, `test`, and a few lifecycle names can omit `run`, but consistently writing `npm run <name>` makes the script source explicit.
 
+During a package script, npm adds `node_modules/.bin` to `PATH`. That is why `"vite"` invokes the version installed by this project without a global installation. It also makes local and CI behavior more predictable.
+
+## Design scripts as an interface
+
+Names such as `dev`, `build`, `test`, `lint`, and `typecheck` are conventions rather than requirements. A good script:
+
+- Does one understandable task.
+- Returns exit code `0` on success and non-zero on failure.
+- Avoids interactive prompts when it will run in CI.
+- Works in every operating system the project supports.
+- Does not hide essential configuration in one developer's shell.
+
+Forward extra options after `--`:
+
+```sh
+npm run test -- src/components/Button.test.jsx
 ```
-$ npm run hello-world
-> Hello World!
-```
 
-Crucially, NPM scripts can access the dependencies installed in `node_modules`. Our `dev` command above has access to the `parcel` dependency.
+The called program receives the remaining argument. Whether it accepts that argument depends on the program.
 
-Most React applications follow the same conventions:
+Avoid installing project CLIs globally. Declaring them in `devDependencies` and invoking them through scripts keeps the executable version coupled to the lockfile.
 
-- dev
-  
-  (or sometimes
-  
-  start
-  
-  ) will boot a local development server.
-- build
-  
-  will generate the HTML/CSS/JS needed to deploy a production application.
+Before running scripts from an unfamiliar repository, inspect their definitions. A package script is a shell command with the same permissions as the user who launched it.

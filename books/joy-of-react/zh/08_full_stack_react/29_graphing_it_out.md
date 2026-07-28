@@ -1,72 +1,95 @@
-# 绘制它
+# 绘制请求时间线
 
-Source: https://courses.joshwcomeau.com/joy-of-react/06-full-stack-react/09.02-graphing-it-out
+把工作放到时间线上，加载性能就更容易理解。下面比较三种渲染含有慢商品查询页面的方法。
 
-在上一课中,我们利用Chrome开发工具的“绩效”标签,探讨了各种数据牵引战略的绩效影响。
+## 三种流程
 
-![Screenshot of the Chrome developer tools' “Performance” tab](../../images/08_full_stack_react_29_01_screenshot_of_the_chrome_developer_tools_performance_tab.png)
+### 阻塞式服务器渲染
 
-这种观点确实很有说服力,但它肯定会感到压倒性。 它也没有讲述整个故事,因为它不知道服务器上发生了什么.
+```text
+request
+  -> query data
+  -> render all HTML
+  -> send response
+  -> download client JavaScript
+  -> hydrate interactive components
+```
 
-我冒昧创建了一个互动图,
+初始 HTML 包含数据，但在慢查询和完整渲染结束前，浏览器看不到有用内容。
 
-1. 传统的服务器侧渲染.
-2. 进行轻型服务器侧渲染,然后用 SWR 获取客户端的数据 。
-3. 使用悬浮和流线的花式新解决方案 SSR.
+### 客户端数据获取
 
-**Spend a few moments exploring these strategies in the graph.** 之后,我会让你通过它, 并(希望)回答你的任何问题!
+```text
+request
+  -> render and send shell
+  -> download JavaScript
+  -> hydrate
+  -> request data from browser
+  -> render results
+```
 
-经典服务器侧面渲染
+外壳很早到达，但数据请求开始得更晚。如果浏览器必须先下载并执行 JavaScript，就会产生瀑布。
 
-SSR
+### 流式服务器渲染
 
-水资源
+```text
+request
+  ├─> render and send shell plus fallback
+  └─> query data -> render boundary -> stream result
+browser
+  -> paints shell
+  -> hydrates available Client Components
+  -> inserts streamed boundary when it arrives
+```
 
-流线 SSR
+数据查询与浏览器工作重叠。服务器渐进发送同一个响应，初始数据无需再由客户端发起第二个请求。
 
-0
+## 比较取舍
 
-10
+| 策略 | 尽早提供可用外壳 | 初始数据位于服务器响应中 | 发起数据请求前必须完成 hydration |
+| --- | --- | --- | --- |
+| 阻塞式服务器渲染 | 否 | 是 | 否 |
+| 客户端获取 | 是 | 否 | 通常是 |
+| 流式服务器渲染 | 是 | 是，在后续分块中 | 否 |
 
-20
+流式传输不会让数据库变快。它减少的是数据库工作阻塞无关界面的时间。
 
-30
+## 避免服务器瀑布
 
-40
+只有独立工作能够独立开始时，Suspense 边界才有帮助。下面是顺序执行：
 
-服务器
+```ts
+const profile = await getProfile(id);
+const activity = await getActivity(id);
+```
 
-客户端
+应先启动两个请求，再等待：
 
-渲染应用程序
+```ts
+const profilePromise = getProfile(id);
+const activityPromise = getActivity(id);
 
-水合剂
+const [profile, activity] = await Promise.all([
+  profilePromise,
+  activityPromise,
+]);
+```
 
-下载 JS
+也可以把独立异步组件放在并列的 Suspense 边界后面，让 React 和框架分别调度。
 
-数据库查询
+多个组件需要同一个请求级结果时，使用 `React.cache`。并行启动同一个数据库查询两次，仍然是重复工作。
 
-## 图表走过
+## 测量正确的事件
 
-视频摘要
+至少记录：
 
-这段视频通过图中显示的3种不同策略, 解释了每个步骤的确切代表什么, 以及战略间的变化。 很难翻譯
+- **TTFB：**第一个响应字节到达的时间。
+- **FCP：**第一段内容绘制的时间。
+- **LCP：**最大的主要元素绘制的时间。
+- **INP：**用户交互响应性。
+- 服务器查询和渲染耗时。
+- 每个流式边界的到达时间。
 
-这段影片也解释了上一课中简要提到的一些事情: *Streaming SSR*.
+应在真实延迟下测试生产构建。开发工具、本地数据库、热缓存和本机环回网络都可能隐藏实际关键路径。
 
-在《急流》中 SSR“版本,我们的初步请求发出 *two* 单独 HTML 块 :
-
-![Screenshot showing the two “render” steps in the Suspense graph](../../images/08_full_stack_react_29_02_screenshot_showing_the_two_render_steps_in_the_suspense_graph.png)
-
-这样做是因为 React 正在利用Web服务器拥有的超能力: 以块块发送响应的能力。 这叫做 *streaming*.
-
-与视频流传相同的基本思想. 当在这个课程平台上观看一段视频时,不需要等到整个视频被接收后才能开始观看. 服务器发送数据成块 。
-
-React 做类似的事情。 它生成并发送初始布局 HTML 与骨架占位符, 但这并不结束那里的请求。 相反,它继续努力产生其余的 HTML真实数据的鞋网
-
-基本上,通过发送多块 HTML我们可以从其他两种方法中获益:
-
-- 和“ SWR” 方法一样, 我们可以非常快地装入初始的 UI , 而不等待缓慢的数据库查询
-- 像“Classic”一样 SSR“接近,我们能够在合理的时间内,通过平行地进行这项工作,来展示一整套运动鞋。
-
-> 视频跳过 。
+还要测试基础设施。缓冲响应的代理或适配器，会把流式时间线重新压缩成一个阻塞式响应。

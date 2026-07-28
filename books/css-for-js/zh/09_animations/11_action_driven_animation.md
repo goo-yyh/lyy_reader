@@ -1,135 +1,173 @@
 # 动作驱动动画
 
-Source: https://courses.joshwcomeau.com/css-for-js/08-animations/10-action-driven-animation
+动作驱动动画跟随应用状态。打开、提交、成功、失败和关闭都属于领域事件；动效负责把它们之间的变化可视化。
 
-当我们大部分人想动画的时候,我们想的是 *states*: 模式是开放的(`opacity: 1`)或关闭(`opacity: 0`). 我们用 CSS 向状态变化动画过渡。
+## 建模明确状态
 
-这种思维方式的麻烦在于它没有区分 **actions**的过渡。 *opening* 模式与当年相同 *closing* 模式,因为这两种行动都是在同一两个州之间的过渡。 但这是真的理想吗?
+有时一个二元 `open` 标志就足够。需要处理进入和退出工作的组件，通常还需要过渡状态：
 
-这里有我们之前看到的示范, 但有一些新的控制。 尝试在不同的设置下玩入出转换 :
-
-打开模式
-
-# 哈罗世界
-
-这是一个模式!
-
-输入持续时间
-
-输入计时函数
-
-线性
-
-轻松
-
-简易
-
-轻松退出
-
-简易出局
-
-轻松
-
-退出时间
-
-退出时间函数
-
-线性
-
-轻松
-
-简易
-
-轻松退出
-
-简易出局
-
-轻松
-
-> 我喜欢的设置
->
-> 没有正确/错误的答案,
->
-> 在你尝试了这些选项后, 扩展到显示我选择的价值观和为什么:
->
-
->
-> - 输入持续时间 :
->
->   500亿
-> - 输入计时函数 :
->
->   轻松退出
-> - 退出时间 :
->
->   250毫米口径
-> - 退出计时函数 :
->
->   简易
->
-> 我为入场动画保留了同样的500m持续时间,因为这个值感觉"恰好是正确的",但我将出场动画缩短到250m. 用户取消了模式,他们想回到自己在做什么! 我更喜欢快速退出值,这样元素就能脱离它们.
->
-> 对于计时功能,我选择 `ease-out` 用于输入,使其在用户面前慢到停止。 而对于出口,我选择了相反的, 让它在出口时加速。
-
-我们如何在行动的基础上创造过渡? 不幸的是,它并不总是那么直截了当。
-
-如果动画是基于一个伪选手 `:hover`,我们可以做到这一点 通过使用不同的 `transition` 数值 :
-
-当鼠标在元素旁休息时, `:hover` 声明适用,所以将给出输入动画 `transition: transform 150ms`。鼠标离开元素时,它会回到默认状态 `transition: transform 500ms`,并在退出动画中使用该过渡。
-
-> 快速对慢值
->
-> 在之前的模式例子中,输入动画是典型的速度,退出动画的速度要快得多.
->
-> 不过,在这个按钮示例中,它被切换:输入动画快,退出动画慢.
->
-> 为什么?
->
-
->
-> 模式动画是"过渡"类型的动画,按照我们五类. 当用户用该模式完成时,他们需要向不同的页面过渡,而该过渡是一个阻塞过程;在动画完成之前,他们无法做任何事情. 因此,我希望它能迅速发生。
->
-> 不过,就这个按钮动画而言,它是一种"feedback"类型的动画. 它们不会被阻断 直到按钮缩回正常大小 所以我们没有同样的担忧
->
-> 但为什么要改变价值观? 我喜欢这些按钮快速跳到注意点 就像他们渴望被点击一样 对于退出动画,虽然,用户的注意力很可能在别处,所以我希望它更细腻,这样就逐渐淡出背景.
->
-> 这一切都不是一成不变的;可以自由地使用不同的价值观! 这只是我自己的一套原则。
-
-因此,我们已经看到如何设置自定义转换 基于 CSS 伪选手喜欢 `:hover`但在其他情况下我们如何做到这一点? 像模式的例子吗?
-
-我们需要使用 JavaScript 以动态改变持续时间。 举个例子 React:
-
-```jsx
-const ENTER_DURATION = '500ms';
-const EXIT_DURATION = '250ms';
-const ENTER_EASE = 'ease-out';
-const EXIT_EASE = 'ease-in';
-
-function Modal({ isOpen, children }) {
-  return (
-    <Wrapper
-      style={{
-        '--transition-duration': isOpen
-          ? ENTER_DURATION
-          : EXIT_DURATION,
-        '--timing-function': isOpen
-          ? ENTER_EASE
-          : EXIT_EASE,
-      }}
-    >
-      <DialogContent>
-        {children}
-      </DialogContent>
-    </Wrapper>
-  )
-}
-
-const Wrapper = styled(DialogOverlay)`
-  transition:
-    transform var(--transition-duration) var(--timing-function);
-`;
+```text
+closed → opening → open → closing → closed
 ```
 
-这是一个快速的草图,它留下了很多细节——你也可以 [check out a full, live example](https://courses.joshwcomeau.com/playground/modal-transitions).
+这些状态可以避免矛盾工作。新的打开请求能够取消关闭，关闭请求也能反转或替换正在进行的打开。
 
-为了更多地了解动作驱动动画,我 *highly* 建议查看Tobias Ahlin的博客文章, [Meaningful Motion with Action-Driven Animation](https://tobiasahlin.com/blog/meaningful-motion-w-action-driven-animation/)。它包括一吨动作驱动动画的例子。
+稳定状态必须定义正确语义。模态框打开后，无论进入效果是否完成，都必须具备模态焦点行为。模态框关闭后，也不能仅仅因为淡出仍然可见就继续留在 Tab 顺序中。
+
+## 分离状态与效果
+
+让应用状态成为权威来源：
+
+```js
+function setDisclosureState(disclosure, open) {
+  disclosure.dataset.state = open ? 'open' : 'closed';
+
+  const button = disclosure.querySelector('button');
+  button.setAttribute('aria-expanded', String(open));
+}
+```
+
+CSS 和动画代码只消费这个状态。动画事件可以通知视觉阶段已经完成，但不能决定展开区域在逻辑上是否打开。
+
+## 取消与重新进入
+
+用户操作可能比动画更快。代码必须处理第二次点击、Escape、路由变化和组件移除。一种实用策略是：
+
+1. 取消当前效果。
+2. 递增 transition 令牌。
+3. 从当前视觉值或明确端点启动新效果。
+4. 忽略旧令牌对应的完成结果。
+
+这样可以防止已经取消的关闭动画，在更新的打开请求之后仍然关闭对话框。
+
+## 模态框生命周期
+
+原生 `dialog` 元素提供顶层放置、模态焦点行为和 Escape 取消语义。动画应扩展这些行为，而不是重新实现它们。
+
+```html
+<button class="open-dialog" type="button">Edit profile</button>
+
+<dialog class="profile-dialog" data-state="closed">
+  <form method="dialog">
+    <h2>Edit profile</h2>
+    <label>
+      Display name
+      <input name="displayName">
+    </label>
+    <button value="cancel">Cancel</button>
+    <button value="save">Save</button>
+  </form>
+</dialog>
+```
+
+```css
+.profile-dialog {
+  border: 0;
+  border-radius: 0.75rem;
+  box-shadow: 0 1rem 3rem rgb(0 0 0 / 0.24);
+}
+
+.profile-dialog::backdrop {
+  background: rgb(8 20 32 / 0.55);
+}
+```
+
+下面使用 Web Animations API，让进入、退出、取消和完成都保持明确：
+
+```js
+const dialog = document.querySelector('.profile-dialog');
+const openButton = document.querySelector('.open-dialog');
+const reduceMotion = window.matchMedia(
+  '(prefers-reduced-motion: reduce)'
+);
+
+let transitionToken = 0;
+let currentEffect = null;
+
+async function runDialogEffect(keyframes) {
+  currentEffect?.cancel();
+
+  if (reduceMotion.matches) {
+    currentEffect = null;
+    return;
+  }
+
+  currentEffect = dialog.animate(keyframes, {
+    duration: 220,
+    easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)',
+    fill: 'both',
+  });
+
+  try {
+    await currentEffect.finished;
+  } catch {
+    // Cancellation is expected when a newer action wins.
+  }
+}
+
+async function openDialog() {
+  const token = ++transitionToken;
+
+  if (!dialog.open) {
+    dialog.showModal();
+  }
+
+  dialog.dataset.state = 'opening';
+
+  await runDialogEffect([
+    { opacity: 0, transform: 'translateY(0.75rem) scale(0.98)' },
+    { opacity: 1, transform: 'translateY(0) scale(1)' },
+  ]);
+
+  if (token === transitionToken) {
+    dialog.dataset.state = 'open';
+    currentEffect?.cancel();
+    currentEffect = null;
+  }
+}
+
+async function closeDialog(returnValue = '') {
+  if (!dialog.open) {
+    return;
+  }
+
+  const token = ++transitionToken;
+  dialog.dataset.state = 'closing';
+
+  await runDialogEffect([
+    { opacity: 1, transform: 'translateY(0) scale(1)' },
+    { opacity: 0, transform: 'translateY(0.5rem) scale(0.98)' },
+  ]);
+
+  if (token === transitionToken && dialog.open) {
+    dialog.close(returnValue);
+    dialog.dataset.state = 'closed';
+    currentEffect?.cancel();
+    currentEffect = null;
+  }
+}
+
+openButton.addEventListener('click', openDialog);
+
+dialog.addEventListener('cancel', (event) => {
+  event.preventDefault();
+  closeDialog('cancel');
+});
+
+dialog.addEventListener('close', () => {
+  transitionToken++;
+  currentEffect?.cancel();
+  currentEffect = null;
+  dialog.dataset.state = 'closed';
+});
+```
+
+带有 `method="dialog"` 的表单按钮默认会立即关闭对话框。如果必须播放退出动效，应拦截该提交，完成验证和应用工作，再使用目标返回值调用 `closeDialog`。
+
+## 练习
+
+说明以下情况会发生什么：用户请求关闭，然后在退出完成前再次请求打开。
+
+## 解答
+
+`openDialog` 会递增 `transitionToken`，`runDialogEffect` 会取消退出效果。取消会结束旧的等待，但旧函数捕获的令牌不再匹配，因此不能调用 `dialog.close()`。新的进入效果成为权威结果。减弱动态效果下虽然不会创建效果，相同的令牌检查仍然执行。

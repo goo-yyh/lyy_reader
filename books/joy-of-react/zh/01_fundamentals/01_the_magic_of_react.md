@@ -1,33 +1,27 @@
-# 魔术 React
+# React 的魔力
 
-Source: https://courses.joshwcomeau.com/joy-of-react/01-fundamentals/00-magic-of-react
+![React 基础模块封面](../../images/01_fundamentals_01_cover.png)
 
-![React Fundamentals cover](../../images/01_fundamentals_01_cover.png)
+2010 年代初，Facebook 遇到了一个问题：成千上万的用户都在抱怨“幽灵消息”。
 
-2010年代初,Facebook出现了问题. 数千人抱怨"幽灵信息".
+“消息”图标旁会出现一个数字为 1 的通知徽标，暗示有一条新消息；但用户点进去后，**看到的仍然只有旧消息**。
 
-用户会看到"消息"图标上的1个小通知徽章,暗示他们有新消息. 但当他们点击它, **there wouldn't be anything new**只是旧消息
+当时，界面上有三个不同位置会显示消息状态：
 
-当时,UI有3个不同地点显示消息状态:
+![2014 年的 Facebook 界面：顶部聊天图标带有红色通知徽标，底部有聊天窗口，主区域显示聊天消息](../../images/01_fundamentals_01_01_screenshot_of_the_facebook_ui_from_2014_showing_a_header_with_a_chat_icon_and_a.png)
 
-![Screenshot of the Facebook UI from 2014, showing a header with a chat icon and a red notification badge, a chat widget at the bottom, and a main view consisting of chat messages](../../images/01_fundamentals_01_01_screenshot_of_the_facebook_ui_from_2014_showing_a_header_with_a_chat_icon_and_a.png)
+之所以出现“幽灵消息”，是因为这三处界面由彼此独立的视图驱动，而它们的状态没有保持同步。
 
-用户正在得到奇幻消息,因为UI的这3个部分由单独的视图提供动力,而这些视图正在脱离同步.
+这个问题看似简单，放在 Facebook 这样的大型应用里却很棘手：数百名开发者分属几十个团队，在快速添加和调整功能。几乎每周都会冒出新的边缘情况。修好一处，另一处又可能出错，像是在不停地打地鼠。
 
-但Facebook是一个非常复杂的应用, 数十个团队都有数百名开发者合作, 每周都会出现新的边缘情况 导致幻影信息 就像是在玩恶作剧 每一次他们修一个虫子 就会有新的虫子出现
-
-团队最终通过向实验性的新内部工具迁移来解决这个问题: React这个问题和许多其他问题一起消失了。
-
-如果你有兴趣听到一个更详尽的版本,这个故事是由陈静在谈话中讲述的, [Rethinking Web App Development at Facebook](https://youtu.be/nYkdrAPrdcw?t=624)*.
+团队最终把相关界面迁移到了一个仍处于实验阶段的内部工具——React。这个问题以及许多类似问题随之消失。
 
 ---
 
-真正神奇的东西 React 我们不必担心保持状态 JavaScript和我们的UI(在 DOM在同步。
+React 真正神奇的地方在于：我们不必亲自维护 JavaScript 中的状态与 DOM 中的界面同步。
 
-与 React,我们正在描述 我们希望的UI是什么, 根据目前的应用状态。 React 拿上这些描述 并让它真实。
+我们只需要根据当前应用状态描述界面应该是什么样子，React 会把这份描述落实为真实界面。
 
-我开始建造与 React 2015. 我有幸在很多大型 React 包括可汗学院(Khan Academy),这是Facebook外最早向它迁移的大型应用程序之一,还有Unsplash,互联网最受欢迎的第250网站*.
+作者从 2015 年开始使用 React，并参与过多个大型 React 代码库，包括较早从 Facebook 之外迁移到 React 的大型应用 Khan Academy，以及曾经非常流行的图片网站 Unsplash。
 
-老实说,我从来不想以任何其他方式建立动态网络应用程序。 一旦你变得自在 React它变成 *such* 一个强大的工具。
-
-我太兴奋了,分享欢乐 React 与你为伴. 让我们开始吧!
+一旦熟悉这种声明式模型，React 就会成为构建动态 Web 应用非常强大的工具。接下来，我们从它最基础的工作方式开始。

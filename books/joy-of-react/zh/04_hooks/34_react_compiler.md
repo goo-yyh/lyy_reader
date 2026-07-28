@@ -1,55 +1,43 @@
-# React 编译器
+# React Compiler
 
-Source: https://courses.joshwcomeau.com/joy-of-react/03-hooks/08.07-react-forget
+手动使用 `React.memo`、`useMemo` 和 `useCallback` 可以避免一些不必要的工作，但它们会增加代码量，也很容易加在错误的边界上。React Compiler 的目标，就是自动完成其中许多优化。
 
-在之前的教训中, React 通过跳过不必要的工作,使用 `React.memo()` 记忆整个组件,以及 `React.useMemo()`/`React.useCallback()` 计算记忆钩 *within* 组件。
+## 它做了什么
 
-多年来,开发者一直想知道:这些东西不能自动完成吗? 与其自己写这些优化, React 分析代码并加入这些优化,何时有用?
+React Compiler 是面向 React 组件和 Hook 的构建期优化器。它会分析数据流和可变性，并在确认能够安全复用值或渲染结果的位置加入细粒度缓存，例如：
 
-这件事情 React 团队一直在为 *years.* 他们知道这有可能 *in theory,* 但有很多复杂因素 2023年3月,他们开始 [testing their solution in production](https://react.dev/blog/2023/03/22/react-labs-what-we-have-been-working-on-march-2023#react-optimizing-compiler)他们的解决方案叫做: *React Compiler*.
+- 相关输入没有变化时，跳过向下级联的子组件工作。
+- 复用组件和自定义 Hook 内部昂贵计算的结果。
+- 在稳定引用确实能减少工作时，复用值和函数引用。
 
-**Here’s the basic idea:** 联合国 React 编译器是一个与捆绑器(如Webpack)集成的新过程. 随着捆绑者的工作,将您的模块组合成捆绑和编译 JSX/TypeScript 打开 JavaScript,新的 React 编译器将 *also* 手动添加 `React.memo()`, `React.useMemo()`,以及 `React.useCallback()`这实际上意味着 *all* 组件成为纯组件,许多功能将变成记忆。
+这并不等于在所有代码外面机械地插入 `React.memo`、`useMemo` 或 `useCallback`。编译器会生成自己的缓存检查，还能记忆化条件分支中的代码；这些位置用手工方式往往很难优化得同样细致。
 
-## 目前情况
+编译器也**不会**把不纯组件自动变成纯组件。组件和 Hook 仍然必须遵守 React 规则：
 
-我记得在2023年测试过 我碰到了 *a ton* 问题。 每个非部落 React 应用程序成为它自己独特的依赖性集合,构建工具,配置,以及工作环绕. 那个 React 编译员为基本的“你好世界”工作 React apps,但似乎需要一段时间, 直到这个新工具真正在复杂的现实世界代码库中起作用。
+- 渲染应当具有幂等性。
+- 不要修改 props 和 state。
+- 副作用应放在渲染过程之外。
 
-**Well, I gave it another shot in October 2025, and it works way better!** 我把它安装在这个课程平台上,经过一点点的配置/清理后,一切似乎都完美无缺.
+由编译器能力驱动的 ESLint 规则可以帮助发现这些违规代码；如果规则没有得到遵守，编译器就可能无法安全优化。
 
-那个 React 团队表示, React 他们相信这个工具在生产环境中是安全的。 所以我觉得值得在你们自己的项目中尝试,
+## 当前状态
 
-> 那我现在的回忆呢?
->
-> 那个 React 编译器足够聪明, 可以发现任何已存在的 `React.memo()` / `React.useMemo()` / `React.useCallback()` 因此, 这意味着您不需要修改您现有的代码 。 不要担心删除手动记忆电话!
+React Compiler 1.0 已于 2025 年 10 月 7 日发布稳定版。它支持 React 和 React Native，可用于生产环境，也支持渐进式接入。目前可以通过 Babel、Vite、Metro、Rsbuild 以及受支持版本的 Next.js 等构建工具集成。
 
-## 开始
+启用编译器不代表每个组件和表达式都会被缓存。它会分析符合条件的组件与 Hook，跳过无法安全处理的代码，并只在优化启发式判断值得时加入缓存。
 
-你可以更多地了解 React 编辑器 React 文档 :
+## 已有的手动记忆化
 
-- React 编译文件
+对于经过 React Compiler 编译的新代码，优先编写清晰、惯用的 React，让编译器处理常规记忆化。需要精确控制引用稳定性时，手动 `useMemo` 和 `useCallback` 仍然是有价值的工具，例如某个 Effect 依赖必须保持稳定，或性能分析发现编译器没有按预期优化某个边界。
 
-如果使用的话 Next.js你可以学会如何融入 [Next.js docs](https://nextjs.org/docs/app/api-reference/config/next-config-js/reactCompiler)
+对于现有代码库，接入初期应保留已经存在的手动记忆化。删除它们可能改变编译结果或应用行为，尤其当旧代码错误地把记忆化当作正确性保证时。只有经过性能分析和充分测试后，才应移除这些调用。
 
-不幸的是,这一课程的大部分是在此之前创建的。 React 编译是一件事情, 这么说, React 编译器的用意是“设置并忘记它 ” ; 一旦安装了它,你就不需要做其他的事情了。
+## 接入检查清单
 
-> 为什么我们花这么多时间 学习记忆?
->
-> 鉴于 React 编译器现在很稳定,你可能会想,为什么我们花了过去几堂课来学习 `React.memo()` 和记忆钩。
->
-> 我决定不从课程中删除这些课程,
->
-> - 最真实的世界 React 代码库不使用 React 编译器尚未完成. 有许多遗产项目因为技术堆积而无法使用,
-> - 在技术工作面试中,
-> - 了解这些东西是如何运作的,
->
->   这是
->
->   仍在适用。 无论你是否明确加入回忆,还是被隐含地加入 React 编译器,它是相同的代码 运行在浏览器。
->
-> 说到最后一点: CSS 框架 Tailwind 编译为 CSS。浏览器只理解原始 CSS因此,无论你写香草 CSS 或使用超抽象的工具, CSS 工作; 当你试图调试一些奇怪的 UI 浏览器时, *write* ưμ㼯A CSS,这只关系什么 *resulting* CSS 没错 若你不明白产出,
->
-> 同样, React 编译器会添加类似的东西 `React.useCallback()` 对我们来说,但我们仍然需要了解 这些功能是如何运作的! 否则, 我们无法理解当事情发生错误时如何调试应用程序。
+1. 升级 React Hooks ESLint 插件，并修复违反 React 规则的问题。
+2. 按框架或构建工具推荐的方式接入编译器。
+3. 如果应用规模较大或测试覆盖不足，先限定编译范围，逐步扩大。
+4. 使用 React DevTools 确认组件已经编译，并对有代表性的交互进行性能分析。
+5. 扩大接入范围或升级编译器版本前，运行端到端测试。
 
-若您想了解更多相关理念及理由, React 编译员,你可以检查一下这个会话: [“React without memo”](https://www.youtube.com/watch?v=lGEMwh32soc)由Meta开发商Xuan Huang提供. 并分享他们使用的基本策略。
-
-那个 [React Compiler docs](https://react.dev/learn/react-compiler) 也是学习更多知识的绝佳资源。
+[React Compiler 官方文档](https://react.dev/learn/react-compiler)详细介绍了安装、渐进式采用、配置和故障排查。

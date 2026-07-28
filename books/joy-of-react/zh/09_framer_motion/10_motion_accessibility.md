@@ -1,113 +1,122 @@
-# 运动无障碍
+# 动画无障碍
 
-Source: https://courses.joshwcomeau.com/joy-of-react/07-framer-motion/05-accessibility
+动画可以解释界面连续性，但大范围移动、缩放、旋转与视差可能让部分用户出现眩晕、恶心、头痛或方向感丧失。
 
-一般来说,我认为动议是任何网络应用的重要组成部分. 它能提供一种连续性感,使UI感觉更加有形. 也为我们提供了一个机会,
+操作系统会提供“减少动态效果”偏好：
 
-但并不是每个人都有同样的运动 对一些人来说,运动会引发诸如眩晕,恶心,以及疾病等生理症状.
+![macOS 设置中的减少动态效果偏好](../../images/09_framer_motion_10_01_macos_system_preferences_showing_the_reduce_motion_setting.png)
 
-操作系统提供了一个设置用户可以切换的功能,以禁用可能设置的动画:
+Web 应用通过 `prefers-reduced-motion` 媒体查询读取它。这个设置不会自动改写站点，应用代码必须明确设计减少后的体验。
 
-![macOS system preferences showing the “Reduce Motion” setting](../../images/09_framer_motion_10_01_macos_system_preferences_showing_the_reduce_motion_setting.png)
+## CSS 策略
 
-在 macOS 上, 您可以在“ 显示” 下找到此设置 。 在Windows上,它是在“视觉效果”下。 您也可以在浏览器中复制这个设置; 更多关于这个动作。 Name
-
-有一点好新闻坏新闻的情况
-
-- 那个
-  
-  差劲
-  
-  消息是这个设置对网络动画没有效果. 它只禁用操作系统本身内的运动(如最小化窗口).
-- 那个
-  
-  不错
-  
-  新闻是,我们可以通过网络访问这个设置,以媒体查询的形式!
-
-工作的时候 CSS,我们只能对没有选择退出的用户应用过渡/键框动画:
+应先提供静态或减少后的体验，只有用户没有请求减少时，才添加非必要移动：
 
 ```css
-@media (prefers-reduced-motion: no-preference) {
-  .some-elem {
-    animation: swoop 700ms;
-  }
+.notice {
+  opacity: 1;
+}
 
-  .some-other-elem {
-    transition: transform 300ms;
+@media (prefers-reduced-motion: no-preference) {
+  .notice {
+    animation: notice-enter 240ms ease-out;
+  }
+}
+
+@keyframes notice-enter {
+  from {
+    opacity: 0;
+    transform: translateY(0.5rem);
   }
 }
 ```
 
-关于Motion,我们可以告诉它尊重用户的喜好,有一个特殊的组件, `MotionConfig`。这里是这样运作的:
+这种渐进方式不会让最终可见性或状态依赖动画。
+
+## 全站 Motion 策略
+
+`MotionConfig` 可以让整棵子树尊重操作系统偏好：
 
 ```jsx
-import React from 'react';
 import { MotionConfig } from 'motion/react';
 
-function App() {
+export default function App({ children }) {
   return (
     <MotionConfig reducedMotion="user">
-      {/* The entire application here */}
+      {children}
     </MotionConfig>
   );
 }
-
-export default App;
 ```
 
-通过设置 `reducedMotion` 改为: `"user"`我们告诉动议服从 `prefers-reduced-motion` 媒体查询。 如果用户切换“Reduce Movement”设置,所有动画都将被禁用,元素将立即传送到新位置,而不是顺利滑翔。
+使用 `reducedMotion="user"` 后，如果用户请求减少，Motion 会禁用变换与布局动画。透明度、背景色等数值动画仍然可以保留。
 
-我希望这个设定不存在动议。 这对我来说更有意义。 但是,由于它没有,我们需要自己设置它。
+另外两个策略值也有明确用途：
 
-**I recommend wrapping this component around our entire application.** 下一课,我们来讨论如何设置这个 Next.js 应用。
+- `"always"` 强制减少动态效果，适合测试。
+- `"never"` 忽略系统偏好，不应作为站点默认值。
 
-## 模拟偏好减少动作
+## 设计替代方式，而不只是关闭开关
 
-偶尔值得测试我们的应用程序, 要确保我们的应用仍然清晰,便于使用,即使动画被禁用.
+`useReducedMotion` 返回当前偏好，并在偏好变化时更新。如果小幅淡入比空间移动更适合表达同一个状态变化，可以使用它：
 
-与其在操作系统上大惊小怪,我们可以 *emulate* 此设置在浏览器中。
+```jsx
+import {
+  AnimatePresence,
+  motion,
+  useReducedMotion,
+} from 'motion/react';
 
-在 Chrome 中, 您可以通过启用调试器、 打开命令调色板( + Shift + P) 以及输入“ 减少” 来切换此设置 :
+export default function StatusPanel({ visible }) {
+  const reduceMotion = useReducedMotion();
+  const offset = reduceMotion ? 0 : 16;
 
-![Screenshot of the Chrome devtools, showing the option to emulate prefers-reduced-motion](../../images/09_framer_motion_10_02_screenshot_of_the_chrome_devtools_showing_the_option_to_emulate_prefers_reduced.png)
-
-对于其他浏览器,您可以google“模拟偏好减速动作”来找到具体的指示。
-
-**Let's give it a shot.** 下面,你会找到我们的 `Toggle` 使用 `MotionConfig` 以尊重用户的偏好。 你的任务是在浏览器演示工具中模仿“Reduce Movement”,
-
-**Note:** 你需要这样 *refresh the iframe* 启用模拟后使用按钮。
-
-```html
-import React from 'react';
-import { MotionConfig } from 'motion/react';
-
-import Toggle from './Toggle';
-
-function App() {
-  const [isEnabled, setIsEnabled] = React.useState(false);
-  
   return (
-    <MotionConfig reducedMotion="user">
-      <Toggle
-        value={isEnabled}
-        onChange={setIsEnabled}
-      />
-    </MotionConfig>
+    <AnimatePresence>
+      {visible && (
+        <motion.section
+          key="status"
+          initial={{ opacity: 0, y: offset }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={{ opacity: 0, y: offset }}
+          aria-live="polite"
+        >
+          Changes saved
+        </motion.section>
+      )}
+    </AnimatePresence>
   );
 }
-
-export default App;
 ```
 
-跳跃应该立即从一边跳到另一边:
+两条路径都传达相同的保存状态。减少后的路径会去掉空间移动，同时保留短暂的透明度过渡。
 
-等着瞧吧 `MotionConfig` 但如果你想再多练习一点 我建议先练习一下 并增加对减少运动的支持
+## 保护用户的动画规则
 
-## 越来越深
+- 避免自动进行的大范围移动、重复缩放、旋转与视差。
+- 装饰性动画应简短且可以中断。
+- 绝不能要求用户等待动画完成后才能操作。
+- 不要快速闪烁内容。
+- 移除动画后，仍要保留焦点、阅读顺序与最终状态。
+- 如果动画是体验核心，应提供产品级覆盖选项。
+- 非必要连续动画离开视口或页面隐藏后，应暂停。
 
-如果你想多了解一些这些东西 我有博客文章 [“Accessible Animations in React”](https://www.joshwcomeau.com/react/prefers-reduced-motion/)我们更深入地探讨为什么要注意我们的动画
+减少动态效果不等于减少信息。可以根据情况用透明度、颜色、立即状态变化或简短文本替代空间移动。
 
-还有一个钩 与运动, `useReducedMotion`,如果你想有更精细的纹理控制,它会有所帮助;而不是直接使动画失效,我们可以提供替代动画(例如使用不透明而不是运动). 你可以多学点 [the “useReducedMotion” documentation](https://motion.dev/docs/react-use-reduced-motion).
+## 测试偏好
 
-这么说吧,我觉得我们不需要 过于复杂。 只要你用这个 `MotionConfig` 本节所述组成部分以及 `prefers-reduced-motion` 任何媒体查询 CSS- 根据动议,你该走了
+浏览器可以模拟 `prefers-reduced-motion`，无需修改整个操作系统：
+
+![Chrome 开发者工具模拟 prefers-reduced-motion](../../images/09_framer_motion_10_02_screenshot_of_the_chrome_devtools_showing_the_option_to_emulate_prefers_reduced.png)
+
+在 Chromium 开发者工具中打开 Rendering 面板，把“Emulate CSS media feature prefers-reduced-motion”设置为 `reduce`。还要测试真实操作系统设置，因为浏览器与嵌入环境可能存在差异。
+
+验证：
+
+- 初始渲染与水合。
+- 进入和退出期间的键盘焦点。
+- 动画进行时的快速交互。
+- 移除全部变换后的内容顺序与可见性。
+- 使用 `MotionConfig reducedMotion="always"` 的自动化测试。
+
+进一步阅读官方 [Motion 无障碍指南](https://motion.dev/docs/react-accessibility) 与 [`useReducedMotion` 参考](https://motion.dev/docs/react-use-reduced-motion)。

@@ -1,79 +1,64 @@
 # Single-Sided Shadows
 
-Source: https://courses.joshwcomeau.com/css-for-js/09-little-big-details/03.02-single-sided-shadows
+A blurred shadow normally becomes visible on every side of its element. The optional spread radius in `box-shadow` can shrink the shadow before the blur is applied, leaving only the part moved into view by an offset.
 
-Sometimes, we want our shadows to be cast in a single direction. We want the shadow to be underneath the element, not spilling out in all directions!
+The complete order is:
 
-`box-shadow` is uniquely qualified to solve this problem, because it alone takes an optional fourth argument: **spread radius.**
+```text
+box-shadow: x-offset y-offset blur-radius spread-radius color
+```
+
+A positive spread expands the shadow shape; a negative spread contracts it:
 
 ```css
-.box {
-  box-shadow: 0px 2px 4px 10px red;
-  /*                       ^-- Spread! */
+.expanded {
+  box-shadow: 0 0 0 0.5rem hsl(220deg 20% 20% / 0.2);
+}
+
+.contracted {
+  box-shadow: 0 0 0 -0.5rem hsl(220deg 20% 20% / 0.2);
 }
 ```
 
-The spread radius allows us to *increase or decrease the size of the shadow*.
+## Reveal one edge
 
-By default, spread is `0`, meaning that the shadow is the same size as the element. A spread of `2px` means that the shadow grows in every direction by 2px, becoming 4px wider and 4px taller.
-
-box-shadow:
-
-8px 8px 2px 0px hsl(0deg 0% 0% / 0.2)
-
-;
-
-Spread
-
-How does this help us create single-sided shadows?
-
-The reason shadows tend to spill out in all directions is because of the *blur* radius. We can use the spread radius to offset this growth, so that the shadow stays small. Then, we can use offsets to choose which side it should show under:
-
-box-shadow:
-
-0px 0px 0px 0px hsl(0deg 0% 0% / 0.2)
-
-Blur / Spread
-
-Offset
-
-It can take some experimentation to find the right combination, depending on the effect you're after.
-
-We can clean the code up a bit using a CSS variable, to link the blur and spread radii:
+Use a negative spread close to the blur radius, then move the remaining shadow toward the desired edge:
 
 ```html
+<article class="raised-edge">
+  <h2>Single lower edge</h2>
+  <p>The upper and side shadows are contracted out of view.</p>
+</article>
+
 <style>
-  .box {
-    --blur: 8px;
-    --spread: calc(var(--blur) * -1);
-    --offset: 12px;
-    
+  .raised-edge {
+    --blur: 0.75rem;
+    --spread: calc(-1 * var(--blur));
+    --offset-y: 0.9rem;
+
+    max-inline-size: 24rem;
+    padding: 1.25rem;
+    border-radius: 0.75rem;
+    background: white;
     box-shadow:
-      0px var(--offset)
-      var(--blur) var(--spread)
-      hsl(0deg 0% 0% / 0.2);
+      0 var(--offset-y) var(--blur) var(--spread)
+      hsl(220deg 30% 15% / 0.35);
   }
 </style>
-<div class="box">
-  Hello
-</div>
 ```
 
-These examples show the shadow on the bottom edge, as that's most common. You can change which side the shadow appears by tweaking the horizontal/vertical offsets:
+Negative spread does not literally clip the shadow to one side. It reduces the source shape, while the offset controls which part remains visible. The exact balance depends on the element size, corner radius, blur, and background.
 
-```html
-<style>
-  .box {
-    --blur: 8px;
-    --spread: calc(var(--blur) * -1);
-    
-    box-shadow:
-      12px 0px
-      var(--blur) var(--spread)
-      hsl(0deg 0% 0% / 0.2);
-  }
-</style>
-<div class="box"></div>
+To reveal the right edge instead, use a horizontal offset:
+
+```css
+.right-edge {
+  box-shadow:
+    0.9rem 0 0.75rem -0.75rem
+    hsl(220deg 30% 15% / 0.35);
+}
 ```
 
-The `drop-shadow` filter function does *not* take a `spread` argument, so this feature is unique to `box-shadow`.
+Shadow offsets are physical coordinates. If the side has semantic meaning such as “inline end,” provide direction-aware tokens or separate rules for different writing directions.
+
+The `drop-shadow()` filter has no spread argument, so this contraction technique is specific to `box-shadow`. Use `drop-shadow()` instead when the shadow must follow the alpha contour of nonrectangular content.

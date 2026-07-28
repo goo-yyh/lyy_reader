@@ -1,8 +1,6 @@
 # Color
 
-Source: https://courses.joshwcomeau.com/css-for-js/00-recap/05-color
-
-Color in CSS is a *huge* topic, and one that we'll revisit throughout this course. We'll learn how to do lots of phenomenal things with color. But for now, we'll focus on the basics.
+CSS can represent colors in several coordinate systems and apply them to text, backgrounds, borders, shadows, and more. This section covers the formats and alpha syntax needed for everyday work.
 
 We can adjust the text color of a specified element using the `color` property:
 
@@ -16,23 +14,13 @@ strong {
 
 CSS includes many different ways to represent color.
 
-A lot of developers use hex codes (`#FF0000`), but I believe there are better options!
-
-Let's see what those options are.
-
-> **Prefer a text format?**
->
-> The video below explores how 4 different color formats work. If you'd prefer to read an interactive article on the same subject, check out my blog post, [Color Formats in CSS](https://www.joshwcomeau.com/css/color-formats/).
-
-> Video skipped.
+Hex codes such as `#ff0000` are compact, while functional notations make individual channels and optional transparency easier to read and adjust.
 
 > **Modern color formats**
 >
-> Towards the end of this video, I mention that there are newer, perceptually-uniform color formats like LAB and LCH, but that they aren’t widely supported yet. Since recording this video, support has gotten much better; as of November 2025, support is [sitting around 92%](https://caniuse.com/wf-oklab).
+> `oklab()` and `oklch()` are perceptually uniform, which makes lightness changes and generated palettes more predictable than HSL. They can also represent colors outside the sRGB gamut on capable displays.
 >
-> The best color format we have today, in my opinion, is `oklch()`. It’s perceptually uniform and it supports a broader range of colors on wide-gamut displays. That said, I still find myself using `hsl()` most of the time. It uses percentages for lightness and saturation, which is a lot more intuitive than the “unbounded” values used in LCH. And while 92% is pretty darn good for browser support, I don’t really want 1 in 12 users to be deprived of colors!
->
-> We *can* supply fallback values in HSL, but honestly, unless the design uses *really* vibrant colors, it feels like too much of a hassle to be worthwhile. Here’s how we can do this using feature queries:
+> Choose a format based on the task and your browser targets. When a fallback is required, place an older declaration first and the modern declaration second. A browser that cannot parse the later value keeps the earlier one:
 >
 > ```css
 > .vibrant-element {
@@ -44,13 +32,11 @@ Let's see what those options are.
 > }
 > ```
 
-As mentioned, my favourite color format is HSL (Hue/Saturation/Lightness). You can play with the color picker from the video below, to build an intuition for it!
-
-**How to use:** Click/tap and drag on the two handles to tweak the color. If you're not using a pointer device, you can focus the handle and use the arrow keys instead.
+HSL (Hue/Saturation/Lightness) remains useful when reasoning directly about a hue angle, saturation, and lightness. Experiment with the channels in browser DevTools and compare equal numeric changes in HSL with the same changes in OKLCH.
 
 ```css
 .box {
-  background-color: hsl(0deg 100% 50%)
+  background-color: hsl(0deg 100% 50%);
 }
 ```
 
@@ -97,17 +83,7 @@ Here's how we represent this in HSL:
 
 > **What's the deal with the slash?**
 >
-> Many students have asked about this funky syntax; why is there a slash in the `hsl` function??
->
-> The `/` character is becoming a more common pattern in modern CSS. It isn't about *division*, it's about *separation*. The slash allows us to create groups of values. The first group is about the color. The second group is about its opacity.
->
-> Later, we'll see how the same syntax [can be used with border-radius](https://courses.joshwcomeau.com/css-for-js/09-little-big-details/02-radius#full-shorthand-syntax) to separate horizontal and vertical radius values. It's also used in CSS Grid, when an element [spans multiple rows or columns](https://courses.joshwcomeau.com/css-for-js/07-css-grid/08-tracks-and-lines).
-
-> **Browser support**
->
-> This "version" of HSL color is part of a 2016 revision to how colors work in CSS. It enjoys wide browser support, but will *not* work in Internet Explorer.
->
-> If your project supports IE, you'll need to use a slightly different syntax:
+> The `/` is a separator, not division. In modern color syntax, the channels before it describe the color and the value after it describes alpha. CSS uses the same separator pattern in other grammars where two groups of values need to remain distinct.
 
 ### Background colors
 
@@ -128,4 +104,4 @@ Here's how we can create a "highlighter" effect:
 </p>
 ```
 
-Later, we'll see how we can pass images and gradients to be used instead of solid colors, and all of the cool things we can do with them!
+The `background` family of properties can also paint gradients and images. A solid `background-color` is still useful as a fallback and as the layer beneath a partially transparent image.

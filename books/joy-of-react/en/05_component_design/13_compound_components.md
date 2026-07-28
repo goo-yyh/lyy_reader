@@ -1,196 +1,232 @@
 # Compound Components
 
-Source: https://courses.joshwcomeau.com/joy-of-react/04-component-design/06-compound-components
-
-Every now and then, you might encounter a component library or other third-party package that does something a bit strange:
+A compound component exposes several related pieces that consumers arrange together:
 
 ```jsx
-// Example from React Bootstrap
-import Dropdown from 'react-bootstrap/Dropdown';
-
-function UserButton() {
-  return (
-    <Dropdown>
-      <Dropdown.Toggle>
-        Actions
-      </Dropdown.Toggle>
-
-      <Dropdown.Menu>
-        <Dropdown.Item href="/change-email">
-          Change Email
-        </Dropdown.Item>
-        <Dropdown.Item href="/reset-pwd">
-        Reset Password
-        </Dropdown.Item>
-        <Dropdown.Item href="/delete">
-        Delete account
-        </Dropdown.Item>
-      </Dropdown.Menu>
-    </Dropdown>
-  );
-}
+<Disclosure defaultOpen>
+  <Disclosure.Trigger>
+    Shipping details
+  </Disclosure.Trigger>
+  <Disclosure.Panel>
+    Orders ship within two business days.
+  </Disclosure.Panel>
+</Disclosure>
 ```
 
-If you're not familiar with this pattern, it can be pretty bewildering. Why do some elements have dots in the names?? And where are they coming from?
+The structure is explicit at the call site, while the pieces coordinate state and accessibility details internally.
 
-This pattern is called *compound components.* **And honestly, I'm not a big fan.**
+## Namespacing and coordination are separate ideas
 
-I wasn't planning on covering this pattern at all, but frustratingly, it's used by quite a few component libraries and other third-party packages. And so, in this lesson, we'll unpack what's going on, to help you understand this pattern when you see it in the wild. I'll also share an alternative way to achieve the same goals.
+The dotted names work because JavaScript functions are objects and can hold properties:
 
-## The big trick
+```jsx
+function Disclosure({ children }) {
+  return children;
+}
 
-So, here's a fun JavaScript quirk: *functions can have properties.*
+function DisclosureTrigger({ children }) {
+  return (
+    <button type="button">
+      {children}
+    </button>
+  );
+}
+
+function DisclosurePanel({ children }) {
+  return <div>{children}</div>;
+}
+
+Disclosure.Trigger = DisclosureTrigger;
+Disclosure.Panel = DisclosurePanel;
+```
+
+`Disclosure.Trigger` is simply a property lookup. Attaching components as properties creates a convenient namespace, but it does not make them coordinate.
+
+The deeper compound-component pattern is the shared contract between a parent and its descendants. The parent owns state; the child parts read or update it without requiring consumers to thread private props through every call. React [Context](https://react.dev/reference/react/createContext) is a natural implementation tool for that relationship.
+
+## Building an accessible disclosure
+
+The following React 19 implementation provides one trigger and one panel per `Disclosure`:
+
+```jsx
+import React from 'react';
+
+const DisclosureContext = React.createContext(null);
+
+function useDisclosureContext(componentName) {
+  const value = React.useContext(DisclosureContext);
+
+  if (value === null) {
+    throw new Error(
+      `${componentName} must be used inside <Disclosure>.`
+    );
+  }
+
+  return value;
+}
+
+function Disclosure({
+  children,
+  defaultOpen = false,
+}) {
+  const [isOpen, setIsOpen] = React.useState(
+    defaultOpen
+  );
+  const panelId = React.useId();
+
+  const value = React.useMemo(
+    () => ({
+      isOpen,
+      setIsOpen,
+      panelId,
+    }),
+    [isOpen, panelId]
+  );
+
+  return (
+    <DisclosureContext value={value}>
+      {children}
+    </DisclosureContext>
+  );
+}
+
+function DisclosureTrigger({
+  children,
+  onClick,
+  ...buttonProps
+}) {
+  const {
+    isOpen,
+    setIsOpen,
+    panelId,
+  } = useDisclosureContext(
+    'Disclosure.Trigger'
+  );
+
+  function handleClick(event) {
+    onClick?.(event);
+
+    if (!event.defaultPrevented) {
+      setIsOpen((current) => !current);
+    }
+  }
+
+  return (
+    <button
+      {...buttonProps}
+      type="button"
+      aria-expanded={isOpen}
+      aria-controls={panelId}
+      onClick={handleClick}
+    >
+      {children}
+    </button>
+  );
+}
+
+function DisclosurePanel({
+  children,
+  ...panelProps
+}) {
+  const {
+    isOpen,
+    panelId,
+  } = useDisclosureContext(
+    'Disclosure.Panel'
+  );
+
+  return (
+    <div
+      {...panelProps}
+      id={panelId}
+      hidden={!isOpen}
+    >
+      {children}
+    </div>
+  );
+}
+
+Disclosure.Trigger = DisclosureTrigger;
+Disclosure.Panel = DisclosurePanel;
+
+export default Disclosure;
+```
+
+Several design details are doing important work:
+
+- The parent owns `isOpen` and generates the panel ID once.
+- The trigger is a native button, so Enter and Space activation work without reimplementation.
+- `aria-expanded` reports the current state, while `aria-controls` identifies the controlled panel.
+- The panel's `hidden` attribute removes closed content from display and the accessibility tree while keeping its React subtree mounted.
+- Consumer button props are delegated, but the disclosure's semantic invariants are applied afterward.
+- The consumer's `onClick` runs first and can cancel the default toggle with `event.preventDefault()`.
+- The custom hook produces an immediate, specific error when a part is rendered outside its parent.
+
+These behaviors follow the [WAI-ARIA Disclosure Pattern](https://www.w3.org/WAI/ARIA/apg/patterns/disclosure/). The trigger's children must still provide an accessible name, usually visible text.
+
+React 19 allows the context object itself to render as the provider. In React 18, the return uses the older provider form:
+
+```jsx
+return (
+  <DisclosureContext.Provider value={value}>
+    {children}
+  </DisclosureContext.Provider>
+);
+```
+
+## Controlled and uncontrolled APIs
+
+`defaultOpen` is read only for the initial state, so the example is uncontrolled. A reusable library can also support controlled state with `open` and `onOpenChange`:
+
+```jsx
+<Disclosure
+  open={isShippingOpen}
+  onOpenChange={setIsShippingOpen}
+>
+  <Disclosure.Trigger>
+    Shipping details
+  </Disclosure.Trigger>
+  <Disclosure.Panel>
+    Orders ship within two business days.
+  </Disclosure.Panel>
+</Disclosure>
+```
+
+A production implementation should define whether controlled and uncontrolled props may be mixed, and should call `onOpenChange` for every requested transition. The public state API is independent of whether the parts use dotted names.
+
+## Named exports are an equivalent surface
+
+The same components can be exposed with named exports:
 
 ```js
-function addNums(a, b) {
-  return a + b;
-}
-
-addNums.hello = "world";
-
-console.log(addNums.hello); // "world"
+export {
+  Disclosure,
+  DisclosureTrigger,
+  DisclosurePanel,
+};
 ```
-
-In JavaScript, **functions are secretly objects.** This means we can assign properties to them, the same way we read/write the properties on an object.
-
-This means we can attach one component to another, using this same notation:
 
 ```jsx
-function Dropdown({ children }) {
-  return (
-    <div>{children}</div>
-  );
-}
-
-function DropdownToggle({ children }) {
-  return (
-    <button>{children}</button>
-  );
-}
-function DropdownMenu({ children }) {
-  return (
-    <nav>{children}</nav>
-  );
-}
-function DropdownItem({ href, children }) {
-  return (
-    <a href={href}>{children}</a>
-  );
-}
-
-Dropdown.Toggle = DropdownToggle;
-Dropdown.Menu = DropdownMenu;
-Dropdown.Item = DropdownItem;
-
-export default Dropdown;
+<Disclosure>
+  <DisclosureTrigger>
+    Shipping details
+  </DisclosureTrigger>
+  <DisclosurePanel>
+    Orders ship within two business days.
+  </DisclosurePanel>
+</Disclosure>
 ```
 
-That's how this pattern works, from a syntax perspective. We “hang” a bunch of smaller components on one main component.
+Dotted names group related parts and make editor discovery convenient. Named exports make every dependency explicit and can be easier for some tooling to analyze. Tree-shaking and framework behavior depend on the module format and build tool; neither surface is universally superior.
 
-This is one of those situations where the JSX can obfuscate things a bit, to make them seem more magical than they really are. Let's consider how these compound components get compiled:
+## When the pattern is useful
 
-```jsx
-// in JSX:
-<Dropdown.Item href="/change-email">
-  Change Email
-</Dropdown.Item>
+Compound components are a good fit when:
 
-// Compiled to JS:
-React.createElement(
-  Dropdown.Item,
-  { href: '/change-email' },
-  'Change Email'
-)
-```
+- consumers need to arrange several meaningful parts;
+- those parts share state, IDs, or event behavior;
+- the component can enforce clear placement and accessibility rules.
 
-We're accessing the `Item` property on the `Dropdown` function, which resolves to the `DropdownItem` component we defined above.
+Prefer ordinary props or separate components when the structure is fixed or the parts do not coordinate. Context updates re-render its consumers, so keep the value focused and stable. The memoized value above avoids notifying consumers when the parent re-renders without changing `isOpen` or `panelId`; larger patterns can split independent state into separate contexts.
 
-## An alternative structure
-
-Let's look at another way we could structure things:
-
-```jsx
-function Dropdown({ children }) {
-  return (
-    <div>{children}</div>
-  );
-}
-
-export function DropdownToggle({ children }) {
-  return (
-    <button>{children}</button>
-  );
-}
-export function DropdownMenu({ children }) {
-  return (
-    <nav>{children}</nav>
-  );
-}
-export function DropdownItem({ href, children }) {
-  return (
-    <a href={href}>{children}</a>
-  );
-}
-
-export default Dropdown;
-```
-
-Instead of hanging all of our secondary components on the `Dropdown` function, we're *exporting* them as named exports.
-
-Then, on the consumer side, we can import and render them:
-
-```jsx
-import Dropdown, {
-  DropdownToggle,
-  DropdownMenu,
-  DropdownItem,
-} from 'hypothetical-react-bootstrap/Dropdown';
-
-function UserButton() {
-  return (
-    <Dropdown>
-      <DropdownToggle>
-        Actions
-      </DropdownToggle>
-
-      <DropdownMenu>
-        <DropdownItem href="/change-email">
-          Change Email
-        </DropdownItem>
-        <DropdownItem href="/reset-pwd">
-        Reset Password
-        </DropdownItem>
-        <DropdownItem href="/delete">
-        Delete account
-        </DropdownItem>
-      </DropdownMenu>
-    </Dropdown>
-  );
-}
-```
-
-I think the reason that libraries tend to prefer the compound component pattern is because it simplifies the `import` statement. We only need to specify a single `Dropdown` component import and we get all the secondary components for free! No need to list them out one-by-one.
-
-But that's a pretty small benefit when we consider the costs:
-
-- It's confusing! When I taught React at a local coding bootcamp, a surprising number of students would ask questions about this strange syntax they saw in third-party libraries.
-- We lose access to bundler optimizations like
-  
-  tree-shaking?
-  
-  .
-- There can be compatibility issues, like with Next.js (described below).
-
-The import/export keywords are the main mechanism we have in JS to share code between modules. *The whole ecosystem* is built on the assumption that this is how we do things!
-
-If we're going to deviate from the standard way of doing things, there had better be some *really* compelling advantages to make it worth it. In my opinion, trimming down the number of imports doesn't come *close* to balancing the scales.
-
-> Issues with Next.js
->
-> If you try to use compound components inside Next 13.4+, you'll get an error:
->
-> Unsupported Server Component type: `undefined`
->
-> This happens because Next has some special module-proxying logic, and it isn't expecting components to have properties like this. Unfortunately, I'm not aware of any workarounds, other than “un-compounding” your compound components, using named exports.
->
-> We'll learn all about Next.js and React Server Components later in the course.
+Stateful compound components also require a client runtime in server-oriented frameworks. That requirement comes from hooks and interaction, not from the dotted property syntax itself.

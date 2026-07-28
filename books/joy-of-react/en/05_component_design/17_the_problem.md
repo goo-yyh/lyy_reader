@@ -1,95 +1,88 @@
-# The Problem
+# The Problem Context Solves
 
-Source: https://courses.joshwcomeau.com/joy-of-react/04-component-design/08.01-prop-drilling
+Small examples often contain only a handful of components. Production applications may contain hundreds, and data sometimes has to travel through many layers before reaching the components that use it.
 
-So, before we learn about context, we should talk about what problem it solves.
+Consider an application with this component tree:
 
-Video Summary
-
-For the most part in this course, we've been learning things in isolation, with 1-4 components. In a large React application, we might have hundreds or even thousands of components. At this sort of scale, new problems emerge.
-
-For example, on this course platform, the course index page has a component structure like this:
-
-![Diagram showing how the components are laid out](../../images/05_component_design_17_01_diagram_showing_how_the_components_are_laid_out.svg)
-
-In my application, I have a `user` object held in state, fetched from the server. This object includes all the info I need about the currently-logged-in user.
-
-In order to render the `ModuleLessons` component, I need to know about the current user's progress in the course. Similarly, in order to render the `AccountDropdown` component, I need some information about the current user.
-
-As we learned in the [Lifting State Up lesson](https://courses.joshwcomeau.com/joy-of-react/02-state/08-lifting-state-up), data can only move down in a React app. If I need a piece of state in both the `AccountDropdown` and the `ModuleLessons` components, it needs to be housed in the `App` component.
-
-To get the user state to `ModuleLessons`, I need to pass it through all of the intermediary components... `CourseIndexLayout`, `CoursePage`, etc. That's a lot of trouble!
-
-It means a lot of components will pass the data along without actually using it, like a fire brigade:
-
-```jsx
-function CourseIndexLayout({ user }) {
-  return (
-    <CoursePage user={user} />
-  );
-}
+```text
+App
+├── AccountDropdown
+└── DashboardLayout
+    └── DashboardPage
+        ├── Hero
+        └── ModuleList
 ```
 
-In addition to being annoying to wire up, there's a second issue with this: **It's hard to maintain.**
+`App` owns the current `user`. Both `AccountDropdown` and `ModuleList` need it. As explained in [Lifting State Up](../02_state/22_lifting_state_up.md), shared state must live above every component that reads it.
 
-Let's suppose the design team comes up with a new UI for our product, and now, `ModuleLessons` lives in a new part of the app:
+Passing `user` to `AccountDropdown` is direct:
 
-![Diagram showing how the components are laid out, with ModuleLessons moving to be below Hero](../../images/05_component_design_17_02_diagram_showing_how_the_components_are_laid_out_with_modulelessons_moving_to_be.svg)
-
-We can update `Hero` so that it renders `ModuleLessons` and passes the user through, and we can update `CourseModuleBlock` so that it stops rendering `ModuleLessons`.
-
-It's **so easy** to forget to update `SubRouteWrapper`, though!
-
-I've worked in codebases where, over the course of years, a component element might wind up with 15-16 different props, and only half of them are actually *used* by the component!
-
-It doesn't cause any bugs or anything, but it adds clutter, and makes our application seem more complicated than it is.
-
-**Context is the solution to this problem.**
-
-Context is a bit like a Warp Zone in Mario; we can jump straight from World 1 to World 4, skipping the levels in-between.
-
-![Mario Warp Zone](../../images/05_component_design_17_03_mario_warp_zone.png)
-
-Another analogy: it's like an express bus service. We can get on the bus at the airport and it'll go straight to a central terminal, skipping all the typical stops in-between.
-
-We'll learn about the syntax in future lessons, but the idea is that a component "provides" state or other data, and any descendant can reach in and pluck out that state/data.
-
-> Video skipped.
-
-> Component names in the devtools
->
-> In the video above, I briefly use the React devtools to show the set of components rendered on the course platform. If you try to do this yourself, you’ll discover that the components have short 1 or 2 letter names:
->
-> ![Screenshot of the React developer tools showing a bunch of components with short names like 'Z' and 'eN'](../../images/05_component_design_17_04_screenshot_of_the_react_developer_tools_showing_a_bunch_of_components_with_short.png)
->
-> When I filmed this video, I was running the devtools on my *local* development server. This means that React was running in “Development” mode. When I deploy the site, React runs in “Production” mode, and the build process strips out all of the full component names, to shave a few bytes off the bundle sizes.
->
-> We’ll learn more about building for production [in Module 6](https://courses.joshwcomeau.com/joy-of-react/06-full-stack-react/06.03-building).
-
-Here's the sandbox from the video, in case you wanted to experience prop-drilling firsthand:
-
-```html
-import React from 'react';
-
-import AccountDropdown from './AccountDropdown';
-import CourseIndexLayout from './CourseIndexLayout';
-
+```jsx
 function App() {
   const user = useUser();
-  
+
   return (
     <>
       <AccountDropdown user={user} />
-      <CourseIndexLayout />
+      <DashboardLayout user={user} />
     </>
   );
 }
+```
 
-export default App;
+Getting the same value to `ModuleList` requires several intermediate components to forward a prop they do not use:
 
-function useUser() {
-  return {
-    email: 'hello@hi.com',
-  };
+```jsx
+function DashboardLayout({ user }) {
+  return <DashboardPage user={user} />;
+}
+
+function DashboardPage({ user }) {
+  return (
+    <>
+      <Hero />
+      <ModuleList user={user} />
+    </>
+  );
 }
 ```
+
+This is commonly called **prop drilling**. Prop drilling is not inherently wrong: explicit props are easy to trace, and forwarding a value through one or two layers is often the simplest design.
+
+It becomes costly when:
+
+- many intermediate components forward the same value;
+- the value is used by several distant descendants;
+- moving a consumer requires editing every component along the old and new paths;
+- intermediary APIs accumulate props that those components do not actually depend on.
+
+For example, suppose `ModuleList` moves under `Hero`. With prop drilling, the `user` prop has to be removed from one path and added to another. It is easy to leave unnecessary props behind or forget one link in the new chain.
+
+Context provides a scoped alternative:
+
+1. An ancestor **provides** a value for a particular context.
+2. Any descendant can **read** the closest value for that same context.
+3. Components between them do not need to know about or forward the value.
+
+Conceptually, the tree becomes:
+
+```text
+App provides UserContext
+├── AccountDropdown reads UserContext
+└── DashboardLayout
+    └── DashboardPage
+        ├── Hero
+        └── ModuleList reads UserContext
+```
+
+Context only changes how the value is transported. State still needs a clear owner, updates still follow normal React rules, and consumers still re-render when the provided value changes.
+
+## When not to reach for Context
+
+Before adding Context, consider simpler structural options:
+
+- Pass a prop directly when the consumer is nearby.
+- Pass JSX as `children` or a named slot so intermediate components do not need the data.
+- Move state closer to the components that actually use it.
+
+Use Context when the value is genuinely shared across a subtree and explicit prop wiring has become repetitive or structurally fragile. This keeps Context purposeful instead of turning every local dependency into an invisible global one.

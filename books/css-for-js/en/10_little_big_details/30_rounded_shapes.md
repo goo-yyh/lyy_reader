@@ -1,29 +1,79 @@
-# Rounded Shapes
+# Rounded Shapes with `clip-path`
 
-Source: https://courses.joshwcomeau.com/css-for-js/09-little-big-details/08.02-round-shapes
+`polygon()` creates straight-edged clipping regions. For rounded shapes, `clip-path` also accepts `circle()` and `ellipse()`.
 
-The `polygon` function is great for cutting a shape out of straight lines, but what if we want a rounded shape?
-
-`clip-path` supports both a `circle` function and an `ellipse` function:
-
-The syntax looks like this:
+## Circle syntax
 
 ```css
-.wrapper {
-  clip-path: ellipse(
-    xRadius yRadius at xPosition yPosition
-  )
+.avatar {
+  clip-path: circle(40% at 60% 45%);
 }
 ```
 
-This effectively makes it like a super-charged `border-radius`. We can choose exactly which part of the element we want to crop. We can create funky off-center cuts like this:
+The first value is the radius; the position after `at` is the center. When the radius is omitted, the browser derives it from a size keyword. Common choices include `closest-side` and `farthest-side`:
 
-Like with polygonal clip-paths, we can also animate circular clip-paths! Try focusing or hovering over the image below:
+```css
+.spotlight {
+  clip-path: circle(closest-side at 30% 40%);
+}
+```
 
-> Path definitions
->
-> We can also specify a `path` definition. `path` is beyond the scope of this course, but it allows us to draw complex shapes that leverage straight lines and curves (using arcs and béziers):
->
+## Ellipse syntax
 
->
-> You can learn more about `path` and the various commands [on MDN](https://developer.mozilla.org/en-US/docs/Web/SVG/Attribute/d#path_commands).
+An ellipse has separate horizontal and vertical radii:
+
+```html
+<div class="landscape" aria-hidden="true"></div>
+
+<style>
+  .landscape {
+    inline-size: min(28rem, 100%);
+    aspect-ratio: 16 / 9;
+    clip-path: ellipse(46% 38% at 58% 50%);
+    background: linear-gradient(145deg, gold, coral, rebeccapurple);
+  }
+</style>
+```
+
+The ellipse follows this order:
+
+```text
+ellipse(horizontal-radius vertical-radius at horizontal-position vertical-position)
+```
+
+Unlike `border-radius`, clipping removes the painted and hit-tested portions outside the path. It does not change layout: surrounding elements still reserve the original rectangular box.
+
+## Animate compatible shapes
+
+Two circles or two ellipses with compatible values can interpolate smoothly:
+
+```css
+.reveal {
+  clip-path: circle(25% at 50% 50%);
+  transition: clip-path 300ms ease-out;
+}
+
+.reveal:is(:hover, :focus-visible) {
+  clip-path: circle(75% at 50% 50%);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .reveal {
+    transition: none;
+  }
+}
+```
+
+Do not hide essential content behind a hover-only reveal. The expanded state must also be reachable by keyboard, and the content should remain available when CSS is absent.
+
+## Complex paths
+
+`path()` can describe curves and line segments with SVG path commands:
+
+```css
+.custom-shape {
+  clip-path: path("M 0 20 Q 0 0 20 0 H 180 Q 200 0 200 20 V 100 H 0 Z");
+}
+```
+
+Path coordinates in this form are fixed rather than automatically scaling with the element, so a shape designed for one size may not fit another. Prefer basic shapes for responsive components; use a path only when the required contour justifies explicit coordinate management.

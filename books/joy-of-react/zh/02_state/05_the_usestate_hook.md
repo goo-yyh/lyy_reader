@@ -1,37 +1,25 @@
-# 使用状态钩
+# `useState` Hook
 
-Source: https://courses.joshwcomeau.com/joy-of-react/02-state/03-use-state
+先看一个常见的最小计数器：点击按钮时，界面中的数字加 1。
 
-让我们先看看一个常见的例子,一个最低限度的“反面”演示。
+这个例子包含了多个新概念，下面逐项拆解。
 
-单击按钮,观看计数增加:
+目标是记录用户点击按钮的次数。像这样会随时间变化的动态值，需要保存在 React state 中。
 
-还有 *a lot* 继续前进,让我们打破它。
+创建状态变量要使用 `useState` 函数。它接收一个参数作为初始值。这里选择 `0`，因为页面首次加载时，按钮还没有被点击。
 
-我们的目标是追踪用户点击按钮的次数. 每当我们有这样的“动态”值时,我们需要使用 React 状态。 状态用于随时间变化的值。
+`useState` 是一个 **Hook**。Hook 是一类特殊函数，让组件可以接入 React 内部提供的状态、生命周期等能力。后续模块会深入介绍。
 
-要创建状态变量,我们使用 `useState` 函数。 此函数仅取一个参数:初始值. 在这种情况下,这种价值被初始化为: `0`。选择这个值是因为当页面首次加载时,我们已经点击按钮0次。
+`useState` 返回一个包含两项的数组：
 
-`useState` 是一个 *hook*。钩子是一种特殊的功能类型,可以让我们"进入" React 内经. 我们以后会更多地了解钩子
+1. 状态变量当前的值，这里命名为 `count`。
+2. 用于更新状态的函数，这里命名为 `setCount`。
 
-那个 `useState` 钩子返回包含两个项目的数组 :
-
-1. 状态变量的当前值 。 我们决定称它为
-  
-  计数
-  
-  .
-2. 我们可以用来更新状态变量的函数 。 我们给它取了名字
-  
-  设置
-  
-  .
-
-> 调整转让结构
+> 数组解构
 >
-> 如果你不熟悉阵列的分解 这个语法对你来说可能有点疯狂!
+> 如果不熟悉数组解构，`const [count, setCount] = ...` 可能显得很陌生。
 >
-> 为了帮助你理解发生了什么, 同样的逻辑, 但用解结构的指派来表达:
+> 不使用解构时，等价逻辑如下：
 >
 > ```js
 > const countArray = React.useState(0);
@@ -40,17 +28,17 @@ Source: https://courses.joshwcomeau.com/joy-of-react/02-state/03-use-state
 > const setCount = countArray[1];
 > ```
 >
-> 你可以多学点 [“Array Destructuring” lesson 👀](https://courses.joshwcomeau.com/joy-of-react/10-javascript-primer/06-array-destructuring) 从 JavaScript 初标参考模块.
+> 可以在 JavaScript 入门模块的[“数组解构”](../12_javascript_primer/08_array_destructuring.md)章节了解更多。
 
-## 命名公约
+## 命名约定
 
-当我们创建状态变量时,我们可以任意命名两个变量. 例如,这同样有效:
+解构出的两个变量可以使用任意合法名称。例如，下面的代码同样有效：
 
 ```js
 const [hello, world] = React.useState(0);
 ```
 
-尽管如此,按照惯例,遵循“x,setX”公约:
+不过，React 社区通常遵循“`x`、`setX`”约定：
 
 ```js
 const [user, setUser] = React.useState();
@@ -58,13 +46,13 @@ const [errorMessage, setErrorMessage] = React.useState();
 const [flowerBouquet, setFlowerBouquet] = React.useState();
 ```
 
-第一个被解结构的变量就是我们追踪的东西的名称. 第二个变量前缀名称 `set`,表示它是一个可以称为改变事物的功能. 这有时被称为“改进函数”,因为它确定了状态变量的新值。
+第一个变量用正在跟踪的数据命名。第二个变量在同一名称前加 `set`，表明它是用于修改该数据的函数。这类函数也常称为“setter 函数”。
 
-> 进口钩子?
+> 是否要单独导入 Hook？
 >
-> 有点 React 教程以略微不同的方式写出这种代码 :
+> 有些代码会采用另一种写法：
 >
-> ```js
+> ```jsx
 > import React, { useState } from 'react';
 >
 > function App() {
@@ -76,22 +64,20 @@ const [flowerBouquet, setFlowerBouquet] = React.useState();
 > }
 > ```
 >
-> 而不是写 `React.useState`我们输入 `useState` 函数在文件的顶端并自行使用, `useState`.
+> 这里在文件顶部单独导入 `useState`，因此调用时写 `useState(0)`，而不是 `React.useState(0)`。
 >
-> **Here's the bottom line:** 这些方法完全一样, 任何一种都很好。
->
-> 就我个人而言,我不想对进口大惊小怪。 这让我有点分心 我宁愿每次多写几个角色 但是,这是100%的个人喜好, 你可以管理这一点,无论你愿意。
+> **两种形式完全等价。** 选择哪一种属于项目风格问题。可以减少导入项，也可以少写几次 `React.`；保持一致即可。
 
-## 初始价值
+## 初始值
 
-React 状态变量可以给出初始值 :
+状态变量可以直接接收初始值：
 
 ```js
 const [count, setCount] = React.useState(1);
 console.log(count); // 1
 ```
 
-我们还可以提供 *function*. React 将在计算初始值的第一个渲染时调用此函数:
+也可以传入一个函数。React 会在组件第一次渲染时调用它，计算初始值：
 
 ```js
 const [count, setCount] = React.useState(() => {
@@ -101,25 +87,28 @@ const [count, setCount] = React.useState(() => {
 console.log(count); // 2
 ```
 
-这有时被称为 *initializer function*。如果我们需要进行昂贵的操作来计算初始值,它偶尔会有所帮助。 例如,从本地存储读取:
+这种函数常称为**初始化函数**。当计算初始值的操作成本较高时，它很有用，例如读取 Local Storage：
 
 ```js
 const [count, setCount] = React.useState(() => {
-  return window.localStorage.getItem('saved-count');
+  const saved = window.localStorage.getItem('saved-count');
+  return saved === null ? 0 : Number(saved);
 });
 ```
 
-如果您对本地存储 API 不熟悉, 这是一种我们保存用户设备上的值的方法, 这样它即使在浏览器标签关闭后仍能持续, 并且可以在他们的下次访问时访问.
+Local Storage 可以把字符串保存在用户设备上，并在下次访问时读取。这里显式转换类型，是因为 `getItem` 返回字符串或 `null`，而 `count` 应是数字。
 
-这里的好处是,我们只做一次昂贵的工作(从本地存储器读取),在初始渲染上,而不是在每一个渲染上做.
+初始化函数的优势是：读取操作发生在状态初始化期间，而不是每次重新渲染都执行。
 
-我们可以看到一个完整的例子 如何坚持 React 状态到本地存储 [later in the course](https://courses.joshwcomeau.com/joy-of-react/03-hooks/05.02-initial-effect-exercises#locally-persisted-state).
-
-> 等一下... 什麽?
+> 初始化函数必须保持纯粹
 >
-> 一些学生想知道,为什么这种"中等形式"会有所改变. 我们不是只计算一次吗?
+> 在生产环境中，React 会在这个组件身份挂载并初始化状态时使用该函数，后续重新渲染会忽略它。开发环境的 Strict Mode 可能调用初始化函数两次以暴露意外副作用，并忽略其中一次结果。因此，初始化函数只能计算并返回值，不能修改外部数据。
 >
-> 这两种形式究竟有什么区别?
+> `window.localStorage` 只存在于浏览器。可能在服务器渲染的代码需要提供服务器安全的初始路径，并在 hydration 后同步浏览器存储；也可以明确把该组件限制为客户端组件。
+
+> 为什么两种写法有区别？
+>
+> 比较下面两种形式：
 >
 > ```js
 > // Form 1:
@@ -133,11 +122,9 @@ const [count, setCount] = React.useState(() => {
 > });
 > ```
 >
-
+> 可以先把 React 放在一边，只考虑普通 JavaScript。
 >
-> 我想这是其中的一个案例, 它可以帮助忘记这一切 React,并把它当作平庸的 JavaScript.
->
-> 假设我们有这个功能:
+> 假设有一个函数：
 >
 > ```js
 > function run() {
@@ -145,9 +132,9 @@ const [count, setCount] = React.useState(() => {
 > }
 > ```
 >
-> 每当我叫 `run` 函数,我们会登录“你好”一词。 如果我打5次电话,我会得到5个"你好"在控制台。
+> 每调用一次 `run`，都会执行一次 `console.log`。调用五次，就会输出五次 `"Hello"`。
 >
-> 现在,假设我们调整它:
+> 再改成：
 >
 > ```js
 > function run() {
@@ -157,9 +144,9 @@ const [count, setCount] = React.useState(() => {
 > }
 > ```
 >
-> 现在,当我叫 `run` 函数,没有记录到控制台。 那是因为 `console.log` 以内置函数包装, `sayHi`每次我们叫 `run` 函数,我们 *creating* 一个全新的 `sayHi` 功能,但我们从来没有 *calling* 这个
+> 此时调用 `run` 不会输出任何内容。它只创建了一个新的 `sayHi` 函数，却没有调用该函数。
 >
-> 好吧,现在让我们看看 React 又代码 :
+> 回到第一种 React 写法：
 >
 > ```js
 > function Counter() {
@@ -169,9 +156,9 @@ const [count, setCount] = React.useState(() => {
 > }
 > ```
 >
-> 每当我们做出 `Counter` 组件,此函数将调用,内部的所有代码都将运行。 我们打个电话 `window.localStorage` 将值传递到 `React.useState`.
+> 每次渲染 `Counter`，组件函数都会再次执行，因此每次都会调用 `window.localStorage.getItem`，然后把结果传给 `React.useState`。React 虽然只在首次渲染采用这个初始值，但 JavaScript 表达式已经执行了。
 >
-> 现在,让我们来考虑次要形式:
+> 再看初始化函数形式：
 >
 > ```js
 > function Counter() {
@@ -181,7 +168,7 @@ const [count, setCount] = React.useState(() => {
 > }
 > ```
 >
-> 在这种情况下,我们 *creating a function*:
+> 这里创建并传入的是一个函数：
 >
 > ```js
 > () => {
@@ -189,10 +176,6 @@ const [count, setCount] = React.useState(() => {
 > }
 > ```
 >
-> 这个 *function* 正在传递到 `React.useState()`.所以这取决于 React 以决定如何处理它。
+> React 在初始化已挂载状态时使用该函数；后续重新渲染中，状态已经存在，React 会忽略它。开发环境的 Strict Mode 可能在初始化检查中调用纯初始化函数两次，但它仍不会在每次重新渲染时执行。
 >
-> 在第一个方面, React 将调用此函数来计算初始值。 打开 *subsequent* 然而, React 忽略函数。 初始值已经计算过了,因此没有理由再次调用函数.
->
-> ---
->
-> 我知道这些事情很复杂, *especially* 如果你已经 超级舒适 JavaScript 幸好这不是你的东西 *need* 现在就明白 我怀疑它会为你点击 随着你获得更多的经验 工作功能在 JavaScript.
+> 现阶段不必一次掌握所有细节。核心区别是：直接传表达式会在每次组件函数执行时求值；传初始化函数则把执行时机交给 React，从而只在初始化时进行昂贵计算。

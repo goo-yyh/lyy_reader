@@ -1,72 +1,164 @@
-# 练习
+# 练习：构建一棵小型路由树
 
-Source: https://courses.joshwcomeau.com/joy-of-react/06-full-stack-react/03.02-initial-exercises
+这个练习会把最小项目扩展成一个可导航的小型知识库，用来练习路由映射、共享布局、元数据以及默认的服务器组件边界。
 
-好吧,我们开始练习吧!
+## 起始项目
 
-**The exercises in this module work a bit differently.** 我们不能使用典型的嵌入式游乐场 因为 Next.js 是一个完整的框架, 我们需要一个服务器!
+如果还没有项目，可以先创建一个：
 
-取而代之的是,在本单元的大部分练习中,你会得到两个选项:
+```bash
+npx create-next-app@latest route-practice --yes
+cd route-practice
+npm run dev
+```
 
-1. 本地开发, 在您的机器上
-2. 在线, 使用 CodeSandbox
+项目启用了 `src` 目录时，在 `src/app` 中工作；否则使用 `app`。
 
-### 地方发展
+## 要求
 
-选项1是将代码下载到您的计算机上并运行本地开发服务器.
+创建以下路由：
 
-幸运的是,这个过程与我们在运行本地的dev服务器时所遵循的过程相当相似。 [Wordle](https://courses.joshwcomeau.com/joy-of-react/project-wordle) 和 [Toast Component](https://courses.joshwcomeau.com/joy-of-react/project-toast) 项目。
+- `/`：链接到两篇笔记的索引。
+- `/notes/rendering`：关于渲染的笔记。
+- `/notes/accessibility`：关于无障碍的笔记。
 
-流经如下:
+在 `notes/layout.tsx` 添加一个布局，并满足以下要求：
 
-1. 下载代码从 Github或下载
-  
-  齐普
-  
-  文档。 将为以下每项工作提供链接。
-2. 联合国
-  
-  输入包含全部文件的新创建文件夹。
-3. 运行
-  
-  npm 安装
-  
-  以安装所有依赖。
-4. 运行
-  
-  npm 运行 dev
-  
-  启动本地开发服务器。
+- 显示“Notes”标题以及返回 `/` 的链接。
+- 同时包裹两篇笔记页面。
+- 导出以 `| Notes` 结尾的标题模板。
 
-为了更详细地完成这些步骤,不妨提及: [“Local Development” instructions 👀](https://courses.joshwcomeau.com/joy-of-react/project-wordle/03-dev-server) 从Wordle项目。 那项目是用Parcel,不是 Next.js,但地方发展指示相同.
+全部组件都保留为服务器组件。这里不需要状态、事件处理器或 `'use client'` 指令。
 
-> 最低 Node 版本
->
-> Next.js 至少需要一个 **Node 18.18** 以正确的方式工作。 如果您尝试以更低的版本运行这些项目 Node,你可能会 运行到密码 / 难解析错误消息。
->
-> 您可以检查您的当前版本 Node 使用终端命令 `node -v`。如果数值低于18.18,则要升级 Node 页:1 [current LTS (Long Term Support) version](https://nodejs.org/en).
+完成后的路由树应如下所示：
 
-### 运行中 CodeSandbox
+```text
+src/app/
+├── layout.tsx
+├── page.tsx
+└── notes/
+    ├── layout.tsx
+    ├── accessibility/
+    │   └── page.tsx
+    └── rendering/
+        └── page.tsx
+```
 
-对于选择2,你需要 [sign up for a free account](https://codesandbox.io/signin) 与 CodeSandbox 以便进行任何编辑。
+阅读解答前，请确认两条笔记路由在浏览器直接刷新后也能加载，而不只是在点击链接后可用。
 
-我也该警告你 你可能会遇到一些麻烦 CodeSandbox。它使用 VM 运行 Node.js在浏览器中,这是一个令人难以置信的成就,但可能仍然有一些错误.
+## 解答
 
-如果你遇到任何问题 CodeSandbox,你总是可以运行 本地代码代替。
+索引使用 `Link`，这样水合后的访问可以使用客户端导航，同时保留普通链接语义：
 
-> 正在浏览您的编辑 CodeSandbox
->
-> 为了使您的编辑可以在预览窗口中查看,您需要:
->
-> - 使用“ 保存” 快捷键保存文件 (S)
->
->   ⌘
->
->   +
->
->   编号
->
->   )
-> - 在代码编辑器外单击,使其失去焦点.
->
-> 执行其中一项动作应当重新编译应用程序并更新预览.
+```tsx
+// src/app/page.tsx
+import Link from 'next/link';
+
+const notes = [
+  { href: '/notes/rendering', label: 'Rendering' },
+  { href: '/notes/accessibility', label: 'Accessibility' },
+];
+
+export default function HomePage() {
+  return (
+    <main>
+      <h1>Knowledge Base</h1>
+      <ul>
+        {notes.map((note) => (
+          <li key={note.href}>
+            <Link href={note.href}>{note.label}</Link>
+          </li>
+        ))}
+      </ul>
+    </main>
+  );
+}
+```
+
+嵌套布局创建共享结构与元数据：
+
+```tsx
+// src/app/notes/layout.tsx
+import type { Metadata } from 'next';
+import type { ReactNode } from 'react';
+import Link from 'next/link';
+
+export const metadata: Metadata = {
+  title: {
+    default: 'Notes',
+    template: '%s | Notes',
+  },
+};
+
+export default function NotesLayout({
+  children,
+}: {
+  children: ReactNode;
+}) {
+  return (
+    <>
+      <header>
+        <Link href="/">Knowledge Base</Link>
+        <strong>Notes</strong>
+      </header>
+      {children}
+    </>
+  );
+}
+```
+
+每个 `page.tsx` 都会让所在片段可以公开访问：
+
+```tsx
+// src/app/notes/rendering/page.tsx
+import type { Metadata } from 'next';
+
+export const metadata: Metadata = {
+  title: 'Rendering',
+};
+
+export default function RenderingPage() {
+  return (
+    <main>
+      <h1>Rendering</h1>
+      <p>Rendering turns application data into a UI description.</p>
+    </main>
+  );
+}
+```
+
+```tsx
+// src/app/notes/accessibility/page.tsx
+import type { Metadata } from 'next';
+
+export const metadata: Metadata = {
+  title: 'Accessibility',
+};
+
+export default function AccessibilityPage() {
+  return (
+    <main>
+      <h1>Accessibility</h1>
+      <p>Semantic HTML gives interactions a reliable foundation.</p>
+    </main>
+  );
+}
+```
+
+## 验证
+
+同时运行静态检查与生产编译：
+
+```bash
+npx eslint .
+npm run build
+```
+
+然后确认：
+
+- 构建结果列出了 `/`、`/notes/rendering` 与 `/notes/accessibility`。
+- 在两篇笔记之间导航时，笔记布局会保持可见。
+- 每个浏览器标题都包含笔记标题与 `| Notes` 后缀。
+- 即使 `Link` 会增强后续导航，查看页面源代码时仍能找到笔记内容。
+
+如果路由返回 404，先检查目录名称，以及该片段是否有默认导出的 `page.tsx`。

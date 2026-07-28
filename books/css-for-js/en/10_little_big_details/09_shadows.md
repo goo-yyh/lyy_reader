@@ -1,89 +1,92 @@
-# Shadows
+# CSS Shadows
 
-Source: https://courses.joshwcomeau.com/css-for-js/09-little-big-details/03-shadows
+Shadows can communicate separation, elevation, focus, or the direction of an imagined light source. They should support the interface hierarchy rather than decorate every box.
 
-In the real world, shadows are *everywhere*. They give our environment a sense of lighting and depth.
+CSS offers three related tools:
 
-We want our web applications to feel tangible and real, and shadows are an important piece of the puzzle!*
+- `box-shadow` follows an element's box.
+- `text-shadow` follows text glyphs.
+- `filter: drop-shadow()` follows the alpha silhouette of the rendered element and its descendants.
 
-Like so much in CSS, the shadow rabbit hole goes surprisingly deep. In this lesson, we'll learn how to use shadows effectively, and pick up some neat tricks along the way!
+## `box-shadow`
 
-## Tools of the trade
+A box shadow can include horizontal offset, vertical offset, blur radius, spread radius, color, and the optional `inset` keyword:
 
-There are three main ways to apply shadows in CSS: `box-shadow`, `text-shadow`, and `filter: drop-shadow`.
-
-### box-shadow
-
-`box-shadow` is the most common way to apply shadows in CSS.
-
-It's based on the box model. When you apply `box-shadow` to an element, that element's box will cast a simulated shadow behind it.
-
-Here's a quick demonstration:
-
-`box-shadow` is most commonly called with 4 arguments:
-
-1. Horizontal offset
-2. Vertical offset
-3. Blur radius
-4. Color
-
-The blur radius is the strength of the blurring effect.
-
-The color can be any valid color value, but I strongly recommend using `hsl`/`hsla`. Using a solid color like `black` produces a *very* aggressive shadow. We want to be more subtle than that.
-
-### filter: drop-shadow
-
-As we've seen, the `filter` property allows us to access SVG filter mechanics from within the CSS language. `drop-shadow` is one of those filters!
-
-At first blush, it looks quite a bit like `box-shadow`:
-
-```html
-<style>
-  .card {
-    filter: drop-shadow(
-      2px 4px 8px hsl(0deg 0% 0% / 0.25)
-    );
-  }
-</style>
-
-<article class="card">
-  <h2>Hello World</h2>
-</article>
+```css
+.card {
+  box-shadow:
+    0 0.75rem 1.5rem -0.5rem hsl(220deg 40% 10% / 0.28);
+}
 ```
 
-The API looks quite similar: it also accepts 4 values, of the same types, in the same order. They aren't quite the same thing, though.
+Read the values in order:
 
-Under the hood, the `drop-shadow` filter function uses *Gaussian blurring*. This is a different mathematical way of calculating blur, and it produces slightly different results. Instead of a simple blur radius, the third argument specifies a “standard deviation”:
+1. `0`: horizontal offset.
+2. `0.75rem`: vertical offset.
+3. `1.5rem`: blur radius.
+4. `-0.5rem`: spread radius.
+5. The final value: shadow color.
 
-## Hi!
+Positive spread expands the shadow's starting shape; negative spread contracts it. Blur radius cannot be negative.
 
-Shadow
+Multiple shadows are comma-separated, with the first one painted on top:
 
-filter
-
-box-shadow
-
-none
-
-Notice that `filter` produces a softer, more-blended shadow.
-
-Both shadow techniques come with their own trade-offs, and both can do things that the other can't. We'll explore them in this lesson.
-
-### text-shadow
-
-`text-shadow` is a shadow that applies only to the typography within the selected element.
-
-```html
-<style>
-  p {
-    text-shadow:
-      2px 4px 8px hsl(0deg 0% 0% / 0.25);
-  }
-</style>
-
-<p>
-  This text has a subtle shadow!
-</p>
+```css
+.card {
+  box-shadow:
+    0 1px 2px hsl(220deg 40% 10% / 0.14),
+    0 1rem 3rem hsl(220deg 40% 10% / 0.18),
+    inset 0 0 0 1px hsl(0deg 0% 100% / 0.18);
+}
 ```
 
-One of the most common use cases for `text-shadow` is to increase the contrast between light-coloured text and a light background. We'll see examples of this a bit later on. For the next couple lessons, we'll focus primarily on `box-shadow` and `filter: drop-shadow`.
+Layering a tight contact shadow with a softer ambient shadow often looks more natural than one very dark blur.
+
+## `drop-shadow()`
+
+The filter uses offset, offset, blur standard deviation, and color:
+
+```css
+.sticker {
+  filter: drop-shadow(
+    0.25rem 0.5rem 0.7rem hsl(220deg 40% 10% / 0.35)
+  );
+}
+```
+
+Its third length is defined differently from the `box-shadow` blur radius, so equal numbers do not produce identical softness. `drop-shadow()` has no spread distance or inset mode. Its main advantage is the contoured silhouette covered in [Contoured Shadows](10_contoured_shadows.md).
+
+## `text-shadow`
+
+Text shadows accept horizontal offset, vertical offset, optional blur radius, and color:
+
+```css
+.hero-title {
+  color: white;
+  text-shadow:
+    0 1px 2px hsl(220deg 40% 10% / 0.75),
+    0 0.35rem 1rem hsl(220deg 40% 10% / 0.35);
+}
+```
+
+A subtle shadow can help text remain legible over a varied image, but it is not a substitute for sufficient contrast. Prefer a stable overlay or background when the underlying media can vary widely.
+
+## A practical shadow system
+
+Define a small set of semantic levels instead of inventing values for each component:
+
+```css
+:root {
+  --shadow-color: 220deg 40% 10%;
+  --shadow-low:
+    0 1px 2px hsl(var(--shadow-color) / 0.16);
+  --shadow-medium:
+    0 0.5rem 1rem -0.25rem hsl(var(--shadow-color) / 0.22);
+  --shadow-high:
+    0 1.5rem 3rem -0.75rem hsl(var(--shadow-color) / 0.3);
+}
+```
+
+Test shadows in every theme. A shadow tuned for a white surface can disappear or look dirty on a dark surface; dark themes may need lower opacity, a different hue, or a faint light border.
+
+Large blurred shadows and filters expand the painted area and can increase compositing cost. Avoid animating large blur radii during scrolling, and measure complex surfaces on representative devices.

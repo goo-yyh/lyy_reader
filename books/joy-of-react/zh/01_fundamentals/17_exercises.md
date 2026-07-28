@@ -1,45 +1,35 @@
 # 练习
 
-Source: https://courses.joshwcomeau.com/joy-of-react/01-fundamentals/03.05-component-exercises
-
 ## 提取组件
 
-让我们练习创建组件! 在下面的练习中,你会得到一整块 JSX,您的任务是重构代码,以便它使用组件。
+下面练习如何创建组件。起始代码提供一段 JSX，任务是重构它，把重复结构提取成组件。
 
-### 建立客户关系管理
+### 构建 CRM 联系人列表
 
-假设我们在建立CRM? 软件。
+假设我们正在开发一套 CRM 软件。
 
-我们写了标记来显示3个联系人的联络信息, 但涉及很多重复。 让我们创造一个新的组件, `ContactCard`,并在3个联系人中使用该组件。
+当前标记显示了三位联系人的信息，但包含大量重复。请创建 `ContactCard` 组件，并用它渲染三张联系人卡片。
 
-**Acceptance Criteria:**
+**验收条件：**
 
-- 一个全新的
-  
-  联系卡
-  
-  3 张联系卡中的每一张都应该创建和使用组件
-- 任何因卡片而异的位信息,都应该创建道具.
+- 创建一个新的 `ContactCard` 组件，并让三张联系人卡片都使用它。
+- 卡片之间所有会变化的信息都应通过 prop 传入。
 
-> 什么鬼东西?
+> `<dl>` 是什么？
 >
-> 那个 `<dl>` HTML 标签相当模糊, 但一个超级值得的标签!
+> `<dl>` 是不太常见但很实用的 HTML 元素。
 >
-> 它代表“描述清单”,意在用于显示密钥/值对。 例如,许多电子商务平台将以这种格式显示产品细节:
+> 它表示“描述列表”（Description List），适合展示键值对。例如，电商网站常用这种结构显示商品详情：
 >
-> ![Screenshot of the “product details” section on Amazon, describing the physical attributes of a book](../../images/01_fundamentals_17_01_screenshot_of_the_product_details_section_on_amazon_describing_the_physical_attr.png)
+> ![Amazon 商品详情区域，列出一本书的物理属性](../../images/01_fundamentals_17_01_screenshot_of_the_product_details_section_on_amazon_describing_the_physical_attr.png)
 >
-> [Learn more about this tag on MDN](https://developer.mozilla.org/en-US/docs/Web/HTML/Element/dl)
+> 可以在 [MDN 的 `<dl>` 文档](https://developer.mozilla.org/en-US/docs/Web/HTML/Element/dl)中了解更多。
 
-**Solution:**
+**解答：**
 
-> 视频跳过 。
+下面的实现固定使用 `<li>` 作为根元素。更灵活的组件也可以根据 prop 动态决定渲染哪种标签，这种技术称为“多态”，会在组件设计模块中介绍。
 
-在这个视频中,我们提到有方法可以动态地改变制成的标记. 这被称为“多态主义”,我们在模块4中了解了所有情况。
-
-> 解决方案代码
->
-
+> 解答代码
 >
 > ```jsx
 > function ContactCard({ name, job, email }) {

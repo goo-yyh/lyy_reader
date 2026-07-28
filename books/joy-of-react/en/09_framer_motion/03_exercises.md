@@ -1,76 +1,136 @@
-# Exercises
+# Exercise: Convert a Switch to Motion
 
-Source: https://courses.joshwcomeau.com/joy-of-react/07-framer-motion/02.01-basics-exercises
+This exercise replaces a CSS transition with a state-driven Motion animation while preserving native button behavior and switch semantics.
 
-## Toggle Component
+## Starting point
 
-Let's migrate a cute on/off `<Toggle>` component to use Motion!
+```jsx
+import { useState } from 'react';
+import styles from './Toggle.module.css';
 
-Below, you'll find a fully-functional `Toggle` component, but it uses CSS transitions. Your mission is to convert it to use Motion.
+export default function Toggle() {
+  const [on, setOn] = useState(false);
 
-**Acceptance Criteria:**
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={on}
+      aria-label="Enable notifications"
+      className={styles.track}
+      onClick={() => setOn((current) => !current)}
+    >
+      <span
+        aria-hidden="true"
+        className={styles.thumb}
+        data-on={on}
+      />
+    </button>
+  );
+}
+```
 
-- The animation should use Motion rather than a CSS transition.
-- The animation should not happen on mount. It should only animate when the value changes.
-- A spring transition should be used. In terms of the specific transition settings, feel free to tinker with
-  
-  stiffness
-  
-  and
-  
-  damping
-  
-  until you're happy with the results!
-  
-  - You can use
-    
-    this handy parameter chooser
-    
-    to quickly test lots of different stiffness/damping combos.
+```css
+.track {
+  width: 64px;
+  height: 36px;
+  padding: 4px;
+  border: 0;
+  border-radius: 999px;
+  background: hsl(220deg 10% 70%);
+  cursor: pointer;
+}
 
-> How do I do this again?
->
-> If you can't remember the exact parameters and things, you can reference the playground in the [previous lesson 👀](https://courses.joshwcomeau.com/joy-of-react/07-framer-motion/02-framer-motion-basics). You can also check out the Motion docs; the [Animation Overview](https://motion.dev/docs/react-animation) and [Transitions](https://motion.dev/docs/react-transitions) pages in particular should come in handy.
+.thumb {
+  display: block;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: white;
+  transform: translateX(0);
+  transition: transform 180ms ease-out;
+}
 
-**Solution:**
+.thumb[data-on='true'] {
+  transform: translateX(28px);
+}
+```
 
-> Video skipped.
+## Requirements
 
-> Solution code
->
+- Install `motion` and replace the thumb with a Motion component.
+- Drive its horizontal position from `on`.
+- Use a spring transition.
+- Do not animate on the initial mount.
+- Remove the CSS transition and transform rules.
+- Preserve `role="switch"`, `aria-checked`, the accessible name, and keyboard activation.
 
->
-> ```jsx
-> import React from 'react';
-> import { motion } from 'motion/react';
->
-> import styles from './Toggle.module.css';
->
-> function Toggle({ value, onChange, ...delegated }) {
->   return (
->     <button
->       type="button"
->       role="switch"
->       aria-checked={value}
->       className={styles.wrapper}
->       onClick={() => onChange(!value)}
->       {...delegated}
->     >
->       <motion.span
->         className={styles.ball}
->         initial={false}
->         transition={{
->           type: 'spring',
->           stiffness: 500,
->           damping: 40,
->         }}
->         animate={{
->           x: value ? '100%' : '0%',
->         }}
->       />
->     </button>
->   );
-> }
->
-> export default Toggle;
-> ```
+## Solution
+
+```jsx
+import { useState } from 'react';
+import { motion } from 'motion/react';
+import styles from './Toggle.module.css';
+
+export default function Toggle() {
+  const [on, setOn] = useState(false);
+
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={on}
+      aria-label="Enable notifications"
+      className={styles.track}
+      onClick={() => setOn((current) => !current)}
+    >
+      <motion.span
+        aria-hidden="true"
+        className={styles.thumb}
+        initial={false}
+        animate={{ x: on ? 28 : 0 }}
+        transition={{
+          type: 'spring',
+          stiffness: 500,
+          damping: 36,
+        }}
+      />
+    </button>
+  );
+}
+```
+
+```css
+.track {
+  width: 64px;
+  height: 36px;
+  padding: 4px;
+  border: 0;
+  border-radius: 999px;
+  background: hsl(220deg 10% 70%);
+  cursor: pointer;
+}
+
+.track[aria-checked='true'] {
+  background: hsl(250deg 70% 55%);
+}
+
+.track:focus-visible {
+  outline: 3px solid hsl(210deg 100% 45%);
+  outline-offset: 3px;
+}
+
+.thumb {
+  display: block;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: white;
+}
+```
+
+The button still owns state and semantics. Motion controls only the thumb’s presentation. `initial={false}` makes the first painted position match the current state.
+
+Verify the switch with pointer input, Space, Enter, and a screen reader. The state must remain clear even when animation is disabled.
+
+The relevant APIs are covered in [React animation](https://motion.dev/docs/react-animation) and [transitions](https://motion.dev/docs/react-transitions).

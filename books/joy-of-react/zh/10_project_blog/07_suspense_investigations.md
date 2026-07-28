@@ -1,48 +1,93 @@
-# 暂停调查
+# 判断 Suspense 应该用在哪里
 
-Source: https://courses.joshwcomeau.com/joy-of-react/project-blog/04-suspense-investigations
+Suspense 是一种协调机制：子树等待时，React 可以渲染 fallback，让已经完成的区域独立流式传输，并选择性地水合交互区域。当边界对应有意义的工作和稳定的界面区域时，它很有价值。
 
-最初,我计划 在一个项目中进行一项练习, 在那里,我们改进 装载经验 使用悬时, 显示一个装载状态 当我们打开和解析 MDX 内容。
+但它不会自动改善体验。加载并解析一个很小的本地 MDX 文件可能只需要几毫秒。只短暂出现的 fallback 可能增加视觉扰动，却没有缩短看到有用内容的时间。
 
-然而,当我试图建立它时, 我发现在这个特殊的情况下, Suspense 有一些相当激烈的权衡。 在这个特别的奖金课里,我们会挖出来。
+## 路由级加载状态
 
-**If you'd like, spend a few minutes experimenting yourself.** 作为起点,你可以创建一个 `loading.js` 页面页面组件旁边的文档,看看体验是什么样子。 看看你是否像我一样惊讶!
+在 App Router 中，`loading.tsx` 会在页面外围创建 Suspense 边界：
 
-我们在这里挖:
+```tsx
+// src/app/[postSlug]/loading.tsx
+export default function LoadingPost() {
+  return (
+    <article aria-busy="true" aria-label="Loading article">
+      <div className="title-skeleton" />
+      <div className="paragraph-skeleton" />
+      <div className="paragraph-skeleton" />
+    </article>
+  );
+}
+```
 
-视频摘要
+它会带来两个彼此独立的效果：
 
-这段视频是 *super* 视觉,探索一系列不同的装载体验. 这不是我能总结的东西
+1. 路由可以先发送 fallback，再流式传输页面；
+2. 动态路由可以部分预取共享布局和 fallback，让导航立即显示反馈。
 
-以下是子弹点数,如果你需要重新了解这段视频的内容:
+当前行为记录在 [loading.js](https://nextjs.org/docs/app/api-reference/file-conventions/loading) 文档中。流式响应已经发送了响应头，因此之后发生的 `notFound()` 会通过 noindex 元数据表示，但 HTTP 状态仍是 `200`。如果真实的 `404` 状态很重要，就要在流式传输开始前确认 slug 存在。
 
-- 添加一个
-  
-  装填.js
-  
-  组件生成加载状态,但仅在刷新页面时短暂显示。 即使拖动网络速度也是这样。
-- 这是因为我们在这个函数中所做的同步工作,打开和解析MDX文件,发生得非常快. 平均只有1-3毫秒. 因此,服务器生成两套 HTML 只有几毫秒的距离, 而且没有时间 装载状态安顿下来。
-- 有趣的是,我们其实
-  
-  对
-  
-  使用客户端导航时, 查看一两秒钟的加载状态, 遵循博客主页的内部链接 。 我认为,这是因为Next将“预装”装货状态,以便准备出发。
-- 然后,我们用生产结构,在“快速3G”油门上,用和不使用“悬浮”来进行这种经验的并肩比较。 无论哪种方式,在点击链接和查看内容之间需要稍稍超过一秒钟,但Suspense版本显示了大部分时间的加载状态.
-- 然而,即使是非Suspense版本,也仍然觉得可以接受。 我怀疑这博客会觉得,
-  
-  超级
-  
-  和他们访问的其他网站相比,速度很快。 而且,只有在浏览器缓存到 JS 捆绑 这些测试是在禁用浏览器缓存的情况下完成的.
-- 但是,即使这是一个小的改进,它肯定仍然值得执行悬念来获得这个小的改进? 我们为什么不在项目中解决?
-- “快3G”油门并没有说明整个情况。 如果我们把节流阀提升到15mbps, 这是北美典型的家用速度, 故事会有很大的变化。 Suspense版本感觉非常简陋,因为我们从主页跳到加载状态到最后的内容在一秒钟之内。 头晕头晕,感觉很臭
-- 同时,非悬念版本感到平滑和有意。 在这种网络速度下,点击感觉几乎瞬间. 这是一个比较平滑的经验。
-- 那么,我们该怎么办? 我们想要优化哪些网络用户? 通常我更喜欢优化低速上网用户, 无论哪种方式,“快3G”经验都让我完全接受。 所以这个好处并不足以让我牺牲高速互联网的经验。
-- 外卖:
-  
-  我们不应该试图修复那些没有被打破的东西. 博客表现已经
-  
-  不错
-  
-  我们不需要用每一个铃声和哨声。 悬疑是一个很好的工具, 有很多重要的使用案例, 但这不是其中之一。
+## 选择最小且有意义的边界
 
-> 视频跳过 。
+如果文章外壳和 frontmatter 很快，但相关文章查询较慢，应保持文章可见，只让这个独立区域进入等待：
+
+```tsx
+import { Suspense } from 'react';
+
+export default async function PostPage({ params }) {
+  const { postSlug } = await params;
+  const post = await loadBlogPost(postSlug);
+
+  return (
+    <>
+      <Article post={post} />
+      <Suspense fallback={<RelatedPostsSkeleton />}>
+        <RelatedPosts currentSlug={postSlug} />
+      </Suspense>
+    </>
+  );
+}
+```
+
+这种放置方式会保留已经可用的内容，避免用 spinner 替换整个页面，并允许独立工作稍后流式到达。
+
+## 不要人为增加延迟
+
+设置最短显示时间可以减少 fallback 闪烁，但也会让每次快速导航都变慢。如果过渡短到不值得显示加载状态，应删除或弱化这个状态。对于全局等待指示器，可以用很短的 CSS 显示延迟，让它在快速过渡中保持不可见，同时不延迟导航本身。
+
+骨架屏也遵循同样的原则：
+
+- 当最终几何结构可预测时使用骨架屏；
+- 当结构未知时使用紧凑的进度提示；
+- 当没有更有信息量的即时替代内容时，保留当前页面；
+- 不要让辅助技术反复播报转瞬即逝的状态。
+
+## 预渲染可能直接消除等待
+
+本地文章的 slug 在构建时已经确定。`generateStaticParams` 可以预渲染它们：
+
+```tsx
+export async function generateStaticParams() {
+  const posts = await getBlogPostList();
+
+  return posts.map((post) => ({
+    postSlug: post.slug,
+  }));
+}
+```
+
+对于这个项目，预渲染通常比路由级骨架屏更有价值：MDX 编译工作移到构建阶段，静态路由可以完整预取，文章也不需要请求时服务端渲染。Suspense 仍然适用于真正发生在请求时或彼此独立的慢速区域。
+
+## 测量生产路径
+
+开发模式会改变编译、缓存和预取行为，因此不能作为可靠的性能基准。应测试生产构建并记录：
+
+- 从点击到视觉反馈的时间；
+- 从点击到文章标题出现的时间；
+- 点击前路由是否已预取；
+- 传输字节数和缓存状态；
+- 内容发现、解析和 MDX 编译的服务端耗时；
+- 快速网络与限速网络下的行为。
+
+比较三种配置：无路由加载状态的预渲染、无路由加载状态的动态渲染，以及带有意义 `loading.tsx` 的动态渲染。保留真正改善用户体验的配置，而不是使用框架特性最多的配置。

@@ -1,16 +1,12 @@
-# 变异臭虫
+# 修改 State 引发的 Bug
 
-Source: https://courses.joshwcomeau.com/joy-of-react/02-state/06.01-mutation-bugs
+先看一个精简版渐变生成器：
 
-视频摘要
+![从黄色渐变到红色的预览图，下方有两个颜色输入控件](../../images/02_state_18_01_screenshot_of_a_gradient_that_fades_from_yellow_to_red_underneath_there_are_colo.png)
 
-在这部影片中,我们破解了我“渐渐生成器”工具的最小复制:
+遗憾的是，初始代码不能正常工作。我们可以更改颜色，但渐变预览不会更新。
 
-![Screenshot of a gradient that fades from yellow to red. Underneath, there are color inputs for the two colors.](../../images/02_state_18_01_screenshot_of_a_gradient_that_fades_from_yellow_to_red_underneath_there_are_colo.png)
-
-不幸的是,我们开始的代码并不有效。 我们可以改变颜色,
-
-以下是代码:
+代码如下：
 
 ```jsx
 function App() {
@@ -59,11 +55,11 @@ function App() {
 }
 ```
 
-问题是我们 *mutating* 联合国 `colors` 数组。
+问题在于，我们直接**修改了** `colors` 数组。
 
-视频跳到一个终端, 我在那里工作 通过区别 *assignment* 和 *mutation*很难在影片中总结解释, JavaScript 初级课程, [Assignment Vs. Mutation 👀](https://courses.joshwcomeau.com/joy-of-react/10-javascript-primer/11-assignment-vs-mutation).
+赋值会让变量指向某个值，而修改会就地改变已有的对象或数组。React state 必须更新为一个新值，React 才能检测到变化。[Assignment vs. Mutation 参考课程](../12_javascript_primer/14_assignment_vs_mutation.md)对两者的区别有更深入的讲解。
 
-解决这个问题的方法是更新我们 `onChange` 函数,让我们总是生成一个新的数组:
+解决办法是修改 `onChange` 函数，确保每次都创建一个新数组：
 
 ```jsx
 <input
@@ -79,23 +75,8 @@ function App() {
 />
 ```
 
-> 视频跳过 。
+## 完整解答
 
-**References:**
-
-- “反应/扩散” JavaScript 初级课程
-  
-  👀
-- “分配Vs. Mutation” JavaScript 初级课程
-  
-  👀
-
-**Initial code from video:**
-
-> 解决方案代码
->
-
->
 > ```jsx
 > import React from 'react';
 >
@@ -148,23 +129,23 @@ function App() {
 > export default App;
 > ```
 
-> 狡猾的生意
+> 容易混淆的概念
 >
-> 在这个视频中,我们涵盖了一些相当棘手的高级话题 围绕突变和对象参考。 如果你之前没有接触过这些想法,这段视频可能相当压倒性!
+> 本节涉及修改与对象引用等进阶主题。关键在于区分：为变量赋予新值，与就地修改已有对象，是两种不同的操作。
 >
-> 如果你觉得迷路, [A Visual Guide to References in JavaScript](https://daveceddia.com/javascript-references/)这是对这些想法的一次精彩探索,希望能够帮助澄清很多事情!
+> 如需另一种可视化解释，可以阅读 Dave Ceddia 的 [A Visual Guide to References in JavaScript](https://daveceddia.com/javascript-references/)。
 >
-> 如果你仍然感到困惑, 请不要太担心。 以后我们再学习这个工具 [Immer](https://www.npmjs.com/package/immer)。当我们使用 Immer 时,我们并不真的需要担心这些东西,因为 Immer 使得无法不慎使物体和阵列发生突变.
+> 后面还会介绍 [Immer](https://www.npmjs.com/package/immer)。它提供基于草稿的 API，让我们可以编写看似会修改数据的代码，同时仍然生成不可变更新。
 
-## 永不变异 React 状态(即使似乎有效)
+## 永远不要修改 React state，即使代码看似有效
 
-在上述解决办法中,行动顺序如下:
+上面的解答按以下顺序操作：
 
-1. 创建新阵列
-2. 修改新阵列
-3. 将新阵列设置为状态
+1. 创建一个新数组。
+2. 修改这个新数组。
+3. 把新数组写入 state。
 
-你可能会想: 翻翻前两步的顺序可以吗? 如果我们修改阵列,然后复制它呢? 像这样:
+你可能会想，能否交换前两步？先修改原数组，再复制它，例如：
 
 ```jsx
 <input
@@ -178,23 +159,23 @@ function App() {
 />
 ```
 
-似乎有点简单,对不对? 随意修改,然后在呼叫前复制数组 `setColors`因此我们提供了新的价值。 如果你在沙盒里试一下 效果怎么样?
+这种写法似乎更简单：先完成所有修改，再在调用 `setColors` 之前复制数组，确保最终传入的是一个新值。在前面的示例中实际尝试时，它甚至看起来能够工作。
 
-**Here's the problem:** 通过这种方式,我们正在改变 所持有的价值观 React 状态。 React *really* 并且没有警戒栏杆来警告我们
+**问题在于：** 这种写法仍然修改了 React state 中保存的值。React 完全不期望我们这样做，而且没有任何防护机制会在发生这种操作时发出警告。
 
-你可能会跑掉一次,但如果你习惯了它, 你可能会遇到怪异的/模糊的行为。 也许一个随机的部分 页面不会更新 当它应该。 也许 DOM 结构会被洗涤 传送一个元素 这样它就会处于完全不同的状态 DOM 集装箱。
+偶尔这样做一次或许没有立即暴露问题，但如果形成习惯，很可能遇到怪异的界面故障。例如，页面上的某个区域没有按预期更新；又或者 DOM 结构发生错乱，某个元素突然出现在完全不同的 DOM 容器中。
 
-**These bugs are really hard to diagnose and fix.** 如果你尽力避免变异,你会省下很多麻烦的 React 状态。
+**这类 Bug 很难诊断和修复。** 坚持不修改 React state，可以避免大量麻烦。
 
-## 但这不是效率低下吗?
+## 这样做不会很低效吗？
 
-有些学生问道:每个变化都创造全新的阵列,是不是效率低下? 改变现有的阵列不是更好吗?
+有些学习者会问：每次变化都创建全新数组，效率是不是很低？直接修改已有数组难道不会更快吗？
 
-当涉及到 React 州,没有选择;我们 *need* 当状态发生变化时,将生成新的数组。
+对于 React state，我们没有其他选择：state 变化时，必须生成一个新数组。
 
-**Fortunately, though, this isn't an issue.** 克隆数组是 *incredibly* 快行动
+**好在这并不会造成实际问题。** 克隆数组是一个非常快的操作。
 
-我决定要花时间 看到底要花多长时间
+作者使用下面的代码测量它所需的时间：
 
 ```jsx
 <input
@@ -214,11 +195,11 @@ function App() {
 />
 ```
 
-`console.time` 是一个用于浏览器的工具,它使我们能够测量在初始时间隔的时间。 `console.time` 电话和 `console.timeEnd` 打电话 我们通过的价值(`'perf-check'`)是我们为这个特定的计时器提供的名称(这允许我们同时运行多个计时器).
+`console.time` 是浏览器内置的计时工具，用来测量从 `console.time` 到 `console.timeEnd` 之间经过的时间。传入的 `'perf-check'` 是这个计时器的名称，因此可以同时运行多个计时器。
 
-**And what are the results?** 当我在Macbook Pro上测试这个代码时,大约需要0.02毫秒(1/5万秒).
+在作者的 MacBook Pro 上，这段操作大约需要 0.02 毫秒，也就是约五万分之一秒。
 
-令其更恶. 如果我们做同样的工作呢? *a thousand times*?
+再把工作量放大一千倍：
 
 ```jsx
 <input
@@ -241,16 +222,14 @@ function App() {
 />
 ```
 
-这项工作耗时在0.2米到0.3米之间. 因为浏览器有优化这类工作的方法。
+这组操作只需要大约 0.2 到 0.3 毫秒，并没有慢一千倍，推测是因为浏览器可以优化这类工作。
 
-**Hang on, though:** 我昂贵的苹果电脑 要比典型的电脑强得多 如何在低端硬件上表现?
+当然，昂贵的 Apple 笔记本比普通电脑强大得多。作者又在一台 Acer NX TravelMate 上进行了相同测试。这台搭载 Intel Celeron 的低端设备在新机购入时不足 150 美元，完成上述操作大约需要 2 毫秒。
 
-我重复了我的Acer NX TravelMate笔记本电脑 一台英特尔Celeron设备的测试 几年前我购买新设备时 花费不到150美元 在这个机器上,这个工作大约需要2毫秒.
+作为参照，人类平均一次眨眼约为 100 毫秒。耗时低于 100 毫秒的操作通常会被感知为瞬间完成。因此，即使执行了实际所需工作量的一千倍，距离可感知的延迟仍然很远。
 
-将这些数字放在角度上,人类平均眨眼持续~100毫秒. 如果用不到100毫秒 我们一般认为是瞬间 因此,即使我们做了1000x的工作, 比实际需要的还要多, 我们仍远未达到可察觉的时间。
+当然，性能也取决于数组大小。如果数组包含一百万项，情况可能不同。不过，前端通常不会处理如此庞大的数据集：通过网络传输这些数据会花费很长时间，低端设备也未必有足够内存容纳它。遍历速度很少是前端性能的限制因素。
 
-公平而言,这取决于阵列的大小。 如果我们在阵列中有一百万件物品, 那可能是一个不同的故事。 但我们一般不会在前端使用庞大的数据集, 因为通过网络传输大量数据需要太长的时间, 低端设备没有内存来保存全部数据。 迭代速度很少是前端的限制因素.
+面对性能问题时，最好用测试验证直觉。如果不确定某段代码是否缓慢，**就快速测量一下，亲自查看结果。**
 
-用这些东西测试我们的直觉是个好主意。 如果你发现自己在想 密码是不是很慢 **give it a quick test and see for yourself!**
-
-我做了很多这样的测试, 我真的很欣赏 如何燃烧的快速的现代 JS 引擎是,甚至在低端设备。 关于前端的表演,我们还有比这些更重要的事情要担心. 我们以后再谈表演
+大量类似测试说明，即使在低端设备上，现代 JavaScript 引擎也非常快。前端性能还有许多比数组复制更值得关注的问题，课程后面会继续讨论。

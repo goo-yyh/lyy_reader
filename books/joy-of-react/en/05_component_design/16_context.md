@@ -1,11 +1,9 @@
 # Context
 
-Source: https://courses.joshwcomeau.com/joy-of-react/04-component-design/08-context
+Props are React's primary data-flow mechanism. They make dependencies explicit and let data move from a component to its children.
 
-The main way to pass data inside a React application is through props. Like a train network, props allow us to pass state and other data across the application.
+Sometimes, however, many intermediate components have to forward the same value without using it. Context lets an ancestor provide a value to any descendant that reads the matching context, without threading a prop through every level.
 
-But sometimes, it can be a bit tedious to pass data through props. To help improve quality of life, React includes a secondary mode of transportation: *Context.*
+Context is not a replacement for props or a general-purpose state manager. It is most useful for cross-cutting values whose scope naturally covers a subtree, such as a theme, authenticated user, locale, or shared component state.
 
-Context is sorta like an express train. It allows us to "skip" certain stops, and hop straight from one component to another.
-
-In this series of lessons, we'll learn all about it. 😄
+The following lessons cover the problem Context solves, the React 19 syntax, provider components, update behavior, and performance boundaries.

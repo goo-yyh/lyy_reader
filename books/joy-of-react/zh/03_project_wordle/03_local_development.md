@@ -1,188 +1,112 @@
-# 地方发展
+# 本地开发
 
-Source: https://courses.joshwcomeau.com/joy-of-react/project-wordle/03-dev-server
+Wordle 是一个多文件项目，因此完整的本地开发环境更适合进行编辑、依赖管理和端到端测试。本节会介绍如何获取项目文件、安装依赖、启动开发服务器，并排查常见的环境问题。
 
-整个课程到目前为止, 你一直在建设你的 React 在这个课程平台内嵌入式代码操场中的技巧. 这个部件对于更小的自成一体的练习来说是很棒的,但它并不完全适合这里的任务.
-
-相反,我们将在本地开发机上下载并运行该项目.
-
-> 不是你第一次骑马?
+> 已经熟悉 Git 和 NPM？
 >
-> 这个教训是让项目下载 并运行在您的本地开发机器上。 如果你已经对吉特很熟悉 NPM你可以跳过这个课。
->
-> 这是 Github Repo URL,用于复制和运行 NPM:
->
-> - https://github.com/joy-of-react/project-wordle
+> 克隆 [project-wordle 仓库](https://github.com/joy-of-react/project-wordle)，在项目根目录运行 `npm install` 和 `npm run dev`，然后以 `README.md` 为练习入口即可。
 
-> 一个在线备份
->
-> 为了取得最好的结果,我建议在你的本地机器上运行这个项目。 也就是说,如果你在开发环境的建立和运行上有困难的话,就会有备用选项使用 CodeSandbox:
->
-> - 有关工作 CodeSandbox
->
-> CodeSandbox 是一个在线开发环境。 您需要创建一个账户来创建您自己的项目可编辑副本 。
->
-> 那个 `README.md` 文件包含您要完成此工程的所有信息 。
+## 准备 Node、NPM 与命令行
 
-## Node, NPM命令行
+这个项目通过命令行调用 Node.js 和 NPM。NPM 负责安装依赖和执行项目脚本，Parcel 则负责转换 JSX、打包模块并启动本地服务器。
 
-在这个课中,我们将使用 Node.js通过命令行安装依赖关系并运行本地开发服务器.
+Node 版本应优先遵循项目仓库中的 `.nvmrc`、`.node-version` 或 `package.json` 的 `engines` 字段。如果仓库没有指定版本，使用仍受支持的 Node.js LTS 版本通常最稳妥。
 
-**Not sure how to use these tools?** 那个 [Tools of the Trade](https://courses.joshwcomeau.com/joy-of-react/11-tools-of-the-trade) 奖金模块涵盖你需要知道的一切。 以下是最关键的经验教训:
+## 获取项目文件
 
-1. 终端
-  
-  和相关子课余
-2. 代码编辑器
-3. Node联合国 NPM
-  
-  和相关子课余
+项目位于 [project-wordle GitHub 仓库](https://github.com/joy-of-react/project-wordle)。
 
-如果你是现代前端开发的相对新人 我建议你通过 **[entire bonus module](https://courses.joshwcomeau.com/joy-of-react/11-tools-of-the-trade)!**
+熟悉 Git 时，可以先 fork 仓库，再把自己的副本克隆到本地。这样便于保存提交和同步修改。不使用 Git 时，也可以在仓库页面打开 **Code** 菜单，选择 **Download ZIP**，然后解压到有写入权限的目录。
 
-如果你有任何问题,请随意问Discord。
+![GitHub 页面中“下载”按钮的位置](../../images/03_project_wordle_03_01_screenshot_showing_where_the_download_button_is_found_on_the_linked_github_page.png)
 
-## 下载源代码
+建议为开发项目建立单独的目录，例如 `/projects`，但不要把项目放进另一个现有 Node 项目的内部，以免混淆依赖和 Git 仓库边界。
 
-项目源代码存在于 Github,在以下 URL 中: [https://github.com/joy-of-react/project-wordle](https://github.com/joy-of-react/project-wordle).
+## 启动本地开发服务器
 
-如果你对Git很熟悉,你可以将这个项目叉开,复制到自己的电脑上.
+现代 React 应用需要把 JSX 转换成浏览器能够执行的 JavaScript，把多个模块打包，并在开发期间自动刷新页面。本项目使用 [Parcel](https://parceljs.org/) 完成这些工作，不需要手动配置构建流程。
 
-如果你对Git不熟悉,可以下载包含所有所需内容的.zip文件:
-
-![Screenshot showing where the “download” button is found on the linked Github page](../../images/03_project_wordle_03_01_screenshot_showing_where_the_download_button_is_found_on_the_linked_github_page.png)
-
-我建议建立一个 `/joy-of-react` 此目录和未来 Joy of React 工程, 但你可以复制/复制项目, 只要对您最有效!
-
-## 运行本地开发服务器
-
-正如我们迄今学到的 现代 React 应用需要一些相当复杂的工具。 我们需要做一些事情,比如:
-
-- 编译我们的 JSX 进入平原 JavaScript.
-- 把我们所有的人都包起来
-  
-  页:1
-  
-  合并文件,因此浏览器不必下载几十/百个文件.
-- 压缩和缩小我们的 JS 以便捆绑更小。
-
-现在,幸运的是,我们不需要手动配置这些东西。 有许多能为我们管理这一切的奇妙工具,为我们提供了一个从这些特点中受益的友好途径。
-
-在这个项目中,我们将使用 [Parcel](https://parceljs.org/)这是一个现代的,超快的,包含电池的建造工具 为我们隐藏了所有的复杂性。
-
-要运行本地开发服务器,我们首先需要安装第三方依赖性(例如. React帕塞尔 这可以通过 `cd`- 进入根工程文件夹并运行以下命令:
+在终端进入项目根目录，也就是包含 `package.json` 的目录，然后安装依赖：
 
 ```bash
 npm install
 ```
 
-一旦依赖性被下载,您就可以运行一个dev服务器,其命令如下:
+安装成功后启动开发服务器：
 
 ```bash
 npm run dev
 ```
 
-这将启动本地开发服务器 。 终端输出应该是这样的:
+终端会输出本地地址，通常是 `http://localhost:1234`：
 
-![Terminal output showing a development server successfully booted up](../../images/03_project_wordle_03_02_terminal_output_showing_a_development_server_successfully_booted_up.png)
+![开发服务器成功启动后的终端输出](../../images/03_project_wordle_03_02_terminal_output_showing_a_development_server_successfully_booted_up.png)
 
-我们从这个输出中可以看到本地开发服务器运行于 `http://localhost:1234`。在大多数终端应用程序中,您应该能够点击此URL访问浏览器。 如果点击无效,可以复制/粘贴.
+在浏览器中打开终端显示的实际地址。初始页面应显示 “Word Game” 标题：
 
-您应当看到以下内容:
+![浏览器窗口显示“Word Game”标题](../../images/03_project_wordle_03_03_screenshot_of_a_browser_window_showing_the_title_word_game_and_not_much_else.png)
 
-![Screenshot of a browser window showing the title “Word Game”, and not much else](../../images/03_project_wordle_03_03_screenshot_of_a_browser_window_showing_the_title_word_game_and_not_much_else.png)
+看到这个页面，说明依赖、入口文件和开发服务器都已正常工作。保持该终端进程运行；结束开发服务器时按 `Ctrl + C`。
 
-如果你看到这个,你都准备好了!
+## 故障排查
 
-## 解决问题
+排查环境问题时，先确认当前目录正确，再记录 `node --version`、`npm --version` 和完整错误信息。删除依赖或更换版本之前，最好保留 `package-lock.json`，因为它定义了项目原本解析出的依赖树。
 
-### 马洛克问题
+### malloc 错误
 
-最近,有几名学生报告说发生了这个错误:
+某些 Node 与原生依赖的组合可能出现类似错误：
 
-```
+```text
 malloc: Incorrect checksum for freed object 0x1234: probably modified after being freed.
 ```
 
-这似乎是一个问题 随着最新发布 Node. Js. 为了修复它,可以切换到LTS(Long Term Support)版本. 在编写本报告时,这是第20.18版。
+先检查仓库要求的 Node 版本，并切换到与之匹配的受支持版本。可以使用 [NVM](https://github.com/nvm-sh/nvm) 安装和切换多个 Node 版本。切换版本后，重新运行 `npm install`，让原生依赖针对当前运行时正确安装。
 
-我建议使用 [NVM](https://github.com/nvm-sh/nvm) (Node 版本管理器,它允许您在多个版本之间安装和跳转 Node/NPM这非常方便,因为不同的项目不同 Node 版本要求.
+Windows 用户可以在 WSL 中配合 NVM，也可以使用兼容 Windows 的 Node 版本管理器。切换版本后，要在同一环境中重新安装依赖，不要复用由另一套运行时生成的 `node_modules`。
 
-如果你是一个窗口用户,你需要 [set up WSL](https://courses.joshwcomeau.com/joy-of-react/11-tools-of-the-trade/01.01-initial-setup#windows-setup) 为了利用NVM.
+### win32-x64 原生模块错误
 
-### win32-x64 个问题
+Windows 可能出现以下错误：
 
-如果你使用Windows,你可能会遇到这样的问题:
-
-```
+```text
 Error: The specified module could not be found.
-C:\Users\josh\project-wordle\node_modules\@parcel\fs-search\fs-search.win32-x64-msvc.node
+C:\Users\developer\project-wordle\node_modules\@parcel\fs-search\fs-search.win32-x64-msvc.node
     at Object.Module._extensions..node (internal/modules/cjs/loader.js:1144:18)
   code: 'ERR_DLOPEN_FAILED'
 ```
 
-如果您的计算机缺少微软Visual C++,则会发生这种情况. 您可以在此下载 :
+这通常表示原生模块未能加载。确认 Node 架构与系统一致，并安装项目依赖所需的 Microsoft Visual C++ Redistributable。另一种做法是在 WSL 中完成开发，但此时不要在 Windows 与 WSL 之间共用同一个 `node_modules` 目录。
 
-- 视觉 C++ 2015年可修复Visual Studio
+### 热更新没有生效
 
-**You can also fix this issue by moving to WSL (Windows Subsystem for Linux).** 这使得您可以在Windows内运行Linux,这一般能解决许多问题,因为其中有许多软件包和工具 JavaScript 建立社区时铭记了Linux/macOS。
+如果保存代码后页面不自动刷新，可以依次检查：
 
-我同意设置WSL的指示:
+1. 开发服务器是否仍在运行，终端中是否出现编译错误。
+2. 在 WSL 中运行 Parcel 时，项目是否位于 Linux 文件系统，而不是 `/mnt/c` 等挂载目录。
+3. 编辑器是否通过删除并重建文件来保存内容。Neovim 用户可以设置 `:set backupcopy=yes`，避免文件监听器丢失修改事件。
+4. 浏览器是否打开了终端当前显示的端口，而不是上一次启动遗留的地址。
 
-- 交易工具, 窗口设置
+### 缺少 @parcel/core
 
-### 热重装不工作
+以下错误通常与依赖树不完整或 Node、NPM 版本不兼容有关：
 
-有些学生报告说,“热重装”功能行不通。 保存更改时, 页面不会自动更新,
-
-我们发现了两个主要原因:
-
-1. 如果您正在使用 WSL (Windows subsystem for Linux),项目文件必须存储在 Linux 内, 以便 Parcel 管理所有 dev 服务器文件 。 最简单的设置方法是运行
-  
-  git 克隆软件
-  
-  直接从 WSL 终端命令。
-2. Neovim在编辑文件时会销毁和重现文件,这意味着Parcel永远不会收到"编辑"信号. 你可以通过运行来修正
-  
-  : 设置备份=是
-  
-  在尼欧维姆内部
-
-### 缺少 @ parcel/ 核心依赖
-
-一些学生犯了这样的错误:
-
-```
+```text
 @parcel/core: Failed to resolve 'public/index.html'
 @parcel/resolver-default: Could not resolve module "@parcel/core" from ".../node_modules/@parcel/resolver-default/node_modules/@parcel/fs/lib/index.js"
 ```
 
-这是与旧版本的 NPM。如果您更新了最新版本的 Node/NPM,它应该解决这个问题。
+先确认正在项目根目录执行命令，再按仓库要求切换 Node 与 NPM 版本。删除不完整的安装，并根据锁文件重新安装依赖；始终在同一套运行环境中安装和运行依赖。
 
-我建议使用 [NVM](https://github.com/nvm-sh/nvm) (Node 版本管理器,它允许您在多个版本之间安装和跳转 Node/NPM这非常方便,因为不同的项目不同 Node 版本要求.
+### NPM audit 警告
 
-如果你是一个窗口用户,你需要 [set up WSL](https://courses.joshwcomeau.com/joy-of-react/11-tools-of-the-trade/01.01-initial-setup#windows-setup) 为了利用NVM.
+`npm install` 可能显示依赖漏洞警告：
 
-### 审计警告
+![终端显示“2 high severity vulnerabilities”](../../images/03_project_wordle_03_04_screenshot_of_a_terminal_output_showing_2_high_severity_vulnerabilities.png)
 
-当你第一次跑的时候 `npm install`你可能会注意到一些警告, 包括一些非常可怕的警告,
+警告不等于当前应用一定可被利用，也不应直接忽略。先阅读关联公告，确认受影响版本、攻击前提、代码路径是否可达，以及依赖只在开发环境还是也会进入生产运行时。优先进行常规依赖升级，并检查锁文件变更和测试结果。不要在不了解影响的情况下运行 `npm audit fix --force`，因为它可能安装包含破坏性变更的主版本。`npm audit --omit=dev` 可以提供只关注生产依赖的视图，但开发依赖仍可能影响开发机器和 CI。
 
-![Screenshot of a terminal output showing “2 high severity vulnerabilities”](../../images/03_project_wordle_03_04_screenshot_of_a_terminal_output_showing_2_high_severity_vulnerabilities.png)
+## 使用 README
 
-**Here's the good news:** 无需采取行动。 没有实际的弱点,这个可怕的信息是一个虚假的警报.
+项目的 `README.md` 是五个练习的主入口，其中包含每一步的目标、建议标记结构和预期结果。开始练习前先完整阅读当前步骤，完成后逐项对照验收条件。
 
-NPM 安装依赖关系时将进行安全审计,但审计程序目前存在严重缺陷。 React 开发者,以至于完全不可信.
-
-我们安装的99%的依赖 只能靠本地开发机运行 他们不会被包含 在我们的最后捆绑, 或运往最终用户。 因此,脆弱性的实际风险是微不足道的。
-
-如果你想知道更多,你可以读一个 [deep dive about NPM audit](https://overreacted.io/npm-audit-broken-by-design/) 由 React 核心团队成员丹·阿布拉莫夫.
-
-## 查看读取器
-
-对于本课程的项目, **the `README.md` is your home base.** 它包括每项工作的指示,包括显示预期结果的有用全球信息框架。
-
-如果你使用VS代码作为编辑器,我 *strongly* 建议使用其内置的标记下显示器:
-
-除了有用的格式化外,此视图允许您 *see the images*这一点至关重要。
-
-我们要的指令是 `Markdown: Open Preview`要输入此命令,请按 QQ + Shift + P 打开命令调色板。
+在 VS Code 中，可以打开命令面板并执行 `Markdown: Open Preview`，让标题、列表、代码和图片按 Markdown 形式呈现。预览只负责显示说明；真正的功能仍应在浏览器中通过输入、提交、胜负流程和控制台错误进行验证。

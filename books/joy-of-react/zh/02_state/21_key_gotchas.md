@@ -1,14 +1,10 @@
-# 找到的密钥
+# Key 的常见陷阱
 
-Source: https://courses.joshwcomeau.com/joy-of-react/02-state/07.01-key-gotchas
+上一课介绍了原始数据没有“内置” ID 时的常用方案：创建数据时生成一个唯一值并把它附加到数据上；之后遍历数据时，再把这个值用作 key。
 
-视频摘要
+你可能会想，既然还有更简单的写法，为什么要这么麻烦？
 
-在上一节课中,我分享了针对我们的数据没有“内置”ID的情况的解决方案:当数据首次创建时,我产生独特的价值,并附在数据上。 然后,当我浏览数据时, 我可以用这个值作为关键。
-
-不过,你可能会想:如果有更简单的解决方案,我为什么要经历这些麻烦?
-
-例如,我可以使用数组索引作为关键:
+例如，可以使用数组索引作为 key：
 
 ```jsx
 <button>
@@ -20,7 +16,7 @@ Source: https://courses.joshwcomeau.com/joy-of-react/02-state/07.01-key-gotchas
 </button>
 ```
 
-或者,也许我可以使用 一个增加的计数器,与 `stickers.length`:
+也可以把 `stickers.length` 当作递增计数器：
 
 ```jsx
 <button
@@ -36,44 +32,26 @@ Source: https://courses.joshwcomeau.com/joy-of-react/02-state/07.01-key-gotchas
 >
 ```
 
-这两种解决办法都将在以下领域发挥作用: *this* 但是他们不会在 *every* 案例。 在其他情况下,这两种备选办法将产生重大的绩效问题。 它们甚至会导致令人困惑,难以理解的UIbugs.
+这两种方案在**当前这个特定场景**中都能工作，却不能适用于**所有场景**。在其他情况下，它们可能造成严重的性能问题，甚至引发令人费解的界面 Bug。
 
-在这部影片中,我们探索了两种情景,这两种解决方案都会产生问题. 首先,我们在“Sticker”的例子上看到一个细微的变体,我可以用右键点击删除标签:
+下面分析两个会暴露这些问题的场景：一个是允许右键删除贴纸的变体，另一个是“受邀者名单”应用。
 
-我们还审查“邀请名单”申请:
+先快速总结结论：
 
-不幸的是,很难对这两种情景的问题进行充分总结;我强烈建议观看(或重新观看)这段视频,看看问题到底是什么.
+- 把数组索引用作 key 的问题在于，删除项目或重新排序后，索引会发生变化。例如删除数组第一项时，React 实际上会删除与最后一项关联的 DOM 节点，再逐一更新其他 DOM 节点，产生大量额外工作。
+- 把 `stickers.length` 用作 ID 的问题在于，只要允许删除项目，新添加的数据就可能得到一个已经存在的 key。
 
-快速总结一下:
+React 使用 key 在同级列表中唯一标识元素，并据此对应相关 DOM 节点。如果告诉 React 某个节点由 `0` 或 `1` 标识，React 每次渲染时就会更新**由该 key 对应的特定节点**，让它匹配当前界面。
 
-- 使用数组索引作为关键的问题在于我们永远不能删除或重新排序索引. 举例来说,如果删除数组中的第一个项目, React 将实际删除 DOM 与
-  
-  最后一个
-  
-  项,然后必须在所有其他项上做大量的工作 DOM 节点。
-- 使用的问题
-  
-  标签。长度
-  
-  如果项目可以删除,则会导致重复键。
+下面两张图分别展示了数组索引错位和重复 ID 的结果：
 
-关键是如何 React 唯一识别每个 DOM 节点。 如果我们告诉 React 给定的 DOM 节点由 `0` 或 `1`, React 将更改 *that specific DOM node* 以匹配当前用户界面。
+![使用数组索引作为 key 时，最后一个 DOM 项被删除，其余贴纸依次更新](../../images/02_state_21_01_diagram_from_figma_showing_what_happens_when_we_use_array_indexes_as_keys_the_fi.png)
 
-以下是影片中的图片图:
+![六张贴纸的 ID 为 0、1、2、3、4、4，其中第一张仙人掌贴纸已被删除](../../images/02_state_21_02_diagram_from_figma_showing_6_stickers_with_id_0_1_2_3_4_4_the_first_sticker_the.png)
 
-![Diagram from Figma showing what happens when we use array indexes as keys. The final item is deleted, and each sticker is updated](../../images/02_state_21_01_diagram_from_figma_showing_what_happens_when_we_use_array_indexes_as_keys_the_fi.png)
+下面的“受邀者名单”代码进一步展示了数组索引作为 key 时的问题。代码注释还说明了为聚焦本问题而省略的表单结构：
 
-![Diagram from Figma showing 6 stickers with ID 0, 1, 2, 3, 4, 4. The first sticker, the cactus, is opaque, signifying that it's been deleted](../../images/02_state_21_02_diagram_from_figma_showing_6_stickers_with_id_0_1_2_3_4_4_the_first_sticker_the.png)
-
-> 视频跳过 。
-
-以下是以上影片中的两个沙盒,
-
-**Removable stickers:**
-
-**Invitee List:**
-
-```html
+```jsx
 import React from 'react';
 
 function App() {
@@ -110,7 +88,7 @@ function App() {
               onClick={() => {
                 const nextInvitees = [...invitees];
                 nextInvitees.splice(index, 1);
-                
+
                 setInvitees(nextInvitees);
               }}
             >
@@ -126,27 +104,23 @@ function App() {
 export default App;
 ```
 
-> 制定规则
+> 什么时候可以打破规则？
 >
-> 在这个教训中,我们看到一些实例,说明如何利用阵列指数作为 `key` 会导致麻烦。 我在录像结尾提到,你可以遵循我在前一次课中分享的“随机产生价值”策略,避免所有这些问题。
+> 本课展示了把数组索引用作 `key` 可能造成的问题。按照上一课的方案，为每项数据生成随机且稳定的唯一值，就能避开这些问题。
 >
-> 但是,我们是否 *always* 需要这样吗? 或者有时使用数组索引作为密钥是肯定的?
+> 但是否**永远**都必须这样做？数组索引有没有安全适用的场景？
 >
-> *Technically*,如果顺序保持100%的一致性,则可以将数组索引作为键。 如果物品永远不变位置,就不会有任何问题.
+> 从技术上讲，如果项目顺序百分之百保持不变，使用数组索引作为 key 是安全的。只要项目永远不会改变位置，就不会发生问题。
 >
-> **But here's the thing: it's not always obvious when the order changes.** 还有 *lots* 造成问题的局势。 以下是一份不完整的清单:
+> **但关键在于：顺序什么时候会变化，并不总是显而易见。** 许多操作都可能造成问题，包括但不限于：
 >
-> - 删除项目 。
-> - 在数组的起始/中间添加新项目 。
-> - 改变项目排序方式( 例如升序)
+> - 删除项目。
+> - 在数组开头或中间添加新项目。
+> - 改变项目排序方式，例如从升序改为降序。
+> - 过滤项目，以显示或隐藏某些元素。
 >
->   →
+> 作者也曾误以为某些场景可以安全使用数组索引，最后却发现判断错了。
 >
->   下降).
-> - 过滤项目以显示/隐藏某些元素。
+> 在充分掌握这些机制后，如果百分之百确定不会出问题，偶尔可以为了简便使用数组索引作为 key。
 >
-> 曾经有我 *thought* 以数组索引为键是安全的,我发现错了。
->
-> 最终,我到达了一个点 我得到了真正的舒适 与这些东西, *these* 我有时会把数组索引作为关键, 当我100%相信它不会引起任何问题(我觉得有点懒惰)。
->
-> 但是,直到你达到舒适的程度, 我建议 *always* 以正确的方式进行工作,为阵列中的每个元素生成一个真正独特的值。 更前期工作,但可以避免 *lot* 混乱的路上。
+> 在达到这种熟练程度之前，建议始终多花几分钟，为数组中的每个元素生成真正唯一且稳定的值。前期虽然多做一点工作，却能避免后续大量困惑。

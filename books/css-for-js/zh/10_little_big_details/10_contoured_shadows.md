@@ -1,110 +1,79 @@
 # 轮廓阴影
 
-Source: https://courses.joshwcomeau.com/css-for-js/09-little-big-details/03.01-contoured-shadows
+`box-shadow` 会沿着元素盒子绘制阴影；`filter: drop-shadow()` 则根据元素渲染结果的 Alpha 通道推导阴影。透明像素不会投下阴影，因此轮廓可以跟随不规则 PNG、SVG、文字字形或一组后代元素。
 
-正如我们早些时候看到的,许多 CSS 滤波器的设计与图像效果良好. 他们好像直接从Photoshop挖出来!
+![阴影跟随可见轮廓的透明三维头像](../../images/10_little_big_details_10_01_3d_avatar_of_a_man.png)
 
-`filter: drop-shadow` 这一趋势仍在继续。
+```css
+.avatar {
+  filter: drop-shadow(
+    0.25rem 0.5rem 0.7rem hsl(220deg 40% 10% / 0.4)
+  );
+}
+```
 
-在Photoshop中,当您在图层中添加一个投影时,它会将该阴影应用到 *opaque pixels* 在层。 它不会在地层本身形成一个矩形!
+该函数接受水平偏移、垂直偏移、可选的模糊半径和颜色。与 `box-shadow` 不同，它没有 `inset` 模式或扩张半径。
 
-这意味着如果我们使用 `filter: drop-shadow` 在支持透明化的图像(如png, gif, svg)上,阴影将适用于图像中不透明的部分:
+## 为组合形状添加阴影
 
-![3D avatar of a man](../../images/10_little_big_details_10_01_3d_avatar_of_a_man.png)
-
-阴影
-
-过滤器
-
-框阴影
-
-无
-
-这个效果并不限于图像, DOM 节点!
-
-来看看这个例子, 儿童元素溢出在边缘:
-
-## 顿!
-
-阴影
-
-过滤器
-
-框阴影
-
-无
-
-当我们申请时 `filter: drop-shadow` 对于一个元素,它将这个元素和它的所有后代(甚至非毗连的,像较小的圆形!)轮廓起来,并将阴影应用在这个形状上.
-
-这是代码:
+过滤后的图像会包含元素已经绘制的后代。把一个滤镜应用到父元素，就能得到统一轮廓：
 
 ```html
-<style>
-  .card {
-    filter: drop-shadow(
-      2px 4px 8px hsl(0deg 0% 0% / 0.4)
-    );
-  }
-</style>
-
-<article class="card">
-  <h2>Hi!</h2>
-  <div class="decoration one"></div>
-  <div class="decoration two"></div>
+<article class="card-cluster">
+  <section class="card">First</section>
+  <section class="card">Second</section>
+  <span class="decoration" aria-hidden="true"></span>
 </article>
 ```
 
-这很了不起,不是吗?
-
-我们甚至可以申请 `filter: drop-shadow` 改为: *group* ,以确保我们没有任何"阴影重叠":
-
-```html
-<style>
-  /*
-    Apply the shadow to the grid parent,
-    not the individual grid elements!
-  */
-  .grid {
-    filter: drop-shadow(
-      2px 4px 32px hsl(0deg 0% 0% / 0.4)
-    );
-  }
-</style>
-
-<main class="grid">
-  <div class="item"></div>
-  <div class="item"></div>
-  <div class="item"></div>
-  <div class="item"></div>
-  <div class="item"></div>
-  <div class="item"></div>
-</main>
+```css
+.card-cluster {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  filter: drop-shadow(
+    0.25rem 0.5rem 1.5rem hsl(220deg 40% 10% / 0.28)
+  );
+}
 ```
 
-这可以防止出现无法想象的重叠现象,即: `box-shadow` 用于紧密分组的兄弟姐妹:
+这样会围绕卡片与装饰的可见并集生成一个阴影。如果分别给每张卡片使用 `box-shadow`，兄弟元素之间就会出现相互重叠的独立阴影。
 
-### 框阴影
+![四个盒子的矩形阴影在盒子之间互相重叠](../../images/10_little_big_details_10_02_4_white_boxes_using_box_shadow.png)
 
-![4 white boxes using box-shadow](../../images/10_little_big_details_10_02_4_white_boxes_using_box_shadow.png)
+![一个投影沿组合图形的外轮廓延伸](../../images/10_little_big_details_10_03_4_white_boxes_using_drop_shadow.png)
 
-### 过滤器: 投影
+应有意识地选择滤镜目标：
 
-![4 white boxes using drop-shadow](../../images/10_little_big_details_10_03_4_white_boxes_using_drop_shadow.png)
+- 需要透明图片轮廓投影时，过滤图片本身。
+- 多个已绘制后代需要组成一个阴影时，过滤父元素。
+- 需要盒子本身投影时，使用 `box-shadow`。
 
-切换
+## 何时应使用 `box-shadow`
 
-扩展
+`box-shadow` 会跟随圆角，支持内阴影与扩张距离，也更适合直接表达普通矩形表面的高度：
 
-有了这种超能力,你可能会想: `box-shadow`我们不应该只是使用 `filter: drop-shadow` 一直这样?
+```css
+.dialog {
+  box-shadow:
+    0 1rem 3rem hsl(220deg 40% 10% / 0.22),
+    0 0 0 1px hsl(220deg 40% 10% / 0.08);
+}
+```
 
-别这么快... `box-shadow` 有一些独特的技巧,它的袖子。 我们会在接下来的几个课上探索它们.
+可以串联多个 `drop-shadow()`，但后面的每个滤镜都会处理前一阶段的输出：
 
-> 萨法里怪人
->
-> 有时 `filter: drop-shadow` 在萨法里产生一些非常古怪的效果。
->
-> 例如,我在这个课程平台的“注”功能上一直使用投影法。 学生Aravind指出,
->
-> 在过去的一年里,我偶尔会注意到 与Safari和落影的怪异。 95%的时间是好的, 但你绝对应该测试你的投影 在Safari上,以确保它们不是阴暗的!
->
-> 这个怪胎是特别和 `filter: drop-shadow`. `box-shadow` 工作始终如一。
+```css
+.sticker {
+  filter:
+    drop-shadow(0 1px 1px hsl(0deg 0% 0% / 0.35))
+    drop-shadow(0 8px 12px hsl(220deg 40% 10% / 0.22));
+}
+```
+
+## 布局、裁剪与性能
+
+非 `none` 滤镜会创建层叠上下文，从而改变后代 `z-index` 与外部内容的关系。带裁剪的祖先还可能截断扩展后的阴影。应预留足够绘制空间，并在每个真实的 overflow 容器中测试。
+
+滤镜可能需要额外的合成步骤。大面积或动画区域中的大模糊半径可能代价很高，滚动时尤其明显。应在有代表性的设备上测量，并优先采用足以表达层次关系的最简单阴影。
+
+不同渲染引擎和颜色管线的视觉结果可能略有差异。重要透明资源应在受支持浏览器中测试，但同时保留语义回退：即使没有阴影，界面也必须保持可理解。

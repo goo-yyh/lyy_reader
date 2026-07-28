@@ -1,109 +1,77 @@
 # Backdrop Filters
 
-Source: https://courses.joshwcomeau.com/css-for-js/09-little-big-details/01.03-backdrop-filters
+`filter` changes an element's own rendered pixels. `backdrop-filter` processes the pixels visible **behind** an element and then composites the element above the result.
 
-The `filter` property will apply an SVG filter to the selected element, but what if we want to blur everything *behind* the element?
-
-For example, maybe we want to add a card in front of a photo, blurring the background:
-
-Seattle
-
-We can accomplish this task using the `backdrop-filter` property:
-
-On this very course platform (though not on this page), I use `backdrop-filter` to obfuscate the content behind the sticky header.
-
-In order to ensure that the text in the header remains visible, I also add a semi-opaque background color:
+A translucent sticky header is a common use:
 
 ```html
-<style>
-  header {
-    background: hsl(0deg 0% 100% / 0.5);
-    backdrop-filter: blur(12px);
-    -webkit-backdrop-filter: blur(12px);
-  }
-</style>
-
-<header>
-  <h1>Course Platform</h1>
+<header class="site-header">
+  <a href="/">Reader</a>
+  <nav aria-label="Primary">…</nav>
 </header>
 
-<main>
-  <h2>Module 1: Rendering Logic I</h2>
-  <p class="intro">Flow layout is the “OG” layout algorithm of the web, and it's still used heavily today. In this module, we explore how to best use Flow layout in modern times. We'll also deepen our understanding of common fundamentals like the Box Model.</p>
-  
-  <ol>
-    <li>
-      Built-in Declarations and Inheritance
-    </li>
-    <li>
-      The Cascade
-    </li>
-    <li>
-      Directions
-    </li>
-    <li>
-      The Box Model
-      <ol>
-        <li>
-          Padding
-        </li>
-        <li>
-          Border
-        </li>
-        <li>
-          Margin
-        </li>
-      </ol>
-    </li>
-    <li>
-      Flow Layout
-      <ol>
-        <li>
-          Width Algorithms
-        </li>
-        <li>
-          Height Algorithms
-        </li>
-      </ol>
-    </li>
-    <li>
-      Margin Collapse
-      <ol>
-        <li>
-          Rules of Margin Collapse
-        </li>
-        <li>
-          Will It Collapse?
-        </li>
-        <li>
-          Using Margin Effectively
-        </li>
-      </ol>
-    </li>
-    <li>
-      Workshop: Agency page
-    </li>
-  </ol>
-</main>
+<main>…</main>
 ```
 
-## The tip of the iceberg
-
-`backdrop-filter` unlocks a lot of interesting, creative possibilities. It's most commonly used with the `blur` filter, but `backdrop-filter` supports the full range of filters we saw with `filter`! You can likewise combine multiple backdrop filters:
-
 ```css
-.header {
-  backdrop-filter:
-    brightness(150%)
-    hue-rotate(30deg)
-    blur(5px);
+.site-header {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 10;
+
+  color: hsl(220deg 30% 12%);
+  background: hsl(0deg 0% 100% / 0.78);
+  border-block-end: 1px solid hsl(220deg 20% 20% / 0.12);
+  backdrop-filter: blur(12px) saturate(120%);
 }
 ```
 
-It's worth experimenting with this property — it can do a lot of neat things!
+The background must allow some of the backdrop to show through; an opaque fill would hide the filtered pixels. The semi-transparent fill is also an important fallback and keeps text readable over varied content.
 
-> Even more realistic frosted glass
->
-> `backdrop-filter: blur()` can produce a frosted glass effect, but there are some subtle issues with this property. With a bit of clever outside-the-box thinking, we can make the effect much more realistic and pleasant.
->
-> I explore this concept in my new blog post, [Next-level frosted glass with backdrop-filter](https://joshwcomeau.com/css/backdrop-filter?from=platform).
+## Progressive enhancement
+
+Design the component so it works without the filter, then enhance it:
+
+```css
+.glass-panel {
+  background: hsl(0deg 0% 100% / 0.92);
+}
+
+@supports (backdrop-filter: blur(1px)) {
+  .glass-panel {
+    background: hsl(0deg 0% 100% / 0.68);
+    backdrop-filter: blur(16px);
+  }
+}
+```
+
+Do not make contrast depend on blur alone. Test the panel over the lightest, darkest, and busiest permitted backdrops, and test increased contrast, forced colors, and transparency-related accessibility settings where the product supports them.
+
+## Multiple filters and visual boundaries
+
+Like `filter`, the property accepts a list applied from left to right:
+
+```css
+.glass-panel {
+  backdrop-filter:
+    blur(14px)
+    saturate(125%)
+    brightness(105%);
+}
+```
+
+Subtle combinations usually work better than large hue rotations or contrast changes that distort the underlying content. A border, shadow, or tonal fill helps communicate the panel's edge even when the backdrop is visually quiet.
+
+`backdrop-filter` participates in compositing and creates a stacking context when its value is not `none`. That can affect descendant `z-index` relationships. Keep overlays in an intentional stacking system rather than escalating arbitrary `z-index` values.
+
+## Performance
+
+Backdrop filters can be expensive because pixels behind the element must be sampled and recomposited as content changes. Cost grows with the filtered area, blur radius, animation, and number of overlapping layers.
+
+- Filter the smallest practical region.
+- Avoid animating a large blur radius while the page scrolls.
+- Reduce overlapping translucent layers.
+- Test scrolling on representative low-power and mobile devices.
+- Provide an opaque or lightly translucent fallback when performance is poor.
+
+The goal is legibility and depth, not maximum blur. A stable, high-contrast panel is more useful than an elaborate glass effect that makes scrolling or reading harder.

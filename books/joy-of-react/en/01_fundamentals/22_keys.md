@@ -1,7 +1,5 @@
 # Keys
 
-Source: https://courses.joshwcomeau.com/joy-of-react/01-fundamentals/06.02-keys
-
 You may have noticed, in the previous lesson, that we get a console warning:
 
 Warning: Each child in a list should have a unique "key" prop.
@@ -38,7 +36,7 @@ function App() {
 
 Conveniently, the contacts in our `data` array have a unique identifier, `id`. We set that string as the `key`, and the React warning goes away.
 
-Here's the live sandbox, if you want to play with it for yourself:
+Here is the complete example to modify and observe:
 
 The purpose of a `key` is to uniquely identify each React element.
 
@@ -50,24 +48,16 @@ It does seem kind of odd, right? Why does React need us to annotate each element
 
 Let's talk about it.
 
-Video Summary
-
-- In order to
-  
-  truly
-  
-  understand why keys are necessary, we'd need to go way deep into the React renderer. We'll get there later in the course, but for now, we'll stick to a high-level summary of the problem.
+- Understanding every detail of keys requires going deep into React's renderer. For now, a high-level mental model is enough.
 - React doesn't actually know specifically what happens when we change data. All React sees is the before/after. React has to figure out how to change the DOM to match this new snapshot.
 - There are an infinite number of possibilities, and React doesn't actually know which one to take. It could delete and add new items, or it could edit existing ones.
 - Different approaches have different implications from a performance perspective. There are also edge-case bugs that can arise.
 - Keys exist to show React the route. By uniquely identifying each item across all snapshots, React can figure out exactly what to do, ensuring the best performance and no edge-case issues.
 - Don't worry if this still isn't making a ton of sense. We'll learn more about keys later in the course!
 
-> Video skipped.
-
 ## Where does it go?
 
-So, the previous video talked about keys at a very high level, in terms of their purpose and why they're necessary.
+The previous explanation introduced keys at a high level, focusing on their purpose and why they are necessary.
 
 **There's another little mystery with keys.** This one is much lower-level.
 
@@ -139,7 +129,7 @@ const element = {
 
 *Ah-ha!* The `React.createElement()` function has taken our data and used it to produce a React element, and that element has `key` as a top-level property!
 
-As we saw in the [“Build Your Own React” lesson](https://courses.joshwcomeau.com/joy-of-react/01-fundamentals/01.01-byor), React elements are JavaScript objects that *describe* a thing that React needs to create. In this case, the element describes a `ContactCard` component that needs to be rendered.
+As we saw in the [“Build Your Own React” lesson](../01_fundamentals/04_build_your_own_react.md), React elements are JavaScript objects that *describe* a thing that React needs to create. In this case, the element describes a `ContactCard` component that needs to be rendered.
 
 *Keys identify a particular React element.* It's a property of the element itself, not something that needs to be passed along to the component!
 

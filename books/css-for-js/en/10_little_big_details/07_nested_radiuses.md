@@ -1,92 +1,81 @@
-# Nested Radiuses
+# Nested Corner Radii
 
-Source: https://courses.joshwcomeau.com/css-for-js/09-little-big-details/02.01-nested-radius
+When a rounded child sits inside a rounded parent, giving both boxes the same `border-radius` makes the gap look thicker near the corners:
 
-Let's look at a *super common* mistake people make.
+![Close view of a nested corner whose inner and outer radii do not align](../../images/10_little_big_details_07_01_zoomed_in_screenshot_from_the_playground_above.png)
 
-Suppose we have a rounded element in a rounded container. We use the same border-radius for both parent and child:
+Each radius describes a different circle:
 
-The corners don't *quite* look right, do they? Look at how chunky they are in the middle:
+![Two nonconcentric corner circles over a nested card](../../images/10_little_big_details_07_02_the_dog_result_but_with_overlapping_circles_drawn_in_the_corner.png)
 
-![Zoomed-in screenshot from the playground above](../../images/10_little_big_details_07_01_zoomed_in_screenshot_from_the_playground_above.png)
+For an even-looking gap, the arcs should be concentric:
 
-By using the same `border-radius`, both corners are being rounded according to their own circles:
+![Two concentric corner circles over a nested card](../../images/10_little_big_details_07_03_the_dog_result_but_with_overlapping_circles_drawn_in_the_corner.png)
 
-![The dog result, but with overlapping circles drawn in the corner](../../images/10_little_big_details_07_02_the_dog_result_but_with_overlapping_circles_drawn_in_the_corner.png)
+The resulting spacing remains visually consistent around the bend:
 
-Our corner would look more consistent if the two corners shared the same center point, like tree rings:
+![Close view of a corrected nested corner with an even gap](../../images/10_little_big_details_07_04_zoomed_in_screenshot_from_the_playground_above_but_with_fixed_corners.png)
 
-![The dog result, but with overlapping circles drawn in the corner](../../images/10_little_big_details_07_03_the_dog_result_but_with_overlapping_circles_drawn_in_the_corner.png)
+## Calculate the related radius
 
-This way, the corners are the same thickness all the way through:
+When the visible gap between the parent and child is `g`, the basic relationship is:
 
-![Zoomed-in screenshot from the playground above, but with fixed corners](../../images/10_little_big_details_07_04_zoomed_in_screenshot_from_the_playground_above_but_with_fixed_corners.png)
-
-How do we calculate this? Well, our goal is to figure out the radius of the larger circle. To do that, we'll need to sum up the inner circle's radius as well as any padding or other spacing:
-
-![The dog result, but with overlapping circles drawn in the corner](../../images/10_little_big_details_07_05_the_dog_result_but_with_overlapping_circles_drawn_in_the_corner.png)
-
-In this case, the correct outer radius is 24px (16px inner radius + 8px padding).
-
-We can use `calc` and CSS variables to do this calculation for us:
-
-```html
-<style>
-  .card {
-    /* ⚠️ Try changing these numbers! */
-    --inner-radius: 16px;
-    --padding: 8px;
-
-    border-radius: calc(
-      var(--inner-radius) + var(--padding)
-    );
-    padding: var(--padding);
-  }
-  .avatar {
-    border-radius: var(--inner-radius);
-  }
-</style>
-
-<article class="card">
-  <img
-    class="avatar"
-    alt="Dog avatar"
-    src="https://courses.joshwcomeau.com/cfj-mats/article-image-spot.jpg"
-  />
-  <h2>Spot</h2>
-  <p>Perennial Good Boy. Parlimentary candidate, district 22. Dog park YIMBY.</p>
-</article>
+```text
+outer radius = inner radius + gap
 ```
 
-What if the outer radius is known, and we want to calculate the inner radius? We can do the same calculation, except we'd subtract the padding instead of adding it:
+![Diagram measuring the inner radius, gap, and resulting outer radius](../../images/10_little_big_details_07_05_the_dog_result_but_with_overlapping_circles_drawn_in_the_corner.png)
+
+For a `16px` inner radius and an `8px` gap, the matching outer radius is `24px`. Store the values once so the relationship survives design changes:
 
 ```html
+<article class="card">
+  <div class="card__media" aria-hidden="true"></div>
+  <h2>Nested radii</h2>
+  <p>The gap follows the same curve around every corner.</p>
+</article>
+
 <style>
   .card {
-    --outer-radius: 24px;
-    --padding: 8px;
-    
+    --inner-radius: 1rem;
+    --gap: 0.5rem;
+    --outer-radius: calc(var(--inner-radius) + var(--gap));
+
+    max-inline-size: 20rem;
+    padding: var(--gap);
     border-radius: var(--outer-radius);
-    padding: var(--padding);
+    background: hsl(220deg 25% 92%);
   }
-  .avatar {
-    border-radius: calc(
-      var(--outer-radius) - var(--padding)
-    );
+
+  .card__media {
+    aspect-ratio: 16 / 9;
+    border-radius: var(--inner-radius);
+    background: linear-gradient(135deg, coral, rebeccapurple);
   }
 </style>
-
-<article class="card">
-  <img
-    class="avatar"
-    alt="Dog avatar"
-    src="https://courses.joshwcomeau.com/cfj-mats/article-image-spot.jpg"
-  />
-  <h2>Spot</h2>
-  <p>Perennial Good Boy. Parlimentary candidate, district 22. Dog park YIMBY.</p>
-</article>
 ```
 
-A lot of developers come up with nested radius values by guessing / trial-and-error. And it's surprisingly hard to come up with the perfect value that way!
+If the outer radius is the design token, derive the inner radius instead:
 
-Hopefully, this explanation has made the process a bit more intuitive, so you can apply this logic the next time you run into this situation!
+```css
+.card {
+  --outer-radius: 1.5rem;
+  --gap: 0.5rem;
+  --inner-radius: max(0px, calc(var(--outer-radius) - var(--gap)));
+
+  padding: var(--gap);
+  border-radius: var(--outer-radius);
+}
+
+.card__media {
+  border-radius: var(--inner-radius);
+}
+```
+
+`max(0px, …)` prevents a negative radius when the gap is larger than the outer radius.
+
+## Account for the real visible gap
+
+Use the distance between the two visible curves, not automatically the declared `padding`. A parent border, an extra wrapper, or different padding on each side changes that distance. For asymmetric spacing, calculate horizontal and vertical radii separately or define each corner explicitly.
+
+Also remember that concentric geometry is a starting point, not a law. Very small controls, thick borders, or intentionally stylized shapes may need optical adjustment after the mathematical values are applied.

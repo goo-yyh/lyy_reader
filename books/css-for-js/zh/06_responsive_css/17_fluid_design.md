@@ -1,188 +1,125 @@
-# 流体设计
+# 流式布局
 
-Source: https://courses.joshwcomeau.com/css-for-js/05-responsive-css/17-fluid-design
+响应式布局大体有两种变化方式：
 
-在最后一段课中,我们看到,在根据视门缩小文本时,我们有两个选择:
+- **条件式：**媒体查询或容器查询在阈值处选择另一种构图。
+- **内在式：**Grid、Flexbox、换行与约束持续协商可用空间。
 
-1. 我们可以使用媒体查询(“应答”)在特定断点上定义具体大小。
-2. 我们可以根据使用
-  
-  维
-  
-  单位(“流”)。
+两者没有天然高下之分。如果浏览器能从内容约束推断理想结果，就使用内在规则；如果多个元素必须同步变化，或构图具有明确的离散状态，就使用显式查询。
 
-以下是两项并列战略:
+## 可换行的双区域卡片
 
-这个 *responsive vs. fluid* 动态不仅仅是一个打字的问题,它越来越常用 Flexbox/Grid 以构建“流畅的布局”,而不是界定混凝土断点。
-
-也就是说,液体不是内在的 *better* 而不是回应。 它们是不同的取舍方法。 一般来说,它们解决了不同的问题,尽管有一些重叠。 他们是两种不同的工具,我用在不同的场合.
-
-举个例子
-
-> 视频跳过 。
-
-这是录像上的游乐场:
+只有当两个区域都能保留有用的最小宽度时，这个布局才采用两栏：
 
 ```html
-<style>
-  /* RESPONSIVE APPROACH */
-  .wrapper {
-    display: flex;
-  }
-  .description {
-    flex: 1;
-  }
-  .bibliography {
-    flex: 1;
-  }
-  
-  @media (max-width: 32rem) {
-    .wrapper {
-      flex-direction: column;
-    }
-    .bibliography {
-      border-radius: 0 0 4px 4px;
-    }
-  }
-  
-  /* FLUID APPROACH */
-  /*
-  .wrapper {
-    display: flex;
-    flex-wrap: wrap;
-  }
-  .description {
-    flex: 1;
-    min-width: 15rem;
-  }
-  .bibliography {
-    flex: 1;
-    min-width: 20rem;
-  }
-  */
-</style>
-
-<div class="wrapper">
-  <div class="description">
+<article class="author-card">
+  <section>
     <h2>Becky Chambers</h2>
-    <p>
-      Becky Chambers is an American science fiction writer, and the author of the Hugo-award winning Wayfarers series. She is known for her imaginative world-building and character-driven stories.
-    </p>
-  </div>
-  <nav class="bibliography">
-    <ul>
-      <li>
-        <a href="/">
-          A Psalm For The Wild-Built
-        </a>
-      </li>
-      <li>
-        <a href="/">
-          The Galaxy, And The Ground Within
-        </a>
-      </li>
-      <li>
-        <a href="/">
-          To Be Taught, If Fortunate
-        </a>
-      </li>
-    </ul>
+    <p>Science-fiction author known for character-driven stories.</p>
+  </section>
+
+  <nav aria-label="Selected bibliography">
+    <a href="/book/psalm">A Psalm for the Wild-Built</a>
+    <a href="/book/galaxy">The Galaxy, and the Ground Within</a>
   </nav>
-</div>
-<div class="wrapper">
-  <div class="description">
-    <h2>John Scalzi</h2>
-    <p>
-      John Michael Scalzi II is an American science fiction author and former president of the Science Fiction and Fantasy Writers of America. He is best known for his Old Man's War series, three novels of which have been nominated for the Hugo Award.
-    </p>
-  </div>
-  <nav class="bibliography">
-    <ul>
-      <li>
-        <a href="/">
-          Old Man's War
-        </a>
-      </li>
-      <li>
-        <a href="/">
-          Questions For A Soldier
-        </a>
-      </li>
-      <li>
-        <a href="/">
-          The Ghost Brigades
-        </a>
-      </li>
-    </ul>
-  </nav>
-</div>
+</article>
 ```
 
-## 高级弹性技术
+```css
+.author-card {
+  display: flex;
+  flex-wrap: wrap;
+}
 
-流体方法,使用 Flexbox,可以发挥一些相当令人印象深刻的技巧。
+.author-card > section {
+  flex: 2 1 18rem;
+  min-inline-size: 0;
+  padding: 1.5rem;
+}
 
-这是我找到的最极端的版本 这个片段是亚当·阿吉尔写的. 尝试调整大小 *Result* 窗格: 有 **4 different layouts supported:**
+.author-card > nav {
+  flex: 1 1 15rem;
+  min-inline-size: min(100%, 15rem);
+  padding: 1.5rem;
+}
+```
+
+当两个 flex basis 与内边距无法同时容纳时，导航会换到下一行。这个转折由组件内容触发，而不是设备分类。若两个区域还必须在同一点同步改变圆角、源码顺序或交互行为，容器查询会更清晰。
+
+对于重复卡片，Grid 也有类似的内在模式：
+
+```css
+.card-grid {
+  display: grid;
+  grid-template-columns:
+    repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+  gap: 1.5rem;
+}
+```
+
+`min(100%, 16rem)` 能防止轨道最小值溢出不足 `16rem` 的容器。
+
+## 流式表单
+
+Flex 换行可以在没有视口查询的情况下支持多种表单排列，但约束应明确写出：
 
 ```html
-<!-- CREDIT: Adam Argyle -->
-<style>
-  form {
-    display: flex;
-    flex-wrap: wrap;
-  }
-  form > input {
-    flex: 1 1 10ch;
-    margin: .5rem;
-  }
-  form > input[type="email"] {
-    flex: 3 1 30ch;
-  }
-</style>
+<form class="signup-form">
+  <label class="field">
+    <span>Name</span>
+    <input name="name" autocomplete="name">
+  </label>
 
-<form>
-  <input type="text" placeholder="Name">
-  <input type="email" placeholder="Email Address">
-  <input type="submit" value="Subscribe">
+  <label class="field field--email">
+    <span>Email address</span>
+    <input name="email" type="email" autocomplete="email">
+  </label>
+
+  <button type="submit">Subscribe</button>
 </form>
 ```
 
-这个演示通过利用文本输入和提交按钮有不同的默认最小宽度来进行工作. 它利用弹性包裹算法来创建这4种不同的布局.
+```css
+.signup-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 1rem;
+}
 
-这是一个不可否认令人印象深刻的演示。 亚当非常有才华 很明显他有很深的直觉 Flexbox 力学. 但说实话, **I'm not a fan of this approach in real-world contexts.** 我认为这是有点太聪明了 为了其自身的利益。
+.field {
+  flex: 1 1 12rem;
+  min-inline-size: min(100%, 12rem);
+}
 
-你解决过Codewars或Euler计划等网站的问题吗? 这些网站让你通过回答难题来练习你的编程技巧. 一个问题可能是“写一个函数,返回100万以下的Fibonacci序列中的所有质数”。
+.field--email {
+  flex-grow: 2;
+  flex-basis: 20rem;
+}
 
-当你提交一个解决方案时,你可以看到其他人提交的解决方案. 最受欢迎的解决方法是特斯和聪明, *impossible to understand*.
+.field > span,
+.field > input {
+  display: block;
+  inline-size: 100%;
+}
 
-那种聪明的印象 你的朋友"密码高尔夫"* code that does well on these sites is in many ways *我们为日常工作写真实世界的代码
+.signup-form button {
+  flex: 0 1 auto;
+  min-block-size: 2.75rem;
+}
+```
 
-当我写代码时,我希望我的代码尽可能容易理解. 下周,当我的团队的初级Dev必须更新这个代码时,我希望他们能尽可能地进入. 这不是"打倒"我们的解决方案,而是优化清晰度. 代码越清楚,我们就能更快地修复虫子和运送新的特性.
+![表单标注说明 placeholder 并不是持久可见的标签](../../images/06_responsive_css_17_01_screenshot_of_the_form_above_with_an_annotation_showing_that_name_is_a_placeholder.png)
 
-我在几年前的一篇博客文章中写了更多关于这个想法的内容, [“Clever Code Considered Harmful”](https://medium.com/@joshuawcomeau/clever-code-considered-harmful-a1fb1054e8a1).
+placeholder 是输入提示，而不是标签：输入后它会消失，也未必能提供可靠的无障碍名称。即使布局很紧凑，也要保留可见的 `<label>`。
 
-亚当的束缚驱动 Flexbox 形式是令人难以置信的优雅 CSS但是这需要 *a while* 找出来。 我怀疑亚当本人会同意:这是一个花哨的演示,但这可能不是创造反应表的最清晰的方法.
+## 选择更简单的模型
 
-有时,反应性的解决办法比较简单。 其他时候,流体溶液比较简单. 有时候,流体溶液是 *slightly* 更复杂,但它提供了更好的用户体验, 所以我们选它。 有许多因素需要考虑。 “理解”并非唯一重要,
+内在设计适合卡片网格、标签列表、工具栏，以及能独立换行的小型分组。以下情况更适合显式查询：
 
-> 形成最佳做法
->
-> 上面的表格演示中,“占位符”字段用于标记表格字段:
->
-> ![Screenshot of the form above, with an annotation showing that “name” is a placeholder](../../images/06_responsive_css_17_01_screenshot_of_the_form_above_with_an_annotation_showing_that_name_is_a_placeholder.png)
->
-> 这不是一个很好的做法。
->
-> 占位符和标签是两个不同的事物,有两个不同的目的. 标签解释字段是什么,占位符提供了一个示例输入,以给用户一个关于预期内容的提示,并显示如何格式化数据. 例如:
->
+- 多个后代必须作为一个系统同步切换；
+- 窄屏与宽屏状态的层级不同；
+- 自然换行会产生令人困惑的中间状态；
+- 组件需要明确暴露紧凑或宽松模式。
 
->
-> 使用占位符作为标签的麻烦在于占位符在输入某物时消失. 我们都有过令人沮丧的经历,我们的浏览器自动填充一个表格,然后无法分辨哪个字段是哪一个字段,不得不清空字段,以确保浏览器将正确的数据放入正确的字段.
->
-> 对于使用屏幕阅读器的人来说,这一过程更加痛苦.
->
-> 某些设计需要覆盖在文本输入之上的“浮动”标签,并在选定字段时向上移动。 Google的"材料设计"就做了这个:
->
-> 就我个人而言,我不喜欢这种模式,因为它剥夺了我们使用 *real* 并混淆了“上面的标签,里面的占位符”的常规。
->
-> 尽管如此,只要使用正确的标记,这样建立投入是好的. 你可以通过检查Google是如何做到的 [example text input](https://material.io/components/text-fields) 在材料设计文件中。
+优秀的响应式 CSS 会把约束写得清清楚楚。与其依赖未来维护者无法预测的巧妙 Flex 互动，不如使用一条简短的媒体查询或容器查询。

@@ -1,133 +1,108 @@
-# 减速梯度
+# 缓动渐变
 
-Source: https://courses.joshwcomeau.com/css-for-js/09-little-big-details/05.04-easing-gradients
+只有两个色标的渐变会以恒定空间速率变化。正如运动可以随时间加速或减速，渐变也可以在某一区域缓慢变化，在另一区域快速变化。
 
-记住 [in Module 8](https://courses.joshwcomeau.com/css-for-js/08-animations/02-transitions#timing-functions)中,在 CSS `transition` 我们谈的是线性和易行性等计时功能?
+![均匀颜色过渡与空间缓动过渡的对比图](../../images/10_little_big_details_23_01_visualization_of_the_gradient_changing_colors.svg)
 
-这些定时功能是指应如何插值 *over time*但是,这些相同的功能也可以指如何插入一些东西 **over space**.
+起始颜色和结束颜色保持不变，变化的只是中间颜色的分布。
 
-我们想象一下100px移动一个盒子 超过10秒。 在线性计时函数中,它会每秒移动10px.
+## 为什么遮罩容易暴露线性插值
 
-现在,让我们想象我们画的梯度 从0度的厚度,到40度的厚度,超过10度。 在线性计时函数中,颜色每rem变化4度.
+简单的透明到深色遮罩会以恒定速率增加 Alpha，因此常常形成一条可见色带。在照片上，从几乎透明到明显变暗的边界可能显得很突兀：
 
-![Visualization of the gradient changing colors](../../images/10_little_big_details_23_01_visualization_of_the_gradient_changing_colors.svg)
+![用于比较线性遮罩与缓动遮罩的两张狗照片](../../images/10_little_big_details_23_02_two_upside_down_dog_heads.jpg)
 
-但就像我们可以为运动选择不同的计时函数一样,我们也可以为梯度选择不同的计时函数!
-
-事情是这样的 随心所欲,
-
-时间函数
-
-线性(默认)
-
-轻松
-
-简易
-
-轻松退出
-
-简易出局
-
-线性(默认)
-
-无论您选择哪种时间函数, 起始和结尾颜色保持不变 。 我们正在调整两种颜色之间的混合方式。
-
-当我们将其应用到一个叠加梯度时,这个角从"兴趣"变为"实用":
-
-![Two upside-down dog heads](../../images/10_little_big_details_23_02_two_upside_down_dog_heads.jpg)
-
-“
-
-从上面来的狗
-
-”
-
-时间函数
-
-线性(默认)
-
-简易出局
-
-简易
-
-轻松退出
-
-轻松
-
-线性(默认)
-
-关于动议,a `linear` 时间函数产生突然的,人为的效果. 当我们申请时 `ease-in-out`,梯度变得光滑和有机。 顶端的防线不再严酷了!
-
-### 使用缓冲梯度
-
-可惜的是,放松梯度并不是我们 CSS 语言( 尽管有) [is an active proposal for it!](https://github.com/w3c/csswg-drafts/issues/1332)).
-
-将来,希望我们能如此轻松地说明:
+加入多个中间色标，可以近似一条缓动曲线：
 
 ```css
-.box {
+.caption-overlay {
   background-image: linear-gradient(
     to bottom,
-    hsla(330, 100%, 45%, 1),
-    ease-in-out,
-    hsla(210, 100%, 45%, 1)
+    hsl(0deg 0% 0% / 0) 0%,
+    hsl(0deg 0% 0% / 0.02) 20%,
+    hsl(0deg 0% 0% / 0.08) 40%,
+    hsl(0deg 0% 0% / 0.2) 60%,
+    hsl(0deg 0% 0% / 0.45) 80%,
+    hsl(0deg 0% 0% / 0.8) 100%
   );
 }
 ```
 
-与此同时,我们将使用一种工具,通过生成时间函数来模拟这些时间函数。 *a bunch* 颜色终止 :
+这些位置均匀分布，但 Alpha 起初增加得很慢，接近末尾时增长更快，因此形成空间上的渐入曲线。
+
+## 颜色提示只能做局部调整
+
+颜色提示可以移动两个色标之间的中点：
 
 ```css
-.box {
-  /* Simulated "ease-in-out": */
+.early-midpoint {
   background-image: linear-gradient(
-    to bottom,
-    hsl(330, 100%, 45.1%) 0%,
-    hsl(331, 89.25%, 47.36%) 8.1%,
-    hsl(330.53, 79.69%, 48.96%) 15.5%,
-    hsl(328.56, 70.89%, 49.96%) 22.5%,
-    hsl(324.94, 63.52%, 50.4%) 29%,
-    hsl(319.21, 54.99%, 50.3%) 35.3%,
-    hsl(310.39, 46.14%, 49.68%) 41.2%,
-    hsl(296.53, 39.12%, 49.7%) 47.1%,
-    hsl(280.63, 42.91%, 53.43%) 52.9%,
-    hsl(265.14, 47.59%, 56.84%) 58.8%,
-    hsl(250.13, 52.52%, 59.88%) 64.7%,
-    hsl(235.88, 59.2%, 60.91%) 71%,
-    hsl(225.81, 68.23%, 57.85%) 77.5%,
-    hsl(218.93, 74.97%, 54.21%) 84.5%,
-    hsl(213.89, 79.63%, 49.97%) 91.9%,
-    hsl(210, 100%, 45.1%) 100%
+    to right,
+    deeppink,
+    30%,
+    gold
   );
 }
 ```
 
-我用的工具是这个 [web-based tool by Andreas Larsen](https://larsenwork.com/easing-gradients/#editor)。如果使用 PostCSS有一个 [plugin](https://github.com/larsenwork/postcss-easing-gradients) 你也可以用这个
+当一侧颜色需要占据更多空间时，这种写法很有用；但单个提示无法描述任意缓动曲线。如果完整变化过程很重要，应使用多个显式色标。
 
-![Screenshot of the linked tool](../../images/10_little_big_details_23_03_screenshot_of_the_linked_tool.png)
+## 构造并检查色标
 
-这是一个小细节,但升级到缓和梯度可以真正使产品感到被抛光.
+制作可复用遮罩时：
 
-> 对该工具的提醒
->
-> 该工具生成一个 CSS 像这样的片段:
->
-> ```css
-> .forNow {
->   linear-gradient(
->     ...
->   );
-> };
-> ```
->
-> 奇怪的是,这个片段是不完整的. `linear-gradient` 是个价值,但它不见了!
->
-> 更新供使用 `background-image`:
->
-> ```css
-> .forNow {
->   background-image: linear-gradient(
->     ...
->   );
-> };
-> ```
+1. 先确定文字可读所需的最终透明度。
+2. 在多个位置采样一条缓动曲线。
+3. 把每个采样值转换为 Alpha 色标。
+4. 在允许出现的最亮、最复杂图片上检查渐变。
+5. 只在仍有可见色带的位置增加或移动色标。
+
+色标并非越多越好。六到十个位置合理的色标通常足以形成平滑遮罩；加入几十个色标会让声明难以维护，却未必带来可见收益。
+
+遮罩仍需要对比度测试。缓动可以去掉生硬过渡，却不能保证每个字形后方的最终背景都足够深。
+
+## 完整标题示例
+
+```html
+<figure class="photo-card">
+  <div class="photo-card__image" role="img" aria-label="Abstract aerial landscape"></div>
+  <figcaption>Landscape from above</figcaption>
+</figure>
+
+<style>
+  .photo-card {
+    position: relative;
+    inline-size: min(30rem, 100%);
+    aspect-ratio: 3 / 2;
+    margin: 0;
+    overflow: hidden;
+    border-radius: 1rem;
+    color: white;
+    background: hsl(190deg 55% 35%);
+  }
+
+  .photo-card__image {
+    position: absolute;
+    inset: 0;
+    background:
+      radial-gradient(circle at 25% 30%, gold, transparent 18%),
+      linear-gradient(145deg, turquoise, royalblue 55%, rebeccapurple);
+  }
+
+  .photo-card figcaption {
+    position: absolute;
+    inset: auto 0 0;
+    padding: 5rem 1.25rem 1.25rem;
+    font: 700 1.4rem/1.2 system-ui;
+    background-image: linear-gradient(
+      to bottom,
+      hsl(0deg 0% 0% / 0) 0%,
+      hsl(0deg 0% 0% / 0.03) 22%,
+      hsl(0deg 0% 0% / 0.12) 44%,
+      hsl(0deg 0% 0% / 0.3) 66%,
+      hsl(0deg 0% 0% / 0.58) 84%,
+      hsl(0deg 0% 0% / 0.82) 100%
+    );
+  }
+</style>
+```

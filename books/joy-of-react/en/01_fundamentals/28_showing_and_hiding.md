@@ -1,7 +1,5 @@
 # Showing and Hiding
 
-Source: https://courses.joshwcomeau.com/joy-of-react/01-fundamentals/07.04-vs-hiding
-
 In the examples we've seen so far, our strategy has been to selectively add or remove a chunk of markup to the page.
 
 There *is* another way to solve this problem, however. Depending on your background, you might be much more familiar/comfortable with this method.

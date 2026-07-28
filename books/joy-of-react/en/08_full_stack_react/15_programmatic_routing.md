@@ -1,54 +1,103 @@
 # Programmatic Routing
 
-Source: https://courses.joshwcomeau.com/joy-of-react/06-full-stack-react/04.02-programmatic-routing
+Use `Link` when the destination can be expressed in the UI. Programmatic routing is for navigation that depends on completed logic, such as a successful save or an authentication decision.
 
-In most cases, the `<Link>` component is the best way to get folks from one page to another. Users are familiar with hyperlinks, after all!
+## Navigating from a Client Component
 
-Occasionally, however, we might wish to bring the user to a new page programmatically. For example, maybe they submit a contact form, and we want to take them back to the homepage:
+The App Router’s `useRouter` Hook comes from `next/navigation` and can only run in a Client Component:
 
-For programmatic navigation, we can use the `useRouter` custom hook:
-
-```jsx
+```tsx
 'use client';
-import React from 'react';
+
 import { useRouter } from 'next/navigation';
+import { useState } from 'react';
 
-function ContactPage() {
+export default function CreateProjectForm() {
   const router = useRouter();
+  const [error, setError] = useState<string | null>(null);
 
-  function handleSubmit(event) {
+  async function handleSubmit(
+    event: React.FormEvent<HTMLFormElement>
+  ) {
     event.preventDefault();
+    setError(null);
 
-    // ✂️ Send data to server
+    const response = await fetch('/api/projects', {
+      method: 'POST',
+      body: new FormData(event.currentTarget),
+    });
 
-    router.push('/');
+    if (!response.ok) {
+      setError('The project could not be created.');
+      return;
+    }
+
+    const project = await response.json();
+    router.replace(`/projects/${project.id}`);
   }
 
   return (
     <form onSubmit={handleSubmit}>
-      {/* ✂️ Form stuff here */}
+      <label>
+        Project name
+        <input name="name" required />
+      </label>
+      <button type="submit">Create project</button>
+      {error && <p role="alert">{error}</p>}
     </form>
   );
 }
 ```
 
-We call `router.push` with a new URL — in this case, we're taking them back to the homepage. This is equivalent to them clicking a `<Link>` tag — it uses the same optimized transition, no need to download a new HTML file.
+Navigation occurs only after the server confirms success. `replace` avoids leaving the one-time creation form as a Back destination. Use `push` instead when the user should be able to return to the current route.
 
-It's called “push” because it pushes the new URL onto the history stack; after the transition, the user can use the browser's “back” button to go back to the contact page.
+A production form should also prevent duplicate submission and display a pending state.
 
-For more information on all the cool programmatic-routing stuff we can do in Next, check out [the official docs](https://nextjs.org/docs/app/api-reference/functions/use-router).
+## Router operations
 
-> Not that router, *that* router!
->
-> Confusingly, there are two separate routers included in Next:
->
-> ```js
-> // 🛑 Incorrect:
-> import { useRouter } from 'next/router';
-> // ✅ Correct:
-> import { useRouter } from 'next/navigation';
-> ```
->
-> `next/router` is used in the "pages" directory, the original Next router. Everything we're learning about in this module uses the newer “App Router”, located in `next/navigation`.
->
-> As I write this, most of the tutorials and guides out there are still based on the older “pages” router. If you see any references to `next/router`, it means you're reading an outdated resource!
+`useRouter()` provides:
+
+- `push(href)`: navigate and add a history entry.
+- `replace(href)`: navigate without adding a history entry.
+- `back()` and `forward()`: move through browser history.
+- `refresh()`: request a fresh server result for the current route and merge it without discarding unaffected client state.
+- `prefetch(href)`: warm a route before an anticipated navigation.
+
+Both `push` and `replace` accept `{ scroll: false }` when retaining the current scroll position is intentional.
+
+Never pass an untrusted URL directly to `push` or `replace`. A `javascript:` URL can execute in the page context. Prefer known application paths; otherwise parse, validate, and allowlist the destination before navigation.
+
+## Redirecting on the server
+
+When the server already knows that another route is required, use `redirect` instead of rendering a Client Component only to navigate after hydration:
+
+```tsx
+import { redirect } from 'next/navigation';
+import { getSession } from '@/lib/auth';
+
+export default async function AccountPage() {
+  const session = await getSession();
+
+  if (!session) {
+    redirect('/login?next=/account');
+  }
+
+  return <h1>Account for {session.user.displayName}</h1>;
+}
+```
+
+This enforces the decision before protected UI is sent. Authorization must still be checked in every trusted data access and mutation; a redirect is not a substitute for server-side authorization.
+
+The same `redirect` function can be used after a successful Server Function mutation. Use `permanentRedirect` only when the resource has permanently moved and caches or search engines should treat it that way.
+
+## Reading the current location
+
+The App Router separates location concerns:
+
+- `usePathname()` reads the current pathname in a Client Component.
+- `useSearchParams()` reads query parameters in a Client Component.
+- Page `params` and `searchParams` props provide server access.
+
+Do not import `useRouter` from `next/router` in an App Router component. That module belongs to the Pages Router.
+
+See the current [`useRouter` reference](https://nextjs.org/docs/app/api-reference/functions/use-router) and [`redirect` reference](https://nextjs.org/docs/app/api-reference/functions/redirect).

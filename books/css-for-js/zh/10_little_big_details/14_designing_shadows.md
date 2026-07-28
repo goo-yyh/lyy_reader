@@ -1,301 +1,163 @@
-# 设计阴影
+# 设计阴影系统
 
-Source: https://courses.joshwcomeau.com/css-for-js/09-little-big-details/03.05-shadow-design
+阴影最有价值的作用是解释界面关系：它可以分隔重叠表面、暗示层级，或把注意力引向临时浮层。一套连贯的系统应当复用少量阴影，而不是为每个组件临时发明一种效果。
 
-知道如何使用阴影是一回事 CSS 和另一个创造现实的, 浓郁的影子!
+## 先确定层级
 
-在这个课中,我们将研究一些创造美丽,生命般的影子的策略. 我们还将学习如何实施一些先进的影子技巧.
+在选择模糊半径和透明度之前，先判断哪些表面需要显得高于其他表面。静置在页面上的卡片只需要轻微分隔；菜单需要更明确；模态对话框通常需要最强的层级感。
 
-## 为什么还要用阴影?
+![比较低层级与高层级阴影的界面示意图](../../images/10_little_big_details_14_01_fake_logo.svg)
 
-阴影意味着海拔, 更大的阴影意味着更多的海拔。 如果我们战略性地使用阴影,就可以产生深度的幻觉,仿佛页面上的不同元素漂浮在背景上方的不同级别.
+如果间距、边框或背景色变化已经能表达关系，就不必再加阴影。阴影越多并不等于层级越清楚，反而常常会增加视觉噪声。
 
-模拟显示阴影的含义:
+## 统一光照方向
 
-![](../../images/10_little_big_details_14_01_fake_logo.svg)
+所有阴影朝向一致时，界面会更连贯。常见约定是假想光源位于页面上方，因此阴影具有正的纵向偏移，而横向偏移要小得多：
 
-登录
+![光源位于多个表面左上方的示意图](../../images/10_little_big_details_14_02_illustration_showing_the_light_source_above_and_to_the_left.svg)
 
-报名
+这是一种设计约定，而不是物理模拟。先在各层级中保持方向一致，再凭视觉调整具体数值。表示直接发光的组件，例如亮起的按钮，可以有意采用不同处理。
 
-## 你确定吗?
+## 定义层级令牌
 
-这一行动不能取消。
+把少量经过确认的阴影保存在自定义属性中。层级越高，通常会使用越大的偏移与模糊半径；透明度则要单独调整，避免形成一圈沉重的黑色光晕。
 
-取消
+```css
+:root {
+  --shadow-color: 220deg 25% 12%;
 
-确认
+  --shadow-1:
+    0 1px 2px hsl(var(--shadow-color) / 0.18),
+    0 2px 4px hsl(var(--shadow-color) / 0.08);
+  --shadow-2:
+    0 3px 6px hsl(var(--shadow-color) / 0.14),
+    0 8px 16px hsl(var(--shadow-color) / 0.12);
+  --shadow-3:
+    0 8px 16px hsl(var(--shadow-color) / 0.12),
+    0 24px 48px hsl(var(--shadow-color) / 0.18);
+}
 
-包含高度
+.card {
+  box-shadow: var(--shadow-1);
+}
 
-对
+.menu {
+  box-shadow: var(--shadow-2);
+}
 
-没有
-
-最好的网站和网络应用程序感到触觉和真实,仿佛浏览器是进入不同世界的窗口. 暗影帮助销售这种幻觉。
-
-这里也有战术上的优点. 通过在标题和对话框上使用不同的阴影,我们创造了一个印象,即对话框比标题更接近我们. 我们的注意力往往被吸引到与我们最接近的元素上,因此通过提升对话框,我们使得用户更容易首先关注它. 我们可以利用高地作为引导注意力的工具.
-
-当我使用阴影时,我这样做时,会考虑到其中的一个目的. 要么我想提高一个特定元素的显著性,要么想使我的应用更能触觉和生活.
-
-然而,为了实现这些目标,我们需要从整体上看待我们应用中的阴影。
-
-## 创造连贯的环境
-
-很久以来,我真的没有正确使用阴影。
-
-当我想要一个元素有影子时,我会加上 `box-shadow` 财产和工匠 数字,直到我喜欢的结果。
-
-这里的问题是:通过在这样的隔离中创造每一个阴影,你最终会变成一团乱糟糟的阴影. 如果我们的目标是制造深度的幻觉,我们需要每一个影子都匹配. 否则,它只是看起来像一堆模糊的边界:
-
-在自然界中,阴影来自光源. 阴影的方向取决于光线的位置.
-
-**Move your cursor around the box** (或者,聚焦并使用箭头键)来看看我的意思:
-
-绕过、聚焦或窃听互动
-
-一般来说,我们应该决定页面上所有元素的单一光源. 常见的光源位于上方,左侧略微:
-
-![Illustration showing the light source above and to the left](../../images/10_little_big_details_14_02_illustration_showing_the_light_source_above_and_to_the_left.svg)
-
-若为 CSS 有真正的照明系统, 我们会指定一个位置 一个或一个以上的照明。 很遗憾 CSS 没有这种东西。
-
-相反,我们通过指定横向抵消和纵向抵消来转移阴影。 例如,在上述图像中,产生的阴影具有4px垂直偏移和2px水平偏移.
-
-这是凝聚阴影的第一个把戏: **every shadow on the page should share the same ratio**这将使它看起来像每个元素 从同一个非常遥远的光源, 像太阳。
-
-接下来,我们再谈谈高地 我们如何制造一种幻觉,即某一要素正在向用户上升?
-
-我们需要同时调整所有4个变量, 以创造一种一致的经验。
-
-用这个演示进行实验,并注意数值的变化:
-
-框阴影 :
-
-4.0px 8.0px 8.0px hsl(0deg 0% / 0.38)
-
-;
-
-升迁
-
-采用这一战略,前两个数字——横向和纵向的抵消——一起进行。 在这种情况下,纵向抵消总是横向抵消的2x。
-
-还有两件事随着卡片上升而发生:
-
-- 模糊的半径得到
-  
-  较大
-  
-  .
-- 阴影变成
-  
-  较不透明
-  
-  .
-
-(我也在增加卡片的尺寸,为了更现实. 在实践中,跳过这一步可能比较容易. )
-
-可能有一些复杂的数学原因来解释这些事情的发生, 但是我们可以利用我们作为人类的直觉 在一个光亮的世界中存在。
-
-如果你在一个光线良好的房间, 按你的手对着你的桌子(或任何附近的表面),慢慢地抬起来. 注意阴影是如何变化的:它移动得离你的手更远(更大的偏移),它变成模糊的半径(更大的偏移半径),开始消失(更不透明). 如果双手不能动,则可以在房间里使用参考物. 比较你周围不同的阴影
-
-因为我们有这么多的经验 在有阴影的环境中存在, 我们真的不用记住 一堆新的规则。 我们只需要 *apply our intuition* 当它涉及到设计阴影。 虽然这确实需要思想转变;我们需要开始思考我们 HTML 元素作为物理对象。
-
-因此,总结如下:
-
-1. 页面上的每一个元素都应该从同一个全球光源点亮.
-2. 那个
-  
-  框阴影
-  
-  属性代表光源使用水平和垂直偏移的位置。 为确保一致性,每个阴影都应该使用这两个数字的相同比例.
-3. 随着一个元素越来越接近用户,抵消应该增加,模糊半径应该增加,阴影的不透明度应该减少.
-4. 你可以用我们的直觉来跳过这些计算。
-
-### 层
-
-Blender等现代3D插图工具可以通过使用一种被称为“Blender”的技术产生现实的阴影和照明。 *raytracing*.
-
-![3D render of a scared-looking ghost](../../images/10_little_big_details_14_03_3d_render_of_a_scared_looking_ghost.png)
-
-在射线跟踪中,数百束光从镜头中射出,从场面表面弹出数百次. 这是一个计算成本的技术; 制作一个单一的图像需要几分钟到几小时!
-
-网络用户没有那种耐心,所以 `box-shadow` 算法要简单得多。 它创建了我们元素形状的盒子, 并应用了一个基本的模糊算法。
-
-因此,我们的影子永远不会看起来 照片现实主义, 但我们可以改进很多事情 以微弱的技术: *layering*.
-
-与其使用单盒阴影,不如将一小撮堆在彼此的上方,稍有偏差的抵消和半径:
-
-```html
-<style>
-  .traditional.box {
-    box-shadow:
-      0 6px 6px hsl(0deg 0% 0% / 0.3);
-  }
-  .layered.box {
-    box-shadow:
-      0 1px 1px hsl(0deg 0% 0% / 0.075),
-      0 2px 2px hsl(0deg 0% 0% / 0.075),
-      0 4px 4px hsl(0deg 0% 0% / 0.075),
-      0 8px 8px hsl(0deg 0% 0% / 0.075),
-      0 16px 16px hsl(0deg 0% 0% / 0.075)
-    ;
-  }
-</style>
-
-<section class="wrapper">
-  <div class="traditional box"></div>
-  <div class="layered box"></div>
-</section>
+.dialog {
+  box-shadow: var(--shadow-3);
+}
 ```
 
-通过分层多层阴影,我们创造出一些真实生活中阴影中存在的微妙之处.
+令牌名称表达的是层级关系，而不是某个特定组件。因此，处于同一高度的菜单和弹出框可以共用一个令牌。
 
-在Tobias Ahlin的精彩博客文章中,[Smoother and Sharper Shadows with Layered box-shadow](https://tobiasahlin.com/blog/layered-smooth-box-shadows/)”.
+## 用多层阴影构造深度
 
-我们如何确定每个阴影层的设置? 我创造了帮助的工具。 你可以看看这里: [joshwcomeau.com/shadow-palette](https://www.joshwcomeau.com/shadow-palette/)
+真实阴影靠近物体的部分更锐利、更深，远离物体后则更柔和。多个逗号分隔的 `box-shadow` 图层，通常比单个超大模糊阴影更接近这种形态：
 
-![Shadows are tweaked in a tool](../../images/10_little_big_details_14_04_shadows_are_tweaked_in_a_tool.png)
-
-你可以学会如何从这个工具里 找到最优秀的 [associated blog post](https://www.joshwcomeau.com/css/introducing-shadow-palette-generator/).
-
-你也可以看看我的笔记 我如何使用另一个工具 [over in the Treasure Trove](https://courses.joshwcomeau.com/css-for-js/treasure-trove/004-shadow-generator).
-
-> 业绩权衡
->
-> 层层的阴影是不可否认的美丽,但它们确实有代价。 如果我们5层的阴影, 我们的装置必须做5x更多的工作!
->
-> 这不是现代硬件上的问题,而是 *can* 慢下来 旧的廉价移动设备。
->
-> 像往常一样,确保自己做测试! 依我的经验,层层的阴影不会对性能产生很大影响,但我也从未尝试过同时使用几十或数百个.
->
-> 另外,尝试动画层层阴影可能是一个坏主意.
-
-### 色彩匹配阴影
-
-目前为止,我们所有的影子都使用了半透明的黑色颜色,比如 `hsl(0deg 0% 0% / 0.4)`这实际上并不理想。
-
-当我们在背景颜色上分层时,它不仅会使它变暗;它也会使它变得不饱和。
-
-比较这两个框:
-
-```html
-<style>
-  body {
-    background-color:
-      hsl(220deg 100% 80%);
-  }
-  .black.box {
-    background-color:
-      hsl(0deg 0% 0% / 0.25);
-  }
-  .darker.box {
-    background-color:
-      hsl(220deg 100% 72%);
-  }
-</style>
-
-<section class="wrapper">
-  <div class="black box"></div>
-  <div class="darker box"></div>
-</section>
+```css
+.floating-panel {
+  box-shadow:
+    0 1px 2px hsl(220deg 25% 12% / 0.24),
+    0 6px 12px hsl(220deg 25% 12% / 0.14),
+    0 18px 36px hsl(220deg 25% 12% / 0.1);
+}
 ```
 
-左边的盒子使用透明的黑色. 右边的盒子符合颜色的色调和饱和度,但降低了光度. 我们的结局是一个更充满活力的盒子!
+每增加一层都会增加绘制成本。只保留足以表达层级的图层，并在有代表性的低性能设备上测试滚动和动画。应避免持续动画大面积模糊阴影；可行时，改为对预先准备的图层动画 `opacity` 或 `transform`。
 
-当我们用更深的颜色来遮蔽我们的阴影时, 会产生类似的效果:
+## 让阴影适应周围色彩
 
-在我看来,这些影子都不对 左边那个太不饱和了 但是右边那个是 *not desaturated enough*感觉比影子更像发光!
+纯黑阴影在彩色浅背景上往往过于生硬。使用周围色相的低明度、低饱和度版本，通常会融合得更自然。把色相与饱和度也纳入令牌，主题便能整体替换阴影系统。
 
-需要一些实验才能找到金锁的颜色:
+在深色表面上，单靠阴影可能几乎不可见。可以把克制的阴影与细边框或内侧高光组合起来：
 
-通过配色和降低饱和度/光度,我们可以创造出一个真正的影子,这个阴影没有“洗掉”灰色质量。
+```css
+[data-theme="dark"] {
+  --shadow-color: 230deg 60% 2%;
+  --surface-border: hsl(0deg 0% 100% / 0.12);
+}
 
-> 饱和与轻度之间的关系
->
-> 当我们调整一个HSL颜色的光度时,它似乎也影响了它的饱和度. 请检查access-date=中的日期值 (帮助) 此示例:两个框都是饱和的,但右侧框是 *so* 更生动:
->
+.surface {
+  border: 1px solid var(--surface-border, transparent);
+  box-shadow: var(--shadow-2);
+}
 
->
-> 这是因为在高/低光度值的颜色中 并没有那么多的"跳跃"。 饱和度不能影响整体颜色同样多.
->
-> 这在极端情况下最为明显:
->
-> - hsl( 0deg 0% 100%)
->
->   纯白色,饱和度为0%。
-> - hsl(0deg) 100% 100%
->
->   这是
->
->   (单位:千美元)
->
->   纯白色,即使饱和。
->
-> 如果我们将轻度设定为95%,那么 *is* 不一样,但很微妙:
->
-> hsl( 0deg 0% 95%)
->
-> hsl(0deg) 100% 95%
->
-> 对于非常黑暗的颜色也是如此:
->
-> hsl( 0deg 0% 10%)
->
-> hsl( 0deg) 100% 10%
->
-> 然而,当我们正处在光度谱的中间时,全方位的饱和度是可以得到的:
->
-> hsl( 0deg 0% 50%)
->
-> hsl( 0deg) 100% 50%
->
-> 如下我的想法: 50%的光度是所有色调的"默认"版本. 光度在50%时没有效果.
->
-> 当我们从50%的甜点中增减光度时,我们就会减少颜色中的色素量. 颜色不可能完全饱和 *and* 轻或暗.
->
-> 饱和度 %是一个相对的量度,基于在特定光度下可获得多少色素.
->
-> 这就是为什么我们不得不 降低饱和度 在我们的影子例子之前! 光度更接近50%的甜点,因此可以提供更广泛的饱和度. 为了保持生动感的不变,我们必须降低饱和率。
+@media (forced-colors: active) {
+  .surface {
+    border: 1px solid CanvasText;
+    box-shadow: none;
+  }
+}
+```
 
-## 拼凑起来
+在自定义阴影颜色被忽略时，强制颜色规则仍能保留表面边界。
 
-我们在这间教程里讲了三个不同的想法:
+## 练习：创建三级阴影系统
 
-1. 通过协调我们的影子来创造一个和谐的环境。
-2. 利用分层来创造更现实的影子.
-3. 调整颜色,防止“洗掉”灰色阴影。
+分别为静置卡片、打开的菜单和模态对话框创建令牌。各层级使用同一光照方向，随层级提高增加分隔感，并确保在强制颜色模式下仍有可见边界。
 
-以下是一个应用所有这些想法的例子:
+### 解答
 
-> 黑暗中的阴影
->
-> 如果您的应用程序有暗色背景( 默认或作为暗模式主题的一部分) , 你可能会想知道: 您还能使用阴影来创建高地感吗 ?
->
-> 这绝对是有点狡猾, 如果你的应用程序使用 *very* 暗色,近黑背景颜色. 但在某些情况下,我们仍然可以在一定程度上利用阴影。
->
-> 诀窍是使不透明度变得更重。
->
+```html
+<main class="demo">
+  <article class="surface card">Resting card</article>
+  <nav class="surface menu" aria-label="Account">Open menu</nav>
+  <section class="surface dialog" role="dialog" aria-labelledby="dialog-title">
+    <h2 id="dialog-title">Confirm changes</h2>
+    <button type="button">Save</button>
+  </section>
+</main>
 
->
-> 举个例子:
->
-> 即使有高得多的不透明度值,效果仍然相当低落.
->
-> 如果你的应用程序使用偶数背景颜色呢? 你可能无法从阴影中利用多少 但没关系! 阴影只是许多工具中可以用来制造强调或分离的一种.
+<style>
+  :root {
+    --shadow-color: 220deg 25% 12%;
+    --shadow-card:
+      0 1px 2px hsl(var(--shadow-color) / 0.16),
+      0 2px 4px hsl(var(--shadow-color) / 0.08);
+    --shadow-menu:
+      0 3px 6px hsl(var(--shadow-color) / 0.14),
+      0 10px 20px hsl(var(--shadow-color) / 0.12);
+    --shadow-dialog:
+      0 8px 16px hsl(var(--shadow-color) / 0.12),
+      0 28px 56px hsl(var(--shadow-color) / 0.2);
+  }
 
-### 进入设计系统
+  .demo {
+    display: grid;
+    gap: 2rem;
+    max-inline-size: 32rem;
+    padding: 2rem;
+    background: hsl(220deg 30% 96%);
+  }
 
-就像我们 [discussed in Module 3](https://courses.joshwcomeau.com/css-for-js/03-components/10-component-libraries#design-systems-and-design-tokens),设计界一直朝着"设计系统"的心态发展. 我们不应该选择一次性的颜色值,而应该有一个标准化的调色板,所有的颜色都应该来自这个集合.
+  .surface {
+    padding: 1.25rem;
+    border: 1px solid hsl(220deg 20% 30% / 0.12);
+    border-radius: 0.75rem;
+    background: white;
+  }
 
-我们所看到的阴影需要根据它们的高度和环境来定制。 在一个有设计系统和有限设计标志的世界中,这似乎适得其反。 我们真的能“化”这种阴影吗?
+  .card {
+    box-shadow: var(--shadow-card);
+  }
 
-我们绝对可以! 虽然这需要一些现代工具的帮助。
+  .menu {
+    box-shadow: var(--shadow-menu);
+  }
 
-举例来说,我如何用 React, styled-components,以及 CSS 变量 :
+  .dialog {
+    box-shadow: var(--shadow-dialog);
+  }
 
-我有一个静态 `ELEVATIONS` 对象,它定义了3个高地。 每个阴影的颜色数据使用一个 CSS 变量, `--shadow-color`.
+  @media (forced-colors: active) {
+    .surface {
+      border-color: CanvasText;
+      box-shadow: none;
+    }
+  }
+</style>
+```
 
-每次我改变背景颜色(在 `Wrapper` 和 `BlueWrapper`),我也改变了 `--shadow-color`这样,任何使用阴影的孩子都会自动继承这种财产.
-
-我完全意识到,我们当中很多人在有既定设计系统的代码库上工作, 挤进去不是那么简单。 由你来决定这是否值得麻烦!
+三个令牌都使用向下的阴影方向。层级升高时，模糊、偏移与分隔感依次增强；显式边框则保证阴影不可用时每个表面仍然清晰可辨。

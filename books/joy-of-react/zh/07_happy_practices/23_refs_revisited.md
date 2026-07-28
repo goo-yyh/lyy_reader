@@ -1,149 +1,153 @@
-# 复议
+# 再看 ref
 
-Source: https://courses.joshwcomeau.com/joy-of-react/05-happy-practices/10-refs-revisited
-
-早些时候,我们做了个习俗 [useIsOnscreen hook](https://courses.joshwcomeau.com/joy-of-react/03-hooks/06.01-custom-hook-exercises#useisonscreen).
-
-不过有些怪异 当我们真的考虑它, 有点令人惊讶的是它是否奏效了!
-
-更深入一点
-
-视频摘要
-
-(这是一段很难翻译成文字的视频,所以这个摘要将保持相当高的水平;检查录像以获取完整的故事!)
-
-那个 `useIsOnscreen` 钩子可以让我们通过一个元素校对, 并找出它是否在视图端口:
+Ref 对象会在多次渲染之间保持相同引用，而它的可变 `current` 属性可以发生变化：
 
 ```jsx
-import useIsOnscreen from './hooks/use-is-onscreen.js';
-
-function App() {
-  // Create a ref that holds a DOM node:
-  // { current: <div> }
-  const elementRef = React.useRef();
-
-  // Pass it into `useIsOnscreen`, get back
-  // a boolean value.
-  const isOnscreen = useIsOnscreen(elementRef);
-
-  return (
-    <>
-      <header>
-        Red box visible: {isOnscreen ? 'YES' : 'NO'}
-      </header>
-      <div className="wrapper">
-        {/* Capture a reference */}
-        <div ref={elementRef} className="red box" />
-      </div>
-    </>
-  );
-}
+const elementRef = useRef(null);
 ```
 
-那个 `useIsOffscreen` 钩子然后使用该 ref 设置一个 `IntersectionObserver`:
+在渲染期间，`elementRef.current` 通常仍然是 `null`。React 提交 DOM 节点之后，才会把该节点赋给 `current`。Effect 会在提交之后执行，因此可以读取已经赋值的节点。
+
+这个时序解释了为什么可见性 Hook 应该接收 ref 对象，而不是 `elementRef.current`。
+
+## 观察一个稳定元素
 
 ```jsx
-function useIsOnscreen(elementRef) {
-  const [isOnscreen, setIsOnscreen] = React.useState(false);
+// useIsOnscreen.js
+import {
+  useEffect,
+  useState,
+} from 'react';
 
-  React.useEffect(() => {
-    const observer = new IntersectionObserver((entries) => {
-      const [entry] = entries;
+function useIsOnscreen(
+  elementRef,
+  {
+    root = null,
+    rootMargin = '0px',
+    threshold = 0,
+  } = {}
+) {
+  const [isOnscreen, setIsOnscreen] =
+    useState(false);
 
-      setIsOnscreen(entry.isIntersecting);
-    });
+  useEffect(() => {
+    const element = elementRef.current;
 
-    observer.observe(elementRef.current);
+    if (element === null) {
+      return;
+    }
+
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        setIsOnscreen(entry.isIntersecting);
+      },
+      {
+        root,
+        rootMargin,
+        threshold,
+      }
+    );
+
+    observer.observe(element);
 
     return () => {
       observer.disconnect();
     };
-  }, [elementRef]);
+  }, [
+    elementRef,
+    root,
+    rootMargin,
+    threshold,
+  ]);
 
   return isOnscreen;
 }
+
+export default useIsOnscreen;
 ```
 
-有些学生认为直接通过元素会更好,
+```jsx
+// App.js
+import { useRef } from 'react';
+
+import useIsOnscreen from './useIsOnscreen';
+
+function App() {
+  const elementRef = useRef(null);
+  const isOnscreen =
+    useIsOnscreen(elementRef);
+
+  return (
+    <>
+      <p>
+        Target visible: {isOnscreen ? 'Yes' : 'No'}
+      </p>
+      <div ref={elementRef}>Observed target</div>
+    </>
+  );
+}
+
+export default App;
+```
+
+调用 Hook 时，ref 对象已经存在。等到 effect 执行时，React 已经修改 `elementRef.current`，让它指向 DOM 节点。
+
+下面的替代写法并不可靠：
 
 ```diff
-// App.js
 - const isOnscreen = useIsOnscreen(elementRef);
 + const isOnscreen = useIsOnscreen(elementRef.current);
 ```
 
-```diff
-// In useIsOnscreen.js
-- observer.observe(elementRef.current);
-+ observer.observe(elementRef);
+它在渲染期间读取 ref，并且只传递当时的值，而这个值一开始是 `null`。Ref 对象后来发生的修改无法更新这份已经复制的参数。
+
+## 目标可能变化时
+
+当同一个 DOM 节点会随组件一起挂载时，对象 ref 版本很合适。如果目标是条件渲染的，或者可能被替换，就应使用 callback ref，让节点本身成为响应式状态：
+
+```jsx
+import {
+  useCallback,
+  useEffect,
+  useState,
+} from 'react';
+
+function useIsOnscreen() {
+  const [node, setNode] = useState(null);
+  const [isOnscreen, setIsOnscreen] =
+    useState(false);
+
+  const ref = useCallback((nextNode) => {
+    setNode(nextNode);
+
+    return () => {
+      setNode(null);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (node === null) {
+      setIsOnscreen(false);
+      return;
+    }
+
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        setIsOnscreen(entry.isIntersecting);
+      }
+    );
+
+    observer.observe(node);
+
+    return () => {
+      observer.disconnect();
+    };
+  }, [node]);
+
+  return [ref, isOnscreen];
+}
 ```
 
-奇怪的是,这导致了一个错误:
+React 19 支持 callback ref 返回清理函数。稳定的 `useCallback` 引用可以防止 React 在每次渲染时都分离并重新连接 ref。
 
-在“ Intersection Observator” 上执行“ 观察” 失败: 参数1 不是“ Element” 类型 。
-
-为了理解为什么会这样 我们需要一步一步地走过去 这里的行动秩序是极其重要的. 事情是这样的:
-
-1. 我们创造了一个新的
-  
-  元素参考
-  
-  ref,它被初始化为未定义.
-  
-  {当前: 未定义}
-2. 我们叫
-  
-  使用 Is 屏幕
-  
-  函数,并将此对象输入。 结果是
-  
-  预定
-  
-  还没跑呢
-3. 我们创造一堆 React 元素,然后从
-  
-  应用
-  
-  组件
-4. 正如我们所见
-  
-  “核心 React 循环”课程
-  
-  , React 然后产生一堆
-  
-  真实
-  
-  DOM 节点,使用 React 要素作为指南。
-5. 之后 DOM 节点已经创建, 我们的引用被捕获, 更新
-  
-  元素参考
-  
-  对象。
-  
-  {当前 : <div> }
-6. 我们之前安排的效果 设置了交叉观察员。
-
-此组件只制造一次,所以 `useIsOnscreen` 函数只调用一次。 目前,它被称为, 我们还没有参考 DOM 节点,因为 DOM 节点根本不存在!
-
-但是,因为通过改变一个物体来反射工作,这不重要。 *effect* 运行中,该对象将被编辑以包含引用。
-
-相反,当我们试图直接传递元素时(`useIsOnscreen(elementRef.current)`),我们提取值 *from* 对象。 这个值是 `undefined`在当时。
-
-取决于你的舒适程度 JS要么说得通 要么就很迷惑 在影片中,我用其他几种方式解释:
-
-1. 我们使用早期的"RAM可视化"来查看Ref对象是如何存储在内存中的.
-2. 我们走 React 从等式中解开,看看如何用纯度来证明同样的问题 JS.
-
-> 视频跳过 。
-
-这是录像里的沙盒:
-
-这是记忆的视觉:
-
-计算机内存
-
-参考
-
-元素参考:{当前:未定义}
-
-抓图 # 1
+对于会影响渲染的信息，应使用 state；对于本身不触发渲染的可变值或 DOM 节点，应使用 ref。官方 [`useRef` 参考文档](https://react.dev/reference/react/useRef)和 [`IntersectionObserver` 参考文档](https://developer.mozilla.org/en-US/docs/Web/API/IntersectionObserver)介绍了底层 API。

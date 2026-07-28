@@ -1,126 +1,124 @@
-# Intro to MDX
+# MDX: Content That Can Embed Components
 
-Source: https://courses.joshwcomeau.com/joy-of-react/project-blog/01-mdx
+Markdown is optimized for prose. It gives authors a compact syntax for paragraphs, headings, lists, links, and code:
 
-This blog uses a key bit of technology we haven't yet learned about: *MDX*. It's an absolutely indispensable tool when it comes to creating interactive content.
+```md
+## Remainders
 
-Let's learn about it.
+`17 % 5` evaluates to **2**.
+```
 
-Video Summary
+MDX is a superset of Markdown that also accepts JSX:
 
-When we want to build a content-heavy site, like a blog or technical documentation, we have to make a decision: will we treat the content itself as *code* or *data*.
+```mdx
+## Explore the operation
 
-To explain what I mean by that, let's take a look at the very first version of my blog, circa 2018:
+Change both values and watch the remainder:
 
-![Screenshot of a blog design showing a blog post titled “Dynamic Bezier Curves”. It has a big green hero with swoopy curves](../../images/10_project_blog_02_01_screenshot_of_a_blog_design_showing_a_blog_post_titled_dynamic_bezier_curves_it.png)
+<DivisionGroupsDemo initialDividend={17} initialDivisor={5} />
+```
 
-Overall, this design hasn't aged particularly well in my opinion, but there is one thing I like: the green swoops flatten out as you scroll up:
+The compiler turns the document into a React component. Ordinary Markdown elements become React elements, and `DivisionGroupsDemo` is resolved from an explicit component map. The result is still a document, but selected sections can be interactive.
 
-The very first blog post I wrote, when I built this blog post in 2018, is about this effect. It includes embedded demos like this:
+## Content as data and content as code
 
-In this project, the content is treated as **code.** Here's what it looks like:
+A conventional CMS treats an article as data. The application fetches structured fields and decides how to render them. This works well when non-developers edit content, workflows require approval, or the same content is consumed by several clients.
+
+Repository-owned MDX treats an article partly as code. It offers:
+
+- versioned changes alongside the component implementation;
+- direct composition with an approved set of React components;
+- build-time validation and preview;
+- strong control over typography and syntax highlighting.
+
+It also inherits costs associated with code:
+
+- authors need a repository workflow;
+- a broken import or expression can fail a build;
+- migrations may be required when component APIs change;
+- arbitrary MDX must be treated as executable input.
+
+The choice is architectural, not ideological. A product can use a CMS for general articles and reserve MDX for interactive lessons.
+
+## Metadata belongs beside the document
+
+Articles usually need a title, abstract, publication date, and slug. One common convention is YAML frontmatter:
+
+```md
+---
+title: Understanding the Modulo Operator
+abstract: A visual model for quotients and remainders.
+publishedOn: 2026-07-28
+---
+
+The modulo operator returns the remainder after integer division.
+```
+
+Frontmatter is not part of core Markdown or MDX. A parser such as `gray-matter` separates it from the document body:
+
+```js
+import matter from 'gray-matter';
+
+const { data: frontmatter, content } = matter(rawFile);
+```
+
+The parse step should validate the result instead of trusting stringly typed fields. In particular, parse dates deliberately, reject duplicate slugs, and report the filename that contains invalid data.
+
+MDX can alternatively export JavaScript values:
+
+```mdx
+export const metadata = {
+  title: 'Understanding the Modulo Operator',
+  publishedOn: '2026-07-28',
+}
+
+# Understanding the Modulo Operator
+```
+
+ES module exports work naturally when MDX files are imported by the bundler. Frontmatter is often more convenient when the application discovers raw files with the file system. Pick one canonical representation; duplicating metadata in both forms creates drift.
+
+## The component map is an API
+
+An MDX renderer receives a map of names and element overrides:
 
 ```jsx
-// src/components/DynamicBezierCurve.js
-function DynamicBezierCurves() {
+const components = {
+  pre: CodeSnippet,
+  DivisionGroupsDemo,
+  CircularColorsDemo,
+};
+
+<MDXRemote source={content} components={components} />
+```
+
+This map is the public API available to authors. Stable names, documented props, and backwards-compatible changes matter because every article can depend on them. Avoid exposing a broad application namespace “just in case”; a small allowlist is easier to review and secure.
+
+Element overrides can also enforce consistent semantics. A custom `a` component can distinguish internal and external navigation, while a custom `pre` component can centralize highlighting and copy controls. Preserve the original element's accessibility rather than replacing it with a visually similar but semantically weaker component.
+
+## Server and client boundaries
+
+MDX rendered in the App Router can be a Server Component. Most prose produces no client JavaScript. An embedded interactive component adds a client boundary only where needed:
+
+```jsx
+'use client';
+
+import { useState } from 'react';
+
+export default function CounterDemo() {
+  const [count, setCount] = useState(0);
+
   return (
-    <>
-      <p>
-        First off - woohoo! This is my first published post on the
-        new blog. I'm super excited. Thanks for checking it out! 🥂
-      </p>
-
-      <p>
-        While building this blog, I wanted it to feel whimsical, with
-        plenty of charming interactions and animations. I built this
-        while working on my React Europe talk,{' '}
-        <TextLink href="https://www.youtube.com/watch?v=Z2d9rw9RwyE">
-          The Case for Whimsy
-        </TextLink>
-        , and so it was very much on my mind.
-      </p>
-
-      <p>
-        In this maiden blog post, we'll go through the basics of
-        working with Bézier curves and SVG in React.js. We'll learn
-        how to build dynamic curves that respond to user input:
-      </p>
-
-      <SingleAxisDemo
-        id="flattenable-curve"
-        showNote={true}
-        defaultValue={20}
-      >
-        {(value) => (
-          <InitialCurve
-            percentStraightened={value}
-            color={COLORS.pink[500]}
-          />
-        )}
-      </SingleAxisDemo>
-
-      <Divider />
-      <SectionHeading anchorId="understanding-svg-paths">
-        A Quick SVG Refresher
-      </SectionHeading>
-      <p>
-        For achieving this effect, we'll use SVG. We could also use
-        HTML Canvas, but I generally prefer to work with SVG. It's
-        more React-like in its API, there's less complexity in
-        setting it up, and it's more a11y-friendly.
-      </p>
-      {/* ✂️ content trimmed for brevity */}
-    </>
+    <button type="button" onClick={() => setCount((value) => value + 1)}>
+      Count: {count}
+    </button>
   );
 }
 ```
 
-Each blog post gets its own massive component; the real version of this component is >700 lines long!
+Props crossing from the server-rendered MDX tree into this component must be serializable. Pass strings, numbers, booleans, arrays, and plain objects; do not pass server-only functions or Node resources.
 
-By writing the blog post in JSX, I have a *ton* of flexibility. I can do anything I'd do in any other React context! The full power of React and JavaScript is available to me. This is how I'm able to embed bespoke? components like `SingleAxisDemo`.
+## The trust boundary
 
-But creating content this way has two big downsides:
+MDX can evaluate JavaScript. It is safe only when the content is trusted to run with the application's privileges. Do not compile user submissions or arbitrary remote documents as MDX. For untrusted content, use a Markdown pipeline that disables raw HTML and sanitizes the resulting tree, or define a constrained content schema that cannot execute code.
 
-First, the authoring experience is dreadful. It's so much extra syntax! Having to include all of the closing tags and deal with JSX peculiarities like `{' '}` gets really tiresome.
-
-Also, and this one is a bit more subtle: there's no way to “aggregate” or collect the data for the blog posts.
-
-Most blog posts have an index page where we list all of the posts:
-
-![Screenshot showing 3 posts listed on a blog homepage](../../images/10_project_blog_02_02_screenshot_showing_3_posts_listed_on_a_blog_homepage.png)
-
-With the first version of my blog, I had to hardcode this list of posts, editing the `index.js` to include another list item for the newest post. Ideally, this list should be dynamically created for me, based on the content.
-
-**Alternatively, we can treat the content as *data*.**
-
-One way to do this would be to use a CMS? like WordPress or Contentful. Another way would be to use *Markdown*.
-
-Markdown is a markup language. We've been using it for the `README.md` files in the projects. It looks like this:
-
-![screenshot of an example Markdown document](../../images/10_project_blog_02_03_screenshot_of_an_example_markdown_document.png)
-
-Markdown is meant to compile to HTML. The syntax corresponds to HTML tags.
-
-It's designed to offer a nicer authoring experience by having minimal syntax. Paragraphs are created automatically. Symbols are used to enable tags with less typing (for example, `**note**` is much shorter than `<strong>note</strong>`).
-
-Markdown also includes a way to store *metadata* about the post, using **frontmatter**. This is the data at the top of the file that lets us store things like the blog post's title and publication date.
-
-The big downside is that we're limited to a handful of built-in HTML tags. We can render images and lists and tables, but there's no way to create custom embedded widgets, like the `SingleAxisDemo`:
-
-But what if we *could* include React components within our Markdown files? 🤔
-
-This is exactly what we get with MDX. It's a superset of Markdown: every valid Markdown document is also a valid MDX document. The only difference is that with MDX, we can render any JSX we want. It's **M**ark**D**own + JS**X**.
-
-This is the best of both worlds. We have the delightful authoring experience of Markdown *and* the full power of React. It's honestly pretty magical, and I can't imagine trying to build a blog without it.
-
-**How does it work though?** It depends on the MDX implementation. We'll learn more about this in the next lesson.
-
-> Video skipped.
-
-> MDX downsides?
->
-> In the video above, I paint a pretty rosy picture of MDX. What are the downsides? When should we *not* use it?
->
-> The biggest downside is that it's a non-trivial technology. We need to use a third-party package in order to get it to work, and those third-party packages might become deprecated in the future, or start throwing funky errors.
->
-> The other thing is, it's not really suitable if you're expecting non-developers to write content. This is true of Markdown as well: we're used to it as developers, but it's an intimidating syntax for folks who are used to working with rich-text editors like Microsoft Word. In situations like this, it's better to use a CMS? like WordPress or Contentful. It might be possible to wire it up so that a CMS can use custom components, though it's not something I have much experience with.
+The [MDX documentation](https://mdxjs.com/docs/what-is-mdx/) explains the language model. The next chapter focuses on the integration choices specific to Next.js.

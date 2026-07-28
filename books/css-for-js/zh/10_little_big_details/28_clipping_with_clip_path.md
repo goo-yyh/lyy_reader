@@ -1,33 +1,115 @@
-# 用剪辑路径剪切
+# 使用 `clip-path` 裁剪
 
-Source: https://courses.joshwcomeau.com/css-for-js/09-little-big-details/08-clip-path
+`clip-path` 定义元素哪些部分可以绘制。裁剪区域之外的像素会被隐藏，但元素仍保留原来的布局盒。
 
-最受贬低的 CSS 属性是 `clip-path`这是 *incredible*.
+一个三角形可以由三个点描述：
 
-`clip-path` 允许我们修剪一个 DOM 节点为特定形状. 例如,这里我们可以用它来创建三角形:
+```css
+.triangle {
+  inline-size: 12rem;
+  aspect-ratio: 1;
+  background: linear-gradient(135deg, coral, rebeccapurple);
+  clip-path: polygon(
+    50% 0%,
+    100% 100%,
+    0% 100%
+  );
+}
+```
 
-喜欢 `transform` 财产, `clip-path` 对布局没有任何影响。 一个元素 `clip-path` 应用将仍然占用在 DOM.
+对于 CSS 盒上的基本形状，百分比通常在所选参考盒中计算。`0% 0%` 是左上角，`100% 100%` 是右下角。多边形会按声明顺序连接各点，最后一个点再连回第一个点。
 
-很久以来,我们不得不依靠黑客的伎俩,比如使用透明的边框来创造形状 CSS这些天,这是 *way easier* 与 `clip-path`.
+## 基本形状
 
-有几种方法可以使用 `clip-path`但是现在我们把注意力放在 `polygon()` 函数。
+应选择最直接表达目标形状的函数：
 
-此功能依赖于坐标系统. 我们会在录像里探索这个系统:
+```css
+.avatar {
+  clip-path: circle(50% at 50% 50%);
+}
 
-> 视频跳过 。
+.spotlight {
+  clip-path: ellipse(45% 35% at 50% 45%);
+}
 
-**Correction:** 在绘制对角小时玻璃形状时,我根据我如何添加点来按错误顺序绘制点。 应该从左到右 *top* 到底边。
+.cut-corners {
+  clip-path: polygon(
+    1rem 0,
+    calc(100% - 1rem) 0,
+    100% 1rem,
+    100% calc(100% - 1rem),
+    calc(100% - 1rem) 100%,
+    1rem 100%,
+    0 calc(100% - 1rem),
+    0 1rem
+  );
+}
 
-> 饼干
->
-> 使用 `polygon` 函数,我们可以手动提出三角形或小时镜等简单形状的值。 但如果我们想要更复杂的东西呢?
->
-> 一个由贝内特·费利创造的美妙工具 让我们创造 `clip-path` 使用动态交互的 UI 字符串。
->
-> [Learn more in the Treasure Trove](https://courses.joshwcomeau.com/css-for-js/treasure-trove/001-clippy)
+.cropped {
+  clip-path: inset(1rem round 0.75rem);
+}
+```
 
-> 浏览器支持
->
-> `clip-path` 支持横跨 [all major browsers](https://caniuse.com/css-clip-path)和很多好东西一样 互联网探索公司不支持它
->
-> 从技术上讲,财产只在Chrome和Safari中得到部分支持,但这个课中的所有内容都得到了所有浏览器的支持. "Partial support"是指我们不能参考外部SVG中定义的路径,这是我们不需要担心的边缘情况.
+`circle()`、`ellipse()`、`polygon()` 和 `inset()` 可以覆盖许多界面形状。SVG 裁剪引用和基于路径的形状适合更复杂的图形，但会引入新的坐标系统和兼容面，需要单独测试。
+
+## 布局、命中测试与语义
+
+裁剪改变的是绘制，而不是文档流。周围布局仍由未裁剪的盒子决定：
+
+```css
+.badge {
+  inline-size: 10rem;
+  block-size: 10rem;
+  clip-path: circle(40%);
+}
+```
+
+这个徽章仍占据 10×10rem 的布局盒。指针命中测试受裁剪区域限制，因此不可见的四角不能作为可靠点击目标。
+
+裁剪不是语义隐藏机制。视觉上被裁掉的文字仍可能存在于无障碍树、搜索和复制行为中。不要用它隐藏本应不可用的内容。还要测试键盘焦点指示器：轮廓或阴影可能与控件一起被裁掉。
+
+## 动画
+
+兼容的形状可以插值：
+
+```css
+.menu-icon {
+  clip-path: polygon(
+    0 15%,
+    100% 15%,
+    100% 85%,
+    0 85%
+  );
+  transition: clip-path 200ms ease-out;
+}
+
+.menu-icon[data-state='open'] {
+  clip-path: polygon(
+    15% 0,
+    100% 85%,
+    85% 100%,
+    0 15%
+  );
+}
+```
+
+为了得到可预测的插值，两个多边形应包含数量相同且顺序对应的点。如果形状变化幅度很大或非常抢眼，还要尊重减少动态效果的偏好。
+
+## 渐进增强
+
+先提供可用矩形，再应用装饰性裁剪：
+
+```css
+.feature-image {
+  border-radius: 1rem;
+}
+
+@supports (clip-path: polygon(0 0, 100% 0, 100% 100%)) {
+  .feature-image {
+    border-radius: 0;
+    clip-path: polygon(0 0, 100% 8%, 92% 100%, 6% 92%);
+  }
+}
+```
+
+[MDN 的 `clip-path` 参考](https://developer.mozilla.org/en-US/docs/Web/CSS/clip-path)记录了参考盒、基本形状语法、SVG 来源和当前兼容性细节。

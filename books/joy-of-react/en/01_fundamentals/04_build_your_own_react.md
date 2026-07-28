@@ -1,116 +1,74 @@
-# Build Your Own React
+# Build a Tiny Renderer
 
-Source: https://courses.joshwcomeau.com/joy-of-react/01-fundamentals/01.01-byor
+Implementing a deliberately small renderer reveals the boundary between a React element description and the DOM nodes shown by the browser.
 
-One of the best ways to learn how something works is to build our own simplified version of it.
+The exercise uses a `render` function with two inputs:
 
-In this exercise, you'll create a `render` function that takes React elements and produces the equivalent DOM structure!
+1. A React-like element object that describes one DOM element.
+2. A container DOM node that will receive the result.
 
-To keep things as simple as possible, we won't bother with the `createRoot` API discussed in the previous lesson. Instead, we'll write a `render` function that takes two parameters:
+This is not a replacement for React. The model is intentionally limited to one element, primitive attributes, and a string child.
 
-1. The React element, describing the UI we want.
-2. A target DOM node that will house our application.
+## Acceptance criteria
 
-**This is meant to be a challenging exercise.** It's 100% OK if you can't solve it. Spend 5-10 minutes on it, and then watch the video below.
+- Create the DOM tag named by `reactElement.type`.
+- Copy the string from `reactElement.children` into the node as text.
+- Support string, number, and boolean HTML attributes.
+- Map React's `className` spelling to the HTML `class` attribute.
+- Append the completed node to the supplied container.
 
-**Acceptance criteria**?**:**
+The implementation uses three standard DOM APIs:
 
-- The “Result” pane should show the UI described by the React element. It should contain an anchor tag, which links to Wikipedia, and contains the text “Read more on Wikipedia”.
-- It should work with
-  
-  any element type
-  
-  (eg. anchors, paragraphs, buttons…)
-- It should handle
-  
-  all HTML attributes
-  
-  (eg.
-  
-  href
-  
-  ,
-  
-  id
-  
-  ,
-  
-  disabled
-  
-  …)
-- The element should contain the text specified under
-  
-  children
-  
-  .
-  
-  children
-  
-  will always be a string.
+- `document.createElement(tagName)` creates a node.
+- `element.setAttribute(name, value)` writes an attribute.
+- `container.appendChild(node)` inserts the node.
 
-> Interacting with the DOM
->
-> In order to solve this challenge, you'll need to know how to interact with the DOM, to do things like create DOM elements and append them to the page.
->
-> We cover all of the methods you'll need in the [“Interacting with the DOM” reference lesson 👀](https://courses.joshwcomeau.com/joy-of-react/10-javascript-primer/01-dom-operations).
+## Reference implementation
 
-**Solution:**
+```js
+function render(reactElement, containerDOMElement) {
+  const domElement = document.createElement(
+    reactElement.type
+  );
 
-> Video skipped.
+  domElement.textContent = reactElement.children;
 
-> Solution code
->
+  for (const [reactName, value] of Object.entries(
+    reactElement.props
+  )) {
+    const htmlName =
+      reactName === 'className' ? 'class' : reactName;
 
->
-> ```js
-> function render(reactElement, containerDOMElement) {
->   // 1. create a DOM element
->   const domElement = document.createElement(reactElement.type);
->
->   // 2. update properties
->   domElement.innerText = reactElement.children;
->   for (const key in reactElement.props) {
->     const value = reactElement.props[key];
->     domElement.setAttribute(key, value);
->   }
->
->   // 3. put it in the container
->   containerDOMElement.appendChild(domElement);
-> }
-> ```
+    if (typeof value === 'boolean') {
+      if (value) {
+        domElement.setAttribute(htmlName, '');
+      }
+      continue;
+    }
 
-## Productive failure
+    if (value !== null && value !== undefined) {
+      domElement.setAttribute(htmlName, String(value));
+    }
+  }
 
-So, you've just attempted the first exercise of the course! How did it go?
+  containerDOMElement.appendChild(domElement);
+}
+```
 
-I suspect it was pretty tricky, unless you were already familiar with DOM interaction methods. You may not have successfully completed it. You might be feeling a bit discouraged or frustrated.
+`textContent` treats the child as text rather than parsing it as HTML. Boolean attributes such as `disabled` are controlled by presence: `disabled=""` means enabled as an attribute and therefore disables the control, while `disabled={false}` should omit the attribute.
 
-**If so, I have some good news for you:** you probably learned *a lot more than you think* from this exercise!
+## What this model leaves out
 
-Most online courses give you everything you need right at the start. You can code along with the instructor without breaking a sweat, and glide through the exercise effortlessly. And, a month later, *you won't remember any of it.*
+React DOM does considerably more:
 
-It turns out that **struggling and failing** is one of the most effective ways to learn a new skill quickly!
+- It recursively renders nested children and arrays.
+- It updates an existing tree instead of appending a duplicate on every render.
+- It translates React property names and handles DOM properties, styles, events, form state, namespaces, and security rules.
+- It preserves component state according to type, key, and tree position.
+- It schedules and commits updates while keeping application code declarative.
 
-In academic circles, this is known as *productive failure*. Here's a quote from a [2019 scientific article](https://www.nature.com/articles/s41539-019-0040-6):
+The exercise still demonstrates the central relationship: a React element is a JavaScript description; the renderer interprets that description and performs concrete host-environment operations.
 
-> In Productive Failure, the conventional instruction process is reversed so that learners attempt to solve challenging problems ahead of receiving explicit instruction. While students often fail to produce satisfactory solutions (hence “Failure”), **these attempts help learners encode key features and learn better** from subsequent instruction (hence “Productive”).
+## A useful practice loop
 
-**In other words:** if you struggle with a problem, give up, *and then* watch the solution video, you're **much more likely to fully understand and remember things.** This is how we build lasting, generalized skills!
-
-Of course, it can be demoralizing to struggle. It can trigger our impostor syndrome, make us doubt ourselves. But this is the wrong interpretation! **All it means is that you're being challenged,** that you're attempting problems that are beyond your current reach. And that's the most effective way to learn! Struggling doesn't mean that you're incapable, *it means that you're growing!*
-
-When I worked at Khan Academy, we spoke a lot about having a “growth mindset”. A growth mindset is the belief that our brains are elastic, that we become smarter through practice, and that *failure is the fastest way to learn*. *This mindset is a superpower for developers.* Personally, it's had a huge impact in my own development, my own career.
-
-So, this course is designed to be challenging, especially for beginners. **It won't be *all* struggle** — I want us to have fun, after all! But occasionally, the exercises and projects will push you to go *beyond* what we've learned in the lessons.
-
-You can learn more about cultivating a growth mindset in this talk from Carol Dweck, presented at Google: [“Mindset: The New Psychology of Success”](https://www.youtube.com/watch?v=-71zdXCMU6A).
-
-> This course is for you
->
-> I remember taking exams in high school. Teachers would circulate between the desks, looming above us, making sure we weren't trying to cheat.
->
-> This course is not like that. I'm not an authoritarian taskmaster. **This is your course, and you should use it however you like.**
->
-> If you'd prefer, you can watch the solution videos first, and then try to reconstruct the solution. Or, you can code alongside the video. There is no wrong approach.
->
-> It might not be as effective as the “productive failure” stuff I talked about, but it's a heck of a lot more effective than saying *screw this* and giving up!
+For a difficult exercise, try a small implementation first, compare it with a reference, and then explain the difference in your own words. A failed attempt is useful when it exposes a specific missing concept. After reading the solution, close it and rebuild the idea from memory; reproduction is a stronger check than recognition.

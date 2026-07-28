@@ -1,212 +1,173 @@
 # 绝对定位
 
-Source: https://courses.joshwcomeau.com/css-for-js/02-rendering-logic-2/02-absolute
+当一个盒子需要独立于常规流放置时，绝对定位很有用，例如卡片上的徽标、装饰图层，或锚定在已知边缘的控件。
 
-到目前为止，我们看到的所有元素都是有序布局的，一个接一个地排列。我们通常把这称为“in flow”，这是对 Flow layout 的引用（不过现在它也可以指 Flexbox 等其他布局模式）。
+它会同时改变两件事：
 
-但如果我们想打破规则呢？如果我们想把一个元素从这种有序流里拿出来，然后贴到任何想要的位置呢？
+1. 盒子脱离常规流，不再预留空间，也不再参与常规流父元素的尺寸计算。
+2. 盒子会在一个**绝对定位包含块**内确定尺寸和位置。
 
-在这些场景中，*绝对定位*就是我们的朋友。
-
-我们通常会把绝对定位用于这类东西：
-
-- 需要浮在 UI 上方的 UI 元素，比如 tooltip 或 dropdown。
-- 需要固定在某些位置的装饰元素（例如抽象插图）。
-- 把多个元素叠放在同一个位置，比如一副纸牌。
-
-先来看一个例子：
+## 脱离常规流
 
 ```html
 <style>
-  .pink.box {
+  .notice {
     position: absolute;
-    top: 0px;
-    right: 0px;
-    width: 75px;
-    height: 75px;
-    background: deeppink;
+    top: 0;
+    right: 0;
+    width: 8rem;
+    padding: 8px;
+    background: gold;
   }
 </style>
 
-<div class="pink box"></div>
-<p>Hello World</p>
+<aside class="notice">Maintenance at 20:00</aside>
+<p>This paragraph is laid out as if the aside did not occupy space.</p>
 ```
 
-在 Flow layout 中，我们会预期粉色盒子位于段落上方，因为这是它们在 DOM 中的顺序。不过由于粉色盒子使用了绝对定位，有两件事不同了：
+段落可能延伸到通知下面。因此，绝对定位不适合构建页面的主体结构；当兄弟元素需要彼此让出空间时，应使用 Flexbox 或 Grid。
 
-1. 粉色盒子贴在预览框的右上角。
-2. “Hello world” 段落向上移动，填补了粉色盒子通常会占据的空间。
-
-我们逐个来看。
-
-## 基于框架放置
-
-说到绝对定位时，这是人们最先想到的东西。我们可以把某个东西贴到角落里，或者根据约束它的盒子来定位某个东西，而忽略它的“自然”位置。
-
-我们可以用 4 个属性做到这一点：`top`、`left`、`right` 和 `bottom`。上面我们通过指定盒子距离顶部边缘 0px、距离右侧边缘 0px，把它贴到了右上角。
-
-它也不一定非要贴着边缘。比如：
+如果绝对定位元素是唯一能为父元素提供高度的子元素，父元素看起来会“塌陷”：
 
 ```html
 <style>
-  .pink.box {
-    position: absolute;
-    top: 20px;
-    left: 25%;
-    width: 75px;
-    height: 75px;
-    background: deeppink;
-  }
-</style>
-
-<div class="pink box"></div>
-```
-
-我们指示盒子位于框架顶部边缘下方 20px，并距离左侧边缘 25%。百分比基于可用空间总量。
-
-![](../../images/03_rendering_logic_ii_02_01_width_percentage.png)
-
-注意，这和相对定位是完全不同的机制。绝对定位元素是基于其容器调整的，而不是基于其 in-flow 位置调整的。
-
-为了让这一点更清楚，可以试着把粉色盒子移动到 HTML 中段落的上方，让它成为 `<style>` 标签后的第一个元素。注意，渲染输出不会发生任何变化！
-
-```html
-<style>
-  .pink.box {
-    position: absolute;
-    top: 0px;
-    right: 0px;
-  }
-</style>
-
-<p>Paragraph One</p>
-<p>Paragraph Two</p>
-<p>Paragraph Three</p>
-<!--
-  cut-and-paste this box so
-  that it sits above the
-  paragraphs
--->
-<div class="pink box"></div>
-```
-
-### 默认放置
-
-这里有个问题：如果你设置了 `position: absolute`，但*没有*通过 `top` / `left` / `right` / `bottom` 给它锚点，会发生什么？
-
-下面是一个 playground。看看你能否弄明白它在做什么：
-
-```html
-<style>
-  .box {
-    background: slateblue;
-  }
-</style>
-
-<p>
-  Lorem Ipsum is simply dummy text of
-  the printing and typesetting industry.
-  <span class="box">Hello World</span>
-  It has survived not only five centuries,
-  but also the leap into electronic
-  typesetting, remaining essentially
-  unchanged.
-</p>
-```
-
-提示：试着调整“Result”面板的尺寸！
-
-如果我们不给 absolute 元素锚点，**它会停留在默认的 in-flow 位置**。我会把它理解为从 Flow layout “继承”了默认位置。
-
-你可以通过移除 `position: absolute` 自己验证。注意这个元素基本上仍然位于同一个位置！*
-
-不过它还有另一个效果。它会导致 absolute 元素叠在周围文本之上。这就引出了绝对定位的第二个方面……
-
-## 对布局的影响
-
-这一点没那么明显，但可能更重要。当我们把某个东西设置为 `position: absolute` 时，实际上是在**把它从 flow 中拉出来。**
-
-浏览器进行元素布局时，实际上会假装绝对定位元素不存在。它们是“无实体的”：你可以把手直接穿过去，就像全息影像或幽灵一样。
-
-为了把这一点讲透，下面有 3 个被设置为绝对定位的段落：
-
-```html
-<style>
-  p {
-    position: absolute;
-  }
-</style>
-
-<p>This is a paragraph.</p>
-<p>Another paragraph, with different words.</p>
-<p>Finally, to complete the set, a third.</p>
-```
-
-浏览器会先把第一个段落放在自然位置，也就是文档顶部，但因为它是 absolute，浏览器仍然认为那片空间是空的。
-
-接着，第二个段落会被添加到它的自然位置，也就是同样位于顶部，因为容器实际上是“空的”。
-
-每个提供的 `absolute` 元素都会继续经历这个过程。
-
-能够把元素从 flow 中取出非常方便。任何时候，只要你希望某个元素“浮在”内容上方，比如 tooltip、dropdown 或 modal，绝对定位都是你的朋友。
-
-### 折叠的父元素
-
-把元素从 flow 中取出的能力通常很有用，但有时也会让人烦。考虑这个例子：
-
-```html
-<style>
-  .child {
-    /* Toggle this property: */
-    /* position: absolute; */
-
-    width: 200px;
-    height: 200px;
-    background: hotpink;
-    opacity: 0.5;
-  }
-
   .parent {
-    border: 4px solid;
-  }</style>
+    border: 3px solid;
+  }
+
+  .child {
+    position: absolute;
+    width: 120px;
+    height: 80px;
+    background: hotpink;
+  }
+</style>
 
 <div class="parent">
   <div class="child"></div>
 </div>
 ```
 
-在这个例子中，我们有一个粉色盒子位于黑色边框的父元素中。当我们开启 `position: absolute` 时，你会注意到父元素会向下“折叠”，变成 8px 高（4px 顶部边框，4px 底部边框）。
+边框本身仍有厚度，但子元素不会参与父元素自动高度的计算。应该修正组件结构，而不是添加一个来历不明的固定高度：可以保留一个参与常规流的尺寸元素、使用宽高比，或在多个图层应共享同一网格区域时改用 Grid。
 
-为什么会这样？从 flow layout 的角度看，父元素是空的！记住，absolute 元素像全息影像一样，它们并不*真正*存在。由于这个父元素没有其他子元素，它就像一个空的 div。
+```css
+.layered-card {
+  display: grid;
+}
 
-> 适合任务的工具
->
-> 你可能会想：*我们该怎么修复它？* 有没有办法在子元素继续使用绝对定位的同时，阻止父元素折叠？
->
-> 很遗憾，我不知道有什么方式能做到这一点（至少不借助一堆 hacky JS 不行），但我有点觉得这问错了问题。
->
-> *一般来说*，绝对定位是为那些我们*不希望*它影响周围布局的情况准备的。
->
-> 如果你一遍又一遍遇到这个问题，很可能说明你在一些更适合其他布局模式（例如 Flexbox、Grid）的场景中使用了绝对定位。
+.layered-card > * {
+  grid-area: 1 / 1;
+}
+```
 
-## 绝对尺寸
+## 在包含块内放置
 
-> 视频已跳过。
-
-下面是视频中的 playground：
+`top`、`right`、`bottom` 和 `left` 表示从包含块对应边缘向内的距离。百分比会沿相应轴，根据包含块的尺寸解析。
 
 ```html
 <style>
-  .abs {
+  .card {
+    position: relative;
+    width: 240px;
+    min-height: 140px;
+    padding: 16px;
+    border: 2px solid;
+  }
+
+  .badge {
     position: absolute;
-    top: 32px;
-    left: 32px;
-    border: 2px solid slateblue;
+    top: 12px;
+    right: 12px;
+    padding: 4px 8px;
+    background: gold;
   }
 </style>
 
-<div class="abs">
-  Look at me! I am a very long sentence with far too many words and letters to fit on a single line in the available space.
-</div>
+<article class="card">
+  <span class="badge">New</span>
+  <h2>Notebook</h2>
+  <p>Dot grid, 192 pages.</p>
+</article>
 ```
 
+这里由 `.card` 建立包含块。对于非行内祖先，包含块通常由它的 **padding 边缘**形成，因此 `right: 12px` 是从这条边缘向内测量的。
+
+![百分比 inset 根据包含块解析](../../images/03_rendering_logic_ii_02_01_width_percentage.png)
+
+如果没有祖先建立绝对定位包含块，就会使用初始包含块。不要想当然地把直接父元素当作坐标系，应检查整条祖先链。
+
+## 静态位置
+
+inset 的默认值是 `auto`。如果某条轴两端的 inset 都是 `auto`，浏览器会根据该盒子原本参与布局的位置推导一个**静态位置矩形**：
+
+```html
+<p>
+  Before
+  <span class="label">absolute, no insets</span>
+  after
+</p>
+
+<style>
+  .label {
+    position: absolute;
+    padding: 2px 6px;
+    background: lavender;
+  }
+</style>
+```
+
+标签会从假想的行内位置附近开始，但它依然脱离常规流：“after”的布局不会为它预留空间。这个行为有时有用，不过显式指定锚点通常更容易维护。
+
+## 尺寸规则
+
+可以直接给绝对定位盒子指定尺寸：
+
+```css
+.panel {
+  position: absolute;
+  width: 18rem;
+  height: 12rem;
+}
+```
+
+也可以在某条轴上同时设置两端 inset，并让该轴尺寸保持 `auto`，从而把盒子拉伸：
+
+```css
+.backdrop {
+  position: absolute;
+  inset: 0;
+}
+
+.bottom-sheet {
+  position: absolute;
+  right: 16px;
+  bottom: 16px;
+  left: 16px;
+  min-height: 8rem;
+}
+```
+
+对于 `.bottom-sheet`，`left` 和 `right` 共同确定可用行内空间。padding 和 border 仍受盒模型影响，因此 `box-sizing: border-box` 能让显式尺寸更容易推理。
+
+当行内轴两端 inset 与 `width` 都是 `auto` 时，非替换绝对定位盒子会采用内容相关的自动尺寸，而不是常规块元素占满可用宽度的行为。不可断开的长内容仍可能溢出，所以要添加合适的约束：
+
+```css
+.tooltip {
+  position: absolute;
+  max-width: min(24rem, calc(100vw - 2rem));
+  overflow-wrap: anywhere;
+}
+```
+
+## 适用边界
+
+绝对定位适合：
+
+- 锚定在组件内部的徽标或图标；
+- 不应影响尺寸计算的装饰图层；
+- 共享同一已知矩形的多个视觉图层；
+- 包含块和裁剪行为都经过明确设计的覆盖层。
+
+它本身并不是完整的 tooltip、菜单或对话框方案。这类界面还需要处理碰撞、键盘交互、焦点管理和无障碍语义。它们能否越过裁剪与层叠限制，取决于 DOM 祖先关系、包含块、层叠上下文，以及某些情况下由浏览器管理的顶层。
+
+详细的尺寸与静态位置规则见 [CSS Positioned Layout](https://www.w3.org/TR/css-position-3/)。

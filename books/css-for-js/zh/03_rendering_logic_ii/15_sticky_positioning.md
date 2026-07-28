@@ -1,193 +1,187 @@
-# Sticky Positioning
+# 粘性定位
 
-Source: https://courses.joshwcomeau.com/css-for-js/02-rendering-logic-2/15-sticky
+`position: sticky` 会让盒子保留在常规流中，然后调整它的视觉偏移，使它尽量停留在由**最近滚动口**与自身**包含块**共同确定的矩形内。
 
-`position: sticky` 是这个团队里最新加入的成员。它的想法是：当你滚动时，某个元素可以“粘”到边缘。在那个时刻，它会从相对定位过渡到固定定位。
+它并不是从 `relative` 切换到 `fixed`。粘性定位有自己独立的算法：
 
-除了设置 `position: sticky`，你还需要至少选择一条要粘住的边（top、left、right、bottom）。最常见的是使用 `top: 0px`（或 `top: 0`；当值为 0 时单位可选）。
+- 盒子的原始空间会继续保留；
+- 一条轴上至少一个非 `auto` 的 inset 定义粘性约束；
+- 最近祖先滚动容器提供滚动口；
+- 包含块阻止粘性盒子离开自己的布局区段；
+- 粘性盒子始终建立层叠上下文。
 
-```html
-<style>
-  .sticky-ball {
-    position: sticky;
-    top: 0;
-    width: 50px;
-    height: 50px;
-    border-radius: 50%;
-    background: deeppink;
-  }
-  /*
-    Artificially boost the size of the
-    "body", so that the frame can be
-    scrolled.
-  */
-  html, body {
-    height: 150%;
-    padding: 48px;
-  }
-</style>
-
-<div class="sticky-ball"></div>
-<p>Scroll within this white box!</p>
-```
-
-`position: sticky` 有很多微妙之处。我们逐个看一些细节。
-
-## 留在自己的盒子里
-
-`position: sticky` 一个经常被忽视的方面是，元素永远不会跟随滚动离开它的父容器。Sticky 元素只会在它的容器可见时粘住。
-
-在下面的例子中，一直滚到最底部，注意粉色圆永远不会离开黑色矩形：
+## 粘性章节标题
 
 ```html
 <style>
-  .sticky-ball {
-    position: sticky;
-    top: 0;
-    width: 50px;
-    height: 50px;
-    border-radius: 50%;
-    background: deeppink;
+  .document-section {
+    min-height: 60vh;
+    border-block-start: 1px solid silver;
   }
 
-  .wrapper {
-    height: 50%;
-    margin-top: 25%;
-    margin-bottom: 100%;
-    border: 4px solid;
-  }
-  html, body {
-    height: 165%;
+  .document-section h2 {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    margin: 0;
+    padding: 8px 16px;
+    background: white;
   }
 </style>
 
-<div class="wrapper">
-  <div class="sticky-ball"></div>
-</div>
-```
-
-几年前，我在为自己创建的 portfolio 中使用过这个效果。注意每个 section 的 header 如何保持贴近它的内容：
-
-下面是这个效果可以如何构建的示例。注意它使用了一点 Flexbox 来组织布局。我们会在第 4 模块深入讲 Flexbox。
-
-```html
-<style>
-  section h2 {
-    position: sticky;
-    top: 0;
-  }
-</style>
-
-<section>
-  <h2>Section 1</h2>
-  <p>Lorem ipsum dolor sit amet, consectetur adipiscing elit. Quisque elementum scelerisque elit in convallis. In ut urna in libero venenatis facilisis ut sit amet velit. Nunc tempor arcu id orci mollis, eget ornare nisl pellentesque.</p>
+<section class="document-section">
+  <h2>Introduction</h2>
+  <p>Long section content…</p>
 </section>
-<section>
-  <h2>Section 2</h2>
-  <p>Ut mattis nunc id sem fermentum tincidunt. Nam consequat augue justo. Mauris ut magna mattis, ullamcorper massa vitae, lacinia nisl. Donec pretium non massa et tincidunt. Donec sed laoreet metus. Aliquam tincidunt ultrices libero pretium dictum. Praesent nec consequat turpis. Praesent placerat nec justo at eleifend.</p>
-</section>
-<section>
-  <h2>Section 3</h2>
-  <p>Vestibulum ut pellentesque dolor. In volutpat ultrices magna a lacinia. Nunc at leo eros. Pellentesque imperdiet, lectus vitae commodo feugiat, neque nibh iaculis risus, a eleifend neque dolor a mauris.</p>
+
+<section class="document-section">
+  <h2>Implementation</h2>
+  <p>More long section content…</p>
 </section>
 ```
 
-这个效果很酷，因为它会让眼睛相信每个 heading “知道”要在下一个 heading 前停住。实际上，每个 heading 都在一个盒子里，无法离开那个盒子。
+当各自 section 穿过滚动口时，标题会粘在顶部。section 的块结束边到来后，标题会跟着离开。这是包含块约束的结果，并不是标题“知道”下一个标题在哪里。
 
-给每个 `section` 加上 border，就能揭示真相。
+## inset 定义粘性视图矩形
 
-## Offset
+目标轴上至少有一个 inset 必须不是 `auto`：
 
-如我们所见，每个 `position` 值都会改变 `top`/`left`/`right`/`bottom` 的工作方式：
+```css
+.toolbar {
+  position: sticky;
+  top: 12px;
+}
+```
 
-- 使用相对定位时，元素会从自然的 in-flow 位置发生偏移
-- 使用绝对定位时，元素会与 containing block 的边缘保持距离
-- 使用固定定位时，元素会基于视口调整
+`top: 12px` 表示：在粘性约束生效时，工具栏的 margin box 不应靠近滚动口顶边到小于 12px。它不是永久向下平移 12px。
 
-使用 sticky positioning 时，这些值控制的是“粘住点”，也就是最小间距。
+如果某条轴两端的 inset 都是 `auto`，盒子在该轴上的行为与相对定位相同。逻辑属性可以跨书写模式表达相同意图：
 
-如果希望它紧贴边缘，可以设置为 `0px`；也可以选择一个更大的数字，给它一些呼吸空间。甚至可以使用负数！
+```css
+.toolbar {
+  position: sticky;
+  inset-block-start: 12px;
+}
+```
+
+负 inset 是有效值，可以延迟粘附或只显示粘性盒子的一部分，但必须保证重要内容和焦点指示器仍然可见。
+
+## 最近滚动容器优先
 
 ```html
 <style>
-  .sticky-ball {
+  .panel {
+    max-height: 240px;
+    overflow: auto;
+    border: 2px solid;
+  }
+
+  .panel-header {
     position: sticky;
-  }
-  .sticky-ball.one {
-    top: 25px;
-  }
-  .sticky-ball.two {
-    top: 0px;
-  }
-  .sticky-ball.three {
-    top: -25px;
+    top: 0;
+    background: white;
   }
 </style>
 
-<div class="wrapper">
-  <div class="sticky-ball one"></div>
-  <div class="sticky-ball two"></div>
-  <div class="sticky-ball three"></div>
-</div>
+<section class="panel">
+  <h2 class="panel-header">Activity</h2>
+  <p>Scrollable panel content…</p>
+  <p>More panel content…</p>
+</section>
 ```
 
-这对我来说确实有点奇怪。通常，我们会想象 `top` 这类方向属性会推动元素，影响它在页面上的位置。不过在 sticky positioning 中，一切都围绕“粘住点”。`top` 设置的是元素距离视口顶部的最小距离。
+标题会粘在 `.panel` 的滚动口上，而不是文档 viewport 上。
 
-很多情况下，我们会希望使用 `top: 0px`，让元素正好粘在视口顶部，但可以根据想要的效果选择不同的值。
+使用 `overflow: hidden` 的祖先也会创建滚动容器，即使用户通常无法滚动它，它仍可能成为 sticky 参照。`overflow: clip` 不会创建滚动容器。
 
-## 不是无实体的
+## sticky 仍在常规流中
 
-前面我们看到，absolute 和 fixed 元素是“无实体的”——它们不会占据任何空间，就像全息影像一样。如果它们有 static 或 relative 的兄弟元素，这些兄弟元素会像 absolute/fixed 元素不存在一样定位。
-
-Sticky 元素在这方面像 relative 或 static 元素；它们会按 in-flow 方式布局。它们占据真实空间，并且即使元素在滚动中粘到边缘，这片空间仍然会被占用。
-
-把下面的 `.main.box` 元素在 fixed 和 sticky 之间切换，**注意它的兄弟元素和父容器如何变化：**
+对比 sticky 与 fixed：
 
 ```html
 <style>
-  .main.box {
-    /* Change me to “fixed”! */
-    position: fixed;
+  .stack {
+    border: 2px solid;
+  }
+
+  .item {
+    min-height: 80px;
+  }
+
+  .item:first-child {
+    position: sticky;
     top: 0;
+    background: mistyrose;
   }
 </style>
 
-<div class="wrapper">
-  <div class="main box"></div>
-  <div class="box"></div>
-  <div class="box"></div>
+<div class="stack">
+  <div class="item">Sticky and still reserving space</div>
+  <div class="item">Second item</div>
+  <div class="item">Third item</div>
 </div>
 ```
 
-当我们把粉色盒子改为 `position: fixed` 时，其他盒子会上移来填补空间，父元素会缩小到原来高度的一半。
+第一个项目会参与 `.stack` 的高度计算，后续项目也从它的原始位置之后开始。fixed 或 absolute 项目会脱离常规流，不预留空间。
 
-Sticky 元素被视为 “in-flow”，而 fixed 元素不是。
+## 横向粘性定位
 
-## 水平粘性
+粘性约束也适用于行内轴。表格的第一列可以在包装器横向滚动时保持可见：
 
-Sticky positioning 几乎总是和垂直滚动一起使用，但它不一定只能如此！下面是一个同时具备垂直和水平粘性的例子：
+```css
+.table-scroller {
+  overflow: auto;
+}
 
-```html
-<style>
-  .main.box {
-    /* Change me to “fixed”! */
-    position: fixed;
-    top: 0;
-  }
-</style>
+th:first-child,
+td:first-child {
+  position: sticky;
+  left: 0;
+  background: white;
+}
 
-<div class="wrapper">
-  <div class="main box"></div>
-  <div class="box"></div>
-  <div class="box"></div>
-</div>
+thead th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: white;
+}
+
+thead th:first-child {
+  z-index: 3;
+}
 ```
 
-## Sticky positioning 和浏览器支持
+左上角表头会同时覆盖粘性行和粘性列，因此需要最高的局部层级。应保留 table 语义，并验证键盘焦点与缩放行为。
 
-令人高兴的是，所有主流浏览器都[支持 `position: sticky`](https://caniuse.com/css-sticky)。
+## 防止粘性 header 遮住目标
 
-你可能听说过 sticky（甚至 fixed！）positioning 在移动端有 bug。确实有一段时间，尤其是 iOS Safari 对它支持不好……但那些日子早就过去了。**你可以放心地在 iOS 和 Android 上使用 sticky positioning。**
+粘性应用 header 可能遮挡片段导航或聚焦目标。可以预留滚动空间：
 
-很长一段时间里，`position: sticky` 在 Chrome 中无法很好地配合 HTML table：具体来说，你不能把 `<thead>` 或 `<tbody>` 设置为 sticky，而必须设置单个单元格（而且还有点不稳定）。好在 Chrome 91 已经解决了这个问题；[sticky tables 现在可以在所有主流浏览器中工作了！](https://twitter.com/chriscoyier/status/1400897989842030593)
+```css
+html {
+  scroll-padding-top: var(--header-height);
+}
 
+[id] {
+  scroll-margin-top: var(--header-height);
+}
+```
+
+如果 header 高度会随换行或缩放变化，不要依赖过期的硬编码值。应优先采用稳定布局、响应式自定义属性，或在确有需要时测量。
+
+## 产生可见移动所需的条件
+
+一条有效的 sticky 声明可能看起来没有移动，常见原因包括：
+
+- 目标轴两端 inset 都未设置；
+- 最近滚动容器根本没有滚动；
+- 包含块太短，没有移动距离；
+- sticky 盒子与可用粘性视图矩形一样大或更大；
+- Flexbox 或 Grid 把盒子拉伸到没有移动空间；
+- 另一个图层绘制在它上方；
+- 某个意外祖先创建了最近滚动容器。
+
+这些都是约束计算的结果，并不意味着浏览器“忽略了”`position: sticky`。
+
+粘性视图矩形与最近滚动口行为见 [CSS Positioned Layout](https://www.w3.org/TR/css-position-3/#sticky-pos)。

@@ -1,432 +1,153 @@
-# 业绩
+# Context 与性能
 
-Source: https://courses.joshwcomeau.com/joy-of-react/04-component-design/08.06-context-performance
-
-在最后一个单元中,我们学会了如何创建“纯”组件,其中包括: [React.memo](https://courses.joshwcomeau.com/joy-of-react/03-hooks/08.02-pure-components)。纯元件是指除非其道具或状态发生变化,否则不会重交的元件.
-
-**But what happens when a pure component consumes a context?** 例如:
+`React.memo` 可以跳过一部分由父组件引起的渲染，但它无法阻止 Context 更新：
 
 ```jsx
-import { FavouriteColorContext } from './App';
+import {
+  memo,
+  useContext,
+} from 'react';
 
-function Sidebar() {
-  const favouriteColor = React.useContext(FavouriteColorContext);
+import {
+  FavouriteColorContext,
+} from './FavouriteColorProvider';
 
-  return (
-    <div style={{ backgroundColor: favouriteColor }}>
-      Sidebar
-    </div>
-  )
-}
-
-export default React.memo(Sidebar);
-```
-
-通过包装 `Sidebar` 与 `React.memo`,我们产生一个 *pure component*但有什么影响? 此组件何时重新交付 ?
-
-**Essentially, you can think of context as “internal props”.** 它遵循与道具相同的规则. 如果上下文中持有的值发生变化,则此组件将重新交接 。
-
-功能上相当于这个:
-
-```jsx
-function Sidebar({ favouriteColor }) {
-  return (
-    <div style={{ backgroundColor: favouriteColor }}>
-      Sidebar
-    </div>
-  )
-}
-
-export default React.memo(Sidebar);
-```
-
-以下是我们对纯元件如何工作的更新定义:
-
-如果
-
-道具,状态变量,
-
-或
-
-上下文值
-
-变化。
-
-## 记忆上下文值
-
-在90%的情况下, 我们不会通过上下文传递一个值。 我们会通过一些东西, 包装在一个物体。
-
-这里有一个更现实的例子:
-
-```jsx
-export const FavouriteColorContext = React.createContext();
-
-function App() {
-  const [
+const Sidebar = memo(function Sidebar() {
+  const {
     favouriteColor,
-    setFavouriteColor
-  ] = React.useState('#EBDEFB');
+  } = useContext(FavouriteColorContext);
 
   return (
-    <FavouriteColorContext.Provider
-      value={{ favouriteColor, setFavouriteColor }}
-    >
-      <Home />
-    </FavouriteColorContext.Provider>
+    <aside style={{ backgroundColor: favouriteColor }}>
+      Sidebar
+    </aside>
   );
-}
+});
+
+export default Sidebar;
 ```
 
-我们正在通过州价值, `favouriteColor`,以及国家强化职能, `setFavouriteColor`.
+当距离组件最近的 Provider 收到不同的 `value` 时，React 会为读取该 Context 的组件安排渲染。React 使用 `Object.is` 比较前后两次 Context 值。`memo` 无法让消费者忽略新的 Context 值。
 
-当我们通过这样的多重价值, 它会给我们纯洁的部件造成破坏?
+因此，一个经过记忆化的组件仍可能在以下情况下渲染：
 
-**Let's solve a mystery.** 在下面,你会找到一个游乐场与一个 `ColorPicker` 用于消耗 `FavouriteColor` 上下文。 还有一块无关紧要的状态 `count`.
+- 自身状态发生变化；
+- 某个 prop 比较结果不同；
+- 它所读取的 Context 收到不同的值；
+- React 出于其他实现原因需要渲染它。
 
-`ColorPicker` 一个纯的成分, 它完全不依赖于 `count` 变量, **but it re-renders when `count` changes.**
+记忆化始终只是性能优化，绝不能成为代码正确运行的前提。
 
-你的任务是找出原因 并修复它 `ColorPicker` 仅在 `favouriteColor` 状态变化。
+## 对象引用陷阱
 
-**Acceptance Criteria:**
-
-- 单击“ 回答: 0” 按钮不应导致
-  
-  颜色选择器
-  
-  组件以重置。
-- “ 剪辑器完成 ” 信息随时被登录
-  
-  颜色选择器
-  
-  重新回复,这样你就会知道,一旦点击“Count”按钮,你就能成功产生控制台信息。
-
-> 提示
->
-> 你也许想看看 [“Memoization” lessons](https://courses.joshwcomeau.com/joy-of-react/03-hooks/08-memoization) 从最后一个模块。
-
-```html
-import React from 'react';
-
-import FavouriteColorProvider from './FavouriteColorProvider';
-import Counter from './Counter';
-import ColorPicker from './ColorPicker';
-
-function App() {
-  const [count, setCount] = React.useState(0);
-
-  return (
-    <>
-      <FavouriteColorProvider>
-        <Counter count={count} setCount={setCount} />
-        <ColorPicker />
-      </FavouriteColorProvider>
-      
-      <p>
-        Current count: {count}
-      </p>
-    </>
-  );
-}
-
-export default App;
-```
-
-我们来调查一下!
-
-**Note:** 在下面的视频中,你可能会注意到没有 `<p>` 显示当前计数。 我在录制视频后加入了这一段,以明确国家不应该被移入儿童部分. 抱歉弄错了!
-
-视频摘要
-
-简单解释一下这里发生的事情: 我们有两件状态的应用程序.
-
-- 计数
-  
-  住在这里
-  
-  应用
-  
-  专用于
-  
-  计数器
-  
-  .
-- 最喜欢的颜色
-  
-  我们的生活
-  
-  喜好颜色
-  
-  源组件,并随其设置功能通过上下文传递。
-
-那个 `ColorPicker` 组件会消耗此上下文,并使用它来控制颜色输入。
-
-`ColorPicker` 也是纯成分,因为 `React.memo`。这意味着只有当它的道具、状态或上下文发生变化时,它才会重新交接。
-
-**And yet,** 此组件在 `count` 状态变量变化 ! 这是令人困惑的,因为 `ColorPicker` 也没有 `FavouriteColorProvider` 取决于 `count`.
-
-**Here's the key:** 上下文值本身是一个带有两个密钥/值对的对象。 我们可以看这个 如果我们把它分开:
+Context 值经常用一个对象组合状态和操作：
 
 ```jsx
+export const FavouriteColorContext =
+  createContext(null);
+
 function FavouriteColorProvider({ children }) {
-  const [favouriteColor, setFavouriteColor] = React.useState(
-    '#EBDEFB'
-  );
-
-  // This is the object getting passed through context:
-  const value = { favouriteColor, setFavouriteColor };
+  const [favouriteColor, setFavouriteColor] =
+    useState('#EBDEFB');
 
   return (
-    <FavouriteColorContext.Provider value={value}>
+    <FavouriteColorContext
+      value={{
+        favouriteColor,
+        setFavouriteColor,
+      }}
+    >
       {children}
-    </FavouriteColorContext.Provider>
+    </FavouriteColorContext>
   );
 }
 ```
 
-无论何时 `count` 变化, `App` 组件重置,重置 `FavouriteColorProvider`生成全新的 `value` 对象。
+每次渲染都会创建一个新的对象字面量。即使 `favouriteColor` 没有变化、setter 也保持稳定，`Object.is(previousValue, nextValue)` 仍然是 `false`，因为两个对象的引用不同。
 
-`ColorPicker` 收到这个 `value` 对象通过上下文,当此对象改变时,它会重新回复:
+当 Provider 因无关原因重新渲染时，这一点就会产生影响：每个消费者都会看到一个新的 Context 值，并再次渲染。
 
-```jsx
-function ColorPicker() {
-  const id = React.useId();
+## 练习：稳定 Context 值
 
-  // This component re-renders when `value` changes:
-  const value = React.useContext(FavouriteColorContext);
+下面的应用在 `App` 中保存了一个与颜色无关的 `count`。`ColorPicker` 会在每次渲染时记录日志。
 
-  // We destructure the values we need from this `value` object:
-  const { favouriteColor, setFavouriteColor } = value;
+### 验收标准
 
-  // The rest omitted for brevity
-}
-```
+- 单击计数按钮必须更新显示的计数。
+- 单击计数按钮不应渲染 `ColorPicker`。
+- 修改颜色应使用新值渲染 `ColorPicker`。
+- Context 消费者在 Provider 外使用时必须清楚地报错。
 
-我在上面提到的情况与“内部道具”相似。 但它是一个整体目标, *not* 该对象内的各个值,在纯组件计算中加以考虑。
-
-```jsx
-// It's equivalent to this:
-function ColorPicker({ value }) {
-  const id = React.useId();
-
-  // We destructure the values we need from this `value` prop:
-  const { favouriteColor, setFavouriteColor } = value;
-
-  // The rest omitted for brevity
-}
-```
-
-**So, how do we fix this?** `React.useMemo` 能帮忙!
-
-解决办法如下:
+### 起始代码
 
 ```jsx
 // FavouriteColorProvider.js
-function FavouriteColorProvider({ children }) {
-  const [favouriteColor, setFavouriteColor] = React.useState(
-    '#EBDEFB'
-  );
+import {
+  createContext,
+  useContext,
+  useState,
+} from 'react';
 
-  const value = React.useMemo(() => {
-    return { favouriteColor, setFavouriteColor };
-  }, [favouriteColor]);
+export const FavouriteColorContext =
+  createContext(null);
+
+export function FavouriteColorProvider({
+  children,
+}) {
+  const [favouriteColor, setFavouriteColor] =
+    useState('#EBDEFB');
+
+  const value = {
+    favouriteColor,
+    setFavouriteColor,
+  };
 
   return (
-    <FavouriteColorContext.Provider value={value}>
+    <FavouriteColorContext value={value}>
       {children}
-    </FavouriteColorContext.Provider>
+    </FavouriteColorContext>
   );
 }
+
+export function useFavouriteColor() {
+  const context = useContext(
+    FavouriteColorContext
+  );
+
+  if (context === null) {
+    throw new Error(
+      'useFavouriteColor must be used inside FavouriteColorProvider'
+    );
+  }
+
+  return context;
+}
 ```
-
-我们告诉 React 存储此引用 `value` 对象。 此对象只有在 `favouriteColor` 变化,由于依赖数组。
-
-若为 `count` 改变,它确实引起 `FavouriteColorProvider` 重新投降,但是, `useMemo` 将忽略此参数, 沿着存储的引用 。
-
-结果, `ColorPicker` 获得完全相同的引用,而不重交。 只有在上下文值变化时才会重新交接,只有在 `favouriteColor` 设置为新值。
-
-**This stuff is confusing.** 回忆性的东西已经很复杂,而且难以理解,随着上下文而变得更糟.
-
-直觉会随时间而来,随着你利用上下文获得更多的练习. 同时,这里还有一条拇指规则,你可以用来作为捷径: **When passing an object or array through context, always memoize it with `useMemo`.**
-
-> 视频跳过 。
-
-> 解决方案代码
->
-
->
-> 解决这个问题的诀窍是记住 `value` 通过上下文传递的对象 :
->
-> ```jsx
-> // FavouriteColorProvider.js
-> import React from 'react';
->
-> export const FavouriteColorContext = React.createContext();
->
-> function FavouriteColorProvider({ children }) {
->   const [favouriteColor, setFavouriteColor] = React.useState(
->     '#EBDEFB'
->   );
->
->   const value = React.useMemo(() => {
->     return { favouriteColor, setFavouriteColor };
->   }, [favouriteColor]);
->
->   return (
->     <FavouriteColorContext.Provider value={value}>
->       {children}
->     </FavouriteColorContext.Provider>
->   );
-> }
->
-> export default FavouriteColorProvider;
-> ```
-
-> 我们为什么要用上下文?
->
-> 在那个 [“Context Syntax” lesson](https://courses.joshwcomeau.com/joy-of-react/04-component-design/08.02-syntax#when-to-use-context)我建议用上下文来形容,
->
-> 在这个例子中,基于我们坐在我们面前的代码, 并不真正需要上下文。 那个 `favouriteColor` 州可以直接通过道具, 我想大多数人会同意 事情会比较简单。
->
-> **But this is a contrived example.** 为了集中研究背景力学,我决定剥去所有的杂乱无章.
->
-> **Think of this as a scaled-down model,** 像一个1: 8的尺度 React 应用 我们正在学习如何在这种简化的设置中使用上下文,这样我们就可以将这些技能应用到更大的,更不易操作的代码库中.
-
-### 纪念供应商部分?
-
-一个比较常见的想法是,在试图解决上面的谜团时,要记住 `FavouriteColorProvider` 组件, `React.memo`.
-
-这种方法证明相当反直观. 让我们讨论一下。
-
-视频摘要
-
-而不是回忆 `value` 如果我们能像这样记住这个部件呢?
 
 ```jsx
-function FavouriteColorProvider({ children }) {
-  const [favouriteColor, setFavouriteColor] = React.useState(
-    '#EBDEFB'
-  );
+// App.js
+import {
+  useState,
+} from 'react';
 
-  // Don't memoize the `value`...
-  const value = { favouriteColor, setFavouriteColor };
-
-  return (
-    <FavouriteColorContext.Provider value={value}>
-      {children}
-    </FavouriteColorContext.Provider>
-  );
-}
-
-// ...memoize the entire component!
-export default React.memo(FavouriteColorProvider);
-```
-
-这个 *seems* 像它应该工作! 但问题是 `children` 螺旋桨。
-
-正如我之前提到的, 我们倾向于认为 `children` 是一种特殊的东西, 但实际上它是一个道具 像任何其他。
-
-内部 `App`,我们看到如何 `children` 定义为:
-
-```jsx
-function App() {
-  const [count, setCount] = React.useState(0);
-
-  return (
-    <FavouriteColorProvider>
-      <Counter count={count} setCount={setCount} />
-      <ColorPicker />
-    </FavouriteColorProvider>
-  );
-}
-```
-
-那个 JSX 有点含混,但让我们拿 `<Counter>` 元素作为示例。
-
-纯洁 JS,这将是:
-
-```js
-React.createElement(Counter, { count, setCount });
-```
-
-当我们把这个部分, `createElement` 函数返回“React 元素”实际上是一个 JS 对象 :
-
-```js
-{
-  $$typeof: Symbol(react.element),
-  type: ƒ Counter,
-  props: { count, setCount },
-},
-```
-
-因为 `FavouriteColorProvider` 有两个孩子元素,实际 `children` 道具是一个阵列,像这样:
-
-```js
-[
-  {
-    $$typeof: Symbol(react.element),
-    type: ƒ Counter,
-    props: { count, setCount },
-  },
-  {
-    $$typeof: Symbol(react.element),
-    type: ƒ ColorPicker,
-    props: {},
-  },
-]
-```
-
-**Here's the catch:** 每次都这样 `App` 生成一个全新的阵列 包含两个全新的元素
-
-如果一个 React 组件为 a React 作为道具的元素(通常 `children`但是,正如我们在 [“Slots” lesson](https://courses.joshwcomeau.com/joy-of-react/04-component-design/07-slots),它可以是任何道具),即 React 每次渲染时都会重新生成元素。
-
-**Can we memoize a React element?** 如果我们做这样的事呢?
-
-```jsx
-function App() {
-  const [count, setCount] = React.useState(0);
-
-  const counterElem = React.useMemo(() => {
-    return <Counter count={count} setCount={setCount} />
-  }, [count]);
-
-  console.log(count)
-
-  return (
-    <FavouriteColorProvider>
-      {counterElem}
-      <ColorPicker />
-    </FavouriteColorProvider>
-  );
-}
-```
-
-这个是 *weird* 我从未见过有人尝试过
-
-也行不通(至少,在这种情况下也不行),因为无论何时,该元素都会重新生成. `count` 变化 - 它是需要的 `<Counter>` 元素!
-
-这东西很滑稽 但这是外卖: **When it comes to context providers, we should memoize the `value`. We can't memoize the component itself.**
-
-> 视频跳过 。
-
-这是沙盒 我们尝试的解决方案, 如果你想插一下:
-
-```html
-import React from 'react';
-
-import FavouriteColorProvider from './FavouriteColorProvider';
-import Counter from './Counter';
+import {
+  FavouriteColorProvider,
+} from './FavouriteColorProvider';
 import ColorPicker from './ColorPicker';
 
 function App() {
-  const [count, setCount] = React.useState(0);
-
-  const counterElem = React.useMemo(() => {
-    return <Counter count={count} setCount={setCount} />;
-  }, [count]);
+  const [count, setCount] = useState(0);
 
   return (
     <FavouriteColorProvider>
-      {counterElem}
+      <button
+        type="button"
+        onClick={() => {
+          setCount((current) => current + 1);
+        }}
+      >
+        Count: {count}
+      </button>
       <ColorPicker />
     </FavouriteColorProvider>
   );
@@ -434,3 +155,128 @@ function App() {
 
 export default App;
 ```
+
+```jsx
+// ColorPicker.js
+import {
+  memo,
+  useId,
+} from 'react';
+
+import {
+  useFavouriteColor,
+} from './FavouriteColorProvider';
+
+const ColorPicker = memo(function ColorPicker() {
+  console.info('ColorPicker rendered');
+
+  const id = useId();
+  const {
+    favouriteColor,
+    setFavouriteColor,
+  } = useFavouriteColor();
+
+  return (
+    <label htmlFor={id}>
+      Favourite color
+      <input
+        id={id}
+        type="color"
+        value={favouriteColor}
+        onChange={(event) => {
+          setFavouriteColor(event.target.value);
+        }}
+      />
+    </label>
+  );
+});
+
+export default ColorPicker;
+```
+
+### 解法
+
+对传给 Context 的对象进行记忆化：
+
+```jsx
+// FavouriteColorProvider.js
+import {
+  createContext,
+  useContext,
+  useMemo,
+  useState,
+} from 'react';
+
+export const FavouriteColorContext =
+  createContext(null);
+
+export function FavouriteColorProvider({
+  children,
+}) {
+  const [favouriteColor, setFavouriteColor] =
+    useState('#EBDEFB');
+
+  const value = useMemo(() => {
+    return {
+      favouriteColor,
+      setFavouriteColor,
+    };
+  }, [favouriteColor]);
+
+  return (
+    <FavouriteColorContext value={value}>
+      {children}
+    </FavouriteColorContext>
+  );
+}
+
+export function useFavouriteColor() {
+  const context = useContext(
+    FavouriteColorContext
+  );
+
+  if (context === null) {
+    throw new Error(
+      'useFavouriteColor must be used inside FavouriteColorProvider'
+    );
+  }
+
+  return context;
+}
+```
+
+`setFavouriteColor` 的引用是稳定的，因此 `favouriteColor` 是唯一会变化的依赖。父组件发生无关渲染时，现在可以复用同一个 `value` 引用。由于 `ColorPicker` 已被记忆化，而且它读取的 Context 值没有变化，因此可以跳过这次由父组件带来的渲染。
+
+当 `favouriteColor` 变化时，`useMemo` 会返回一个新对象。Context 更新会正常到达 `ColorPicker`，这正是我们想要的行为。
+
+## 不要把它变成通用规则
+
+“始终记忆化每一个 Context 对象”这个说法过于绝对：
+
+- 如果 Provider 只会在 Context 状态变化时渲染，记忆化对象可能什么也省不下来。
+- 对于很小的消费者树，直接渲染可能比维护额外的记忆化逻辑更便宜。
+- React Compiler 可以自动保留许多值和组件结果。
+- `useMemo` 是性能优化，React 可能丢弃它的缓存；即使没有缓存，代码也必须保持正确。
+
+只有当性能分析或架构表明，无关的 Provider 渲染确实造成了明显的消费者工作时，才需要稳定 Context 值。
+
+## 记忆化 Provider 为什么是另一回事
+
+给 Provider 组件包一层 `memo`，不能替代稳定它的 `value`：
+
+```jsx
+export default memo(FavouriteColorProvider);
+```
+
+`memo` 比较的是 Provider 组件收到的 props。在这个示例中，`children` 包含 React 元素对象；每当 `App` 渲染时，这些对象都会重新创建，所以 `children` prop 会变化，Provider 仍然会渲染。
+
+在 Provider 的**所有** props 都稳定时，记忆化 Provider 可能有效，但它针对的是由父组件引起的 Provider 渲染。记忆化 `value` 针对的则是 Context 消费者所观察的订阅边界。这是两种不同的优化。
+
+很多时候，更好的修复方法是调整结构：
+
+- 把 Provider 移到持有无关状态的组件上方；
+- 把无关状态下移；
+- 从不会重新渲染的父组件传入稳定的 children；
+- 把宽泛的 Context 拆成更窄的状态 Context 和操作 Context。
+
+选择能够消除已测量开销的最小边界，同时保持清晰的数据流。

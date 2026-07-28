@@ -1,228 +1,192 @@
 # 3D Transforms
 
-Source: https://courses.joshwcomeau.com/css-for-js/08-animations/13-3d-transforms
-
-So far, we've been thinking primarily in two dimensions: we've been moving stuff left-to-right and top-to-bottom.
-
-CSS comes with a surprisingly robust 3D engine, one that we can leverage to do all kinds of fancy stuff.
-
-For example, here's how we can rotate an element in 3D space:
-
-transform:
-
-rotateX
-
-(
-
-0
-
-deg);
-
-Angle
-
-Axis
-
-x
-
-y
-
-z
-
-Let's explore how this 3D environment works.
-
-## Isometric vs. perspective
-
-Remember “Where's Waldo?”, the puzzle game where you had to find a red-striped thrill-seeker on a mission to find the world's most chaotic environments?
-
-![A standard “Where's Waldo puzzle, lots of chaos and people”](../../images/09_animations_14_01_a_standard_where_s_waldo_puzzle_lots_of_chaos_and_people.jpg)
-
-![](../../images/09_animations_14_02_wheres_waldo_solution.jpg)
-
-There's something a bit curious about these puzzles: there's no perspective.*
-
-In real life, things that are further away appear smaller to us. A smartphone held a few inches from our face will appear larger than a TV across the room.
-
-If this “Where's Waldo?” puzzle was a photograph, the people near the top should appear much smaller than the people at the bottom. But they're all drawn to the same scale.
-
-This is known as **isometric projection**. Artists use this to achieve a certain effect. Another example is popular pixel artist [Eboy](https://www.eboy.com/):
-
-![Isometric drawing of a city](../../images/09_animations_14_03_isometric_drawing_of_a_city.png)
-
-By contrast, **perspective projection** mimics how things appear in real life, where things vanish into the distance:
-
-![Perspective drawing of a rural road with trees](../../images/09_animations_14_04_perspective_drawing_of_a_rural_road_with_trees.jpg)
-
-Source
-
-By default, the 3D engine in CSS will assume that we want to use **isometric projection**. Everything will be the same size, no matter how far away it is. We can switch to a perspective projection using the `perspective` CSS property:
-
-Enable Perspective
-
-true
-
-false
-
-When we switch to *perspective projection*, things suddenly appear "3D". When an element moves away from the user, it gets smaller. When it rotates along the X or Y axis, we can tell which edge is closer to us, and which edge is further away.
-
-In order to switch to *perspective projection*, we also need to pass it a length value:
+CSS elements remain flat planes, but transforms can position and rotate those planes in a three-dimensional coordinate system. Positive X points right, positive Y points down, and positive Z moves toward the viewer.
 
 ```css
-perspective: 250px;
+.tile {
+  transform:
+    translate3d(2rem, 1rem, 40px)
+    rotateX(12deg)
+    rotateY(-20deg);
+}
 ```
 
-The value we pass to `perspective` can be thought of as a measure of how close the user is to the screen.
+The order still matters because the functions combine into one 4-by-4 matrix.
 
-If the user is *right next* to the screen, small changes in position will appear **huge**. Imagine spinning a card that's only a few inches from your face.
+## Perspective
 
-If the user is further away, though, that same motion will appear smaller and more subtle.
+Without perspective, parallel edges do not converge and changes along Z can be hard to perceive. The `perspective` property applies a shared projection to transformed children:
 
-We can choose a `perspective` value based on how attention-grabbing we want our animation to be:
-
-perspective:
-
-250
-
-px;
-
-Perspective
-
-> Pixels?
->
-> It's a bit weird to use pixels for perspective, isn't it? What does it mean for the user to be 500 pixels away from the screen, exactly?
->
-> Interestingly, CSS does have units for both inches and centimeters. This is totally valid CSS:
->
-> ```css
-> .box-wrapper {
->   perspective: 20cm;
-> }
-> ```
->
-> The trouble is that the browser doesn't actually have enough information for this to be trustworthy / accurate. `1cm` is equivalent to `38px`, on all devices, no matter the pixel density or screen size.*
->
-> As weird as it is, pixels is the right choice. Experiment with different values until you find one that feels right, based on the effect you're going for!
-
-## Applying perspective
-
-There are two different ways to apply perspective. The first is with the `perspective` CSS property:
-
-```html
-<style>
-  .container {
-
-  }
-  .box {
-    transform: rotateX(45deg);
-  }
-</style>
-
-<div class="container">
-  <div class="box"></div>
-  <div class="box"></div>
-  <div class="box"></div>
-</div>
+```css
+.scene {
+  perspective: 800px;
+  perspective-origin: 50% 40%;
+}
 ```
 
-Note that the `perspective` property needs to be set **on the parent element**. It's kind of like `display: grid`; we set `perspective` to control how the *children* will be presented.
+Smaller positive perspective distances produce stronger foreshortening; larger distances look flatter. Extremely small values create severe distortion and numerical stress, so practical interface scenes normally use a moderate distance related to their size.
 
-The cool thing about the `perspective` property is that it *groups the children into the same environment*. Our 3 cards above are each rendered a little differently, based on their position within the box.
+`perspective-origin` moves the apparent viewing point. It does not move the child itself.
 
-Essentially, the box's position within the perspective-parent will control what angle we see it at. We can see this by moving a rotated box — try moving your mouse around in the “Result” pane:
+## Property versus function
 
-```html
-import React from 'react';
-import styled from 'styled-components';
+These forms are not interchangeable:
 
-function App() {
-  const [x, y] = useMousePosition();
-
-  return (
-    <Wrapper
-      style={{ perspective: '400px' }}
-    >
-      <Box
-        style={{
-          transform: `
-            translate(${x}px, ${y}px)
-            rotateX(30deg)
-          `,
-        }}
-      />
-    </Wrapper>
-  );
+```css
+.scene {
+  perspective: 800px;
 }
 
-const Wrapper = styled.div`
-  position: absolute;
-  top: 0;
-  left: 0;
+.scene > .card {
+  transform: rotateY(24deg);
+}
+```
+
+```css
+.card {
+  transform: perspective(800px) rotateY(24deg);
+}
+```
+
+The property projects the element's transformed children from one shared viewing context. The function is part of an individual element's transform list. A row of cards usually looks more coherent with one perspective property on their common scene.
+
+## Depth and axes
+
+Use `translateZ` to move a plane along depth:
+
+```css
+.front {
+  transform: translateZ(24px);
+}
+
+.back {
+  transform: translateZ(-24px);
+}
+```
+
+`rotateX`, `rotateY`, and `rotateZ` rotate around each axis. `rotate3d(x, y, z, angle)` defines an arbitrary axis vector.
+
+The visual result depends on perspective, transform origin, and function order. Build one axis at a time and inspect the computed transform rather than guessing from a long matrix.
+
+## Transform origin in 3D
+
+`transform-origin` accepts an optional Z offset:
+
+```css
+.lid {
+  transform-origin: left center -12px;
+  transform: rotateY(-35deg);
+}
+```
+
+Changing the origin changes the pivot, not the element's layout position. A hinge, door, or card flip becomes easier to understand when the pivot matches the object being represented.
+
+## Back faces
+
+When a plane rotates away from the viewer, its reverse side is normally visible as a mirrored surface. `backface-visibility: hidden` suppresses that painted back face:
+
+```css
+.face {
+  backface-visibility: hidden;
+}
+```
+
+This is visual behavior, not an accessibility switch. Hidden back faces can still exist in the DOM. Avoid placing duplicate interactive controls on two faces unless application state also controls focus, pointer behavior, and the accessibility tree.
+
+## Practice
+
+Create one accessible button that flips between a front and back design. The button itself must remain the only interactive control. Reduced-motion mode should switch instantly instead of rotating.
+
+## Solution
+
+```html
+<button class="flip-card" type="button" aria-pressed="false">
+  <span class="flip-card__inner" aria-hidden="true">
+    <span class="flip-card__face flip-card__front">Question</span>
+    <span class="flip-card__face flip-card__back">Answer</span>
+  </span>
+  <span class="visually-hidden">Question. Show answer</span>
+</button>
+```
+
+```css
+.flip-card {
+  width: 12rem;
+  aspect-ratio: 3 / 2;
+  padding: 0;
+  border: 0;
+  border-radius: 0.75rem;
+  background: transparent;
+  perspective: 700px;
+  cursor: pointer;
+}
+
+.flip-card__inner {
+  position: relative;
+  display: block;
   width: 100%;
   height: 100%;
-  /*
-    Prevent horizontal scrollbar when
-    box is moved to edge of screen
-  */
+  transform-style: preserve-3d;
+  transform: rotateY(0);
+  transition: transform 420ms ease-in-out;
+}
+
+.flip-card[aria-pressed='true'] .flip-card__inner {
+  transform: rotateY(180deg);
+}
+
+.flip-card__face {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  border-radius: inherit;
+  backface-visibility: hidden;
+}
+
+.flip-card__front {
+  color: white;
+  background: #2867a3;
+}
+
+.flip-card__back {
+  color: #17324d;
+  background: #dcecff;
+  transform: rotateY(180deg);
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
   overflow: hidden;
-`;
-
-const Box = styled.button`
-  width: 50px;
-  height: 50px;
-  background: slateblue;
-  border: none;
-`;
-
-/*
-  React hook that dynamically sets the user's current
-  cursor position.
-*/
-function useMousePosition() {
-  const [position, setPosition] = React.useState([0, 0]);
-
-  React.useEffect(() => {
-     function handleMouseMove(ev) {
-      setPosition([ev.clientX, ev.clientY]);
-    }
-
-    window.addEventListener('mousemove', handleMouseMove);
-
-    return () => {
-      window.removeEventListener('mousemove', handleMouseMove);
-    }
-  }, []);
-
-  return position;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
 }
 
-export default App;
-```
-
-(You can also view a [keyboard-friendly version](https://courses.joshwcomeau.com/playground/move-box-in-3d-keyboard) of this demo!)
-
-### The perspective function
-
-In addition to the `perspective` property, there is also a `perspective()` transform function:
-
-```css
-.box {
-  transform: perspective(250px) rotateX(45deg);
-}
-```
-
-Unlike the `perspective` property, the `perspective()` function will give each transformed element its own little environment.
-
-```html
-<style>
-  .box {
-    transform: perspective(250px) rotateX(45deg);
+@media (prefers-reduced-motion: reduce) {
+  .flip-card__inner {
+    transition: none;
   }
-</style>
-
-<div class="container">
-  <div class="box"></div>
-  <div class="box"></div>
-  <div class="box"></div>
-</div>
+}
 ```
 
-I tend to prefer using the `perspective` property, since I generally want my siblings to share an environment, for a more realistic effect.
+```js
+const card = document.querySelector('.flip-card');
+const label = card.querySelector('.visually-hidden');
+
+card.addEventListener('click', () => {
+  const pressed = card.getAttribute('aria-pressed') === 'true';
+  const nextPressed = !pressed;
+
+  card.setAttribute('aria-pressed', String(nextPressed));
+  label.textContent = nextPressed
+    ? 'Answer. Show question'
+    : 'Question. Show answer';
+});
+```
+
+The two visual faces are hidden from assistive technology. One button owns focus and exposes the current action through its accessible label.

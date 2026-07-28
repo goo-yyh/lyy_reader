@@ -1,330 +1,229 @@
-# 发现的子网
+# Subgrid 易错点
 
-Source: https://courses.joshwcomeau.com/css-for-js/07-css-grid/18.02-subgrid-gotchas
+Subgrid 共享的是已经存在的父轨道。它不会在采用 subgrid 的轴上创建无限隐式轨道。大多数意外行为都来自这条规则。
 
-也曾有几件事让我措手不及。 让我们看看,
+## 先预留轨道，再共享轨道
 
-## 保留子网格空间
+假设两张定价卡片的对应功能需要对齐。
 
-共享 *columns* 与子网往往 相当直观, 但事情得到有点怪异 当分享 *rows*.
+![Two pricing cards with corresponding features aligned](../../images/08_css_grid_19_01_two_cards_side_by_side_listing_the_features_included_with_two_different_packages.png)
 
-为了帮助我解释,让我们看看另一个例子。 假设我们的设计团队希望我们建造以下的定价UI,以显示包含在不同价格等级的特征:
+独立卡片网格中，某项功能换行只会让自己的行变高：
 
-![two cards side-by-side, listing the features included with two different packages. The text for each feature is sometimes long enough that it wraps onto a second line, but the two lists stay perfectly aligned, so that the first line of each feature is sitting on the same baseline as the equivalent feature in the opposite card](../../images/08_css_grid_19_01_two_cards_side_by_side_listing_the_features_included_with_two_different_packages.png)
+![Two pricing cards whose feature rows do not align](../../images/08_css_grid_19_02_two_cards_side_by_side_listing_the_features_included_with_two_different_packages.png)
 
-这个 *seems* 像一个相当直接的任务, 但魔鬼在细节。 如果我们使用一个典型的 Grid 或 Flexbox 我们的策略是,
+父级必须拥有一条标题行、五条功能行和一条操作行。每张卡片必须先跨越这七行，才能采用它们。
 
-![two cards side-by-side, listing the features included with two different packages. The text for each feature is sometimes long enough that it wraps onto a second line, but the two lists stay perfectly aligned, so that the first line of each feature is sitting on the same baseline as the equivalent feature in the opposite card](../../images/08_css_grid_19_02_two_cards_side_by_side_listing_the_features_included_with_two_different_packages.png)
-
-这也许 *look* 但注意到这些功能如何不排队。 在原版的模拟中,每个功能的第一行完全与反面卡中的相同功能一致!
-
-历史上,实现这种目标的唯一方法就是 CSS 已使用表格布局( 使用 `<table>` 标记,或 `display: table`). 因为我们需要每张卡片成为自己的专栏,
-
-**Subgrid to the rescue!** 至少理论上,我们应该能够让两张牌 共享一个网格,像这样:
-
-![The mockup from earlier but with the Grid devtools overlay, showing that each feature is perfectly aligned in a row across both cards](../../images/08_css_grid_19_03_the_mockup_from_earlier_but_with_the_grid_devtools_overlay_showing_that_each_fea.png)
-
-可惜, 请检查date=中的日期值 (帮助)
+![The pricing cards overlaid on shared parent rows](../../images/08_css_grid_19_03_the_mockup_from_earlier_but_with_the_grid_devtools_overlay_showing_that_each_fea.png)
 
 ```html
-<style>
-  .grid {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-
-    .card, .card ul {
-      display: grid;
-      grid-template-rows: subgrid;
-    }
-  }
-</style>
-
-<div class="grid">
-  <div class="card">
-    <h2>Pro Package</h2>
-    <ul>
-      <li>Up to 4 team accounts.</li>
-      <li>Basic workflows.</li>
-      <li>Connect with Slack™.</li>
-      <li>Up to 3 knowledge bases, with 100gb total storage.</li>
-      <li>Limited AI assistant (depending on region and language).</li>
+<section class="pricing" aria-label="Plans">
+  <article class="plan">
+    <h2>Team</h2>
+    <ul class="features">
+      <li>Four team accounts</li>
+      <li>Basic workflows</li>
+      <li>Three integrations</li>
+      <li>100 GB shared storage</li>
+      <li>Email support</li>
     </ul>
-  </div>
-  <div class="card">
-    <h2>Enterprise Package</h2>
-    <ul>
-      <li>Unlimited team accounts.</li>
-      <li>Advanced, fully-customizeable workflows.</li>
-      <li>Connect with Slack™, Microsoft Teams™, Discord™, and 5 other popular integrations.</li>
-      <li>Unlimited knowledge bases.</li>
-      <li>Unlimited robots. 🤖</li>
+    <a class="action" href="/choose/team">Choose Team</a>
+  </article>
+
+  <article class="plan">
+    <h2>Enterprise</h2>
+    <ul class="features">
+      <li>Unlimited team accounts</li>
+      <li>Advanced customizable workflows</li>
+      <li>All integrations and audit-log export</li>
+      <li>Unlimited knowledge bases and storage</li>
+      <li>Priority support with response targets</li>
     </ul>
-  </div>
-</div>
+    <a class="action" href="/choose/enterprise">Choose Enterprise</a>
+  </article>
+</section>
 ```
-
-所有文字都在同一地点发音了! 如果我们用 Grid 我们发现我们终于有了2×1的网格。 每张卡片中的所有内容都被搅成一行。
-
-通常,与 CSS Grid,我们不需要明确定义任何行。 我通常定义数字 *columns*,并信任网格算法,根据需要添加新行,使每个孩子获得自己的网格单元格。
-
-使用子网格,我们需要改变我们的方法,因为默认情况下,我们的儿童网格将只跨越一个网格列/行. 如果我们要它占据 *multiple* 排,我们需要明确保留它们。
-
-写道:
-
-```html
-<style>
-  .grid {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-
-    .card {
-      /* Instruct the .card to span across 6 rows: */
-      grid-row: span 6;
-      display: grid;
-      grid-template-rows: subgrid;
-    }
-    .card ul {
-      /* Instruct the list within to span across 5 rows: */
-      grid-row: span 5;
-      display: grid;
-      grid-template-rows: subgrid;
-    }
-  }
-</style>
-
-<div class="grid">
-  <div class="card">
-    <h2>Pro Package</h2>
-    <ul>
-      <li>Up to 4 team accounts.</li>
-      <li>Basic workflows.</li>
-      <li>Connect with Slack™.</li>
-      <li>Up to 3 knowledge bases, with 100gb total storage.</li>
-      <li>Limited AI assistant (depending on region and language).</li>
-    </ul>
-  </div>
-  <div class="card">
-    <h2>Enterprise Package</h2>
-    <ul>
-      <li>Unlimited team accounts.</li>
-      <li>Advanced, fully-customizeable workflows.</li>
-      <li>Connect with Slack™, Microsoft Teams™, Discord™, and 5 other popular integrations.</li>
-      <li>Unlimited knowledge bases.</li>
-      <li>Unlimited robots. 🤖</li>
-    </ul>
-  </div>
-</div>
-```
-
-更复杂的是,我们正在扩大电网 *two* 层 :
-
-- 首先,我们把它扩大到
-  
-  <div class="card">
-  
-  ,其中包含
-  
-  <h2>
-  
-  (单位:千美元)
-  
-  <ul>
-  
-  .
-- 接下来,我们把它推广到那个孩子
-  
-  <ul>
-  
-  ,使各个列表项目各有各自的行。
-
-本案共有5个列表项,这意味着我们总共需要6行(标题1个,列表5个). 如果我们不“保留”所有这些行,那么浏览器就会把所有东西塞进一排,造成大混乱,就像我们在上面看到的。
-
-**This is mind-bending stuff, but it becomes intuitive with a bit of practice.** 要记住的是,子网格默认只能占用一个网格细胞. 为了将一组物品分散在多个网格行上,子网必须首先横跨该地区本身.
-
-> 动态数据?
->
-> 在上述例子中,我知道我需要多少行,因为内容是静止的。 但如果我们在使用 *dynamic* 数据,其实我们并不 *know* 我们需要多少行? 如果每个栏目都有 *different* 列数 ?
->
-> 在这样的情况下,有一个黑客工作 我们可以使用:
->
-> ```css
-> .card,
-> .card ul {
->   grid-row: span 99;
->   display: grid;
->   grid-template-rows: subgrid;
-> }
-> ```
->
-> 我们可以选择一个大数字,比如99,一个 *definitely* 超过实际行数。 所有未使用的行将堆积在底部。
->
-> 如此一来, 这相当无害; 就我所知, 拥有一连串空排并没有什么显著的性能成本,
->
-> **The big downside to this approach is that we lose the ability to use the `gap` property.** `gap` 将增加各行之间的空间, 甚至是空的, 所以如果我们最后在网格底部有几十个空的行, *ton* 空闲空间。
-
-> 为什么自动分配算法与子网不起作用?
->
-> 你可能会想知道 *why* 我们需要我们的孩子 横跨多行。 我们为什么要写? `grid-row: span 6`? 算法不能根据子网内有多少孩子来计算吗?
->
-> 一开始我也感到困惑,但实际上有合理的理由实行这种限制。
->
-> 了解这里的情况, 当与典型合作时 CSS 网格,我们可以设置 两种方式之一:
->
-> 1. 使用
->
->   网格模板数
->
->   父母(自上而下的方法)。
-> 2. 离开
->
->   网格模板数
->
->   设置为默认值
->
->   自动
->
->   ,这样可以使网格结构动态地从儿童中衍生出来(一种自下而上的方法)。
->
-> 在我们的“定价卡”例子中, *like* 使用自下而上的方法,根据子女人数计算网格行数,但当我们设定时 `grid-template-rows: subgrid`我们特别指示内部网格 *inherit the grid structure from the parent.*
->
-> 内 CSS数据只能从一个方向发送, 要么设定在父母身上, 然后通过孩子传递, 我们不能把办法结合起来。 从概念上讲,这是我们遇到的问题 [percentage-based heights](https://courses.joshwcomeau.com/css-for-js/01-rendering-logic-1/11-height) 并带有 [container queries](https://courses.joshwcomeau.com/css-for-js/05-responsive-css/18-container-queries#solving-an-impossible-problem)我们要求父母依赖孩子,而孩子则依赖父母。
->
-> 特别感谢 [Max Duval](https://bsky.app/profile/mxdvl.com/post/3m6j5l5reec2u) 帮了我个忙!
-
-## 网格编号
-
-我们先把最凶狠的人赶走! 我承诺,
-
-正如我们所见 [“Tracks and Lines” lesson](https://courses.joshwcomeau.com/css-for-js/07-css-grid/08-tracks-and-lines),我们可以分配我们的网格子 使用行号:
 
 ```css
-.child {
-  /* Sit in the 2nd row, from row line 2 to row line 3: */
-  grid-row: 2;
-
-  /* Span the entire width of the grid: */
-  grid-column: 1 / -1;
-
-}
-```
-
-当我们继承一部分网格时 `grid-template-rows: subgrid` 或 `grid-template-columns: subgrid`, **the line numbers get reset.**
-
-以下是我所说的一个例子:
-
-```html
-<style>
-  .grid {
-    display: grid;
-    grid-template-columns: repeat(4, 1fr);
-    grid-template-rows: repeat(4, 1fr);
-
-    .subgrid {
-      grid-column: 2 / 5;
-      grid-row: 2 / 5;
-      display: grid;
-      grid-template-columns: subgrid;
-      grid-template-rows: subgrid;
-
-      .child {
-        grid-column: 2;
-        grid-row: 2;
-      }
-    }
-  }
-</style>
-
-<div class="grid">
-  <div class="subgrid">
-    <div class="child"></div>
-  </div>
-</div>
-```
-
-我们的黄 `.child` 分配给 `grid-column: 2` 和 `grid-row: 2`但是,它最终会坐在 *third* 网格的四行和列。
-
-事实证明,虽然电网 *template* 带有子网格的继承, *line indexes* 别, 我们 `.subgrid` 网格继承了2至4的列/行,但在内部,它们被重新索引为1至3.
-
-我们可以用"元素"检查员的网格支架来观察:
-
-![Screenshot showing the devtools enabled on both the main grid and the subgrid. The main grid has each line labeled 1 through 5. The inner grid spans from lines 2 through 5, but internally they get relabeled as 1 through 4](../../images/08_css_grid_19_04_screenshot_showing_the_devtools_enabled_on_both_the_main_grid_and_the_subgrid_th.png)
-
-在我脑海中,我一直认为线路编号是独一无二的ID, 所以我想如果子网格继承了网格模板, 这些ID也会一起来搭车。 但如果我们把这些行号想成 *indices* 而不是身份证, 这种行为更有意义。 在每个网格中,第一行有索引1,即使该行/栏是从母网格中继承的.
-
-> 从子网进入网格区域?
->
-> 正如我们所学到的 [“Grid Areas” lesson](https://courses.joshwcomeau.com/css-for-js/07-css-grid/07-grid-areas),我们也可以将我们的网格儿童分配到具体地区,使用 `grid-area` 属性。
->
-> 这让我好奇的是:子网中的元素能否仍然访问由域名定义的命名区域? *parent* 电网?
->
-> **Fortunately, the answer is yes.** 以下是一个简单的例子:
->
-> ```html
-> <style>
->   .grid {
->     display: grid;
->     grid-template-columns: repeat(4, 1fr);
->     grid-template-rows: repeat(4, 1fr);
->     grid-template-areas:
->       'a b c d'
->       'e f g h'
->       'i j k l'
->       'm n o p';
->
->     .subgrid {
->       grid-column: 2 / 5;
->       grid-row: 2 / 5;
->       display: grid;
->       grid-template-columns: subgrid;
->       grid-template-rows: subgrid;
->
->       .child {
->         grid-area: p;
->       }
->     }
->   }
-> </style>
->
-> <div class="grid">
->   <div class="subgrid">
->     <div class="child"></div>
->   </div>
-> </div>
-> ```
-
-## 与流体网格不兼容
-
-正如我们所学到的 [“Fluid Grids” lesson](https://courses.joshwcomeau.com/css-for-js/07-css-grid/09-fluid-grids),我们可以使用这个世界闻名的网格片段创建带有动态数列的网格:
-
-```css
-.grid {
+.pricing {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(100px, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-rows: auto repeat(5, auto) auto;
+  gap: 0 1rem;
+}
+
+.plan {
+  grid-row: 1 / span 7;
+  display: grid;
+  grid-template-rows: subgrid;
+  min-width: 0;
+  border: 1px solid #999;
+}
+
+.plan h2,
+.plan .action {
+  margin: 0;
+  padding: 1rem;
+}
+
+.features {
+  grid-row: 2 / span 5;
+  display: grid;
+  grid-template-rows: subgrid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.features li {
+  padding: 0.75rem 1rem;
+  border-block-start: 1px solid #ddd;
+}
+
+.action {
+  align-self: end;
+  border-block-start: 1px solid #ddd;
 }
 ```
 
-这里的想法是建立一个有尽可能多的列的网格,只要这些列至少是100px宽的. 这意味着随着容器的增长,将增加新的栏目:
+两张卡片共享七条父网格行。每个列表覆盖卡片的五条局部行，再把这些行传给列表项目。
+
+如果没有 `grid-row: 1 / span 7`，每张卡片默认只覆盖一行，所有后代都会被限制在这段有限的 subgrid 范围内。如果列表没有跨五行，它内部的五个项目也会在下一层遇到同一问题。
+
+## 动态数据需要明确契约
+
+不要预留 `span 99` 之类的任意大数字。空轨道的内容尺寸虽然可以为零，但它们的间距不会消失，而且布局会难以检查。
+
+如果比较表拥有一组已知功能分类，应规范化数据：
+
+- 每个套餐都为每类功能渲染一行；
+- 缺少某项功能时，渲染明确的“未包含”值；
+- 从功能分类模型推导共享行数；
+- 通过 CSS 自定义属性或生成类暴露该数量。
+
+```css
+.pricing {
+  --feature-count: 5;
+  --plan-row-count: 7;
+  grid-template-rows:
+    auto repeat(var(--feature-count), auto) auto;
+}
+
+.plan {
+  grid-row: 1 / span var(--plan-row-count);
+}
+
+.features {
+  grid-row: 2 / span var(--feature-count);
+}
+```
+
+自定义属性会替换为令牌，因此渲染层必须提供无单位整数。如果各列表的行互不相关或确实不同，把它们对齐成比较表并没有明确含义；此时应使用独立卡片网格。
+
+## 网格线编号是局部的
+
+当 subgrid 覆盖父级第 2 到第 5 条线时，这些继承线在 subgrid 内部会重新编号为 1 到 4。
 
 ```html
-<style>
-  .grid {
-    display: grid;
-    grid-template-columns:
-      repeat(
-        auto-fill,
-        minmax(100px, 1fr)
-      );
-  }
-</style>
-
-<div class="grid">
-  <div class="child">A</div>
-  <div class="child">B</div>
-  <div class="child">C</div>
-  <div class="child">D</div>
-  <div class="child">E</div>
-  <div class="child">F</div>
+<div class="outer">
+  <div class="inner">
+    <div class="child">Local row 2, local column 2</div>
+  </div>
 </div>
 ```
 
-但不幸的是, 这与子网引入的一些新的UI可能性并不完全一致。 例如,我们早些时候探索的“组合卡”网格要求我们列出栏的具体数目。 我们不能使用 `auto-fill` 或 `auto-fit`.
+```css
+.outer {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  grid-template-rows: repeat(4, 5rem);
+}
+
+.inner {
+  grid-area: 2 / 2 / 5 / 5;
+  display: grid;
+  grid-template: subgrid / subgrid;
+}
+
+.child {
+  grid-area: 2 / 2;
+}
+```
+
+子元素会落在父级第 3 行、第 3 列，因为它的坐标相对于 `.inner`。
+
+![Parent and subgrid line numbers shown together](../../images/08_css_grid_19_04_screenshot_showing_the_devtools_enabled_on_both_the_main_grid_and_the_subgrid_th.png)
+
+应把数字看成索引，而不是全局 ID。
+
+## 名称会在跨越范围内保留
+
+父级被覆盖部分中的网格线名称，可以被 subgrid 项目使用。当父级命名区域与 subgrid 重叠时，该区域自动生成的名称也会传入。
+
+```css
+.outer {
+  grid-template-columns:
+    [page-start] 1fr
+    [content-start] 2fr
+    [content-end] 1fr
+    [page-end];
+}
+
+.inner {
+  grid-column: content-start / page-end;
+  display: grid;
+  grid-template-columns: subgrid;
+}
+
+.child {
+  grid-column: content-start / content-end;
+}
+```
+
+Subgrid 跨越范围之外的名称不能在内部使用。如果嵌套组件需要自己的词汇，可以在 `subgrid` 后添加本地名称。
+
+## 间距默认共享，不会重复叠加
+
+在采用 subgrid 的轴上，`normal` 使用父级间距。不要仅仅为了重现同一间距而添加内边距；那会改变 subgrid 的尺寸贡献。
+
+只有嵌套设计确实需要不同沟槽时才覆盖间距，并检查内容在 subgrid 边缘如何对齐。
+
+## 流式父网格并非绝对不兼容
+
+自动重复的父级会先解析成一组具体轨道，再放置项目。子元素可以采用自己实际跨越的那些轨道。
+
+真正的约束是结构：subgrid 必须拥有已经解析的跨越范围，而且不能在该轴上自行创造额外轨道。auto-fit 卡片网格中的单轨道卡片，仍可以在**行轴**使用 subgrid。需要两列图文结构的卡片，则必须跨过一组稳定的父轨道对。
+
+定价卡片换行还有另一项复杂性：位于不同视觉行的卡片无法全部共享同一组功能行。在窄屏断点，应停止共享行并堆叠独立卡片：
+
+```css
+@media (width < 42rem) {
+  .pricing {
+    grid-template-columns: 1fr;
+    grid-template-rows: auto;
+    gap: 1rem;
+  }
+
+  .plan,
+  .features {
+    grid-row: auto;
+    grid-template-rows: auto;
+  }
+}
+```
+
+如果卡片数量未知，可以在标记中为每组视觉比较项建立包装器，用容器查询选择列数，或者放弃跨卡片行对齐。Subgrid 共享的是一套已定义坐标系，无法同时解决任意打包与分组。
+
+## 调试清单
+
+Subgrid 内容挤在一起或落到错误位置时：
+
+1. 确认中间元素既是网格项目，也是网格容器。
+2. 检查它在采用 subgrid 的轴上跨了多少条父轨道。
+3. 逐层计算每个嵌套范围。
+4. 用局部 subgrid 坐标系解释数字网格线。
+5. 检查继承名称与本地名称。
+6. 检查间距覆盖或内边距是否改变了尺寸。
+7. 判断响应式布局是否还应该保持耦合。
+
+大多数 subgrid 错误都是跨越范围或作用域错误，而不是浏览器错误。

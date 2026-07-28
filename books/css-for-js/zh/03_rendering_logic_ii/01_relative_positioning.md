@@ -1,159 +1,143 @@
 # 相对定位
 
-Source: https://courses.joshwcomeau.com/css-for-js/02-rendering-logic-2/01-positioning
+![渲染逻辑 II 封面](../../images/03_rendering_logic_ii_01_cover.png)
 
-![Rendering Logic II cover](../../images/03_rendering_logic_ii_01_cover.png)
+`position` 属性用来选择定位方案。它的初始值是 `static`；`relative`、`absolute`、`fixed` 和 `sticky` 会让盒子成为**定位盒子**，并允许 inset 属性对它生效。
 
-在上一个模块中，我们学习了 Flow layout。它是 Web 上“元老级”的布局算法。但它并不是唯一的布局算法。
+| 值 | 是否留在常规流中 | inset 的参照物 |
+| --- | --- | --- |
+| `static` | 是 | inset 不生效 |
+| `relative` | 是 | 盒子的原始位置 |
+| `absolute` | 否 | 绝对定位包含块 |
+| `fixed` | 否 | 固定定位包含块 |
+| `sticky` | 是 | 最近滚动口，同时受包含块约束 |
 
-在这一节中，我们会看看另一种布局模式：*Positioned layout*。
+本章先从变化最小的 `position: relative` 开始。
 
-Positioned layout 的定义性特征是：项目可以重叠。Flow Layout 算法会非常努力地确保多个元素永远不会占据同一批像素。不过，在 positioned layout 中，我们可以打破这个限制。
+## 先参与布局，再产生视觉偏移
 
-我们可以通过 `position` 属性启用 Positioned layout。它可以设置为 `relative`、`absolute`、`fixed` 或 `sticky`。每一种的工作方式都很独特，就像布局算法内部的一个小型布局算法。
+相对定位盒子的布局位置与静态盒子完全相同。随后，浏览器只移动它绘制出来的位置，不会挪动后面的兄弟元素，也不会回收它原本占据的空间。
 
-在接下来的课程中，我们会探索 Positioned layout 的这些不同变体。
+```html
+<style>
+  .card {
+    width: 180px;
+    padding: 12px;
+    border: 2px solid;
+  }
 
-> Static positioning
->
-> `position` 属性的默认值是 `static`。
->
-> 偶尔，你会看到一些教程提到“statically-positioned”元素。这真正的含义只是：这些元素*没有*使用 Positioned layout；它们使用的是其他布局模式，比如 Flow、Flexbox 或 Grid。
->
-> 如果某个元素当前正在使用 Positioned layout，而你想退出它，可以把 `position` 设置为 `static` 或 `initial`：
->
-> ```css
-> .box {
->   /* Revert to its default value, which is ‘static’ */
->   position: initial;
-> }
-> ```
+  .shifted {
+    position: relative;
+    inset-block-start: 16px;
+    inset-inline-start: 24px;
+    background: mistyrose;
+  }
+</style>
 
-## 相对定位
+<div class="card shifted">Shifted visually</div>
+<div class="card">Still uses the original layout position</div>
+```
 
-在所有 Positioned layout 的子类型中，`relative` 是最微妙的。
+第二张卡片不会向下或横向移动。第一张卡片原来的位置仍然保留，因此两个盒子可能重叠。
+
+这与 margin 不同：
 
 ```css
-.some-box {
+.moves-layout {
+  margin-block-start: 16px;
+}
+
+.moves-only-itself {
   position: relative;
+  inset-block-start: 16px;
 }
 ```
 
-你经常可以把 `position: relative` 拍到一个元素上，然后观察到完全没有差异。它看起来没有任何效果！
+margin 会参与布局；相对定位的 inset 是布局完成后的偏移。不过，被移动的盒子仍可能扩大祖先的**可滚动溢出区域**。
 
-事实上，它会做两件事：
+## inset 与书写方向
 
-1. 约束某些子元素（我们很快会讲到！）
-2. 允许使用额外的 CSS 属性。
+物理方向属性是 `top`、`right`、`bottom` 和 `left`。`inset` 简写可以一次设置四个方向：
 
-当我们启用 Positioned layout 时，会启用一小组新的 CSS 属性，包括：
+```css
+.note {
+  position: relative;
+  top: -4px;
+  left: 8px;
+}
 
-- top
-- left
-- right
-- bottom
+.overlay {
+  position: absolute;
+  inset: 0;
+}
+```
 
-我们可以使用这些方向值来移动元素。对于相对定位来说，这些值是*相对于元素自然位置*的。
+如果界面需要适配不同书写模式或文本方向，优先使用流相对属性：
 
-常见做法是使用 `top` 和 `left`，分别沿垂直轴和水平轴推动元素。可以在这里试一下，看看元素如何响应：
+```css
+.badge {
+  position: relative;
+  inset-block-start: -0.25em;
+  inset-inline-start: 0.5em;
+}
+```
+
+`inset-block-start` 表示“块轴起始边”，`inset-inline-start` 会跟随书写方向。这样，当设计要求并不固定为“上方”和“左侧”时，就不必把方向写死。
+
+如果同一轴两端的 inset 都不是 `auto`，其中一端会根据书写方向取得优先级。相对定位时通常每条轴只设置一个 inset，不要依赖这种冲突处理。
+
+## 为后代建立包含块
+
+`position: relative` 还有一个重要作用：它会为绝对定位后代建立包含块。
 
 ```html
 <style>
-  .box {
+  .avatar {
     position: relative;
-    /* 👇 Change me! */
-    top: 0px;
-    left: 0px;
+    width: 80px;
+    height: 80px;
+  }
+
+  .status {
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    background: limegreen;
   }
 </style>
 
-<div class="wrapper">
-  <div class="box"></div>
+<div class="avatar">
+  <img src="/images/avatar.png" alt="Ada">
+  <span class="status" aria-label="Online"></span>
 </div>
 ```
 
-你也可以使用负数把元素推向相反方向；对于相对定位的节点来说，`left: -10px` 的效果和 `right: 10px` 一样。
+头像自身没有移动，但它成为 `.status` 的坐标参照。这正是组件容器上经常出现一个看似没有效果的 `position: relative` 的原因。
 
-你可能会想：“这很酷，但我已经可以用 margin 来移动元素了！区别是什么？”
+## 层叠行为
 
-**最大的区别是 `position` 不会影响布局。** 当我们给元素应用 margin 时，它可能会影响许多其他元素，甚至导致它们一起移动。但当我们用 top/left/right/bottom 推动一个相对定位元素时，这种位移发生在所有布局计算*之后*。因此，其他东西不会移动。
+`z-index: auto` 的相对定位盒子不会建立自己的层叠上下文；给它一个整数 `z-index` 才会建立：
 
-在这个 playground 中比较它们：
-
-```html
-<style>
-  .with-margin {
-    margin-top: 20px;
-  }
-  .with-position {
-    position: relative;
-    top: 20px;
-  }
-</style>
-
-<section>
-  Natural
-  <div class="pink box"></div>
-  <div class="box"></div>
-  <div class="box"></div>
-</section>
-<section>
-  “margin-top”
-  <div class="pink box with-margin"></div>
-  <div class="box"></div>
-  <div class="box"></div>
-</section>
-<section>
-  “top”
-  <div class="pink box with-position"></div>
-  <div class="box"></div>
-  <div class="box"></div>
-</section>
+```css
+.toolbar {
+  position: relative;
+  z-index: 1;
+}
 ```
 
-无论我们使用相对定位和 `top`，还是使用 `margin-top`，粉色盒子最终都会出现在同一个位置（比自然位置低 20px）。不过使用 `margin-top` 时，粉色盒子下面的黑色盒子也会一起被挤下去，就像一排汽车被迫倒车给卡车转弯让路。
+当后代要与工具栏外部的内容竞争绘制顺序时，这一区别非常重要。后文会详细讲解层叠上下文。
 
-类似地，当块级项目没有指定宽度时，如果 `margin-left` 增大，它们可能会动态缩小。另一方面，`left` 会在不改变项目尺寸的情况下移动项目。
+## 选择合适的工具
 
-```html
-<style>
-  .with-margin {
-    margin-left: 40px;
-  }
-  .with-position {
-    position: relative;
-    left: 40px;
-  }
-</style>
+以下情况适合使用相对定位：
 
-<section>
-  “margin-left”
-  <div class="pink box with-margin"></div>
-</section>
-<section>
-  “left”
-  <div class="pink box with-position"></div>
-</section>
-```
+- 元素应保留原空间，但需要视觉上的微调；
+- 组件需要为绝对定位后代提供包含块；
+- 定位盒子需要局部 `z-index`。
 
-注意右侧列的盒子如何“渗出”容器，而左侧列的盒子会变窄。
+如果周围布局应当跟着变化，应使用 margin、padding、Flexbox 或 Grid。面向动画的移动可使用 `transform: translate(...)`；不过 transform 对包含块、层叠和命中测试的影响不同。
 
-哪一种更好？这取决于具体情况！有时你希望独立移动某个项目，有时你希望它保持“感知上下文”。还有第三种选择，也就是使用 transform，我们会在[课程后面](https://courses.joshwcomeau.com/css-for-js/08-animations/01-transforms)学到。
-
-最后，需要注意的是，相对定位可以应用于*块级元素和行内元素*。这让我们能够微调行内元素的位置，而用其他方式很难做到。
-
-```html
-<style>
-  strong {
-    position: relative;
-    top: -4px;
-  }
-</style>
-
-<p>
-  This paragraph has some bolded text, and it <strong>appears to float</strong> a bit!
-</p>
-```
-
-相对定位打开了一些有趣的门，不过我们才刚开始接触这种布局模式。接下来看看另一个变体。
-
+规范模型见 [CSS Positioned Layout](https://www.w3.org/TR/css-position-3/)。

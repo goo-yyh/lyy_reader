@@ -1,133 +1,142 @@
-# 选择
+# Select 选择控件
 
-Source: https://courses.joshwcomeau.com/css-for-js/03-components/19-workshop-select
+只要条件允许，具有自定义外观的选择控件就应保留原生 `<select>` 的行为。原生控件已经提供键盘交互、移动端选择器、表单参与能力和无障碍语义，而从头正确重建这些能力的成本很高。
 
-下一个在名册上,a `Select` 组件。
+![带自定义箭头的选择控件](../../images/04_modern_component_architecture_18_02_screenshot_of_a_stylized_select_tag.png)
 
-> 一个有用的提示
->
-> 这项工作最具挑战性的部分是: `<select>` 标记有一个内置的chevron。 为了使用 `<Icon>` 已经提供,我们需要隐藏这个默认字符!
->
-> 读取提示 :
->
+## 保留原生控件
 
->
-> 我们学到的 [in Module 2](https://courses.joshwcomeau.com/css-for-js/02-rendering-logic-2/18-hidden-content#opacity),则 `opacity` 属性允许我们使元素隐形。 与 `display: none`然而,元素并没有从 DOM。我们仍然可以聚焦并点击元素,好像它可见一样!
->
-> 所以:一个可能的解决办法就是让本地人 `<select>` 无形元素 `opacity`,并将其堆放在我们自定义的用户界面前,以便它仍然收到点击。
-
-> 视频跳过 。
-
-[View the solution code on Github](https://github.com/css-for-js/mini-component-library/blob/solution/src/components/Select/Select.js)
-
-> 一个重要的更正
->
-> 在视频中,我漏掉了一个非常重要的宣言:
->
-> ```js
-> const NativeSelect = styled.select`
->   position: absolute;
->   top: 0;
->   left: 0;
->   width: 100%;
->   height: 100%;
->   opacity: 0;
->   appearance: none;
-> `;
-> ```
->
-> 在萨法里 `<select>` 标记有默认的高度,不能被覆盖 `height` 属性。 那个 `appearance` 属性删除此限制。
->
-> 若不使用 CSS 预处理器,您可能希望使用 `-webkit-appearance` 改为 `appearance`编辑 `appearance` 属性是 [supported in Safari 15.4+](https://caniuse.com/css-appearance)但还有很多人在Safari的旧版本上
-
-影片中的重要内容:
-
-## 甜点
-
-一般来说,开发者在设计时选择两种策略之一。 `<select>` 元素 / 创建单选输入 :
-
-1. 带土生土长
-  
-  <select>
-  
-  元素和样式,承认某些事物(如图标)不能定制,并且会因平台而异
-2. 完全从零开始建造,这是在考虑移动装置和无障碍时面临的一项艰巨挑战
-
-对于像 `<select>` 和 `<input type="file">`,第三个选项存在: 我们可以保留原生输入,但设置为隐形. 我们可以创建任何我们想要的演示文稿,当用户点击窗体控件时,真正的输入就会被激活,保留这些元素带来的巨大的跨平台,可访问的UX.
-
-## 相邻的兄弟姐妹组合器
-
-CSS 提供一种基于兄弟姐妹的元素样式方法: [the adjacent sibling combinator](https://developer.mozilla.org/en-US/docs/Web/CSS/Adjacent_sibling_combinator).
-
-这样,当真正的元素被聚焦时,我们就能够样式化我们的演示元素:
+一种实用做法是用 `appearance: none` 移除平台自带的视觉外观，再添加一个装饰性箭头：
 
 ```jsx
-const NativeSelect = styled.select`
-  /* styles */
+import { useId } from 'react';
+import styled from 'styled-components';
+
+function Select({
+  id,
+  label,
+  children,
+  ...delegated
+}) {
+  const generatedId = useId();
+  const selectId = id ?? generatedId;
+
+  return (
+    <Field>
+      <Label htmlFor={selectId}>{label}</Label>
+      <Control>
+        <NativeSelect id={selectId} {...delegated}>
+          {children}
+        </NativeSelect>
+        <Chevron viewBox="0 0 20 20" aria-hidden="true">
+          <path d="m5 7.5 5 5 5-5" />
+        </Chevron>
+      </Control>
+    </Field>
+  );
+}
+
+const Field = styled.div`
+  display: grid;
+  gap: 0.375rem;
+  width: min(100%, 20rem);
 `;
 
-const PresentationalBit = styled.div`
-  ${NativeSelect}:focus + & {
-    outline: 1px dotted #212121;
-    outline: 5px auto -webkit-focus-ring-color;
+const Label = styled.label`
+  font-weight: 600;
+`;
+
+const Control = styled.div`
+  position: relative;
+  color: hsl(220deg 20% 20%);
+`;
+
+const Chevron = styled.svg`
+  position: absolute;
+  top: 50%;
+  inset-inline-end: 0.75rem;
+  width: 1.25rem;
+  height: 1.25rem;
+  pointer-events: none;
+  transform: translateY(-50%);
+
+  path {
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+`;
+
+const NativeSelect = styled.select`
+  box-sizing: border-box;
+  display: block;
+  width: 100%;
+  min-height: 2.75rem;
+  padding-block: 0.625rem;
+  padding-inline: 0.75rem 2.75rem;
+  border: 1px solid hsl(220deg 15% 65%);
+  border-radius: 0.5rem;
+  appearance: none;
+  background: white;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+
+  &:focus-visible {
+    outline: 3px solid hsl(245deg 80% 70%);
+    outline-offset: 2px;
   }
 
-  ${NativeSelect}:hover + & {
-    color: ${COLORS.black};
+  &:disabled {
+    cursor: not-allowed;
+    opacity: 0.6;
+  }
+
+  &:disabled + ${Chevron} {
+    opacity: 0.6;
   }
 `;
 ```
 
-请注意,在保持单一的样式来源方面,我们仍然遵循同样的最佳做法;所有影响样式的样式 `PresentationalBit` 仍然保存在相关的样式元素中。
+使用时，标签和选项仍然采用普通 HTML：
 
-还有 [*general* sibling combinator (~)](https://developer.mozilla.org/en-US/docs/Web/CSS/General_sibling_combinator),它的工作原理大致相同,但不需要元素直接相邻.
+```jsx
+<Select label="Sort by" name="sort" defaultValue="popular">
+  <option value="popular">Most popular</option>
+  <option value="newest">Newest</option>
+  <option value="price-low">Price: low to high</option>
+</Select>
+```
 
-(最后,命令很重要: `div ~ p` 只会影响 `p` 标签来了 *after* `div` 标记。 )
+原生 [`<select>` 元素](https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/select)仍是实际交互表面。SVG 只负责装饰，因此用 `aria-hidden="true"` 把它排除在无障碍树之外，并用 `pointer-events: none` 防止它拦截点击。
 
-> 恢复本地选择
->
-> 几个学生写到,说他们找到了实现设计的方法 而没有隐藏本地人 `<select>`.
->
-> 通过应用 `appearance: none`默认的chevron被剥离。 然后我们可以包括我们自己的 `<Icon>` ,并让它绝对位置 坐在前面 `<select>`.
->
-> 这种方法行之有效,但有些方面需要意识到:
->
-> - 因为
->
->   <Icon>
->
->   正在坐着
->
->   在前面 :
->
->   会 议 日 程 和 议 程
->
->   <select>
->
->   ,它有可能阻断点击,如果用户碰巧点击图标所在的位置。 我们可以通过应用来解决这个问题
->
->   指针事件: 无
->
->   我们将会更多地了解这个地产
->
->   模块9
->
->   .
-> - 因为
->
->   <select>
->
->   用于布局计算,它将根据最长选项的长度拉长(而不是根据当前选定的选项进行动态调整大小)。 这不一定是一个问题,但它是值得注意的。
-> - 外观
->
->   有相当好的浏览器支持, 虽然它缺少 Internet Explorer。 如果你没有使用预处理器,你会想要包含
->
->   - 网球出现
->
->   属性,以拉动浏览器支持
->
->   从~88%到~98%
->
->   .
->
-> 但是,这是一个绝对有效的 解决问题的办法!
+## 相邻兄弟选择器
+
+规则 `&:disabled + ${Chevron}` 使用了[相邻兄弟组合器](https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/Selectors/Next-sibling_combinator)，它会选中紧跟在禁用 `NativeSelect` 后面的 `Chevron`。
+
+元素顺序是这条选择器约定的一部分：
+
+```html
+<select disabled></select>
+<svg></svg>
+```
+
+`+` 只匹配紧邻的下一个兄弟元素，而且只能向后选择。通用兄弟组合器 `~` 可以匹配后面任意一个兄弟元素，但同样不能选择前面的元素。
+
+## 为什么不替换整个控件
+
+如果用普通 `div` 从头重建选择控件，就必须重新实现打开和关闭、键盘导航、输入字符快速定位、焦点管理、移动端行为、表单值、禁用状态以及无障碍关系。某些产品确实有原生控件无法满足的需求，但这时面对的是一个完整的交互组件项目，而不是样式捷径。
+
+另一种方案是让原生选择框透明，并覆盖在自定义视觉层之上。这样可以保留原生交互，却需要在两层之间同步显示值和状态。只要设计允许，直接为原生控件设置样式会更简单。
+
+## 练习
+
+为组件补充必填、禁用、无效和帮助文字状态，并检查以下各项：
+
+1. 点击箭头也能打开原生选择器。
+2. 控件可以用键盘操作，并始终保留清晰可见的焦点指示。
+3. 辅助技术会把标签与选中值一起读出。
+4. 提交表单时会包含该控件的值。
+5. 很长的选项文字不会与装饰箭头重叠。

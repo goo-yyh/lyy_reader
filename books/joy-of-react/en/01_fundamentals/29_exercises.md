@@ -1,7 +1,5 @@
 # Exercises
 
-Source: https://courses.joshwcomeau.com/joy-of-react/01-fundamentals/07.05-conditional-exercises
-
 ## Supporting screen readers
 
 We've used JavaScript operators to conditionally render a green circle next to online users' names, but there's a problem: what happens when someone visits our application using a screen reader?
@@ -48,16 +46,10 @@ Your task is to use this component to add the suffix “(Online)” after the na
 **Acceptance Criteria:**
 
 - Users who are online should have the text “(Online)” added after their names.
-- The
-  
-  VisuallyHidden
-  
-  component should be used to make sure that this text isn't shown visually.
+- The VisuallyHidden component should be used to make sure that this text isn't shown visually.
 - Users who are offline should not be affected.
 
 **Solution:**
-
-> Video skipped.
 
 > Solution code
 >
@@ -76,8 +68,6 @@ Your task is to use this component to add the suffix “(Online)” after the na
 >   );
 > }
 > ```
-
-If you'd like to learn more about this component, and see a “souped up” version with the ability to toggle visibility in development mode, check out [the VisuallyHidden snippet](https://www.joshwcomeau.com/snippets/react-components/visually-hidden/) on my blog.
 
 > VisuallyHidden vs. aria-label
 >

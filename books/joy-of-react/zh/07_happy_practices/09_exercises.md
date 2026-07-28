@@ -1,198 +1,147 @@
-# 练习
+# 练习：组合页眉操作
 
-Source: https://courses.joshwcomeau.com/joy-of-react/05-happy-practices/04.01-lifting-content-up-exercises
+一个艺术品商店包含如下组件层级：
 
-## 艺术存储
+- `App`
+- `Header`
+- `CartButton`
 
-在下面的沙盒里,我们正在为一位艺术家建造一家电子商务商店.
+`App` 拥有购物车状态，`Header` 则控制页眉操作出现的位置。请使用组合，让 `App` 创建购物车操作，同时保持其 DOM 输出位于页眉内部。
 
-车头有一个可爱的购物车按钮,而该按钮有一个徽章,随着用户开始在他们的推车中添加项目而递增:
+## 要求
 
-这些组成部分的结构分为以下几类:
+- `App` 应创建 `CartButton` 元素。
+- 渲染后的购物车控件必须仍位于 `<header>` 内。
+- `Header` 应暴露命名内容插槽，而不是理解购物车状态。
+- 购物车更新应使用函数式状态 setter。
+- 购物车控件必须使用导航语义，并暴露无障碍名称。
+- 额外目标：每当项目数量变化时重新启动徽标动画，并尊重减少动态效果偏好。
 
-- 应用
-- 页眉
-- Cart 按钮
+## 解答
 
-利用我们之前学到的教训 调整事物的结构 `App` 拥有 `CartButton` 组件,不修改 DOM 整个结构
+```jsx
+// App.js
+import React from 'react';
 
-**Acceptance Criteria:**
+import CartButton from './CartButton';
+import Header from './Header';
+import Shop from './Shop';
 
-- 那个
-  
-  <CartButton>
-  
-  元素应当为
-  
-  应用
-  
-  组成部分,而不是
-  
-  <Header>
-  
-  .
-- 那个 DOM 结构不应受到影响(推车按钮仍应是
-  
-  <header>
-  
-  DOM 节点).
-- 奖金 :
-  
-  用我们学到的
-  
-  “杠杆”课程
-  
-  ,更新代码,以便当数字发生变化时,“淡出”动画检索器:
+function App({ paintings }) {
+  const [cartItems, setCartItems] =
+    React.useState([]);
 
-**Solution:**
+  function addToCart(item) {
+    setCartItems((current) => [
+      ...current,
+      item,
+    ]);
+  }
 
-> 视频跳过 。
+  return (
+    <>
+      <Header
+        actions={
+          <CartButton
+            numOfItems={cartItems.length}
+          />
+        }
+      />
+      <Shop
+        paintings={paintings}
+        onAddToCart={addToCart}
+      />
+    </>
+  );
+}
 
-**Note:** 在这段视频中,我分享我的解决方案,但我也谈到了这个解决方案是否是 *actually a good idea or not*即使你没有问题地解决了这场演习 我建议检查下半场录像
+export default App;
+```
 
-> 解决方案代码
->
+```jsx
+// Header.js
+function Header({ actions }) {
+  return (
+    <header className="site-header">
+      <a
+        href="/"
+        className="site-brand"
+      >
+        Pintor Famoso
+      </a>
+      <div className="header-actions">
+        {actions}
+      </div>
+    </header>
+  );
+}
 
->
-> ```jsx
-> // App.js
-> import React from 'react';
->
-> import Shop from './Shop';
-> import Header from './Header';
-> import CartButton from './CartButton';
->
-> function App() {
->   const [cartItems, setCartItems] = React.useState(
->     []
->   );
->
->   function addToCart(item) {
->     setCartItems([...cartItems, item]);
->   }
->
->   return (
->     <>
->       <Header
->         actions={
->           <CartButton
->             numOfItems={cartItems.length}
->           />
->         }
->       />
->
->       <Shop
->         paintings={DATA}
->         addToCart={addToCart}
->       />
->     </>
->   );
-> }
->
-> const DATA = [
->   {
->     id: 'summer-jubilee',
->     title: 'Summer Jubilee',
->     caption: 'Oil on canvas, 80" × 64"',
->     src: '/img/painting-01.jpg',
->     price: 12000,
->   },
->   {
->     id: 'spectacular-end',
->     title: 'A Spectacular End',
->     caption: 'Oil on canvas, 40" × 32"',
->     src: '/img/painting-02.jpg',
->     price: 4000,
->   },
->   {
->     id: 'crossing-the-chasm',
->     title: 'Crossing The Chasm',
->     caption: 'Oil on canvas, 32" × 24"',
->     src: '/img/painting-03.jpg',
->     price: 3600,
->   },
->   {
->     id: 'underneath',
->     title: 'Underneath',
->     caption: 'Oil on canvas, 40" × 32"',
->     src: '/img/painting-04.jpg',
->     price: 3000,
->   },
->   {
->     id: 'it-is-what-it-is',
->     title: 'It Is What It Is',
->     caption: 'Oil on canvas, 40" × 32"',
->     src: '/img/painting-05.jpg',
->     price: 6000,
->   },
-> ];
->
-> export default App;
-> ```
->
-> ```jsx
-> // Header.js
-> import React from 'react';
->
-> function Header({ actions }) {
->   return (
->     <header>
->       <h1>
->         Pintor Famoso
->         <span className="artist-title">
->           Abstract Expressionist
->         </span>
->       </h1>
->       {actions}
->     </header>
->   );
-> }
->
-> export default Header;
-> ```
->
-> ```jsx
-> // CartButton.js
-> import React from 'react';
-> import { ShoppingCart } from 'react-feather';
->
-> function CartButton({ numOfItems }) {
->   return (
->     <a href="/" className="cart-button">
->       <ShoppingCart />
->       {numOfItems > 0 && (
->         <span
->           key={numOfItems}
->           className="cart-number"
->         >
->           {numOfItems}
->         </span>
->       )}
->     </a>
->   );
-> }
->
-> export default CartButton;
-> ```
+export default Header;
+```
 
-## 更多信息
+```jsx
+// CartButton.js
+import { ShoppingCart } from 'react-feather';
 
-这种“提高内容”的概念在网上得到广泛报道,主要是作为可能改进业绩的一种方式。 如果你想更深入一些,我建议提供以下资源:
+function CartButton({ numOfItems }) {
+  const itemLabel =
+    numOfItems === 1 ? 'item' : 'items';
 
-- “在你的背景之前”
-  
-  从遗产 React 文档
-  
-  - 同一概念也包含在
-    
-    新设 React 文档
-    
-    但我实际上认为 遗留的文件 提供了更清晰的解释。
-- " 在你回忆录之前 "
-  
-  译者:丹·阿布拉莫夫
-- “优化再招标的简单手段”
-  
-  由肯特·多兹(Kent C.
+  return (
+    <a
+      href="/cart"
+      className="cart-button"
+      aria-label={
+        `Cart, ${numOfItems} ${itemLabel}`
+      }
+    >
+      <ShoppingCart
+        aria-hidden="true"
+        focusable="false"
+      />
+      {numOfItems > 0 && (
+        <span
+          key={numOfItems}
+          className="cart-number"
+          aria-hidden="true"
+        >
+          {numOfItems}
+        </span>
+      )}
+    </a>
+  );
+}
 
-请将这些资源视为可选资源,如果您 *want* 深入到这些东西。 这是绝对不需要的!
+export default CartButton;
+```
+
+```css
+@keyframes badge-enter {
+  from {
+    opacity: 0;
+    transform: scale(0.75);
+  }
+}
+
+.cart-number {
+  animation: badge-enter 200ms ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cart-number {
+    animation: none;
+  }
+}
+```
+
+`App` 拥有数量，因此由它创建 `CartButton`。`Header` 通过 `actions` 属性接收该元素，再把它放入页眉。这样既能保留 DOM 层级，也能避免布局组件依赖购物车数据。
+
+徽标对辅助技术隐藏，因为链接的无障碍名称已经包含数量。控件拥有直接购物车 URL，因此使用链接；如果同样外观的控件用于打开页内购物车抽屉，则应使用 `<button type="button">`。
+
+数量就是徽标的 key，因此每次数量变化都会创建新的徽标节点，并重新启动动画。购物车链接本身不会重新挂载，所以键盘焦点能够保持稳定。
+
+## 组合是否总是更好
+
+不是。如果 `Header` 永久负责产品的购物车导航，清晰的 `cartItemCount` 属性可能更简单。只有当页眉是可能接收不同操作的通用布局时，才更适合使用插槽。
+
+移动 JSX 的创建位置也不会自动优化渲染。这次重构改善的是职责与数据边界；任何性能结论都需要实际测量。

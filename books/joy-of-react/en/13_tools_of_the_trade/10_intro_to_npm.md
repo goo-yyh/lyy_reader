@@ -1,167 +1,79 @@
-# Intro to NPM
+# Package Management with npm
 
-Source: https://courses.joshwcomeau.com/joy-of-react/11-tools-of-the-trade/03.01-npm
+The npm command-line tool installs packages and manages a project's dependency metadata. The npm registry is the service from which packages are commonly downloaded. Other package managers can use the same registry, but a repository should normally use the manager indicated by its lockfile and `packageManager` field.
 
-NPM stands for “Node Package Manager”. It's a command-line tool that allows developers to download and manage dependencies. It comes bundled with Node.js, so you don't need to install anything. You get it for free by installing Node.js.
+## The package manifest
 
-The term "NPM" can also refer to the *NPM repository*, a library of over a million public JavaScript packages.
-
-When a new version of React is released, the React developers publish it to the NPM repository. Then, developers like you and me can install or update our projects using the NPM command-line tool.
-
-Let's talk about how to use the NPM command line tool.
-
-> Other CLI tools
->
-> When it comes to the NPM repository, there really isn't any competition. Pretty much everyone fetches their packages from the NPM repository.*
->
-> When it comes to the CLI tool, however, there are several competitors.
->
-> The most popular is called [Yarn](https://classic.yarnpkg.com/en/docs/cli/). It's essentially an alternative way to interface with the NPM repository.
->
-> Yarn rose to prominence by offering faster speeds and a more secure experience. In the years since, however, NPM has closed the gap, and offers many of the same features. Yarn, meanwhile, has adopted an advanced technology that isn't compatible with all NPM packages.
->
-> To keep things simple for us, we'll stick with the NPM CLI.
-
-## Manifest files
-
-Every project that uses NPM will have a central manifest file called `package.json`. Here's a quick example:
+`package.json` is a version-controlled manifest:
 
 ```json
 {
-  "name": "my-project",
+  "name": "reader-app",
+  "private": true,
+  "type": "module",
   "scripts": {
-    "dev": "parcel public/index.html",
-    "build": "parcel build public/index.html",
+    "dev": "vite",
+    "build": "vite build",
+    "test": "vitest run"
   },
   "dependencies": {
-    "react": "18.2.0",
-    "react-dom": "18.2.0",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0"
+  },
+  "devDependencies": {
+    "vite": "^7.0.0",
+    "vitest": "^3.0.0"
   }
 }
 ```
 
-The relevant thing here is the `dependencies` object. This file tracks which dependencies we've downloaded from the NPM repository. In this example, we've downloaded the `react` package version 18.2.0, as well as `react-dom` version 18.2.0.
+The exact versions here are illustrative; a real project should choose mutually compatible, supported releases. `dependencies` are required by the application at runtime or during deployment. `devDependencies` are needed to develop, test, or build it. The distinction can affect production installs and deployment systems even when a frontend bundler later excludes development tools from browser output.
 
-We can create a new `package.json` file by running the following command:
-
-```
-npm init
-```
-
-You'll be asked some questions. The answers don't really matter, and can easily be changed later. You can skip the questions by calling with a flag: `npm init -y`.
-
-**Depending on your tooling setup, you may or may not have to do this.** With Parcel, we do need to provide our own `package.json`. With Next.js (discussed in Module 6), this file is created for us automatically.
+`private: true` protects an application package from accidental publication. The `scripts` object defines stable project commands.
 
 ## Installing dependencies
 
-Once you have a `package.json` file, you can add a new dependency with the `npm install` command:
+Install a runtime dependency:
 
-```
-npm install some-package-name
-```
-
-When you run this command, the `npm` command-line tool will search the NPM repository for a package called `some-package-name`. If it exists, the latest version of that package will be downloaded.
-
-Unlike applications on your computer, **NPM dependencies are project-specific.** They aren't installed globally, they're downloaded into a local directory within the project called `node_modules`. In other words, dependencies aren't shared between projects. If you have 5 projects that all use React, you'll have 5 copies of the React dependency on your machine.
-
-In addition to downloading the package, this command will also update the project's `package.json` file, so that this dependency is tracked.
-
-You can install multiple dependencies at once by space-separating them. For example, with React, we need two distinct packages (`react` and `react-dom`), so we can do it like this:
-
-```
-npm install react react-dom
+```sh
+npm install react
 ```
 
-> devDependencies
->
-> The `package.json` manifest makes a distinction between “dependencies” and “devDependencies”.
->
-> A “devDependency” is a dependency that is used exclusively by the developer, but isn't shipped to the end user. For example, Babel is generally a devDependency, since it helps *generate* the final bundles, it isn't included *in* the bundles.
->
-> **This distinction doesn't really matter, though.**
->
-> It's helpful to remember that NPM and Node are primarily tools to build servers and API backends. In those contexts, it actually is important to distinguish between them, since it'll control which dependencies are downloaded to which computer.
->
-> From a front-end context, though, Node isn't the one deciding which dependencies get shipped to the end user. That's all decided by tools like Webpack, and Webpack doesn't care about our `package.json` configuration.
->
-> **Here's my advice:** Install everything as a dependency. Don't fuss with devDependencies at all. Your bundles will be the exact same size either way, there is zero practical effect.
+Install a development-only tool:
 
-## Reinstalling dependencies
-
-Every now and then, things get kinda funky.
-
-If you're experiencing weird bugs that don't make any sense, it can be helpful to blow away all of the third-party code and re-install it. This is the JavaScript version of "did you try turning it off and on again?".
-
-Here's the good news: because we're storing information about the dependencies in `package.json`, we can always fetch fresh copies from the NPM repository.
-
-First, delete the `node_modules` directory from the command line:
-
-```
-rm -rf node_modules
+```sh
+npm install --save-dev prettier
 ```
 
-Then, reinstall them with the following command:
+npm updates the manifest and lockfile, then places installed packages under `node_modules`. Do not edit `node_modules` or commit it: the directory is generated and can be recreated.
 
-```
+Version ranges such as `^19.0.0` express which future releases are acceptable. Changing a range is a project decision; the lockfile records the concrete resolved graph currently used.
+
+## Lockfiles and reproducible installs
+
+`package-lock.json` records exact direct and transitive dependency resolutions plus integrity data. Commit it with the manifest. Use one package manager and one corresponding lockfile so local development and CI resolve the same graph.
+
+For day-to-day dependency changes, use:
+
+```sh
 npm install
 ```
 
-The `npm` command-line tool will see that there are a bunch of dependencies listed in the `package.json` manifest, and that none of them are actually available. And so it'll create a new `node_modules` directory and download fresh copies of every listed dependency into it.
+For CI or a clean, reproducible install from an existing lockfile, use:
 
-## Lockfiles
+```sh
+npm ci
+```
 
-As you install dependencies, a new file will be created/updated: `package-lock.json`.
+`npm ci` requires the manifest and lockfile to agree, removes an existing `node_modules`, and does not rewrite dependency metadata. That makes drift fail visibly instead of being silently repaired.
 
-This is known as a *lockfile*. It will “lock” all of the dependencies in a project to a specific version.
+## Reviewing package changes
 
-This is a really important thing when working in a team. It guarantees that every developer on the team will have the exact same code in their `node_modules` folder. It produces a more-consistent experience between developers.
+A package can execute installation scripts and becomes part of the project's supply chain. Before adding or updating one:
 
-This might seem a bit strange… after all, aren't we *already* tracking the versions we use in our `package.json` file? Why do we need a second file to track this??
+1. Check its purpose, ownership, maintenance, license, and supported environments.
+2. Review the manifest and lockfile diff.
+3. Run tests, types, lint, and a production build.
+4. Treat automated vulnerability reports as leads: confirm whether the vulnerable path is reachable and whether the proposed upgrade is compatible.
 
-The lockfile is necessary for two reasons:
-
-1. The versions in
-  
-  package.json
-  
-  often have some “wiggle room”. They aren't always exact matches to a specific version (eg.
-  
-  18.1.2
-  
-  ). In general, they match against major versions (eg.
-  
-  18.x
-  
-  ).
-2. Our
-  
-  package.json
-  
-  only lists the
-  
-  direct dependencies
-  
-  used by our project, not any sub-dependencies.
-
-For example, when you install `react` and `react-dom`, you'll actually wind up downloading several other NPM packages, including:
-
-- js-tokens
-- loose-envify
-- object-assign
-- scheduler
-
-These packages are used internally by `react` and `react-dom`.
-
-This can go many levels deep. For example, that `js-tokens` package has its own set of ~10 dependencies. You might only install 5 or 10 top-level dependencies, and wind up with *hundreds* of packages in your `node_modules` folder. `package.json` doesn't track sub-dependencies at all.
-
-If you use a version control system like Git, you'll want to make sure that the lockfile is tracked. That way, when another developer installs the project on their local machine, it'll include the lockfile, and they'll wind up with the exact same dependencies.
-
-> Lockfiles are like Betta fish
->
-> Other CLI tools also have lockfiles. Yarn was actually the tool that introduced the idea: if you use Yarn, you'll wind up generating a local `yarn.lock` file. It serves the same purpose — locking the versions for every dependency in the dependency tree — but uses a different internal structure.
->
-> Both Yarn and NPM work great, and I can't think of any significant differences between them (by *significant*, I mean *things you would actually notice as a developer*). **The most important thing is to pick one and stick with it.**
->
-> If you alternate between NPM and Yarn, you'll wind up with `package-lock.json` *and* `yarn.lock`. This is not good. Lockfiles are like Betta fish; they don't work well together. The whole point of a lockfile is to guarantee identical versions between installs, but with two separate lockfiles, you lose that guarantee; they might contain slightly-different versions, if they were generated at different times.
->
-> That's why, in this course, we're sticking with NPM. It's not *better* than Yarn, but we need to pick one and stick with it, and I've chosen NPM.
+Use `npm exec tool` to run a project-local executable when needed. Be cautious with commands that fetch and execute an undeclared package by name; confirm the package and version first.

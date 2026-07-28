@@ -1,63 +1,70 @@
 # Component Libraries
 
-Source: https://courses.joshwcomeau.com/css-for-js/03-components/10-component-libraries
+A component library is a collection of reusable interface building blocks: buttons, form controls, dialogs, navigation patterns, layout primitives, and other elements that appear across a product.
 
-Over the past few years, it's become increasingly common for larger organizations to build a *component library*.
+The library may live inside one application, in a shared package used by several applications, or as an open-source project. Its value does not depend on its size. Even six carefully designed components can:
 
-A component library is a collection of generic, reusable components that can be dropped in to multiple applications. It's a way to ensure consistency between products, and it can help boost new development speed, since you have a suite of drop-in primitives and don't have to build everything from scratch.
+- keep repeated interactions and visual details consistent;
+- encode accessibility requirements once;
+- reduce duplicated implementation work;
+- make design and engineering vocabulary match;
+- provide a deliberate place for tests and documentation.
 
-There are many open-source component libraries out there. For example, the [Material component library](https://material.angular.io/) for Angular:
-
-In this module, we're going to explore this concept in depth, and learn how to build our own mini component library!
-
-> This module is for you!
->
-> Some of you might be thinking: “I'm not looking to build a massive open-source component library! I just want to improve my CSS to build small web apps. Will this module help me with that goal?”
->
-> The answer is a resounding **yes!** The methodology used by large corporations to structure their component libraries can benefit every single React/Angular/Vue/Svelte app out there. By thinking of the components we write in these terms, we produce better applications.
->
-> This doesn't mean that you need to spin up an entirely separate project, or open-source anything. The lessons in this module are applicable even if your “component library” is a half-dozen components sitting inside your side-project application.
+The goal is not to eliminate product-specific CSS. It is to centralize stable patterns while leaving application teams enough flexibility to compose them.
 
 ## Design systems and design tokens
 
-Over the past few years, component-driven frameworks like React have grown to be massively popular within the front-end web scene. A similar transformation has been happening in the design world.
+A **design system** is broader than a component library. It connects principles, visual foundations, interaction guidance, reusable design assets, coded components, documentation, and governance.
 
-A design system is essentially the "designer version" of a component library. Instead of a suite of React components, though, a design system is made up of a suite of vector graphics produced in tools like Figma or Sketch or Adobe Illustrator.
+Design and code often share the same component vocabulary. A designer assembles a mockup from Button, Dialog, and Combobox assets; a developer implements the same concepts with corresponding coded components.
 
-In many organizations, the two are linked; the design team has a design system with components like Button and Modal and Combobox, and the development team has a component library with those same elements. Designers combine their design components into mockups, and we can map those components neatly to our component library.*
+**Design tokens** give shared decisions stable names. Instead of scattering literal values throughout a codebase, define a constrained scale:
 
-Design systems also consist of *design tokens*. A lot of systems will specify scales for sizes or colors, and a design token is a value in that scale.
+```css
+:root {
+  --font-size-sm: 0.875rem;
+  --font-size-md: 1rem;
+  --font-size-lg: 1.25rem;
 
-We saw this in an earlier workshop. Rather than allow all possible font sizes under the sun, we might limit it to a smaller subset:
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
 
-- 0.75rem
-- 0.875rem
-- 1rem
-- 1.25rem
-- 1.5rem
-- 2.5rem
+  --color-accent: hsl(250deg 70% 55%);
+}
+```
 
-## CSS as a specialty
+Names communicate intent and make coordinated changes possible. A token should represent a meaningful design decision, not merely rename every arbitrary number.
 
-Some have said that as more and more organizations adopt the "component library" strategy, fewer and fewer developers will need to know CSS to do front-end dev work.
+## CSS remains a core skill
 
-Let's talk about it.
+A component library can reduce the amount of CSS an application developer writes for routine controls. It does not make CSS knowledge unnecessary.
 
-> Video skipped.
+Library authors need a particularly strong understanding of the cascade, layout, responsive behavior, browser differences, forced colors, reduced motion, and focus management. Library consumers still need enough knowledge to compose components, diagnose integration bugs, and recognize when an abstraction is being used outside its intended constraints.
 
-## Using a pre-existing component library
+Abstractions remove repetition; they do not repeal platform behavior.
 
-Should you use a third-party component library, like Google's Material Design library?
+## Build or adopt
 
-> Video skipped.
+Before building a primitive from scratch, consider whether a maintained library already solves its difficult behavior. Examples include:
 
-**Update:** Reach UI, the library we saw in this video, is no longer being actively maintained. Fortunately, there are plenty of other options for us to choose from!
+- [Radix Primitives](https://www.radix-ui.com/primitives/);
+- [React Aria](https://react-spectrum.adobe.com/react-aria/);
+- [Ariakit](https://ariakit.org/);
+- [Headless UI](https://headlessui.com/);
+- framework-specific libraries such as [Angular Material](https://material.angular.io/).
 
-Here are my current recommendations:
+Headless or unstyled primitives provide behavior and accessibility while allowing a product to supply its own appearance. Fully styled libraries can be faster to adopt but may be harder to align with a distinct visual system.
 
-- Radix Primitives
-- Headless UI
-- Ariakit
-- React Aria
+Evaluate a library with concrete questions:
 
-I share more information about these tools [in the Treasure Trove](https://courses.joshwcomeau.com/css-for-js/treasure-trove/012-component-libraries).
+1. Does keyboard and assistive-technology behavior follow the relevant interaction pattern?
+2. Can the markup remain semantic when styles are customized?
+3. Are focus, disabled, loading, error, and high-contrast states covered?
+4. Can tokens and themes be changed without fighting selector specificity?
+5. Does it work with the application's rendering model and framework version?
+6. Is the maintenance model acceptable for a long-lived dependency?
+7. Can individual components be imported without unnecessary code?
+
+Adopting a primitive does not transfer responsibility for the final product. Test the composed interface with the product's content, styles, routing, forms, and supported devices.

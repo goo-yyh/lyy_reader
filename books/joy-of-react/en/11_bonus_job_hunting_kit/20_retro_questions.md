@@ -1,384 +1,119 @@
-# Retro Questions
+# Legacy React Concepts in Interviews
 
-Source: https://courses.joshwcomeau.com/joy-of-react/bonus-job-hunting-kit/06-retro-questions
+Some codebases and interview question sets still use patterns that predate Hooks. The useful skill is translation: define the pattern, explain why it existed, identify where it still appears, and describe the current alternative without pretending that older code is automatically wrong.
 
-Remember this funnel diagram from earlier, showing the steps in a company's hiring process?
+## Presentational and container components
 
-![A funnel that starts wide and gets narrow, with 4 levels. “Submitted application”, to “Phone screen”, to “Interviews”, to “Offer”](../../images/11_bonus_job_hunting_kit_20_01_a_funnel_that_starts_wide_and_gets_narrow_with_4_levels_submitted_application_to.svg)
+This convention separates UI rendering from data access and orchestration:
 
-We haven't talked about the second step yet, the “Phone screen”.
+- a presentational component receives data and callbacks through props;
+- a container obtains data, owns workflow state, and passes the result down.
 
-Like all of the steps in the funnel, this step takes many different forms. Sometimes, it's not even done by phone! It can be done by Zoom, or in person, or even asynchronously by email.
-
-The idea with the phone screen is that the company wants to rule out any candidates that are not a good fit, so that they can schedule fewer interviews. They're typically conducted by someone in the HR department, rarely by developers.
-
-The tricky thing here is that the person conducting the phone screen, the “screener”, is tasked with evaluating our technical skills, but they usually don't actually know much about this stuff. They don't have the experience needed to suss out if we know what we're talking about or not. And so, instead, they come armed with a series of technical questions and an answer key. They ask the question and see if we mention some of the words from their answer key.
-
-These questions are often hopelessly out of date. They might've gotten them from their development team *years* ago. Or maybe they googled "React interview questions" and didn't notice that the post they found is from 2016.
-
-In this course, we focus on *modern* React. This is generally a good thing, but it does mean that you might not know how to answer phone-screen questions from earlier versions of React.
-
-So, in this lesson, I'm going to share some of the concepts that I've seen in phone screens. You don't need to fully understand these concepts, but hopefully this gives you enough context to pass any phone screens.
-
-## What's the difference between “Presentational” and “Container” components?
-
-In 2015, Redux co-creator Dan Abramov wrote a blog post which went viral, [Presentational and Container Components](https://medium.com/@dan_abramov/smart-and-dumb-components-7ca2f9a7c7d0).
-
-The blog post suggests a design pattern where components are split into two categories:
-
-- Presentational
-  
-  components render the UI, based on a set of props.
-- Container
-  
-  components manage the state and business logic for those components.
-
-For example, here's what this pattern might look like:
+The names are historical, but the design question remains useful: which component should know about this data source or business rule? Hooks and server/client boundaries give us more options, so modern code does not need to force every component into one of two categories.
 
 ```jsx
-function Counter({ count, increment }) {
+function CounterView({ count, onIncrement }) {
   return (
-    <button onClick={increment}>
+    <button onClick={onIncrement}>
       Current count: {count}
     </button>
   );
 }
 
-function CounterContainer() {
+function CounterFeature() {
   const [count, setCount] = React.useState(0);
 
-  function increment() {
-    setCount(count + 1);
-  }
-
   return (
-    <Counter
+    <CounterView
       count={count}
-      increment={increment}
-    />
-  );
-}
-
-export default CounterContainer;
-```
-
-This is a pretty silly example, since both components are so small, but it shows the pattern. One component is focused purely on the UI, the other component manages the logic and state.
-
-In practice, this pattern was most often used with Redux. The container components would pluck data out of Redux and pass it along to the presentational components.
-
-These days, this pattern isn't used very widely. Even its creator, Dan Abramov, no longer encourages it; instead, he suggests moving complex business logic into custom hooks.
-
-## What is a higher-order component?
-
-A higher-order component, often shortened to “HOC”, is a function that takes a component and wraps it in a new internal component. Typically, this is done to share some logic across multiple components.
-
-Here's an example:
-
-```jsx
-function withUser(WrappedComponent) {
-  return (props) => {
-    const { data } = useSWR('/api/user', fetcher);
-
-    return <WrappedComponent user={data} {...props} />
-  };
-}
-```
-
-The `withUser` function takes an input component, and produces a way to render that input component with some "locked-in" props.
-
-For example, maybe we have a `Dashboard` component. We can “lock in” the user like this:
-
-```jsx
-const DashboardWithUser = withUser(Dashboard);
-
-// We then render this element:
-<DashboardWithUser />
-
-// And, internally, it'll render:
-<Dashboard user={data} />
-```
-
-Then, when other components need the current user, we can re-use this HOC:
-
-```jsx
-const AccountSettingsWithUser = withUser(AccountSettings);
-
-// We then render this element:
-<AccountSettingsWithUser colorTheme="dark" />
-
-// And, internally, it'll render:
-<AccountSettings user={data} colorTheme="dark" />
-```
-
-If this is hurting your brain, you're not alone; HOCs were one of the most mind-melting parts of React.
-
-**Why did anyone do this?** HOCs were popular in the days before hooks. Back then, there was no obvious way to share logic between components, and so we had to get creative.
-
-Today, we can solve this problem in a much more straightforward way using *custom hooks.* I would build a `useUser` custom hook:
-
-```jsx
-function useUser() {
-  const { data } = useSWR('/api/user', fetcher);
-
-  return data;
-}
-```
-
-## Name at least 𝑛 lifecycle methods
-
-As we [briefly saw](https://courses.joshwcomeau.com/joy-of-react/03-hooks/00-introduction) in the course, React components used to be defined as JavaScript classes:
-
-```jsx
-class Button extends React.Component {
-  state = {
-    count: 0,
-  };
-
-  handleClick = () => {
-    console.log('Clicked!');
-    this.setState({ count: this.state.count + 1 });
-  };
-
-  render() {
-    return (
-      <button onClick={this.handleClick}>
-        {this.props.children}
-      </button>
-    );
-  }
-}
-```
-
-In addition to the custom methods we'd define on this class, like `handleClick` in this example, there were also several “lifecycle methods” we could define. React would then call these methods at specific times.
-
-We actually learned about one lifecycle method in the course, [componentDidCatch](https://courses.joshwcomeau.com/joy-of-react/05-happy-practices/11-error-boundaries). That method is called when the component throws an error.
-
-Here's another example:
-
-```jsx
-class App extends React.Component {
-  componentDidMount() {
-    console.log('Component mounted');
-  }
-
-  render() {
-    return (
-      <>
-        <h1>Hello World</h1>
-      </>
-    );
-  }
-}
-```
-
-The `componentDidMount` lifecycle method is called right after the component mounts.
-
-In a phone screen, I was asked to list at least 5 lifecycle methods. Here are the most common ones:
-
-- componentDidMount
-- componentWillUpdate
-  
-  (deprecated)
-- componentDidUpdate
-- render
-- componentWillUnmount
-- componentDidCatch
-
-You can view all of the lifecycle methods [in the React docs](https://react.dev/reference/react/Component).
-
-## What is a render prop?
-
-This is another hacky thing we had to do, before we had hooks!
-
-Here's what the pattern looks like:
-
-```jsx
-function ScrollPosition({ children }) {
-  const [scrollPosition, setScrollPosition] = React.useState(0);
-
-  React.useEffect(() => {
-    function handleScroll() {
-      setScrollPosition(window.scrollY);
-    }
-
-    window.addEventListener('scroll', handleScroll);
-
-    return () => {
-      window.removeEventListener('scroll', handleScroll);
-    };
-  }, []);
-
-  return children(scrollPosition);
-}
-
-function App() {
-  return (
-    <ScrollPosition>
-      {(scrollPosition) => {
-        return (
-          <p>
-            The user has scrolled by {scrollPosition} pixels.
-          </p>
-        );
-      }}
-    </ScrollPosition>
-  );
-}
-```
-
-The `ScrollPosition` component takes a single prop, `children`. Unlike most components, however, `children` is not a React element; instead, it's a function.
-
-When we render the `ScrollPosition` component, we *invoke* that `children` function with some sort of data. In this case, it's the `scrollPosition` state variable.
-
-The parent component `App` then supplies a function via the `children` prop, and that function is called with the data. We use the data to render a paragraph.
-
-The most common convention for render props is to use the `children` prop, but we can name the prop whatever we want. Some folks prefer to use the name `render`:
-
-```jsx
-function ScrollPosition({ render }) {
-  // ✂️ Everything else the same
-
-  return render(scrollPosition);
-}
-
-function App() {
-  return (
-    <ScrollPosition
-      render={(scrollPosition) => {
-        return (
-          <p>
-            The user has scrolled by {scrollPosition} pixels.
-          </p>
-        );
-      }}
+      onIncrement={() => setCount((value) => value + 1)}
     />
   );
 }
 ```
 
-Either way, it works the same way.
+Separate the components when the boundary improves reuse, testing, or comprehension—not to satisfy a label.
 
-Like we saw with Higher-Order Components, render props were used because there was no built-in way to share logic between components. And so we would create components like `ScrollPosition` or `WindowDimensions`, so that we could re-use these components whenever we needed this data.
+## Higher-order components
 
-These days, custom hooks generally offer a much nicer solution to this problem. I haven't needed to use render props in years.
-
-## How does React's synthetic events system work?
-
-So, this is something you might've actually noticed: React has its own custom events system.
-
-Suppose we have the following code:
+A higher-order component, or HOC, is a function that accepts a component and returns another component. Libraries used HOCs to inject shared data or behavior before Hooks were available, and existing APIs still expose them.
 
 ```jsx
-import React from 'react';
+function withCurrentUser(WrappedComponent) {
+  function ComponentWithCurrentUser(props) {
+    const user = useCurrentUser();
+    return <WrappedComponent {...props} user={user} />;
+  }
 
-function Counter() {
-  return (
-    <button
-      onClick={(event) => {
-        console.log('Event', event);
-      }}
-    >
-      Click me
-    </button>
-  );
+  ComponentWithCurrentUser.displayName =
+    `withCurrentUser(${WrappedComponent.displayName ||
+      WrappedComponent.name ||
+      'Component'})`;
+
+  return ComponentWithCurrentUser;
 }
-
-export default Counter;
 ```
 
-When the user clicks the button, we'll see something like this:
+Mention practical concerns: injected prop names can collide, wrappers add layers to the component tree, refs and static properties need deliberate handling, and TypeScript types can become complex. A custom Hook is usually clearer when the consumer can call it directly, but an HOC remains valid when an API must transform a component.
 
-![Screenshot of the browser console showing a 'SyntheticBaseEvent'](../../images/11_bonus_job_hunting_kit_20_02_screenshot_of_the_browser_console_showing_a_syntheticbaseevent.png)
+## Class lifecycle methods
 
-This is different from what we see when we add a click handler through vanilla JavaScript, with `window.addEventListener()`:
+Class components remain supported, though React recommends functions for new code. The [official `Component` reference](https://react.dev/reference/react/Component) is the current source of truth.
 
-![Screenshot of the browser console showing a 'PointerEvent'](../../images/11_bonus_job_hunting_kit_20_03_screenshot_of_the_browser_console_showing_a_pointerevent.png)
+Common methods and their roles:
 
-This is because React comes with a “synthetic” event system. It's a wrapper around the built-in event system.
+| Method | Purpose |
+| --- | --- |
+| `render` | Return the UI; it must stay pure. |
+| `componentDidMount` | Synchronize after the first commit. |
+| `componentDidUpdate` | Synchronize after relevant prop or state updates. |
+| `componentWillUnmount` | Undo subscriptions or other external work. |
+| `getSnapshotBeforeUpdate` | Read DOM information immediately before a commit. |
+| `componentDidCatch` | Record an error caught by an error boundary. |
+| `static getDerivedStateFromError` | Select fallback state after a descendant error. |
 
-**Why does React do this?** There's two big reasons:
+Methods prefixed with `UNSAFE_` are legacy and should not be recommended for new work. There is no universal one-to-one mapping from a lifecycle method to `useEffect`; Effects synchronize external systems, while many old lifecycle uses were derived calculations that belong during rendering.
 
-1. Browser Standardization.
-  
-  In the past, native events were slightly different between browsers. Synthetic events are the same no matter which browser is being used.
-2. Performance.
-  
-  React can bundle multiple event handlers across the application.
+## Render props
 
-Let's dig into that second point. Suppose we had something like:
+A render prop is a function prop that a component calls to decide what to render. The prop may be named `children`, `render`, or something domain-specific.
 
 ```jsx
-function App() {
+function CurrentPosition({ children }) {
+  const position = useScrollPosition();
+  return children(position);
+}
+
+function ProgressMessage() {
   return (
-    <>
-      <Counter />
-      <Counter />
-      <Counter />
-      <Counter />
-      <Counter />
-    </>
+    <CurrentPosition>
+      {({ y }) => <p>Scrolled {y} pixels</p>}
+    </CurrentPosition>
   );
 }
 ```
 
-We're rendering 5 instances of the `Counter` component, and each one listens for clicks with an `onClick` method. Rather than registering 5 event listeners with `addEventListener`, it can instead register a single “real” event listener, and re-use it across all 5 instances.
+Render props still work and can expose controlled rendering decisions. Custom Hooks are often simpler when only React logic is being shared. A component prop remains useful when the provider needs to own structure, timing, or state while the consumer supplies a visual fragment.
 
-**What are the drawbacks?** The biggest drawback is that it significantly increases React's file size.
+## React event objects
 
-There are “React-like” tools like Preact and Inferno that offer the same API as React, but with a much smaller file size. One of the ways they accomplish this is by not having a synthetic events system.
+React event handlers receive a React event object with a consistent interface. It exposes familiar fields such as `target`, `currentTarget`, `preventDefault()`, and `stopPropagation()`, plus `nativeEvent` when the underlying browser event is needed. The [official event-object reference](https://react.dev/reference/react-dom/components/common#react-event-object) documents the supported contract.
 
-Honestly, I'm not sure that React *should* have a synthetic event system. We don't really need React to do the standardization for us anymore, as browsers have coalesced around a standard event API. And the performance benefits are murky.
+Important modern details:
 
-Here's a sandbox with the code snippet from above, in case you wanted to explore:
+- Returning `false` does not stop propagation; call the relevant method.
+- `currentTarget` is the element whose React handler is running, while `target` is where the event originated.
+- React event objects are no longer pooled; `persist()` is retained but does nothing.
+- Delegation details are an implementation concern. Do not base application correctness on where React attaches native listeners.
 
-```html
-import React from 'react';
+## A durable answer format
 
-window.addEventListener('click', (event) => {
-  console.log('Real event:', event);
-})
+For any historical interview question:
 
-function App() {
-  return (
-    <button
-      onClick={(event) => {
-        console.log('Synthetic event', event);
-      }}
-    >
-      Click me
-    </button>
-  );
-}
+1. Give a one-sentence definition.
+2. Show the smallest accurate example.
+3. Explain the problem it solved at the time.
+4. Name the current alternative and its trade-off.
+5. Note whether the pattern still appears in maintained code.
 
-export default App;
-```
-
-> Event pooling
->
-> Here's a fun bit of trivia you can use to impress your interviewer.
->
-> In the past, React's synthetic event system was even more sophisticated. It used a “pooling” strategy to re-use event objects, a technique borrowed from game development.
->
-> React would keep a stash of old `SyntheticBaseEvent` objects in an array. When an event occurs (eg. user clicking a button), React would grab one of those old objects from the array, and edit it to fit the current situation. Once the event wraps up, it would go back in the array for next time.
->
-> React did this because it takes less time to modify an object than it does to create a brand-new object from scratch. It was a micro performance optimization.
->
-> As I've hopefully made clear in this course, these sorts of micro-optimizations very, very, very rarely make any sort of noticeable difference to the user experience. We're talking about a difference of *microseconds*.
->
-> Event pooling led to all sorts of bugs and confusing situations. For example, suppose you had some code like this:
->
-> ```jsx
-> <button
->   onClick={(event) => {
->     window.setTimeout(() => {
->       console.log(event);
->     }, 5000)
->   }}
-> />
-> ```
->
-> Do you see the potential issue with this code?
->
-> By the time the `console.log` runs, 5 seconds after the click, React might have already re-used the `event` object for a newer event! If we try to access the `<button>` with `event.target`, we'd instead get a totally different DOM node.
->
-> Event pooling was responsible for some really nasty and confusing bugs, for extremely minimal performance gains. And so, the system was retired. React no longer pools events.
+This demonstrates context and judgment instead of memorizing a list of obsolete terms.

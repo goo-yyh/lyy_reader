@@ -1,39 +1,19 @@
-# 表达式槽
+# 表达式插槽
 
-Source: https://courses.joshwcomeau.com/joy-of-react/01-fundamentals/02.01-expression-slots
+表达式插槽让 JSX 可以从字面文本切换到 JavaScript。它连接了静态标记与动态值。
 
-视频摘要
+## 核心行为
 
-- 内 JSX,我们在打开/关闭标记之间的内容被视为静态字符串。 如果我们尝试引用一个变量,它将打印变量名称本身,而不是它引用的值.
-- 我们可以创造
-  
-  表达式槽
-  
-  带有卷曲括号(
-  
-  {}
-  
-  ). 任何放在卷括号内的东西都将被视为纯度 JavaScript,而不是字符串。
-- 说到这里,没有什么规则 JSX。汇编过程不会检查它是否有效! 是信使,它把内容带给纯洁的人 JS 输出。
-- 因为 JSX 变成
-  
-  React创建元素 ()
-  
-  函数调用,我们会得到一个 JavaScript 如果我们尝试把一个语句放在那个槽中,则语法错误. 它必须是
-  
-  表达式
-  
-  .
+- JSX 开始与结束标签之间的普通内容会被当作静态字符串。如果直接写变量名，页面显示的会是变量名本身，而不是它引用的值。
+- 花括号（`{}`）可以创建表达式插槽。花括号里的内容会按 JavaScript 处理，而不是被视为字符串。
+- JSX 编译器不会替我们判断插槽中的业务逻辑是否合理；它只负责把内容转到编译后的 JavaScript。
+- JSX 最终会变成 `React.createElement()` 函数调用，因此插槽里必须放**表达式**。如果放入语句，生成的 JavaScript 会出现语法错误。
 
-> 视频跳过 。
+关于语句与表达式的区别，可以参考 JavaScript 入门模块中的[“语句与表达式”](../12_javascript_primer/03_statements_vs_expressions.md)。
 
-欲了解更多关于差异的信息 *statements* 和 *expressions*检查 [“Statements Vs. Expressions” lesson 👀](https://courses.joshwcomeau.com/joy-of-react/10-javascript-primer/02-statements-vs-expressions) 从 JavaScript 初标模块.
+## JSX 中的注释
 
-以上影片的沙盒如下:
-
-## 评论意见 JSX
-
-在 JSX,我们使用表达槽:
+在 JSX 中添加注释时，需要先创建表达式插槽：
 
 ```jsx
 const element = (
@@ -43,15 +23,15 @@ const element = (
 );
 ```
 
-我们特别需要使用多行注释语法(`/* */`)代替单行语法(`//`). 这是因为单行语法评论 *everything* 包括结束 `}` 为表达槽!
+这里必须使用多行注释语法（`/* */`），不能直接使用单行注释（`//`）。因为 `//` 会把该行剩余内容全部注释掉，其中也包括关闭表达式插槽的 `}`。
 
-![Code snippet with a double-slash comment, not working](../../images/01_fundamentals_06_01_code_snippet_with_a_double_slash_comment_not_working.png)
+![使用双斜线注释导致 JSX 无法工作的代码片段](../../images/01_fundamentals_06_01_code_snippet_with_a_double_slash_comment_not_working.png)
 
-## 属性表达式槽
+## 属性中的表达式插槽
 
-对动态属性值,我们可以使用相同的技巧!
+同样的机制也可以用于动态属性值。
 
-以下是一个例子:
+例如：
 
 ```jsx
 const uniqueId = 'content-wrapper';
@@ -63,9 +43,9 @@ const element = (
 );
 ```
 
-正如我们上文所看到的那样,尖锐的括号`{}`)让我们建立一个 *expression slot*。这次,我们正在创建一个插槽 值 `id` 属性。
+花括号为 `id` 属性的值创建了表达式插槽，因此 React 会读取变量 `uniqueId`，而不是把 `"uniqueId"` 当作固定字符串。
 
-以下是它如何编译:
+这段 JSX 会编译为：
 
 ```js
 const element = React.createElement(
@@ -77,7 +57,7 @@ const element = React.createElement(
 );
 ```
 
-比较一下,看起来是这样 *without* 表达式槽,当值为 `id` 已固定 :
+作为对比，如果 `id` 是固定值，就不需要表达式插槽：
 
 ```jsx
 const element = (
@@ -95,7 +75,7 @@ const compiledElement = React.createElement(
 );
 ```
 
-每当需要值为动态时,都可以使用属性表达槽. 我们可以放 *any valid JavaScript* 这里的表达式, 不仅仅是变量 :
+属性值需要动态计算时，可以在插槽中使用任何合法 JavaScript 表达式，而不仅限于变量：
 
 ```jsx
 const userEmail = 'sumeet@thegreat.com';
@@ -116,17 +96,18 @@ const compiledElement = React.createElement(
 );
 ```
 
-**Note that when we compile the code, it doesn't actually get *评估*.** We've written some logic which will turn that `userEmail` string into `"sumeet-thegreat.com"`, replacing the `@` character with a `-`, but that only happens when we *运行 * 代码。
+**编译代码时，表达式不会被求值。** `userEmail.replace('@', '-')` 会在运行时把字符串变为 `"sumeet-thegreat.com"`，但 JSX 编译阶段只会原样复制 `{` 与 `}` 之间的代码，并不会调用函数。
 
-何时 JSX 编译到 JS我们复制了所有的东西 `{` 和 `}`。我们不调用任何函数或运行任何逻辑。 这发生在以后,当处理 JavaScript 在浏览器中运行。
+这就是**编译时**与**运行时**的区别：
 
-这是区别于 *compile-time* (代码运行于浏览器之前发生的代码处理)和 *run-time* (浏览器中发生的代码执行).
+- 编译时：代码进入浏览器之前的转换过程。
+- 运行时：转换后的 JavaScript 在浏览器中真正执行。
 
-### 强迫类型
+### 类型转换
 
-跑步时 React 在表达槽中提供属性时,会根据需要自动转换类型。
+运行时，React 会在把表达式插槽中的值传给属性时，根据需要进行类型转换。
 
-例如,这两个要素是相同的:
+例如，下面两个元素效果相同：
 
 ```jsx
 // This works:
@@ -136,9 +117,9 @@ const compiledElement = React.createElement(
 <input required={true} />
 ```
 
-第一个例子是,我们正在设定 `required` 属性等于字符串 `"true"`。在第二个例子中,它等于 *boolean* 属性 `true`内。 HTML,值必须是字符串,所以布尔 `true` 转换为字符串 `"true"`.
+第一个 `required` 是字符串 `"true"`，第二个是布尔值 `true`。生成 HTML 时，布尔值会按属性规则处理。
 
-同样,我们可以通过数字或字符串来表示数字属性:
+数值属性也可以传字符串或数字：
 
 ```jsx
 // ✅ Valid
@@ -147,28 +128,24 @@ const compiledElement = React.createElement(
 <input type="range" min={1} max={20} />
 ```
 
-> 布尔属性
+> 布尔属性的简写
 >
-> 内 HTML,可以设置属性到 `true` 只指定密钥, 像这样:
+> HTML 允许只写属性名来表示真值：
 >
 > ```html
 > <input required>
 > ```
 >
-> 这一模式已在 JSX;这两个要素等同:
+> JSX 也支持同样的简写，下面两个元素等价：
 >
 > ```jsx
 > <input required />
 > <input required={true} />
 > ```
 >
-> 说实话,虽然, **I don't recommend doing this.** 我宁愿写出来,写出来 `required={true}`.
+> 为了减少歧义，这里更推荐显式写成 `required={true}`。
 >
-
->
-> 为了理解原因 我觉得值得考虑一下 JavaScript 当我们只提供钥匙,而不是价值。
->
-> 例如:
+> 原因在于，JavaScript 对象中“只写键名”的含义并不是把值设为 `true`：
 >
 > ```js
 > const name = 'Spot';
@@ -178,10 +155,6 @@ const compiledElement = React.createElement(
 > → { name: 'Spot' }
 > ```
 >
-> 当涉及到 JavaScript 对象, `{ name }` 等同为 `{ name: name }`,而不是 `{ name: true }`.
+> 在对象字面量中，`{ name }` 等价于 `{ name: name }`，而不是 `{ name: true }`。
 >
-> JSX 有点混合 HTML 和 JS,因此对于新的开发者来说,它可能含糊不清。 如果你看着 JSX 通过一个 HTML 镜片,你期望值是 `true`但是如果你通过一个 JavaScript 镜片,你会期望 值等于键。
->
-> 事实上,甚至有人谈到对“仅属性”语法的贬值。 JSX,消除这一模糊之处。 最终球队决定暂时保留,但如果这个将来被移除,我也不会感到惊讶.
->
-> 所以,为了让事情尽可能简单 和未来的防守, 我选择写出全部的事情, `required={true}`.
+> JSX 同时具有 HTML 与 JavaScript 的特征。站在 HTML 角度，`required` 自然表示 `true`；站在 JavaScript 角度，只写名称又像是在引用同名变量。显式写出 `required={true}` 可以避免初学者误解，也能让意图更清楚。

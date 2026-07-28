@@ -1,170 +1,169 @@
 # Rendering Strategies
 
-Source: https://courses.joshwcomeau.com/joy-of-react/06-full-stack-react/07-rendering-strategies
+“Server-rendered” does not say *when* the server produced the result or *how long* that result is reused. Keep three decisions separate:
 
-One of the very first things we did with Next was to build a “server timestamp”. We did this by rendering a date in the footer of our `layout.js` component, which is a Server Component:
+1. **Render time:** ahead of a request or during a request.
+2. **Reuse:** uncached, time-based, or invalidated on demand.
+3. **Delivery:** one complete response or progressively streamed chunks.
 
-If you try and deploy this project, however, something funky happens:
+A route can have a prerendered shell, cached data, and request-time personalized sections at the same time.
 
-Notice that the timestamp isn't changing, even when I refresh the page?
+## Prerendering and request-time rendering
 
-**Here's the deal:** When we're in “development mode”, Next always uses a “dynamic” SSR strategy. Each route is rendered on-demand, in response to the request.
+Prerendering creates output before a specific request, either during a build or during revalidation. The result can be served quickly and shared.
 
-In *“production* mode”, however, things work differently.
+Request-time rendering runs when a request arrives. It is required for values such as request cookies, headers, or truly fresh data.
 
-Earlier, we talked about several [different flavors of SSR](https://courses.joshwcomeau.com/joy-of-react/06-full-stack-react/01.02-taste-the-rainbow). We saw three different strategies:
+Development mode is optimized for iteration and can mask caching behavior. Use a production build and inspect its route summary when verifying a rendering strategy.
 
-1. “On-demand” SSR, where the HTML is generated per-request.
-2. “Static Site Generation”, where the HTML is generated for every route when the app is built.
-3. “Incremental Static Regeneration”, where each route is rendered on-demand for the first request, but the HTML is saved for future requests.
+## Two current Next.js caching models
 
-In the past, frameworks had to pick one strategy and use it for every route in the entire app. With Next, however, **it uses different strategies depending on the route.**
+Rendering and caching defaults changed across Next.js releases. First check the installed version and `next.config.*`.
 
-And so, for our “server timestamp” example, everything works fine in *development*, because it's doing the SSR dynamically, on-demand. But when we deploy the app, it uses the *production* build. And, for this particular route, Next opts for a “static” rendering strategy. The HTML is generated during the build, and the footer's timestamp is frozen in place.
+### Cache Components enabled
 
-When we build our app, Next tries to figure out the most optimal strategy for each route. The default behaviour is to use a “static” strategy, since it's more performant. It flips to a “dynamic” strategy if we're doing something that can't be calculated during the build (eg. trying to read the cookies for the request, accessing request headers, etc).
+Next.js 16 provides an opt-in model:
 
-To summarize:
+```js
+// next.config.mjs
+const nextConfig = {
+  cacheComponents: true,
+};
 
-- In development, Next always uses a “dynamic” on-demand SSR strategy
-- In production, Next will try to pick the optimal strategy on a route-by-route basis.
-- The
-  
-  default
-  
-  strategy is “static”, pre-generating all of the HTML during the build process.
-- Using certain Next APIs will cause Next to switch to a “dynamic” strategy for a particular route. For example, if we try to access the cookies, Next knows it needs to do the SSR dynamically, for every request.
-- Because our “Server timestamp” example doesn't use any of these APIs, Next can't tell that we want it to be done dynamically.
+export default nextConfig;
+```
 
-The good news is that we don't have to rely on Next to correctly infer our intention. We can explicitly tell it which strategy to use!
+With this model:
 
-## Switching rendering strategies
-
-We can instruct Next to use “on-demand” SSR for this route by exporting a special variable:
+- Pages are dynamic by default.
+- Next.js still prerenders every part of the tree that can complete synchronously into a static shell.
+- Uncached asynchronous work and request-time APIs must be placed behind `<Suspense>`.
+- Add `"use cache"` to functions or components whose results should be reused and included in the shell.
+- Older route exports such as `dynamic`, `revalidate`, and `fetchCache` are replaced by `"use cache"` and `cacheLife`.
 
 ```jsx
-// src/app/layout.js
-export const dynamic = 'force-dynamic';
+import { Suspense } from 'react';
+import { cacheLife } from 'next/cache';
+import { connection } from 'next/server';
 
-function RootLayout({ children }) {
+async function ProductDetails({ id }) {
+  'use cache';
+  cacheLife('hours');
+
+  const product = await db.product.findUnique({ where: { id } });
+  return <ProductCard product={product} />;
+}
+
+async function RequestTimestamp() {
+  await connection();
+  return <time>{new Date().toISOString()}</time>;
+}
+
+export default function Page() {
   return (
-    <html lang="en">
-      <body>
-        {children}
-        <footer>
-          Page rendered on{' '}
-          {new Date().toLocaleString()}
-        </footer>
-      </body>
-    </html>
+    <>
+      <Suspense fallback={<ProductSkeleton />}>
+        <ProductDetails id="featured" />
+      </Suspense>
+      <Suspense fallback={<span>Preparing timestamp…</span>}>
+        <RequestTimestamp />
+      </Suspense>
+    </>
   );
 }
 ```
 
-We can export this `dynamic` variable in any `page.js` or `layout.js` file. There are several valid values:
+The exact cached-function argument types should stay serializable. Request APIs such as `cookies()` and `headers()` cannot be read directly inside a normal `"use cache"` scope; read them outside and pass only the necessary value when that value is safe to cache.
 
-- auto
-  
-  (default) — Next will try and select the most optimal rendering strategy based on the code.
-- force-dynamic
-  
-  — Next will use “on-demand” server-side rendering.
-- force-static
-  
-  — Next will do the server-side rendering during the build, like a static site generator.
-- error
-  
-  — Similar to
-  
-  force-static
-  
-  , but will throw an error if the code tries to do dynamic things (eg. tries to access cookies).
+See [Cache Components](https://nextjs.org/docs/app/getting-started/partial-prerendering) and [`use cache`](https://nextjs.org/docs/app/api-reference/directives/use-cache).
 
-Note that you won't always need to set this value. In many cases, Next will correctly select the best approach. This configuration option is provided as an escape hatch, in situations like this where Next can't infer that it needs to switch to a dynamic rendering strategy.
+### Cache Components not enabled
 
-You can learn much more about this stuff [in the Next docs](https://nextjs.org/docs/app/api-reference/file-conventions/route-segment-config).
-
-## Dynamic Segments
-
-Earlier, we saw how to use [dynamic segments](https://courses.joshwcomeau.com/joy-of-react/06-full-stack-react/04.03-dynamic-segments) to create “catch-all” routes that will match a wide variety of URLs, capturing the value as a variable and making it available to our components.
-
-The example we used was a social network, where the URL took the format `/profile/[profileId]`.
-
-![Screenshot of a social media profile](../../images/08_full_stack_react_24_01_screenshot_of_a_social_media_profile.png)
-
-When we use dynamic segments, Next will automatically switch to an “on-demand” rendering strategy.
-
-This makes sense, when we think about it. With the “pre-compiled” SSG? strategy, we need to create HTML files for every possible URL, and we can't do that if part of the URL is dynamic and could be anything!
-
-That said, there are other situations in which the universe of possibilities isn't enormous.
-
-For example, our [Screen Saver exercise](https://courses.joshwcomeau.com/joy-of-react/06-full-stack-react/04.04-routing-exercises#screensaver). We're using a dynamic segment there, but there are only 140 named HTML colors. In theory, we *could* pre-render all of those HTML files at build-time, for optimal performance!
-
-We can do this with the help of the `generateStaticParams` function:
+Without `cacheComponents`, the previous App Router model remains available. In current Next.js versions, `fetch` is not persistently cached by default; opt in explicitly:
 
 ```jsx
-import React from 'react';
+const response = await fetch('https://api.example.com/products', {
+  cache: 'force-cache',
+});
+```
 
-import ScreenSaver from '../../components/ScreenSaver';
+For time-based revalidation:
 
-async function ScreenSaverExercise({ params }) {
-  const { color } = await params;
+```jsx
+const response = await fetch('https://api.example.com/products', {
+  next: { revalidate: 3600 },
+});
+```
 
-  return (
-    <main className="screen-saver-wrapper">
-      <ScreenSaver color={color} />
-    </main>
-  );
-}
+For request-time data:
 
-const COLORS = [
-  "AliceBlue",
-  "AntiqueWhite",
-  "Aqua",
-  // ...
-  "WhiteSmoke",
-  "Yellow",
-  "YellowGreen",
-];
+```jsx
+const response = await fetch('https://api.example.com/stock', {
+  cache: 'no-store',
+});
+```
 
-export function generateStaticParams() {
-  return COLORS.map((color) => ({
-    color,
+Route segment exports are still available in this model:
+
+```jsx
+export const dynamic = 'force-dynamic';
+```
+
+Use route-wide configuration sparingly. Per-operation caching makes mixed routes easier to reason about. The [previous caching model guide](https://nextjs.org/docs/app/guides/caching-without-cache-components) documents the exact behavior.
+
+## Dynamic route segments
+
+A dynamic pathname such as `app/products/[id]/page.jsx` does not automatically mean that every value must be rendered at request time. If a finite set is known ahead of time, return it from `generateStaticParams`:
+
+```jsx
+export async function generateStaticParams() {
+  const products = await listProducts();
+
+  return products.map((product) => ({
+    id: product.id,
   }));
 }
 
-export default ScreenSaverExercise;
+export default async function ProductPage({ params }) {
+  const { id } = await params;
+  const product = await getProduct(id);
+
+  return <ProductCard product={product} />;
+}
 ```
 
-Next expects `generateStaticParams` to return an array containing data about all valid dynamic segments. In this case, the produced array would look like this:
+During `next build`, Next.js calls `generateStaticParams` before rendering the corresponding pages. `params` in the page is asynchronous in current Next.js.
 
-```json
-[
-  { "color": "AliceBlue" },
-  { "color": "AntiqueWhite" },
-  { "color": "Aqua" },
-  { "color": "Aquamarine" },
-  // ...and so on, for all 140 options
-]
+Decide what should happen for IDs not returned at build time. In the previous model, `dynamicParams = false` restricts the route to generated values:
+
+```jsx
+export const dynamicParams = false;
 ```
 
-During the build, Next will generate 140 HTML files, each one rendering the `ScreenSaverExercise` component with a different value for the `color` param, as specified by this array.
+With Cache Components, dynamic-route rules differ: `generateStaticParams` must return at least one value so the route can be validated. Check the current [`generateStaticParams` reference](https://nextjs.org/docs/app/api-reference/functions/generate-static-params) before applying older empty-array patterns.
 
-**We don't have to set the `dynamic` constant in this case.** By specifying `generateStaticParams`, we've given Next enough of a hint for it to use static generation.
+## Rendering is not persistence
 
-I took the liberty of creating and deploying this project. You can check it out for yourself here:
+Caching rendered output does not turn a local file or process variable into durable storage. A request-time route can still run on an ephemeral instance, and a prerendered route can still read from a durable database during revalidation.
 
-- Source code on Github
-- Deployed version on Vercel
+Choose storage based on correctness:
 
-You can learn much more about this function [in the Next docs](https://nextjs.org/docs/app/building-your-application/routing/dynamic-routes#generating-static-params).
+- Database or durable key-value store for application state.
+- Framework cache for reusable derived data or rendered output.
+- `React.cache` for deduplicating work within one server render.
+- Browser storage for device-local preferences that do not need server access.
 
-> Did it work?
->
-> You can tell if you've configured things correctly by inspecting the build output.
->
-> For example, when I deployed this screensaver app, it logged the following table:
->
-> ![Screenshot of the Next build output, showing individual SSG routes for each named HTML color](../../images/08_full_stack_react_24_02_screenshot_of_the_next_build_output_showing_individual_ssg_routes_for_each_named.png)
->
-> I see individual pages generated for each named HTML color, and the filled-in circle tells me that it's using SSG. Looks great! 💯
+These layers solve different problems and have different invalidation boundaries.
+
+## Verify the strategy
+
+Use evidence from the production environment:
+
+1. Run `next build` and inspect whether each route is static or dynamic.
+2. Start the build and make repeated requests.
+3. Log data-source calls in a safe test environment.
+4. Test after revalidation and after a new deployment.
+5. Verify streamed fallbacks over a throttled connection.
+6. Repeat on every Next.js upgrade.
+
+Do not infer production freshness from development mode. Make caching intent explicit, and document whether the project uses Cache Components.

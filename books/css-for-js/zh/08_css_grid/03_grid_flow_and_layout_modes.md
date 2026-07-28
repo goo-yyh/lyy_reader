@@ -1,90 +1,100 @@
-# Grid 流程和布局模式
+# 网格流与布局模式
 
-Source: https://courses.joshwcomeau.com/css-for-js/07-css-grid/04-grid-flow
-
-好吧,让我们创建一些网格!
-
-喜欢 Flexbox,我们可以启动 Grid 使用该模式的布局模式 `display` 属性 :
+`display: grid` 会改变一个元素布置其直接子元素的方式：
 
 ```css
-.wrapper {
+.container {
   display: grid;
 }
 ```
 
-当我们把一些东西丢进这个元素时会发生什么:
+该元素在父布局中仍像普通块级盒子一样参与布局；但在其内部，处于正常流的直接子元素会成为网格项目。
 
-这被称为 *implicit grid*我们还没有告诉引擎什么是行和列, 所以它有它自己的网格, 根据儿童的数量。
+## 网格内部发生了什么
 
-默认情况下,它为每个元素新建1行. 因为我们的网格父母有3个孩子, 我们最后会有一个1x3网格:
+网格项目会被“块化”：内联子元素在放置时会表现为网格级盒子。浮动和 `clear` 不再移动网格项目，`vertical-align` 也不能对齐它们。
 
-Grid 儿童![](../../images/08_css_grid_03_01_stem.png)Grid 结构![](../../images/08_css_grid_03_02_stem.png)
+每个普通网格项目都会为自己的内容建立独立格式化上下文。这种隔离有几个实际影响：
 
-*Heads up!* 这是互动部件之一。 或专注看变.
-
-隐形网格想要填充可用的空间 。 注意元素像流中块级元素一样横跨水平空间.
-
-如果我们给我们的网格固定高度, 我们注意到同样的行为与行:
+- 相邻网格项目的外边距不会折叠；
+- 网格项目的后代不会自动加入父网格；
+- 子元素溢出可能影响项目的内在尺寸，进而影响轨道尺寸。
 
 ```html
+<div class="gallery">
+  <article>
+    <h2>First card</h2>
+    <p>This paragraph is laid out inside the article.</p>
+  </article>
+  <article>
+    <h2>Second card</h2>
+    <p>The articles, not their descendants, are gallery grid items.</p>
+  </article>
+</div>
+
 <style>
-  .wrapper {
+  .gallery {
     display: grid;
-    height: 300px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1rem;
   }
 </style>
-
-<div class="wrapper">
-  <header>Hello World</header>
-  <section>Stuff here</section>
-  <footer>Copyright notice</footer>
-</div>
 ```
 
-因为我们的网格是300px高, 每一行最终是100px高。 我们网格中的每个元素默认跨越其单元格的整个宽度和高度.
+网格容器中的裸文本会被包在匿名网格项目中。由于没有可选择的元素，我们无法直接设置它的位置或样式。因此，应该用元素包裹有意义的文本。
 
-Grid 儿童![](../../images/08_css_grid_03_03_stem.png)Grid 结构![](../../images/08_css_grid_03_04_stem.png)
+## 自动放置
 
-## 检查网格
+没有显式位置的项目会进入自动放置算法。默认是按行推进：从行内起点到终点填满一行，再创建下一行。
 
-> 视频跳过 。
+```css
+.grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  grid-auto-flow: row;
+}
+```
 
-在这段视频中,我们看到如何使用 CSS Grid 网格结构可视化的devtools. 当我们的电网孩子不完全适应电网结构时,这一点尤其重要:
+`grid-auto-flow: column` 会改变主要搜索方向。网格会先填充每一列的各行，并按需创建隐式列；如果需要确定的行数，应同时定义 `grid-template-rows`。
 
-Grid 儿童![](../../images/08_css_grid_03_05_stem.png)Grid 结构![](../../images/08_css_grid_03_06_stem.png)
+```css
+.shelf {
+  display: grid;
+  grid-template-rows: repeat(2, 6rem);
+  grid-auto-flow: column;
+  grid-auto-columns: 10rem;
+}
+```
 
-**Update:** 在视频中,我提到Chrome的 Grid 探长与这个平台上的 Iframe 挣扎, 你可以通过刷新页面来修复它。 也可以通过关闭和重新打开devtools来修复它! 还是很烦人,但麻烦少了。
+加入 `dense` 后，算法可以回填前方空位：
 
-## Grid 自动流动
+```css
+.mosaic {
+  grid-auto-flow: row dense;
+}
+```
 
-目前为止,我们看到的所有网格都是1××n,其中n是孩子的数量. 我们最后只有一列和一列
+密集放置可能让后面的项目在视觉上出现在前面。它只适合顺序无关的内容，例如装饰性拼贴；不要用于步骤、消息、搜索结果或可用键盘操作的控件。
 
-如果我们想要横向而不是纵向地分配元素呢?
+## 显式放置与自动增长
 
-我们可以改变隐性网格的流向 `grid-auto-flow` 属性 :
+显式放置和自动放置可以共存。只定位特殊项目，其余项目继续自动排列：
 
-1
+```css
+.featured {
+  grid-column: span 2;
+}
+```
 
-2
+如果当前行没有连续两个单元格可用，自动放置游标会继续向后搜索并创建隐式行，而不会覆盖已占据的单元格。
 
-3
+## 检查不可见的结构
 
-4
+浏览器开发者工具中的网格叠加层可以显示：
 
-网格自动流量
+- 显式与隐式网格线编号；
+- 命名网格线与命名区域；
+- 轨道尺寸和间距；
+- 所选项目占据的区域。
 
-行( 默认)
-
-栏
-
-乍一看,感觉有点像 `flex-direction`但有关键区别
-
-真正独特的东西 Flexbox 这是双向的。 通过翻转 `flex-direction` 从 `row` 改为: `column`我们正在改变哪个轴是主轴,哪个轴是交叉轴。
-
-内 CSS Grid,不存在"主轴"或"横轴". 这一概念并不存在.
-
-相反, CSS Grid 有行和列。 排行始终按照"块"轴线排列. 在英语和其他水平语言中,这是垂直轴. 排行总是堆在一起 列总是按照"内在"轴线(视距)排列.
-
-CSS Grid 在这方面,这就像流程布局。 行沿"块"轴分布,与"流"中的块级元素一样.
-
-当我们改变 `grid-auto-flow` 从 `row` 改为: `column`,我们并没有从根本上改变我们网格的方向;除了我们的网格会有多个列而不是多个行之外,一切都保持不变.
+叠加层用于验证心智模型，而不是取代它。如果项目出现在意外位置，应先判断原因是显式定位、自动放置顺序、跨轨道设置，还是意外生成的隐式轨道。

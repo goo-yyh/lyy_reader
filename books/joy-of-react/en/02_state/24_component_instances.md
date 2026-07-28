@@ -1,48 +1,19 @@
 # Component Instances
 
-Source: https://courses.joshwcomeau.com/joy-of-react/02-state/09-component-instances
+Function components are functions, but React still needs to distinguish every mounted occurrence of a component. “Component instance” is a useful conceptual label for that identity; it is not a public JavaScript object that application code can inspect.
 
-There's an important concept in React that is rarely discussed: whenever we render a component in React, we **create a component instance.**
+React associates state and Hook slots with a component's position in the rendered tree. Identity depends on the component type, its position among siblings, and its `key` when keys are present:
 
-A lot of the information online about component instances is very, very outdated; the most popular blog post on the topic is from 2016! React has changed *a ton* since then, and many things mentioned in the article just aren't true anymore.
+- Re-rendering the same type at the same position preserves its state.
+- Rendering the same component in two positions creates two independent state histories.
+- Changing the type or key at a position resets that subtree's state.
+- Removing the component unmounts it and releases the state associated with that identity.
 
-Let's dig into it.
+`useState` therefore does not store data inside the function or inside a React element object. React owns the data and returns the value associated with the component currently rendering.
 
-Video Summary
+The following application can mount and remove `Footer`. Removing it discards the state for that tree position, so a later mount starts again with the initial background color.
 
-**Note:** This video is particularly hard to summarize because it digs into two separate sandboxes. I *strongly* recommend watching the video, if you haven't already! It covers some very important stuff, and this summary doesn't do it justice.
-
-- When we create a state hook, where does that state actually live? Is it associated with the React elements, or stored in a centralized place?
-- The missing piece of information is called
-  
-  component instances.
-- Whenever we render a component for the first time, we “mount” the component. Mounting a component involves two steps:
-  
-  1. We evaluate the returned JSX and pass it onto React, so that React can create the corresponding DOM elements.
-  2. We create a
-    
-    component instance
-    
-    , a long-lived object that holds contextual information about this particular instance of the component.
-- The state is stored on this particular instance. When we write
-  
-  React.useState()
-  
-  , this code "hooks into" the instance, getting and setting state from the instance.
-- With conditional rendering, it's possible to
-  
-  unmount
-  
-  a component. When we unmount a component, we destroy the component instance, and any stored state is lost forever.
-- Component instances allow us to render multiple "copies" of the same component, and they each have their own internal state.
-
-> Video skipped.
-
-Here's the first sandbox from the video, the minimal React app:
-
-…And here's the second sandbox from the video, the more-complex application with toggleable footer.
-
-```html
+```jsx
 import React from 'react';
 
 function App() {
@@ -128,22 +99,21 @@ export default App;
 >
 > We're creating a `<Counter />` element, but we aren't *doing* anything with it. As a result, the `Counter` component won't actually be rendered. There will be no component instance, no `count` state variable, none of that.
 >
-> Elements are *descriptions* of what we want to create. In this case, we're describing a `Counter` with an initial value of `10`:
+> Elements are *descriptions* of what we want to create. Conceptually, this element contains the component type and its props:
 >
 > ```js
 > {
->   type: ƒ Counter,
+>   type: Counter,
 >   key: null,
->   ref: null,
 >   props: {
 >     initialValue: 10
->   },
->   _owner: null,
->   _store: {}
+>   }
 > }
 > ```
 >
-> In order to create a component instance, we have to render it:
+> React may add internal fields that differ by version and by development or production build. Treat an element as opaque; the important point here is that this object describes a component but does not contain a mounted component instance or its state.
+>
+> For React to establish mounted component identity, the element must be rendered and committed into a tree:
 >
 > ```jsx
 > import { createRoot } from 'react-dom/client';
@@ -152,6 +122,6 @@ export default App;
 > root.render(<Counter initialValue={10} />);
 > ```
 >
-> We're passing along this `<Counter />` description to React, so that React can make it real. React renders the `Counter` component, creating the instance in the process, and adds a `<button>` to the DOM.
+> Passing the `<Counter />` description to React lets it evaluate the component and, if that work is committed, associate Hook state with its tree position and add the resulting `<button>` to the DOM.
 >
-> In our day-to-day work with React, it's easy to forget that this is the root of all React applications. It's one of those “set it and forget it” things, it doesn't require any maintenance. But fundamentally, React elements don't do anything until we pass them to React to be rendered.
+> A React element is inert until a renderer processes it. Rendering work may also be restarted or discarded, so application code should rely on React's public state and lifecycle guarantees rather than on an imagined internal instance object.

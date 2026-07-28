@@ -1,68 +1,77 @@
-# Leveraging Keys
+# Keys as Element Identity
 
-Source: https://courses.joshwcomeau.com/joy-of-react/05-happy-practices/01-leveraging-keys
+Keys are best known for identifying items in a list, but their deeper purpose is to help React distinguish one rendered position from another. Changing a key tells React that the old subtree and the new subtree represent different identities.
 
-Video Summary
+## Restarting a CSS animation
 
-Let's suppose we're building a UI where we have a big displayed price, and it changes when the user selects a new plan:
-
-The transition between prices is a bit abrupt, and so we want to add a slick animation:
-
-We can accomplish this animation with a CSS keyframe animation. I've taken the liberty of creating an animation, but it isn't working properly. It's only running on page load, not when the plan is changed.
-
-CSS keyframe animations run ASAP, when either:
-
-- The DOM node is first created, or
-- The CSS class is added to an existing DOM node.
-
-This lesson is all about how to solve this problem. Below, you'll find a playground that contains all of the starter code you need. We review the code in depth in this video, so please review the video if you're not sure how it works.
-
-> Video skipped.
-
-Here's the playground from the video. Spend up to 15 minutes seeing if you can re-trigger the CSS keyframe animation whenever the `price` prop changes:
-
----
-
-Alright, let's talk about how I'd solve this problem today:
-
-Video Summary
-
-Here's what the solution looks like:
+Suppose a price should animate whenever its value changes:
 
 ```jsx
-// PriceDisplay.js
-function PriceDisplay({ price }) {
-  const formattedPrice = new Intl.NumberFormat('en-US', {
+const priceFormatter = new Intl.NumberFormat(
+  'en-US',
+  {
     style: 'currency',
     currency: 'USD',
-  }).format(price);
-  \n\
+  }
+);
+
+function PriceDisplay({ price }) {
+  const formattedPrice =
+    priceFormatter.format(price);
+
   return (
-    <div className={styles.wrapper}>
-      <div key={price} className={styles.animated}>
+    <p
+      className={styles.wrapper}
+      aria-live="polite"
+    >
+      <span
+        key={price}
+        className={styles.animated}
+      >
         {formattedPrice}
-      </div>
-    </div>
+      </span>
+    </p>
   );
 }
 ```
 
-We're adding a `key` to the element that applies the `animated` class. Somewhat miraculously, this does exactly what we need, and the code works perfectly!
+```css
+@keyframes price-enter {
+  from {
+    opacity: 0;
+    transform: translateY(0.25rem);
+  }
+}
 
-But how does this work?
+.animated {
+  animation: price-enter 300ms ease-out;
+}
 
-So far in this course, we've seen keys in scenarios like this:
+@media (prefers-reduced-motion: reduce) {
+  .animated {
+    animation: none;
+  }
+}
+```
+
+On the first render, React creates the span and the animation begins. When `price` changes, its key changes. React removes the old span and creates a new one, so the CSS animation starts again.
+
+The `aria-live` region announces a changed price without making the animation itself meaningful. The reduced-motion query removes movement for users who request it.
+
+## How React matches rendered work
+
+During reconciliation, React considers an element's parent position, type, and key. When those match the previous render, React can preserve the component state and reuse compatible DOM. When the type or key changes at that position, React resets the subtree and creates new DOM as needed.
+
+This is why stable list keys matter:
 
 ```jsx
-function App() {
+function ContactList({ contacts }) {
   return (
     <ul>
-      {data.map(contact => (
+      {contacts.map((contact) => (
         <ContactCard
           key={contact.id}
-          name={contact.name}
-          job={contact.job}
-          email={contact.email}
+          contact={contact}
         />
       ))}
     </ul>
@@ -70,165 +79,37 @@ function App() {
 }
 ```
 
-This is the most common use case for the `key` attribute. We need to add a key here, otherwise we'll get a console warning.
+The key associates each rendered card with the contact's stable identity, even when the array is reordered. An array index is safe only when item identity and order truly cannot change.
 
-Keys allow React to connect a specific ID with a specific React element and the associated DOM. When the data changes, React uses the keys to work out what DOM manipulation is required (whether we edit the contents of a DOM node, reorder the nodes, or destroy/recreate it).
+Keys are local to their parent, not global application IDs. React also consumes `key` itself; the component does not receive it as an ordinary prop. Pass a separate prop when the child needs the same identifier.
 
-**This is difficult to explain in the summary;** I suggest watching this video to get a clearer explanation!
+## Resetting a subtree deliberately
 
-In our `PriceDisplay` component, we're setting `key` equal to the price:
-
-```jsx
-<div key={price} className={styles.animated}>
-  {formattedPrice}
-</div>
-```
-
-Suppose that the price starts as `0`. That means the key is equal to `"0"` (keys *must* be strings, and so the number 0 is converted into a string).
-
-Then, let's suppose the price changes to `100`. The key updates to `"100"`.
-
-By changing the key, we're telling React that **this is a fundamentally-different element**. Instead of tweaking the existing DOM, it will replace it. The current `<div>` is removed from the DOM, and a brand new one is created. And because it's a new node, the animation runs again.
-
-When I first learned of this approach, it felt a bit sneaky to me. Keys are meant to help us render arrays, right? By using them in this way, are we taking advantage of some undocumented feature that could change in a future version of React?
-
-**Not at all.** It turns out, this is the approach that the React team [recommends we take](https://react.dev/learn/you-might-not-need-an-effect#resetting-all-state-when-a-prop-changes) to solve these sorts of problems.
-
-It's also not some clever trick; we're using keys in exactly the way they're intended to be used! Keys are a much more generic tool than we often think, and this is 100% a valid use case for them.
-
-> Video skipped.
-
-As discussed in the video above, here's the full solution:
+A changed key resets more than animation. It discards component state and recreates the relevant DOM:
 
 ```jsx
-// PriceDisplay.js
-function PriceDisplay({ price }) {
-  const formattedPrice = new Intl.NumberFormat('en-US', {
-    style: 'currency',
-    currency: 'USD',
-  }).format(price);
-
+function RecipientEditor({ recipient }) {
   return (
-    <div className={styles.wrapper}>
-      <div key={price} className={styles.animated}>
-        {formattedPrice}
-      </div>
-    </div>
+    <MessageForm
+      key={recipient.id}
+      recipient={recipient}
+    />
   );
 }
 ```
 
-## Alternative approaches
+Switching recipients now clears every stateful descendant of `MessageForm`. That can prevent a draft intended for one person from appearing in another person's form.
 
-We've seen how the `key` attribute can help us solve this problem, but how else might we approach this sort of problem?
+Use this deliberately. A remount also resets selection, focus, media position, uncontrolled input values, and subscriptions in the subtree. If only one value should change, updating that value directly may be more precise.
 
-Let's discuss.
+Never generate a key with `Math.random()`, `Date.now()`, or a fresh UUID during rendering. A new key on every render causes continuous remounting, loses user state, and defeats React's ability to preserve work. Derive keys from stable domain identity.
 
-Video Summary
+## Keys versus effects
 
-In this video, we walk through an alternative approach. It looks like this:
+It is possible to toggle an animation class with state and an Effect, but that creates synchronization state whose only purpose is to mirror a prop change. A key expresses the identity change directly and needs no extra render.
 
-```jsx
-function PriceDisplay({ price }) {
-  const [applyAnimation, setApplyAnimation] = React.useState(false);
+Effects are still appropriate when React must synchronize with an external animation system, such as the Web Animations API or a third-party timeline. The distinction is not “keys good, effects bad”; it is whether the requirement is a declarative identity reset or an external imperative synchronization.
 
-  React.useEffect(() => {
-    setApplyAnimation(false);
+The official guides on [preserving and resetting state](https://react.dev/learn/preserving-and-resetting-state) and [avoiding unnecessary Effects](https://react.dev/learn/you-might-not-need-an-effect#resetting-all-state-when-a-prop-changes) describe the same identity model.
 
-    window.setTimeout(() => {
-      setApplyAnimation(true);
-    }, 0);
-  }, [price]);
-
-  const formattedPrice = new Intl.NumberFormat('en-US', {
-    style: 'currency',
-    currency: 'USD',
-  }).format(price);
-
-  return (
-    <div className={styles.wrapper}>
-      <div className={applyAnimation ? styles.animated : undefined}>
-        {formattedPrice}
-      </div>
-    </div>
-  );
-}
-```
-
-The strategy here is:
-
-- Use a state variable,
-  
-  applyAnimation
-  
-  to control whether
-  
-  styles.animated
-  
-  is being applied to the
-  
-  <div>
-  
-  .
-- Add an effect, with a dependency on the
-  
-  price
-  
-  prop
-- When
-  
-  price
-  
-  changes, set
-  
-  applyAnimation
-  
-  to false. Let a single frame pass, and then flip it back to true
-
-This strategy *mostly* works, but occasionally, the number updates in the UI a little too quickly:
-
-Aside from that, though, what do we think of this approach?
-
-I hope you'll agree, it's quite a bit more mental overhead. We have to spend more time trying to understand what's actually going on here.
-
-(It might not *feel* more complicated, if you're reasonably comfortable with state/effects and are still a little mystified by keys. But hopefully that changes once we get more comfortable with keys!)
-
-The other issue is that we're deviating from established best practices. The `useEffect` hook is designed to handle *side effects*. In practice, this often involves synchronizing some React state with something *outside of React*. For example:
-
-- Fetching some data over the network, to sync React state with some data in a database somewhere.
-- Adding a window-level event listener to sync React state with the window's scroll position.
-
-In this case, we're synchronizing the `applyAnimation` state variable with the `plan` state variable. And whenever we're synchronizing React with itself, it's usually a sign that we're not doing something in the most conventional / optimal way.
-
-So, for those issues, I think the `key` approach is better.
-
-But what about performance? You might be thinking that the `key` approach must be slower. After all, we're destroying and recreating an entire DOM node, instead of changing the `className`! Surely it's faster to tweak a single attribute, compared with creating a whole new DOM node!
-
-Two things about this:
-
-1. Both options in this case are so quick, they round to “instantaneous”. The user won't be able to perceive any performance difference between the two approaches. And so it doesn't really matter.
-2. We might be doing less DOM manipulation in this alternative approach, but consider how much more work we're doing on the
-  
-  React
-  
-  side. The
-  
-  PriceDisplay
-  
-  component renders
-  
-  three times
-  
-  every time the
-  
-  plan
-  
-  changes. It might actually be that the key approach is faster!
-
-> Video skipped.
-
-> You Might Not Need An Effect
->
-> The new React docs has a *must-read* page called [“You Might Not Need An Effect”](https://react.dev/learn/you-might-not-need-an-effect). It covers the same key approach we learned about in this lesson, under [“Resetting all state when a prop changes”](https://react.dev/learn/you-might-not-need-an-effect#resetting-all-state-when-a-prop-changes), along with lots of other important stuff.
->
-> It's a dense article, with tons of examples. I recommend spending an hour or so going through it in depth.
+Using `price` as the key works only when a new selection has a different price. The next exercise handles distinct plans that happen to cost the same amount.

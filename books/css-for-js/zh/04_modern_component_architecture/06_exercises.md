@@ -1,33 +1,67 @@
 # 练习
 
-Source: https://courses.joshwcomeau.com/css-for-js/03-components/06-exercises
+下面的练习都从使用全局类名的组件开始。请把它们转换成 styled-components，同时保留原有的标记语义和视觉行为。
 
-好吧,我们开始练习吧!
+每道练习都按以下步骤完成：
 
-以下练习包括一些使用香草样式的组件 CSS您的职责是 **convert the styles to use styled-components**.
+1. 从 `styled-components` 导入 `styled`；
+2. 把组件拥有的每个类替换成具名样式组件；
+3. 将对应声明移出 `styles.css`；
+4. 验证 hover、focus 和响应式状态；
+5. 真正属于整个应用的默认样式继续留在全局样式表中。
 
-当你完成的时候, `/styles.css` 文件应该是空的。
+## 常见问题
 
-## 经常问的问题
+从下面的组件开始：
 
-这些年来我制造了这么多小FAQ组件. 我们把这个换掉!
+```jsx
+function FrequentlyAskedQuestion({
+  question,
+  children,
+}) {
+  return (
+    <section className="faq">
+      <h2 className="faq-heading">
+        {question}
+      </h2>
+      <div className="faq-answer">
+        {children}
+      </div>
+    </section>
+  );
+}
+```
 
-你的任务是利用 styled-components 样式 `FrequentlyAskedQuestion` 组件。 您需要迁移所有当前写作的风格 `/styles.css`.
+```css
+.faq {
+  padding: 1.25rem;
+  border: 1px solid hsl(0deg 0% 80%);
+  border-radius: 0.5rem;
+}
 
-**Solution:**
+.faq-heading {
+  margin: 0 0 0.75rem;
+  font-size: 1.25rem;
+}
 
-> 视频跳过 。
+.faq-answer {
+  color: hsl(0deg 0% 30%);
+}
+```
 
-## 登录窗体
+分别为 section、标题和答案区域创建样式组件。完成后，组件不应再依赖这三个全局类名。
 
-下面的登录表单使用香草样式 CSS让我们把它迁移到使用 styled-components:
+## 登录表单
 
-```html
-import styled from 'styled-components';
+转换表单及其控件，同时保留 `<label>` 的关联关系和提交行为。
 
+```jsx
 function LoginForm({ handleSubmit }) {
   return (
-    <form id="login-form" onSubmit={handleSubmit}>
+    <form
+      className="login-form"
+      onSubmit={handleSubmit}
+    >
       <label>
         Email:
         <input
@@ -50,29 +84,47 @@ function LoginForm({ handleSubmit }) {
 
 const App = () => (
   <LoginForm
-    handleSubmit={(ev) => {
-      ev.preventDefault();
-      alert('Submitted!')
+    handleSubmit={(event) => {
+      event.preventDefault();
+      alert('Submitted!');
     }}
   />
 );
-
-export default App;
 ```
 
-**Solution:**
+```css
+.login-form {
+  display: grid;
+  gap: 1rem;
+  max-width: 24rem;
+}
 
-> 视频跳过 。
+.login-form label {
+  display: grid;
+  gap: 0.375rem;
+  font-weight: 600;
+}
 
-## 联系卡
+.input {
+  padding: 0.5rem 0.75rem;
+  border: 1px solid hsl(0deg 0% 65%);
+  border-radius: 0.25rem;
+  font: inherit;
+}
 
-下一个是联系卡!
+.input:focus-visible {
+  outline: 3px solid hsl(220deg 90% 65%);
+  outline-offset: 2px;
+}
+```
 
-和上次一样,只有一个例外: *you aren't expected to convert any “global” styles*,如背景颜色 `body`下个课我们会讲清楚的
+可以把 label 规则嵌套在表单组件中，也可以创建独立的 `StyledLabel`。只要样式归属清晰，两种方案都合理。
 
-```html
-import styled from 'styled-components';
+## 联系人卡片
 
+把卡片专用规则移入 styled-components，但保留全局 `body` 规则，因为它描述的是应用画布，而不是卡片本身。
+
+```jsx
 function ContactCard({
   avatarSrc,
   name,
@@ -93,15 +145,45 @@ function ContactCard({
 
 const App = () => (
   <ContactCard
-    avatarSrc="https://courses.joshwcomeau.com/cfj-mats/cat-300px.jpg"
+    avatarSrc="/images/cat-profile.jpg"
     name="Mittens"
     email="meow@gmail.com"
   />
 );
-
-export default App;
 ```
 
-**Solution:**
+```css
+body {
+  background: hsl(210deg 20% 95%);
+}
 
-> 视频跳过 。
+.contact-card {
+  width: min(100%, 22rem);
+  padding: 1.5rem;
+  border-radius: 0.75rem;
+  background: white;
+  box-shadow: 0 0.5rem 1.5rem
+    hsl(210deg 20% 20% / 0.12);
+  text-align: center;
+}
+
+.contact-card h2 {
+  margin: 1rem 0 0.25rem;
+}
+
+.contact-card p {
+  margin: 0;
+  color: hsl(0deg 0% 35%);
+}
+
+.avatar {
+  display: block;
+  width: 6rem;
+  aspect-ratio: 1;
+  margin: 0 auto;
+  border-radius: 50%;
+  object-fit: cover;
+}
+```
+
+迁移完成后，只有 `body` 声明应继续保留在全局样式中。最后确认：如果删除整个卡片组件，它的所有组件专用样式也都可以安全删除。

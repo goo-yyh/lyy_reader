@@ -1,294 +1,146 @@
-# 与工作组合作
+# 协调分组与存在状态
 
-Source: https://courses.joshwcomeau.com/joy-of-react/07-framer-motion/04.01-layout-groups
+当多个独立组件会改变彼此几何形状，或元素会进入、离开集合时，布局动画会更复杂。`LayoutGroup` 与 `AnimatePresence` 用于协调这些情况。
 
-视频摘要
+## 在容器之间移动稳定对象
 
-> 别跳过这个!
->
-> 老实说,这是另一个难以概括的视频,因为它涉及我们尝试很多东西,并努力寻求解决方案。 我知道我听起来像一个破纪录 在这一点上, 但这是那些视频之一 你将真的想看!
-
-在此视频中,我们探索如何执行以下共享布局动画:
-
-在下面,你会找到一个沙盒 包含一个完全执行但还没有激活的组件。 我鼓励你花点时间看看能不能弄明白!
-
-我们首先尝试的是使用标准布局动画:
+假设有一个包含收件箱与发件箱的处理器。每个部件都需要持久 ID：
 
 ```jsx
-<div className="inbox">
-  {range(numOfUnprocessedWidgets).map(
-    (itemNum) => {
-      return (
-        <motion.div
-          layout={true}
-          key={itemNum}
-          className="widget"
-        />
-      );
-    }
-  )}
-</div>
-
-<div className="outbox">
-  {range(numOfProcessedWidgets).map((itemNum) => {
-    return (
-      <motion.div
-        layout={true}
-        key={itemNum}
-        className="widget"
-      />
-    );
-  })}
-</div>
+const WIDGETS = [
+  { id: 'alpha', label: 'Alpha' },
+  { id: 'bravo', label: 'Bravo' },
+  { id: 'charlie', label: 'Charlie' },
+  { id: 'delta', label: 'Delta' },
+];
 ```
 
-这又加了 *some* 动作,但不是我们要找的那种:
-
-问题在于我们需要告诉Motion,从顶盒中消失的元素与在底盒中出现的元素在本质上是相同的元素. 我们这样做与 `layoutId` 螺旋桨。
-
-我们已经有一个独特的识别器 `itemNum`,我们用它来进行 `key`也许我们可以用它?
+在任一容器渲染同一个部件身份，就能创建共享过渡：
 
 ```jsx
-<div className="inbox">
-  {range(numOfUnprocessedWidgets).map(
-    (itemNum) => {
-      return (
-        <motion.div
-          layoutId={itemNum}
-          key={itemNum}
-          className="widget"
-        />
-      );
-    }
-  )}
-</div>
-
-<div className="outbox">
-  {range(numOfProcessedWidgets).map((itemNum) => {
-    return (
-      <motion.div
-        layoutId={itemNum}
-        key={itemNum}
-        className="widget"
-      />
-    );
-  })}
-</div>
-```
-
-不幸的是,这不太可行:
-
-问题是,虽然 `key` 在两个阵列的上下文中都是独一无二的标识符,不是 *globally* 独一无二。 如果我们包括 `itemNum` 小时候,我们的动议:
-
-![Widgets 0 through 7 in the first box, and 0 through 3 in the second](../../images/09_framer_motion_07_01_widgets_0_through_7_in_the_first_box_and_0_through_3_in_the_second.png)
-
-相反,我们需要做的是给12箱中的每个箱一个一致的ID,像这样:
-
-![Widgets 0 through 7 in the first box, and 8 through 11 in the second](../../images/09_framer_motion_07_02_widgets_0_through_7_in_the_first_box_and_8_through_11_in_the_second.png)
-
-有几种方法可以做到这一点, 但我认为最干净的方法是利用我们 `range` 工具栏 :
-
-```jsx
-<div className="inbox">
-  {range(numOfUnprocessedWidgets).map(
-    (itemNum) => {
-      return (
-        <motion.div
-          layoutId={itemNum}
-          key={itemNum}
-          className="widget"
-        />
-      );
-    }
-  )}
-</div>
-
-<div className="outbox">
-  {range(numOfUnprocessedWidgets, total).map((itemNum) => {
-    return (
-      <motion.div
-        layoutId={itemNum}
-        key={itemNum}
-        className="widget"
-      />
-    );
-  })}
-</div>
-```
-
-作为快速的提醒, `range` 工具生成一个在起始位置和结束位置之间的数组。 如果我们只包括一个数字,我们从0开始:
-
-```jsx
-range(5);     // [0, 1, 2, 3, 4]
-range(5, 10); // [5, 6, 7, 8, 9]
-```
-
-详情请查看 [“Range Utility” lesson](https://courses.joshwcomeau.com/joy-of-react/01-fundamentals/08-range-util) 从早期的课程。
-
-现在,这个执行 *mostly* 工作,但有一些怪异 需要知道/你可能会遇到。
-
-首先,我们注意到,第一个项目不是动画:
-
-这是因为 `layoutId` 因为第一个要素是 `0`。运动忽略了传递给 `layoutId`,以及 `0` 是病态的,所以它没有真正得到设置。
-
-我们要我们的 `layoutId` 价值观是全球独一无二的。 他们从0到11都不应该那么简单! 如果我们有两个 `WidgetProcessor` 它们会互相干扰 这么普通的 `layoutId`我能想象到,我无法想象 *totally different* 以同样的价值结束组件,并产生一些严重乏味的结果。
-
-相反,让我们使用 `useId` 勾结以得出一个独特的ID,并将其与单个元素数合并:
-
-```jsx
-const id = React.useId();
-
-range(numOfUnprocessedWidgets).map(
-  (itemNum) => {
-    const layoutId = `${id}-${itemNum}`;
-
-    return (
-      <motion.div
-        layoutId={layoutId}
-        key={layoutId}
-        className="widget"
-      />
-    );
-  }
-)
-```
-
-那个 `layoutId` 现在将成为一个价值,比如 `:r1:-0` 改为 `0`,它既是真理价值,也是由 React 成为独一无二的!
-
-需要注意的另一个重要问题是:我们想使用 *same value* (单位:千美元) `layoutId` 和 `key`尽管 `key` 没必要 *globally* 独有的 奇怪的事情发生的时候 `key` 和 `layoutId` 不相对.
-
-最后,如果我们想搬家 *multiple* 我们马上会发现一些奇怪的事情:
-
-之所以发生这种情况,是因为4个被运输的物品之间有隐含的依赖关系. 我们需要动议来计算它们作为一个群体,而不是单独计算.
-
-我们可以把一切都包在 `LayoutGroup` 元素 :
-
-```jsx
-import {
-  LayoutGroup,
-  motion,
-} from 'motion/react';
-
-function WidgetProcessor({ total }) {
-  return (
-    <LayoutGroup>
-      {/* All the same stuff in here */}
-    </LayoutGroup>
-  );
-}
-
-export default WidgetProcessor;
-```
-
-我知道我花了很多时间 在过去的两堂课 谈论怪怪的, 和有优势的。 我希望我没有给你留下这样的印象,即运动是一场不断的斗争! 一旦你得到它, 它的乐趣使用。
-
-归根结底,我们正在经历这些事情 *very quickly*因为我想给你们看看 我们可以做的很酷的事 但是这些东西是先进的, 需要一些时间来建立直觉。
-
-因为这不是一个运动课程, 我更专注于激励你 / 让你感觉什么是可能的。 希望这能激励你继续自己学习!
-
-> 视频跳过 。
-
-在这段视频中,我们善于利用我们 `range` 函数。 作为提醒,你可以在 [“Range Utility” lesson](https://courses.joshwcomeau.com/joy-of-react/01-fundamentals/08-range-util) 从早期的课程。
-
-这里的沙盒 持有初始的,未激活的版本:
-
-这里有一个沙盒 带有最终的全激活版本:
-
-```html
-import React from 'react';
+import { useId, useState } from 'react';
 import { LayoutGroup, motion } from 'motion/react';
-import { ChevronDown, ChevronUp } from 'react-feather';
-import range from 'lodash.range';
 
-import VisuallyHidden from './VisuallyHidden';
+export default function WidgetProcessor() {
+  const groupId = useId();
+  const [processedIds, setProcessedIds] = useState([]);
 
-function WidgetProcessor({ total }) {
-  const id = React.useId();
+  const unprocessed = WIDGETS.filter(
+    (widget) => !processedIds.includes(widget.id)
+  );
+  const processed = processedIds.map((id) =>
+    WIDGETS.find((widget) => widget.id === id)
+  );
 
-  const [
-    numOfProcessedWidgets,
-    setNumOfProcessedWidgets,
-  ] = React.useState(0);
-
-  const numOfUnprocessedWidgets =
-    total - numOfProcessedWidgets;
-
-  function handleProcessWidget() {
-    if (numOfProcessedWidgets < total) {
-      setNumOfProcessedWidgets(
-        numOfProcessedWidgets + 4
-      );
-    }
-  }
-
-  function handleRevertWidget() {
-    if (numOfProcessedWidgets > 0) {
-      setNumOfProcessedWidgets(
-        numOfProcessedWidgets - 4
-      );
-    }
+  function toggle(widgetId) {
+    setProcessedIds((current) =>
+      current.includes(widgetId)
+        ? current.filter((id) => id !== widgetId)
+        : [...current, widgetId]
+    );
   }
 
   return (
-    <LayoutGroup>
-      <div className="wrapper">
-        <div className="inbox">
-          {range(numOfUnprocessedWidgets).map(
-            (itemNum) => {
-              const layoutId = `${id}-${itemNum}`;
-              return (
-                <motion.div
-                  layoutId={layoutId}
-                  key={layoutId}
-                  className="widget"
-                />
-              );
-            }
-          )}
-        </div>
-
-        <div className="actions">
-          <button onClick={handleProcessWidget}>
-            <VisuallyHidden>
-              Process widget
-            </VisuallyHidden>
-            <ChevronDown />
-          </button>
-          <button onClick={handleRevertWidget}>
-            <ChevronUp />
-            <VisuallyHidden>
-              Revert widget
-            </VisuallyHidden>
-          </button>
-        </div>
-
-        <div className="outbox">
-          {range(numOfUnprocessedWidgets, total).map(
-            (itemNum) => {
-              const layoutId = `${id}-${itemNum}`;
-
-              return (
-                <motion.div
-                  layoutId={layoutId}
-                  key={layoutId}
-                  className="widget"
-                />
-              );
-            }
-          )}
-        </div>
-      </div>
+    <LayoutGroup id={groupId}>
+      <WidgetColumn
+        heading="Inbox"
+        widgets={unprocessed}
+        onToggle={toggle}
+      />
+      <WidgetColumn
+        heading="Outbox"
+        widgets={processed}
+        onToggle={toggle}
+      />
     </LayoutGroup>
   );
 }
 
-export default WidgetProcessor;
+function WidgetColumn({ heading, widgets, onToggle }) {
+  return (
+    <section>
+      <h2>{heading}</h2>
+      <div className="widget-grid">
+        {widgets.map((widget) => (
+          <motion.button
+            layout
+            layoutId={`widget-${widget.id}`}
+            key={widget.id}
+            type="button"
+            onClick={() => onToggle(widget.id)}
+          >
+            {widget.label}
+          </motion.button>
+        ))}
+      </div>
+    </section>
+  );
+}
 ```
 
-> 风趣打断
->
-> 你可能注意到的一件事是,事情看起来有点奇怪,如果我们扔了按钮:
->
-> 这是因为部件处于过渡中期时布局会发生变化。 我们在他们下面拉地毯!
->
-> 不幸的是,我真的不知道 如何使动画平滑 在这样的情况。 我的建议是使用一个更快的弹簧转换,或者在每次点击后暂时禁用按钮一小段秒,以防止用户这么快点击.
+对象在移动时，数据 ID、React 键与 Motion 布局 ID 都保持稳定。两个容器会渲染不同 DOM 节点，但 Motion 会把它们视为一个跨容器移动的视觉部件。
+
+`LayoutGroup` 有两个作用：
+
+- 当一个组件重新渲染会影响另一个组件时，让相关布局组件协调测量。
+- 通过自身 `id` 为后代 `layoutId` 创建命名空间，避免另一个处理器实例干扰。
+
+## 重排属于业务状态
+
+动画应反映排序逻辑，而不是创造排序逻辑。如果已经处理的部件应位于发件箱末尾，就应更新状态数组，让它真实地位于最后。Motion 再为结果重排添加动画。
+
+不要只通过变换排序。DOM 顺序必须与视觉顺序一致，才能保证键盘导航、屏幕阅读器、复制与后续状态更新正确。
+
+## 用 `AnimatePresence` 动画移除
+
+React 通常会立即移除已删除元素。`AnimatePresence` 会保留退出节点，直到它的 `exit` 动画完成：
+
+```jsx
+import { AnimatePresence, motion } from 'motion/react';
+
+function NotificationList({ notifications }) {
+  return (
+    <motion.ul layout style={{ position: 'relative' }}>
+      <AnimatePresence initial={false} mode="popLayout">
+        {notifications.map((notification) => (
+          <motion.li
+            layout
+            key={notification.id}
+            initial={{ opacity: 0, scale: 0.96 }}
+            animate={{ opacity: 1, scale: 1 }}
+            exit={{ opacity: 0, scale: 0.96 }}
+          >
+            {notification.message}
+          </motion.li>
+        ))}
+      </AnimatePresence>
+    </motion.ul>
+  );
+}
+```
+
+`mode="popLayout"` 会立即把退出元素移出文档流，因此剩余元素可以移动到新布局，同时旧元素在原位淡出。被弹出的元素使用绝对定位，所以父元素需要设置非静态定位。
+
+## 存在模式
+
+`AnimatePresence` 支持：
+
+- `"sync"`：进入与退出动画同时开始。
+- `"wait"`：进入子元素等待退出子元素完成，而且一次只支持一个子元素。
+- `"popLayout"`：退出子元素离开文档流，让兄弟元素立即重新布局。
+
+应根据布局语义选择模式。每次只交换一个步骤的向导可以使用 `wait`；可移除列表通常适合 `popLayout`；彼此独立的浮层可以使用默认的 `sync`。
+
+如果自定义组件是 `popLayout` 模式下 `AnimatePresence` 的直接子元素，它必须把收到的 ref 转发给 Motion 应当从布局中弹出的 DOM 节点。
+
+## 中断
+
+Motion 弹簧可以在移动期间重新指向目标，但快速状态变化仍然需要一致的业务规则：
+
+- 相同服务器修改等待期间，应禁用重复修改控件。
+- 每个中间状态都有效时，可以允许本地可逆交互。
+- 绝不能只为了等动画完成，而拖延状态正确性。
+
+动画被中断后，应收敛到最新状态。必须测试快速输入，而不只是每次缓慢点击一下。
+
+完整 API 见 [`LayoutGroup`](https://motion.dev/docs/react-layout-group) 与 [`AnimatePresence`](https://motion.dev/docs/react-animate-presence)。

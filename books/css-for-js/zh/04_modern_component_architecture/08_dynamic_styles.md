@@ -1,49 +1,50 @@
 # 动态样式
 
-Source: https://courses.joshwcomeau.com/css-for-js/03-components/08-dynamic-styles
+应用状态经常会改变组件外观。在 styled-components 中，通常有三种方式把动态值传入 CSS：
 
-使用工具的伟大之处之一 styled-components 它可以让我们根据我们的应用状态 动态地改变我们的风格。 在这个课中,我们将研究一些选项 如何管理动态样式 styled-components.
+1. React 的 `style` prop；
+2. styled-components 插值函数；
+3. CSS 自定义属性。
 
-> 视频跳过 。
+应选择能清晰表达需求的最小工具。
 
-**Correction:** 在影片中,我用“背钩”一词来形容开头的人物。 CSS 变量(`--hover-color`). 抱歉弄错了!
+## 内联样式
 
-在这部视频中,我们看到了管理动态风格的三种不同方法. 概述如下:
-
-## 内嵌样式
+React 的 `style` prop 接收一个 JavaScript 对象：
 
 ```jsx
-const Button = ({ color, onClick, children }) => {
+function Button({ color, onClick, children }) {
   return (
-    <Wrapper onClick={onClick} style={{ color }}>
+    <Wrapper
+      onClick={onClick}
+      style={{ color }}
+    >
       {children}
     </Wrapper>
   );
 }
 
 const Wrapper = styled.button`
-  color: black;
   padding: 16px 24px;
 `;
 ```
 
-内置样式很快容易添加,但带有两个显著的缺点:
+内联样式适合每个元素独立计算的值，例如坐标、尺寸或用户选择的单个颜色。但它有几个重要限制：
 
-1. 他们更难理解什么是 "分享"在哪里 CSS 定义实况
-2. 与媒体查询、伪课和任何 CSS 这不是直立的财产/价值。
+- 只能表达声明，不能表达选择器或 `@media` 规则；
+- 无法定义 `:hover`、`:focus-visible` 或伪元素；
+- 大型 style 对象会把相关规则拆散到 JSX 与样式定义两处；
+- 内联声明在级联中的优先级很高，覆盖起来可能比较麻烦。
 
-### 骆驼案属性
+### camelCase 属性名
 
-设置属性时 JavaScript,我们使用“骆驼案”版本的财产名称:
+JavaScript 样式对象使用 camelCase 属性名：
 
 ```jsx
 <a
   style={{
-    // Instead of `border-radius`:
     borderRadius: '8px',
-    // Instead of `text-decoration`:
     textDecoration: 'none',
-    // Instead of '-webkit-font-smoothing':
     WebkitFontSmoothing: 'antialiased',
   }}
 >
@@ -51,68 +52,93 @@ const Wrapper = styled.button`
 </a>
 ```
 
-**This isn't React-specific!** 风格是这样用香草写成的 JavaScript 还:
+这属于 DOM 样式 API 的约定，并非 React 独有：
 
 ```js
 const anchor = document.querySelector('a');
 
-console.log(anchor.style.borderRadius); // 8px;
-
+console.log(anchor.style.borderRadius);
 anchor.style.borderRadius = '16px';
-console.log(anchor.style.borderRadius); // 16px;
 ```
 
-## 内插函数
+## 插值函数
 
-官员 styled-components 管理动态样式的方法是使用 [interpolation functions](https://styled-components.com/docs/basics#adapting-based-on-props):
+styled-components 可以根据组件 prop 计算规则的一部分：
 
 ```jsx
-const Button = ({ color, onClick, children }) => {
+function Button({ color, onClick, children }) {
   return (
-    <Wrapper onClick={onClick} color={color}>
+    <Wrapper
+      onClick={onClick}
+      $color={color}
+    >
       {children}
     </Wrapper>
   );
 }
 
 const Wrapper = styled.button`
-  color: ${props => props.color};
+  color: ${props => props.$color};
   padding: 16px 24px;
 `;
 ```
 
-此API 杠杆标记了模板文字 。 如果你对这一切感兴趣的话 MDN 有一些 [great documentation](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Template_literals#tagged_templates) 关于这个主题。
+`$color` 是一个 **transient prop**。styled-components 会用它计算样式，但不会把它转发给底层 `<button>`，从而避免产生无效的 DOM 属性。
 
-## CSS 变量
-
-最后,我们可以利用 CSS 变量( AKA) CSS 自定义属性 :
+插值函数不仅能返回单个值，也能选择整段规则：
 
 ```jsx
-const Button = ({ color, onClick, children }) => {
+import styled, { css } from 'styled-components';
+
+const Button = styled.button`
+  ${props => props.$compact && css`
+    padding: 4px 8px;
+    font-size: 0.875rem;
+  `}
+`;
+```
+
+当变体数量很少且具有明确语义，或不同状态确实需要不同规则结构时，可以使用插值。不要在大型列表中把无限多的值直接送入插值，因为每个不同结果都可能生成一条独立规则。
+
+## CSS 自定义属性
+
+CSS 自定义属性可以在 JavaScript 值与静态 CSS 之间建立清晰桥梁：
+
+```jsx
+function Button({ color, onClick, children }) {
   return (
-    <Wrapper onClick={onClick} style={{ '--color': color }}>
+    <Wrapper
+      onClick={onClick}
+      style={{ '--button-color': color }}
+    >
       {children}
     </Wrapper>
   );
 }
 
 const Wrapper = styled.button`
-  color: var(--color);
+  color: var(--button-color);
   padding: 16px 24px;
+
+  &:hover {
+    color: color-mix(
+      in oklab,
+      var(--button-color),
+      black 20%
+    );
+  }
 `;
 ```
 
-CSS 变数很整齐,我们稍后会了解更多。
+自定义属性名以两个连字符开头。由于 `--button-color` 不是合法的裸 JavaScript 标识符，在对象中必须用引号包住它。
 
-这种方法提供了巨大的开发者经验——快速和容易添加新风格,感觉比使用更低调的软体. styled-components 内插
+自定义属性可以继承、参与级联，也能在选择器和媒体查询块内部读取。它可以为媒体查询中的声明提供值，却不能替代查询条件本身；例如 `@media (min-width: var(--breakpoint))` 无效。
 
-也就是说,它们有点不太灵活;它们只能用来提供财产价值,这在媒体查询时会受到限制.
-
-在影片中, [CSS Variables aren't supported in Internet Explorer](https://caniuse.com/css-variables)。如果需要支持IE,请使用 styled-components 换成插值
+当 JavaScript 提供的值取值很多或频繁变化，而外围 CSS 结构保持静态时，应优先考虑自定义属性。
 
 ## 媒体查询
 
-我们还没接触媒体的询问 styled-components 还没有! 我们在未来的模块中会学到更多关于它们的知识,但对于这些好奇的人,这里有一个简单的例子:
+媒体查询可以直接写在样式组件中：
 
 ```jsx
 const Wrapper = styled.button`
@@ -121,7 +147,16 @@ const Wrapper = styled.button`
   @media (min-width: 1200px) {
     color: red;
   }
-`
+`;
 ```
 
-请注意你 *don't* 需要在 `@media` 标签,你对香草的方式 CSS这样做是为了让我们的生活更加轻松
+`@media` 块中的声明会作用于生成的 `Wrapper` 类。如果响应式规则针对后代元素，再在其中添加嵌套子选择器。
+
+## 实用选择规则
+
+- 固定变体使用静态 CSS 或 data 属性选择器。
+- prop 需要选择结构明显不同的规则块时，使用插值。
+- JavaScript 只需向静态 CSS 提供一个值时，使用自定义属性。
+- 某个元素的一次性取值不需要选择器、响应式规则或复用时，使用 `style` prop。
+
+无论选择哪种方式，视觉状态都应与行为状态来自同一个事实来源。例如，禁用按钮应使用真正的 `disabled` 属性并通过 `&:disabled` 设置样式，而不是另外维护一个只用于样式的 prop。

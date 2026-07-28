@@ -1,112 +1,73 @@
-# 主动到动议
+# React Motion
 
-Source: https://courses.joshwcomeau.com/joy-of-react/07-framer-motion/01-framer-motion
+Motion 是一个 React 动画库。它可以为普通 CSS 值、手势、进入或离开 DOM 的元素，以及 CSS 过渡无法直接插值的布局变化添加动画。
 
-不久前,我发表了一篇博客文章, [An Interactive Guide to Flexbox](https://www.joshwcomeau.com/css/interactive-guide-to-flexbox/)。它包括这些交互式演示单元:
-
-显示主轴
-
-哈罗
-
-改为:
-
-联合国
-
-世界
-
-初级轴
-
-初级轴
-
-弹性方向
-
-线条
-
-栏
-
-线条
-
-参数内容
-
-弹性启动
-
-中间
-
-弹性结束
-
-间距
-
-环绕空间
-
-空间均匀
-
-弹性启动
-
-对齐项目
-
-缩放
-
-弹性启动
-
-中间
-
-弹性结束
-
-缩放
-
-**Try fiddling with some of the controls along the bottom.** 4个儿童箱自行重新安排,按需要生长和滑动,以匹配选定的参数.
-
-不过这种动画在历史上是 *incredibly* 难以实施。
-
-你可能会认为你可以用一个 CSS 但可悲的是,这行不通:
+观察一个改变对齐方式的 Flexbox 容器：
 
 ```css
-.wrapper {
+.row {
   display: flex;
-  justify-content: center;
-  /* 🚫 Won't do anything: */
-  transition: justify-content 500ms;
+  justify-content: flex-start;
+  transition: justify-content 300ms;
+}
+
+.row.end {
+  justify-content: flex-end;
 }
 ```
 
-CSS 转换使我们能够在离散数值之间顺利地插入。 我们可以过渡 `opacity` 从 `0.5` 改为: `1`,或者我们可以过渡 `width` 从 `200px` 改为: `1000px`但我们不能像 `justify-content`也不可能动画 DOM 树形变化,如元素从一个母体移动到另一个母体,或者在 DOM.
+浏览器无法让 `justify-content` 在两个关键字之间渐变。它会重新计算布局，再立即把子元素放到新坐标。
 
-2016年,我决定在此空间贡献一个解决方案. 我建了一个动画图书馆 [react-flip-move](https://www.npmjs.com/package/react-flip-move),它解决了一个非常具体的问题:列表重排顺序。
+Motion 可以测量变化前后的盒子，再用变换动画呈现两者之间的视觉差异。这称为**布局动画**：
 
-它可以处理这样的情况:
+```jsx
+<motion.div
+  layout
+  className={alignedEnd ? 'row end' : 'row'}
+/>
+```
 
-我放了一个 *lot* 在我的图书馆工作 几十小时 这让我对这些问题是多么的卑劣表示赞赏。 这太复杂了
+## 安装当前软件包
 
-几年前 我听说了一个新的动画图书馆 [Motion](https://motion.dev/). **And honestly, it totally blew my mind.**
+这个库以前使用 `framer-motion` 名称与软件包。当前项目应安装 `motion`，并从 `motion/react` 导入 React API：
 
-这是 *so much more powerful* 比我的小动画库。 它能处理那些在我看来绝对不可能的事情。 不可思议.
+```bash
+npm install motion
+```
 
-后数年中用摩诃般若. 它已经成为我工具箱中不可或缺的部分. 它授权 Flexbox 演示你在上面看到的, 和许多其他互动演示 我创建。 我用它来 [Gradient Generator](https://www.joshwcomeau.com/gradient-generator/)还有我的 [JavaScript Operator Lookup](https://www.joshwcomeau.com/operator-lookup/) 工具 :
+```jsx
+import { motion } from 'motion/react';
+```
 
-**Now, I should warn you:** 运动有一个相当陡峭的学习曲线。 要真正对它的工作方式感到舒服,需要大量的实践.
+Motion for React 要求 React 18.2 或更高版本。应通过锁文件固定软件包版本，不要依赖不断变化的 CDN 最新版本。
 
-在这个模块中,我不想坚持以初学者友好为例. 我想给你看 *really cool* 那些东西, 那种我实际做的工作。 因此,本单元的练习很可能相当具有挑战性。
+## 三类动画
 
-我会帮助你用Motion来建立一个基础,并且希望能给你一个关于这个工具可能存在的意义. 不过 *really* 成为一名运动专家 你需要继续练习
+Motion 中的大多数界面动画可以归入三类：
 
-и琌 *pumped* 让你看看我们能做什么 运动。 让我们做到这一点!
+1. **值动画**通过 `animate`、手势属性或变体，改变 `opacity`、`x`、`scale`、颜色等明确值。
+2. **布局动画**添加 `layout`，让元素在普通 React 与 CSS 产生新布局后平滑移动或缩放。
+3. **存在与共享布局动画**使用 `AnimatePresence` 处理移除元素，并用 `layoutId` 在代表同一对象的不同元素之间建立视觉连接。
 
-> 重新命名为“ 运动 ” !
->
-> 2024年末,Framer动议 [renamed to Motion](https://motion.dev/blog/framer-motion-is-now-independent-introducing-motion)其创作者Matt Perry从他的前雇主Framer那里获得了这一工具的权利。
->
-> 在我看来,这是件好事! “Framer Motion”这个名称让许多开发者感到困惑,因为Framer被认为是一个原型工具,这给人留下了这样的印象:Framer Motion不是一个生产准备的工具。
->
-> 同时,运动发展到了 有点超出 React。现在有Vue捆绑,甚至有些香草 JS 尽管这个模块里我们讨论的主要功能, JS (原始内容存档于2018-09-21). Explex.
->
-> 这个单元的影片是在此变化之前拍摄的, 幸运的是,API本身没有改变,所以我们所报道的所有内容仍然相关且最新.
->
-> 据我所知,你唯一需要改变的是 NPM 进口。 其他一切应该保持不变:
->
-> ```js
-> // Change this...
-> import { motion } from 'framer-motion';
->
-> // ...to this:
-> import { motion } from 'motion/react';
-> ```
+这些机制可以组合。列表项可以在进入时淡入，在兄弟元素重排时移动，并在 React 移除之前播放退出动画。
+
+## 用动画支持交互
+
+动画最有价值的用途是解释变化：
+
+- 选中项移动到目标位置，而不是在一处消失、另一处出现。
+- 展开的面板说明哪些内容属于哪个控件。
+- 共享高亮在焦点移动时保留位置上下文。
+- 退出动画让用户有时间理解什么被移除了。
+
+动画不应拖延必要工作，也不能成为状态变化的唯一提示。即使没有动画，DOM、焦点顺序、无障碍名称与语义化控件也必须正确。
+
+用户还可以在操作系统中请求减少动态效果。生产动画系统从一开始就需要明确的减少动态效果策略，而不能把它当作最后的视觉修补。
+
+## 使用满足需求的最小工具
+
+CSS 过渡非常适合简单的悬停、焦点、透明度与变换。动画依赖 React 状态、协调后的组件生命周期、弹簧物理或布局测量时，Motion 更有价值。
+
+引入动画库会增加客户端 JavaScript、运行时测量、需要测试的状态，以及无障碍决策。只有连续性确实能改善理解或反馈时，才应使用 Motion。
+
+可以从 [React Motion 概览](https://motion.dev/docs/react) 与当前 [安装指南](https://motion.dev/docs/react-installation) 开始。

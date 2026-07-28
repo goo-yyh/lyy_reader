@@ -1,45 +1,12 @@
-# 使用效果钩
+# useEffect Hook
 
-Source: https://courses.joshwcomeau.com/joy-of-react/03-hooks/05.01-use-effect-hook
+React 的渲染阶段应当保持纯粹：组件根据 props、state 和 context 计算 JSX，React 再把提交后的 DOM 与这份描述同步。修改浏览器标题、连接外部服务或注册订阅并不属于这项纯计算，它们需要在渲染完成后执行。
 
-视频摘要
+`useEffect` 用于把组件与 React 外部的系统保持同步。常见目标包括浏览器 API、网络连接、定时器和存储。它不应作为“渲染后随便运行一段代码”的通用工具；如果一个值能直接由 props 或 state 算出，就应在渲染中计算。
 
-- 在课程的前两个单元中,我们谈到了“核心” React 循环: React a 块 JSX并产生结果 DOM当 JSX 更改(例如因为状态或道具改变), React 将更新 DOM 要匹配,总是保持同步。 这是 React其主要任务,主要目的
-- 但对于跌落的东西,
-  
-  外部
-  
-  这主要工作? 例如,如果我们想要更新文档的标题,包含状态变量呢?
-- 这被称为
-  
-  副效应
-  
-  . 副作用的其他例子包括与本地存储进行互动,或提出网络请求.
-- React 给我们一个管理副作用的具体工具:
-  
-  使用效果
-  
-  钩子. 我们传递一些代码给
-  
-  使用效果
-  
-  ,通过回调函数,以及 React 在每次变奏后 都叫我们发挥这个功能
-- 何不直接在组件中工作?
-  
-  我们
-  
-  能够
-  
-  不过
-  
-  使用效果
-  
-  给我们更多的工具。
-- 我们可以说明
-  
-  依赖关系
-  
-  因此,只有在某个特定值发生变化时,效果才会运行。 例如:
+## Effect 与依赖项
+
+下面的 Effect 把浏览器标签页标题同步到最新的 `count`：
 
 ```js
 React.useEffect(() => {
@@ -48,38 +15,23 @@ React.useEffect(() => {
 }, [count]);
 ```
 
-- 通过指定
-  
-  [数
-  
-  我们说的是 效果逻辑应该
-  
-  仅限
-  
-  运行
-  
-  计数
-  
-  变量变化。
-- 无论我们在依赖阵列中具体指明什么,效果总是在第一次渲染之后发生。
+依赖数组描述了同步逻辑读取的响应式值。React 在首次提交后运行 Effect；之后每次提交时，它会用 `Object.is` 比较新旧依赖。`count` 发生变化时，Effect 会再次运行；其他状态单独变化时，不会触发这段同步。
 
-> 视频跳过 。
+三种写法的含义不同：
 
-> 关于速度/性能的说明
->
-> 在以上视频中,我提到更新标题不是 *quite* 在实时。 我意识到你可能认为这种延迟是由使用效果造成的, 因为使用效果火灾 *after* 使出力量来
->
-> 说实话 **useEffect fires near-instantaneously.** 延迟可忽略不计,通常小于一毫秒。
->
-> **Why is there a delay, then?** 当我们更新 `document.title`,浏览器不会立即将这个更改传播到标签的标题. 我不知道为什么,但每当我们改变文件的标题时,总是有些延迟.
+- 不传依赖数组：每次组件提交后都运行。
+- 传入 `[count]`：首次提交后运行，并在 `count` 变化的提交后重新运行。
+- 传入 `[]`：这段同步不读取会随渲染变化的响应式值，因此只与组件的挂载周期相关。开发环境中的 Strict Mode 还会额外执行一次设置与清理检查。
 
-## 以此为例
+依赖数组不是让开发者自由选择的调度开关。Effect 中读取的所有响应式值都应列入依赖；lint 规则会帮助检查遗漏。
 
-这个例子的微妙之处,以及我在本地的代码编辑器中这样做的原因,就是当这个课程游乐场使用交互式沙盒时,文档的标题是不可见的.
+## Effect 的执行时机
 
-反正我把沙盒放在下面,加了一个 `console.log` 以显示新值。 也欢迎你 [run the code locally on your machine](https://github.com/joy-of-react/counter-title-example),如果您真的想要挖掘这个例子。
+Effect 在 React 把渲染结果提交之后执行，因此渲染期间不能依赖它已经完成。浏览器何时绘制页面、何时更新标签栏，以及 Effect 相对绘制的具体调度会受更新来源与浏览器调度影响，不应依赖“少于某个毫秒数”一类时序承诺。
 
-```html
+这正是 Effect 适合 `document.title` 的原因：标题属于浏览器外部界面，不参与组件返回的 JSX。下面是完整计数器：
+
+```jsx
 import React from 'react';
 import {
   ChevronUp,
@@ -92,12 +44,12 @@ import {
 
 function Counter({ name, initialVal = 0 }) {
   const [count, setCount] = React.useState(initialVal);
-  
+
   React.useEffect(() => {
     document.title = `(${count}) — Counter 2.0`;
     console.log('Document title is:', document.title);
   }, [count]);
-  
+
   return (
     <>
       <h2>Hi {name}!</h2>
@@ -157,12 +109,10 @@ function Counter({ name, initialVal = 0 }) {
 export default Counter;
 ```
 
-## 严格模式获取cha
+在普通浏览器页面中运行这个组件，可以直接观察标签页标题与控制台输出。
 
-在我们深入之前 `useEffect`我想说一个很常见的绊脚石
+## Strict Mode 中为什么可能运行两次
 
-随你用 React 在这个课程平台之外,你可能会注意到一些奇怪的事情:效果似乎正在运行 *twice* 当组件首次挂载时。
+开发环境启用 Strict Mode 后，React 会为新挂载的 Effect 额外执行一次“设置 → 清理 → 再设置”检查，用来暴露缺少清理或无法安全重复执行的同步逻辑。这不是生产环境中的重复执行，也不应该通过关闭 Strict Mode 掩盖问题。
 
-这是因为一个被称为 *Strict Mode*在严格模式中, React 将自动重运行 某些块代码, 而我们正在研究我们的应用程序。 这样做是为了突出潜在的问题。
-
-**For now, Strict Mode is disabled on this course platform.** [In a few lessons](https://courses.joshwcomeau.com/joy-of-react/03-hooks/05.10-strict-mode)我们将学习所有关于严格模式的知识 从那时起,它将被启用 在所有的沙盒 在这个课程。
+后面的 Strict Mode 章节会完整解释这套检查。当前只需记住：Effect 要能被清理并重新建立，组件才不会在重新挂载或依赖变化时泄漏外部资源。

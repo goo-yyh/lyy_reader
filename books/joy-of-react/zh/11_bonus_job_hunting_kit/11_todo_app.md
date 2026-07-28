@@ -1,120 +1,134 @@
-# 待办 App
+# 挑战：待办事项状态与 Reducer
 
-Source: https://courses.joshwcomeau.com/joy-of-react/bonus-job-hunting-kit/05.03-todo-app
+把一个简单表单改造成小型待办应用。重点不是视觉样式，而是可预测的状态转换和可用的表单控件。
 
-试探而真实的面试挑战!
+## 验收标准
 
-下面,您会找到一个待办事宜列表应用程序的静态标记. 你的工作是让它具有反应性, 这样国家被追踪到 React,也可以在列表中添加新项目。
+- 提交非空文本时添加一个未完成事项，并清空输入框。
+- 忽略空文本和只含空白的文本。
+- 每个事项都有稳定且唯一的 ID。
+- 每个事项使用原生复选框控制完成状态。
+- 每个事项都可以删除。
+- reducer 是纯函数，遇到未知 action 时返回现有状态。
+- 标签和按钮具有容易理解的无障碍名称。
 
-## 困难
+## 提示
 
-我想说这是一个中等难度的挑战, 在初级开发商的采访中你可能会被期望做那种事情。 这和我们在课程中做过的类似 所以希望这能让事情变得简单点!
+1. 把尚未提交的输入文本放在组件状态中，把已提交事项放在 reducer 状态中。
+2. 在 dispatch 前生成 ID，让 reducer 保持确定性。
+3. 把 `add`、`toggle` 和 `remove` 实现成三个独立转换。
 
-## 规则
+## 参考实现
 
-- Immer已经安装在这个游乐场, 如果你想使用它。 否则,不允许设立第三方图书馆。
-- 随便你挑什么
+```jsx
+import * as React from 'react';
 
-## 游戏场
+function todoReducer(state, action) {
+  switch (action.type) {
+    case 'add': {
+      const label = action.label.trim();
 
-> 提示
->
-> 在单元5中,我们解决了一个非常相似的挑战。 [“Todo List Application” exercise](https://courses.joshwcomeau.com/joy-of-react/05-happy-practices/06.01-least-privilege-exercises)。如果你被困在这个挑战上,你可以审查这个练习的解决方案,以获得一些想法。
+      if (label === '') {
+        return state;
+      }
 
-## 我的尝试
+      return [
+        ...state,
+        {
+          id: action.id,
+          label,
+          completed: false,
+        },
+      ];
+    }
 
-> 视频跳过 。
+    case 'toggle':
+      return state.map((todo) =>
+        todo.id === action.id
+          ? { ...todo, completed: !todo.completed }
+          : todo
+      );
 
-> 尝试代码
->
+    case 'remove':
+      return state.filter((todo) => todo.id !== action.id);
 
->
-> ```jsx
-> import React from 'react';
->
-> function reducer(state, action) {
->   switch (action.type) {
->     case 'ADD_TODO': {
->       return [
->         ...state,
->         {
->           label: action.label,
->           id: crypto.randomUUID(),
->           completed: false,
->         },
->       ];
->     }
->
->     case 'TOGGLE_TODO': {
->       return state.map((todo) => {
->         if (todo.id === action.id) {
->           return {
->             ...todo,
->             completed: !todo.completed,
->           };
->         }
->
->         return todo;
->       });
->     }
->   }
-> }
->
-> function App() {
->   const [tentativeTodo, setTentativeTodo] =
->     React.useState('');
->   const [state, dispatch] = React.useReducer(
->     reducer,
->     []
->   );
->
->   function handleSubmitForm(event) {
->     event.preventDefault();
->
->     dispatch({
->       type: 'ADD_TODO',
->       label: tentativeTodo,
->     });
->
->     setTentativeTodo('');
->   }
->
->
->   return (
->     <main>
->       <form onSubmit={handleSubmitForm}>
->         <label htmlFor="todo-input">
->           What needs to be done?
->         </label>
->         <input
->           id="todo-input"
->           value={tentativeTodo}
->           onChange={(event) =>
->             setTentativeTodo(event.target.value)
->           }
->         />
->       </form>
->       <ol>
->         {state.map(({ label, id, completed }) => (
->           <li key={id}>
->             <input
->               type="checkbox"
->               id={id}
->               checked={completed}
->               onChange={() =>
->                 dispatch({
->                   type: 'TOGGLE_TODO',
->                   id,
->                 })
->               }
->             />
->             <label htmlFor={id}>{label}</label>
->           </li>
->         ))}
->       </ol>
->     </main>
->   );
-> }
->
-> export default App;
-> ```
+    default:
+      return state;
+  }
+}
+
+function TodoApp() {
+  const [draft, setDraft] = React.useState('');
+  const [todos, dispatch] = React.useReducer(todoReducer, []);
+  const nextId = React.useRef(0);
+
+  function handleSubmit(event) {
+    event.preventDefault();
+
+    if (draft.trim() === '') {
+      return;
+    }
+
+    nextId.current += 1;
+    dispatch({
+      type: 'add',
+      id: `todo-${nextId.current}`,
+      label: draft,
+    });
+    setDraft('');
+  }
+
+  return (
+    <main>
+      <h1>Todo list</h1>
+
+      <form onSubmit={handleSubmit}>
+        <label htmlFor="new-todo">What needs to be done?</label>
+        <input
+          id="new-todo"
+          value={draft}
+          onChange={(event) => setDraft(event.target.value)}
+        />
+        <button>Add todo</button>
+      </form>
+
+      {todos.length === 0 ? (
+        <p>No todos yet.</p>
+      ) : (
+        <ul>
+          {todos.map((todo) => (
+            <li key={todo.id}>
+              <input
+                id={todo.id}
+                type="checkbox"
+                checked={todo.completed}
+                onChange={() =>
+                  dispatch({ type: 'toggle', id: todo.id })
+                }
+              />
+              <label htmlFor={todo.id}>{todo.label}</label>
+              <button
+                type="button"
+                onClick={() =>
+                  dispatch({ type: 'remove', id: todo.id })
+                }
+              >
+                Remove {todo.label}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </main>
+  );
+}
+
+export { todoReducer };
+export default TodoApp;
+```
+
+## 边界情况与测试
+
+先独立测试 reducer：添加时会去掉首尾空白，切换状态不会改变其他对象，删除未知 ID 后内容等价，未知 action 返回同一个数组引用。在界面中用 Enter 提交，添加两个同名事项，再只切换其中一个，确认稳定 ID 能让二者状态保持独立。
+
+本地计数器足以支持一次挂载的演示。持久化或协作数据需要由数据层分配 ID，并设计失败、乐观更新和冲突处理策略。

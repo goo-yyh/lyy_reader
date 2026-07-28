@@ -1,128 +1,164 @@
-# 食谱
+# Flexbox 常用模式
 
-Source: https://courses.joshwcomeau.com/css-for-js/04-flexbox/12-recipes
+下面的模式综合运用了本模块的尺寸、对齐与布局交互规则。阅读实现前，可以先根据需求独立尝试。
 
-现在,我们已经涵盖了所有理论 当它涉及到 Flexbox,让我们看看如何用它 一些实际的日常例子!
+## 圣杯页面布局
 
-如果你喜欢,你可以把这些当作练习,在观看视频之前尝试完成. 完全由你决定!
+经典的圣杯布局由页头和页脚包围一个弹性中间区域，中间包含导航、主内容和相关信息侧栏。
 
-## 圣杯布局
+```html
+<div class="page">
+  <header class="site-header">Site header</header>
+  <div class="middle">
+    <nav class="primary-nav" aria-label="Primary">
+      Navigation
+    </nav>
+    <main class="article">Main content</main>
+    <aside class="related">Related information</aside>
+  </div>
+  <footer class="site-footer">Site footer</footer>
+</div>
+```
 
-在很长一段时间里,"圣杯"的布局同时是极其普遍的,用时间的工具(表和浮标)很难正确执行.
+```css
+.page {
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+}
 
-幸运的是, Flexbox 没有怪异的黑客就能应付
+.site-header,
+.site-footer {
+  flex: none;
+}
 
-接下来我们要做的是:
+.middle {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+}
 
-让我们看看!
+.primary-nav,
+.related {
+  flex: 0 0 12rem;
+}
 
-> 视频跳过 。
+.article {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+@media (max-width: 48rem) {
+  .middle {
+    flex-direction: column;
+  }
+
+  .primary-nav,
+  .related {
+    flex-basis: auto;
+  }
+}
+```
+
+外层 Flex 列让中间区域在内容较少时填满视口，同时允许页面随内容增高。内层 Flex 行为两条侧栏分配固定基准尺寸，把剩余空间交给正文。断点会改变布局关系，而不是强迫三栏变得窄到无法阅读。
+
+如果中间区域本身必须成为固定高度、内部滚动的应用视口，应保留 `min-height: 0`，并把 `overflow: auto` 设置到真正需要滚动的子元素。普通文档页面则应让文档自然滚动。
 
 ## 粘性侧边栏
 
-侧边栏常用 `position: sticky`,跟踪用户滚动文章。
-
-这在Flex容器内有用吗?
-
-乍一看,似乎没有:
+默认的 `align-items: stretch` 可能让侧边栏与文章同高，交叉轴上没有可供粘性定位移动的空间。应覆盖侧边栏自身的对齐：
 
 ```html
-<style>
-  .wrapper {
-    display: flex;
-  }
-
-  nav {
-    position: sticky;
-    top: 0;
-    height: fit-content;
-  }
-
-  main {
-    flex: 1;
-  }
-</style>
-
-<section class="wrapper">
-  <nav class="box">
-    <h2>Navigation</h2>
-    <ul>
-      <li>Section One</li>
-      <li>Section Two</li>
-    </ul>
+<section class="article-layout">
+  <nav class="article-nav" aria-label="On this page">
+    <a href="#one">Section one</a>
+    <a href="#two">Section two</a>
   </nav>
-  <main class="box">
-    <p>This container contains random stuff to increase its height.</p>
-    <img src="https://courses.joshwcomeau.com/cfj-mats/cat-300px.jpg" />
-    <p>Normally, a blog post would exist in this container.</p>
-    <img src="https://courses.joshwcomeau.com/cfj-mats/dog-one-300px.jpg" />
-    <p>This container contains random stuff to increase its height.</p>
-    <img src="https://courses.joshwcomeau.com/cfj-mats/cat-two-300px.jpg" />
-    <p>Normally, a blog post would exist in this container.</p>
-    <img src="https://courses.joshwcomeau.com/cfj-mats/dog-two-300px.jpg" />
+  <main class="article">
+    <h1>Article title</h1>
+    <section id="one">
+      <h2>Section one</h2>
+      <p>Long article content.</p>
+    </section>
+    <section id="two">
+      <h2>Section two</h2>
+      <p>More long article content.</p>
+    </section>
   </main>
 </section>
 ```
 
-不过,有办法使这个工作成功! 让我们探索:
+```css
+.article-layout {
+  display: flex;
+  align-items: stretch;
+  gap: 2rem;
+}
 
-> 视频跳过 。
+.article-nav {
+  flex: 0 0 14rem;
+  align-self: flex-start;
+  position: sticky;
+  top: 1rem;
+  max-height: calc(100dvh - 2rem);
+  overflow: auto;
+}
 
-> 替代办法
->
-> 我们还可以通过限制高度来解决这个问题。 `<nav>` 元素 :
->
-> ```css
-> nav {
->   position: sticky;
->   top: 0;
->   height: fit-content;
-> }
-> ```
->
-> 这样做是因为 `height` 覆盖默认的“ 拖曳” 对齐 Flexbox编辑 Flexbox 无法伸展 `<nav>` 以填补母容器的高度。 因此, `<nav>` 元素下面有一堆空格,它可以粘贴在视图端的边缘作为用户滚动.
->
-> 这是一个百分之百可接受的解决方案, 虽然它确实感觉有点复杂。 而不是调整 Flexbox 算法来做我们想要的, 我们迫使大小和对齐之间的冲突。
->
-> 这让我想起我之前提到的一些教训: [it's easy to mistake familiarity for simplicity](https://courses.joshwcomeau.com/css-for-js/04-flexbox/04-grow-shrink-basis#an-alternative-solution).
->
-> 多数 CSS 开发者比较自在 `height` 相对于 Flexbox 横轴对齐,所以 *feels* 简单到微调 `height` 也不必大惊小怪 Flexbox几年前我会有这种感觉
->
-> 归根结底,这是个人偏好,我不是说一种方法比另一种方法更好. 一些开发者可能 *very* 满意的 Flexbox,但仍倾向于 `height` 办法。 但我要确定你不会靠熟人 CSS 属性作为拐杖,以避免开发 Flexbox 肌肉。 。 。 。
+.article {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+```
 
-## 过度和居中
+`align-self: flex-start` 让导航保持内容高度。最大高度和内部溢出则避免较长的导航列表伸出视口。
 
-有许多方法可以将一个物品放在容器中,比如这个猫的形象:
+粘性定位跟随最近的滚动祖先。如果某个祖先设置了 `overflow: auto`、`scroll`、`hidden` 或 `overlay`，应检查究竟哪个盒子成为粘性滚动容器，以及其中是否有足够移动空间。
 
-![A 300px-wide cat image centered within a 400px-wide container](../../images/05_flexbox_13_01_a_300px_wide_cat_image_centered_within_a_400px_wide_container.png)
+## 让超宽项目保持居中
 
-如果我们希望它保持中心 *even if it exceeds its container?*
+固定宽度图片在容器放得下时很容易居中：
 
-![A 300px-wide cat image centered within a 200px-wide container, sticking out from both ends evenly](../../images/05_flexbox_13_02_a_300px_wide_cat_image_centered_within_a_200px_wide_container_sticking_out_from_both_ends_evenly.png)
+![在 400px 容器中居中的 300px 猫咪图片](../../images/05_flexbox_13_01_a_300px_wide_cat_image_centered_within_a_400px_wide_container.png)
 
-试试看:
+即使图片比容器更宽，`align-self: center` 仍能让它保持几何居中：
+
+![在 200px 容器两侧等量溢出的 300px 猫咪图片](../../images/05_flexbox_13_02_a_300px_wide_cat_image_centered_within_a_200px_wide_container_sticking_out_from_both_ends_evenly.png)
 
 ```html
-<style>
-  .wrapper {
-    width: 40vw;
-    display: flex;
-    flex-direction: column;
-  }
-  img {
-    display: block;
-    width: 300px;
-    margin-top: 16px;
-    align-self: center;
-  }
-</style>
-
-<section class="wrapper">
+<section class="figure">
   <p>This is a cat:</p>
-  <img src="https://courses.joshwcomeau.com/cfj-mats/cat-300px.jpg" />
+  <img src="/images/cat.jpg" alt="A cat looking at the camera" />
 </section>
 ```
 
-我是这样解决的:
+```css
+.figure {
+  inline-size: 12.5rem;
+  display: flex;
+  flex-direction: column;
+  overflow: visible;
+}
 
-> 视频跳过 。
+.figure img {
+  display: block;
+  inline-size: 18.75rem;
+  max-inline-size: none;
+  align-self: center;
+}
+```
+
+Flex 列的交叉轴就是行内轴。居中对齐让图片中心与容器中心重合，因此溢出会均匀分布在两侧。
+
+这种模式有意要求溢出可见；靠近视口边缘时，它可能导致整个页面水平滚动。它适合明确的视觉编排，不应代替响应式媒体。大多数内容图片仍应使用 `max-inline-size: 100%`。
+
+## 复习问题
+
+针对每种模式，请指出：
+
+1. Flex 容器及其直接 Flex 项目；
+2. 每一层嵌套的主轴与交叉轴；
+3. 哪个项目提供基准尺寸；
+4. 正自由空间或负自由空间流向哪里；
+5. 哪项最小、最大、溢出或定位规则限制了结果。
+
+如果其中任何一项不清楚，应先检查那层关系，再添加新的声明。

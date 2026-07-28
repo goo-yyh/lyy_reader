@@ -1,69 +1,37 @@
 # About React 19
 
-Source: https://courses.joshwcomeau.com/joy-of-react/01-fundamentals/01-about-react-19
+React 19 became stable in December 2024. It preserves React's core component, prop, state, event, and declarative-rendering model while adding APIs for asynchronous mutations and several ergonomic improvements.
 
-## (Optional lesson)
+## Actions and form mutations
 
-In December 2024, the long-awaited React 19 update became stable. 🎉
+An **Action** is a function run in a Transition to perform an asynchronous mutation. React coordinates the pending state with the resulting UI update. React DOM also lets a `<form>` receive a function through `action` or `formAction`.
 
-Lots of students have reached out to ask if this course has been updated for React 19 / Next.js 15. I’m pleased to share that this course has *mostly* been updated!
+The related APIs divide common responsibilities:
 
-In this brief lesson, I’ll share exactly what I mean by “mostly”, but first, let me reassure you: **this course is still 100% relevant for software developers using React today.** I genuinely do not believe you need to be concerned about this.
+- `useActionState` stores the latest Action result and exposes its pending state.
+- `useFormStatus` lets a descendant submit control read the status of its parent form.
+- `useOptimistic` shows a temporary result while a mutation is in flight and reconciles it with the authoritative value afterward.
 
-To quickly summarize what has changed in React 19, I think there are 3 main buckets:
+Actions organize submission and mutation work; they do not replace all input state. Use a controlled input when the interface must react to every edit, validate while typing, format a value, or coordinate several fields on the client. An uncontrolled field submitted as `FormData` can be simpler when only the final value matters.
 
-1. Minor improvements and tweaks
-2. The stabilization of Server Components
-3. The introduction of “Actions”
+## Reading resources with `use`
 
-(There were also a bunch of under-the-hood changes, but those only really affect framework/library maintainers, so I’ve excluded them from this list.)
+The `use` API can read a Context value and, within a Suspense-compatible architecture, read a Promise. Unlike Hooks, `use` may be called conditionally during render, but it still must be called from a component or Hook. Client components should not create a fresh uncached Promise during render; obtain it from a framework or library that coordinates caching and Suspense.
 
-Let’s look at each bucket in turn.
+## Component API improvements
 
-## 1. Minor improvements and tweaks
+React 19 also changes several component-level patterns:
 
-React 19 introduces a handful of “quality of life” changes, tweaking things to be slightly more ergonomic.
+- Function components can receive `ref` as a prop, so new code does not always need `forwardRef`.
+- A Context object can render directly as its provider: `<ThemeContext value={theme}>`.
+- Callback refs may return cleanup functions.
+- `useDeferredValue` accepts an initial value.
+- React DOM supports document metadata, resource preloading, improved hydration diagnostics, and fuller Custom Element interoperability.
 
-**The Joy of React has been updated to include these changes.** I’ve added notes throughout the course to highlight and explain changes in React 19. I’ve also updated the playgrounds and projects to use React 19 as well, so you can experiment with these changes on this platform.
+These features simplify particular boundaries, but they do not change the rules that component rendering must stay pure and state updates must be treated immutably.
 
-These changes are all pretty minor, but I’ve made sure that you won’t miss any of them as you go through the course!
+## Server Components and frameworks
 
-## 2. Stabilization of Server Components
+Server Components execute outside the browser and can send a rendered component payload without shipping their implementation code to the client. Their transport and bundler integration are supplied by a framework; they are not enabled by calling a React DOM API in an ordinary client-only application. Framework release schedules and routing or caching conventions change independently from React, so code should follow the documentation for the installed framework version.
 
-Server Components is one of the two headline features for React 19. And good news: we already cover them in The Joy of React!
-
-*How is that possible?* Well, Server Components were released in “beta” in React 18. They’ve been marked as *stable* in React 19, but their public API hasn’t changed at all.
-
-So when it comes to this particular bleeding-edge feature, this course is already 100% up to date. 😄
-
-## 3. The introduction of “Actions”
-
-The new *Actions* API is the other headline feature for React 19. They offer an alternative way to work with forms and perform mutations.
-
-This is the biggest thing missing from The Joy of React right now: we don’t really cover Actions at all. It’s very possible that I’ll add some content in the future to fill this gap, but at least for now, I’m in “wait and see” mode. I want to see if the community adopts them or not.
-
-I’ve done some experimenting with Actions, and truthfully, it isn’t clear to me that it’s really an *improvement* over the existing alternatives. I’ll be watching to see whether companies start using them, whether it becomes a thing you need to know as a React developer.
-
-> Actions are supplemental
->
-> In this course, we learn how to work with forms in the “traditional” way, using controlled inputs. You might be wondering: *isn’t this a waste of time, if Actions are the future?*
->
-> **Here’s the thing:** Actions don’t really replace controlled inputs, they supplement them. You still need to understand controlled inputs.
->
-> I’ll explain this in more depth when we get to that point in the course, but I want to reassure you that you won’t spend a bunch of time learning something that’ll soon be made redundant by new React features. 😄
-
-## Next 15
-
-In Module 6 of this course, we cover full-stack React principles in the context of Next.js’ new App Router.
-
-Next.js recently released a new major version, 15. This release was largely about bumping React from 18 to 19, though there were also some breaking changes.
-
-I’m pleased to share that this course has been fully updated for Next 15. In Module 6, all of the code has been updated, and notes have been added that highlight recent changes.
-
-## Keep calm and carry on
-
-Over the summer, I built a brand-new version of my blog, [joshwcomeau.com](https://www.joshwcomeau.com). I used React 19 (while it was still in beta), because I wanted to learn all the new stuff.
-
-**And honestly, React 19 feels exactly like React 18 most of the time.** I was able to benefit from some of the quality-of-life improvements, and I had fun experimenting with Actions, but the overwhelming majority of things were completely identical.
-
-As I mentioned above, the course now highlights the things that have changed in React 19 / Next 15, so you won’t miss out on any new goodies. But for the most part, React is still React, and the stuff you learn in this course will serve you in your career for years to come. 💖
+For migration work, review the official [React 19 release notes](https://react.dev/blog/2024/12/05/react-19) and [upgrade guide](https://react.dev/blog/2024/04/25/react-19-upgrade-guide), then test hydration, forms, refs, and third-party libraries before shipping.

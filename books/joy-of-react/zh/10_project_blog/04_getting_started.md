@@ -1,37 +1,66 @@
-# 开始
+# 项目要求与实现顺序
 
-Source: https://courses.joshwcomeau.com/joy-of-react/project-blog/02-getting-started
+本项目假设使用当前 App Router 应用：本地 MDX 文件放在 `content/`，可复用界面放在 `src/components/`，仅服务端内容辅助函数放在 `src/helpers/`。
 
-此项目与以往项目采用相同格式,如我们 [Word game clone](https://courses.joshwcomeau.com/joy-of-react/project-wordle) 我们 [Toast component](https://courses.joshwcomeau.com/joy-of-react/project-toast).
+开始实现之前，先确认仓库声明的运行时和脚本：
 
-首先,你会下载启动器存储器. 这回波有一堆 不太感兴趣的小块 脚手架, 这样我们可以专注于 最新颖 / 挑战性的部分。 那个 `README.md` 文档将引导您完成各种练习。
+```bash
+node --version
+npm install
+npm run dev
+```
 
-这是 Github 项目链接 :
+当前 Next.js 版本要求使用较新的 Node.js 运行时；应以已安装版本列出的最低要求为准，而不是依赖旧项目说明。在认为项目完成之前，运行 `package.json` 中定义的生产命令。
 
-- https://github.com/joy-of-react/project-blog
+## 里程碑一：构建内容索引
 
-**The README is your home base.** 它包括每个练习的操作指示以及一些有用的指针. 它还包含了您需要安装依赖性的终端命令,运行一个开发服务器,以及更多.
+读取每个 `.mdx` 文件，解析并验证其 frontmatter，从文件名推导 slug，然后按日期从新到旧排序。首页应为每篇文章渲染一个摘要卡片，并使用稳定的 `slug` 作为 key。
 
-## 适应项目
+## 里程碑二：渲染一篇文章
 
-除了代码本身,值得花一两分钟来熟悉我们正在建设的东西!
+创建 `[postSlug]` 路由，验证路由参数，加载对应文件，再通过选定的 MDX 集成渲染正文。slug 缺失或无效时必须调用 `notFound()`，而不是泄露原始文件系统错误。
 
-您可以在这里查看最终结果 :
+## 里程碑三：生成元数据
 
-- 博客主页
+使用同一份经过验证的 frontmatter 生成页面标题和描述。在根布局中添加标题模板，避免文章页面手动重复站点名称。
 
-该项目包括4个博客文章。 其中3个是使用AI创建的占位符. 唯一一个 *real* 博客文章为 [“Understanding the JavaScript Modulo Operator”](https://www.final-project.blog/javascript-modulo-operator)顺便说一句,如果你不熟悉Modulo操作员(`%`你应该读读这篇文章! 这将有助于解决项目中的一项练习.
+## 里程碑四：自定义代码块
 
-> 快速提醒人们的心态
->
-> 这个项目很可能是你在这过程中面临的最大挑战。 从单元1到单元6,你都需要吸取我们在整个课程中积累的技能。
->
-> **You should think of this project as the final boss of a notoriously-difficult video game.** 除非你有一吨的先前 React 经验,很可能会在其中的一些练习中碰到一些动荡.
->
-> **That's okay, though!** 这就是我们如何学习。 这就像去健身房: 如果你总是坚持 真正的轻重量, 你不会变得更强。
->
-> 当您被卡住时, 请检查 README 是否链接到有用的资源 。 您可以在 Discord 中重温先前模块中的内容,并询问问题 。 也没什么羞耻的观看 [solution videos](https://courses.joshwcomeau.com/joy-of-react/project-blog/03.01-solution)看看我怎样解决问题 然后再再试一次
+把 MDX 的 `pre` 元素映射到与服务端兼容的代码高亮组件。保留围栏代码生成的语言 class、可访问文本、水平滚动能力，以及两种主题下足够的对比度。
 
-这里有一个链接 到存储器一次。 祝你好运,玩得开心点!
+## 里程碑五：嵌入除法模型
 
-- https://github.com/joy-of-react/project-blog
+在 MDX 组件映射中注册 `DivisionGroupsDemo`。它的控件应该：
+
+- 更新项目总数和每组大小；
+- 显示完整分组和余数；
+- 对空间变化做动画，但不让动画成为理解内容的前提；
+- 为共享布局标识符添加命名空间，让多个示例可以共存；
+- 尊重操作系统的减少动态效果偏好。
+
+## 里程碑六：嵌入环形颜色模型
+
+构建一个可控制、由 interval 驱动的取模循环演示。它需要播放、暂停和重置控件、effect 清理、函数式状态更新，以及对选中颜色的可访问说明。
+
+## 里程碑七：实现深色模式
+
+使用 CSS 自定义属性定义两套主题。在首次绘制之前初始化主题，允许用户切换并持久化选择，同时让 CSS 使用的 DOM 状态与 React 状态保持一致。
+
+## 可选的生产扩展
+
+- 使用同一份内容索引生成 `rss.xml`，并使用绝对规范域名和经过转义的 XML。
+- 添加 `generateStaticParams`，让已知的本地文章可以预渲染。
+- 提供自定义未找到页面；如果真实的 HTTP 404 状态很重要，要确保在开始流式传输之前检查资源是否存在。
+
+## 验证清单
+
+要测试行为，而不只是外观：
+
+1. 运行 lint、类型检查、单元测试和 `next build`。
+2. 在生产服务器中访问每个生成的 slug 和一个无效 slug。
+3. 禁用 JavaScript，确认正文、标题和代码仍然可读。
+4. 使用键盘和屏幕阅读器操作交互控件。
+5. 启用减少动态效果，确认讲解仍然可以理解。
+6. 在两种主题下重新加载，观察第一帧是否闪烁或出现水合警告。
+7. 把 RSS 响应作为 XML 验证，并检查其中的规范 URL。
+8. 在真实的缓存和网络条件下测量首次加载和客户端导航。

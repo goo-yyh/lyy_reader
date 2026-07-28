@@ -1,129 +1,112 @@
 # HTTP Methods
 
-Source: https://courses.joshwcomeau.com/joy-of-react/10-javascript-primer/16-http-methods
+An HTTP request combines a target URI with a method that communicates the requested semantics. The server defines the resource behavior, but standard method meanings let browsers, caches, proxies, and clients make safe decisions.
 
-The HTTP protocol implements a handful of "methods" we can use when making requests:
+## Common methods
 
-- GET
-- POST
-- PUT
-- PATCH
-- DELETE
+### `GET` and `HEAD`
 
-Whenever we make a network request, we specify which method it should use. You can think of it almost like part of the URL; a `GET` request to `https://hello.com` is a different “destination” than a `POST` request to `https://hello.com`.
+`GET` requests a representation of a resource:
 
-These methods signal to the API that our request should be handled in a certain way. **For the most part, these are about following conventions.** But there are some technical differences between them.
-
-> API Terminology
->
-> In this lesson, I'll use the term “API” to refer to the backend server that receives and processes our network requests.
->
-> API stands for “Application Programming Interface”, and it refers to the interface we can use to communicate with a larger system.
->
-> For example, our backend server might make a handful of routes available, things like:
->
-> - /api/contact
-> - /api/search
-> - /api/login
->
-> You can think of these routes like the doors on a large building. The building can only be accessed through these doors.
->
-> Similarly, the React “API” can be accessed through the methods it provides, things like:
->
-> - React.useState
-> - React.useEffect
-> - ReactDOM.createRoot
->
-> It can be confusing, because the term “API” is often used very broadly, but it always refers to the exposed parts of a larger system.
-
-## Conventions
-
-By convention, here's when we should use the following methods:
-
-### GET
-
-This method is used when *retrieving information* from the API. For example, this request will retrieve a list of search results:
-
-```
-GET /api/search?query=cats
+```http
+GET /api/articles?tag=javascript
 ```
 
-Traditionally, “GET” is the default method, and will be used if no method is specified.
+`HEAD` requests the same response metadata as `GET` without a response body. Both are **safe**: the client is not requesting a state change. They are also idempotent.
 
-### POST
+A GET request's content has no generally defined semantics, and the browser Fetch API rejects a body on `GET` or `HEAD`. Put normal search inputs in an encoded query string.
 
-The `POST` method is often used when *creating something new*. For example, registering a new account, or submitting a contact form (creating an email message).
+### `POST`
 
-```
-POST /api/register
-```
+`POST` asks a resource to process the enclosed content. It is often used to create a subordinate resource or perform an action:
 
-### PUT / PATCH
+```http
+POST /api/articles
+Content-Type: application/json
 
-The `PUT` method is used when *modifying an existing thing*. For example, resetting a password or editing a social media post.
-
-```
-PUT /api/message/a1b2c3
+{"title":"Module semantics"}
 ```
 
-The `PATCH` method is a slightly newer method, and it serves the same semantic purpose: modifying an existing thing. The difference is that we send less information with `PATCH`.
+POST is neither safe nor inherently idempotent. Repeating a create request can create duplicates unless the API provides idempotency guarantees.
 
-Suppose we're editing a user:
+### `PUT`
 
-- With
-  
-  PUT
-  
-  , we send a complete user object, with all of the properties. We're “putting” this new user in the database, replacing the old one.
-- With
-  
-  PATCH
-  
-  , we only send the properties that are changing. We're patching the existing user, like patching a pair of jeans.
+`PUT` creates or replaces the state of the target resource with the supplied representation:
 
-We'll learn more about how to attach data to our requests later in the course.
+```http
+PUT /api/articles/a1
+Content-Type: application/json
 
-### DELETE
-
-Unsurprisingly, `DELETE` is used when *deleting an existing thing*. For example, deleting a social media post.
-
-```
-DELETE /api/message/a1b2c3
+{"title":"Updated title","body":"Complete body"}
 ```
 
-## Technical differences
+PUT is idempotent: repeating the same request has the same intended effect as sending it once.
 
-On their own, HTTP methods don't really “do” anything. It's up to the back-end developer to decide how to respond to a PUT request or a DELETE request. A chaotic-evil back-end developer could easily wire it up so that `DELETE` is used to create new entities, and `POST` deletes them.
+### `PATCH`
 
-The main reason these methods exist is to allow us to differentiate between different requests to the same route. For example, the `/api/user` route could be used to handle all CRUD? operations:
+`PATCH` applies a partial modification whose format is defined by the API:
 
-- GET: retrieve a specific user
-- POST: create a new user
-- PUT/PATCH: modify a specific user
-- DELETE: delete a specific user
+```http
+PATCH /api/articles/a1
+Content-Type: application/json
 
-That said, there *is* an important technical difference to be aware of: **GET methods don't support body parameters.***
-
-When making a POST/PUT/PATCH/DELETE request, we can specify additional data as the request “body”:
-
-```
-POST /api/user
-  body: {
-    email: 'hello@there.com',
-    name: 'coolperson1234'
-  }
+{"title":"Updated title"}
 ```
 
-If we think of network requests as letters sent in the mail, the body is the content of the letter itself, the thing being sent. This is sometimes referred to as the “payload”.
+PATCH is not guaranteed to be idempotent. A particular patch format or endpoint can define idempotent behavior, but clients should not assume it.
 
-When we send a GET request, we can't include a body. GET requests are always empty envelopes.
+### `DELETE`
 
-The only way to send data along with a GET request is to include it in the URL, in the form of query parameters:
+`DELETE` asks the server to remove the target resource's association:
 
+```http
+DELETE /api/articles/a1
 ```
-GET /api/user?email=hello@there.com&name=coolperson1234
+
+DELETE is idempotent by specification, even though the first and later responses may differ. Repeating it should not create additional intended side effects.
+
+## Safety and idempotency
+
+- A **safe** method requests read-only semantics. `GET`, `HEAD`, and `OPTIONS` are safe.
+- An **idempotent** method has the same intended server effect when repeated. Safe methods, `PUT`, and `DELETE` are idempotent.
+
+These properties describe the requested semantics, not every incidental effect. A server may still log a safe request.
+
+Automatic retries are generally safer for idempotent operations. Do not retry a non-idempotent request after an uncertain network failure unless the API supplies an idempotency key or another deduplication mechanism.
+
+## Query requests with content
+
+HTTP is extensible. The [QUERY method](https://www.rfc-editor.org/rfc/rfc10008.html), standardized in 2026, defines a safe and idempotent query whose input is request content. Ecosystem and server support may lag, and a cross-origin browser request can require CORS preflight. Follow the API contract rather than assuming every server supports it.
+
+## Resource-oriented routes
+
+Methods let one resource path expose related operations:
+
+```text
+GET    /api/articles/a1
+PUT    /api/articles/a1
+PATCH  /api/articles/a1
+DELETE /api/articles/a1
 ```
 
-As far as I know, this is the main technical difference between GET and all the other methods (POST/PUT/PATCH/DELETE).
+The method does not enforce behavior by itself. Authorization, validation, concurrency control, and response status remain server responsibilities.
 
-To be clear, the back-end developers who build the API are responsible for picking the method(s) to use for every route. They configure the API, and we use it according to their specifications.*
+## Practice
+
+Choose the conventional method and explain whether it is idempotent:
+
+1. Read article `a1`.
+2. Create a new article under `/api/articles`.
+3. Replace article `a1` with a complete representation.
+4. Change only its title.
+5. Delete article `a1`.
+
+## Solution
+
+1. `GET /api/articles/a1` — safe and idempotent.
+2. `POST /api/articles` — normally not idempotent.
+3. `PUT /api/articles/a1` — idempotent.
+4. `PATCH /api/articles/a1` — not guaranteed to be idempotent.
+5. `DELETE /api/articles/a1` — idempotent.
+
+The API contract remains authoritative. A server can expose different methods, but violating standard semantics reduces interoperability and makes caching or retries harder to reason about.

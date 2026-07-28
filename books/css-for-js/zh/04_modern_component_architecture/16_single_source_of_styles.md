@@ -1,74 +1,71 @@
 # 样式的单一来源
 
-Source: https://courses.joshwcomeau.com/css-for-js/03-components/15-single-source
+如果其他组件可以随意深入并覆盖某个组件的内部样式，这个可复用组件很快就会变得难以理解。上下文样式提供了一种更清晰的做法：组件自己声明在已知结构中应如何变化，同时继续掌管自己的全部样式。
 
-> 视频跳过 。
+假设 `TextLink` 默认显示为蓝色且没有下划线；当它位于引用内容中时，则应继承引用文字的颜色并显示下划线。
 
-在影片中,我们看到一个涉及“文字风格”的具有挑战性的问题。 我们如何允许组件在不同背景下采用不同的风格 *without* "影响"和造型 其他元素?
+## 组件选择器
 
-我们的目标是更新下面的代码,以便 `TextLink` 有黑色的,下划线的文本,当它位于 `Quote` 组件。 当它被制造出来时 `Quote` 它应该是蓝色的,没有下划线。
-
-有必要强调: **we haven't learned how to do this yet.** 我想给你一个机会 思考这个问题,看看 *why* 这是棘手的。 但我不指望你能解决它
-
-这里是游乐场。 花几分钟时间研究这个问题,然后看视频看看如何解决.
-
-作为提示: [“Referring to other components”](https://styled-components.com/docs/advanced#referring-to-other-components) 医生会帮忙的!
-
-## 解决问题
-
-> 视频跳过 。
-
-我们的解决方案应用 TextLink 样式 `TextLink` 可见于 `QuoteContent`:
+styled-components 允许在一个样式组件的选择器中引用另一个样式组件。被引用的父组件需要先声明：
 
 ```jsx
+const QuoteContent = styled.blockquote`
+  margin: 0;
+  padding-inline-start: 1rem;
+  border-inline-start: 3px solid currentColor;
+`;
+
 const TextLink = styled.a`
-  /* Standard styles: */
   color: blue;
-  text-decoration: none;
+  text-decoration-line: none;
 
-  /* Styles when rendered inside a quote: */
   ${QuoteContent} & {
-    color: black;
-    text-decoration: revert;
+    color: inherit;
+    text-decoration-line: underline;
+    text-underline-offset: 0.15em;
   }
 `;
+
+function Example() {
+  return (
+    <>
+      <TextLink href="/shipping">Read the shipping policy</TextLink>
+
+      <QuoteContent>
+        Design is not just what it looks like.{' '}
+        <TextLink href="/design-notes">Read the notes</TextLink>
+      </QuoteContent>
+    </>
+  );
+}
 ```
 
-我称之为这种方式 **“Inversion of control nesting”**。这与有多少开发者考虑筑巢相反,我们总是从父母开始:
+生成的选择器表达的是“作为 `QuoteContent` 后代的 `TextLink`”。其中 `&` 代表 styled-components 为 `TextLink` 生成的选择器。
+
+选择器的方向很重要。如果把 `${TextLink} { ... }` 写进 `QuoteContent`，父组件就开始负责子组件的内部细节。把上下文规则放在 `TextLink` 内，默认样式和上下文样式便能集中在同一处阅读。
+
+styled-components 文档把这种模式称为[引用其他组件](https://styled-components.com/docs/advanced#referring-to-other-components)。被引用的值必须是样式组件，因为 styled-components 需要取得它生成的类名。
+
+## 为什么不传 prop
+
+当差异代表调用方需要明确做出的选择时，prop 很合适：
 
 ```jsx
-// Standard nesting.
-// **DON'T do this**
-const Aside = styled.aside`
-  /* Standard styles */
-
-  ${TextLink} {
-    color: black;
-    text-decoration: revert;
-  }
-`;
+<TextLink emphasis="quiet" href="/details">
+  View details
+</TextLink>
 ```
 
-通过这种方法,我们避免"影响",从另一个组件内设置TextLink样式. 作为奖金,它将所有相关的TextLink风格汇集在同一地方.
+如果规则应始终随结构生效，prop 就不那么合适了。要求每个链接都写上 `context="quote"`，等于要求所有调用方记住同一条设计约束。链接来自 Markdown 或内容管理系统时，甚至可能没有机会添加这个 prop。
 
-另一个巨大的奖金: *we aren't relying on our own memory*.
+上下文选择器能让约束自动生效：把链接移入或移出 `QuoteContent`，外观会随之变化，而链接自身的 prop 无须改变。
 
-想象一下如果我们用 `variant` 道具代替 :
+## 控制依赖范围
 
-```jsx
-<Quote by="unknown">
-  Using a
-  <TextLink variant="quote" href="">variant</TextLink>
-  is one possible way to do this.
-</Quote>
-```
+为了在样式中引用父组件，子组件模块必须导入它，因此会形成明确的模块依赖。这并不必然增大每个产物——最终结果取决于打包器和代码拆分边界——但若低层组件导入了功能页面，就可能让依赖方向倒置、带入不必要的代码，甚至形成循环依赖。
 
-这种方法是可行的,但它要求我们 **remember** 用于 `variant="quote"` 每当我们添加一个新的引用。 我完全了解自己,知道 我将不记得 100%的时间做到这一点, 导致一个非常不一致的UI。
+组件选择器适合小型可复用组件之间稳定而常见的关系，例如引用中的链接、按钮组中的按钮。若只是某个功能页面的一次性外观，最好在该功能附近组合出一个专用组件。
 
-(此外,如果引用和链接来源于CMS或用Markdown写成的话,有时不可能添加这样的特定道具!)
+## 练习
 
-然而,这种办法有一个缺点:我们需要导入母部分,这样我们才能在风格上参考它。 这个 *can* 撕裂我们的包, 伤害性能。
-
-我们如何避免这种不利情况? 我们只应该对"常见"的情况采用这种方法,而不是一劳永逸.
-
-我们将在下一节课中更深入地讨论这个方法,我们审查我们管理风格的不同工具.
+创建一个 `ButtonGroup`，让相邻按钮看起来共用一条完整轮廓。把与上下文有关的边框和圆角规则保留在 `Button` 内，并确认独立使用的按钮不受影响。这个练习检验的核心原则是：发生变化的组件仍然拥有这些变化样式。

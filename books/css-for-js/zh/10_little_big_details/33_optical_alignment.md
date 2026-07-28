@@ -1,127 +1,117 @@
 # 光学对齐
 
-Source: https://courses.joshwcomeau.com/css-for-js/09-little-big-details/09-optical-alignment
+数学居中对齐的是盒子，光学对齐则调整盒子内部的可见形状，让结果在视觉上**显得**平衡。
 
-假设我们进入一个装有32px的容器:
+标题四周的 padding 完全相等，文字仍可能看起来偏低：
 
-这个盒子甚至有铺垫,每边32px. 但是,如果我们真的测量它,我们会发现 垫子远非对称:
+![标题四周相等的 CSS 测量值在视觉上并不相等](../../images/10_little_big_details_33_01_the_results_above_showing_the_measurements.png)
 
-![The results above showing the measurements](../../images/10_little_big_details_33_01_the_results_above_showing_the_measurements.png)
+文本布局依据字体度量和行盒，而不是当前这些字母实际绘制出的轮廓：
 
-为什么上面有这么多多余的垫子?
+![行盒在可见字形上下方都包含额外空间](../../images/10_little_big_details_33_02_the_results_above_showing_the_measurements.png)
 
-因为我们不是从容器到人物本身的测量. 我们正在测量到 *text selection box*:
+行盒需要为上伸部、下伸部、重音符号和当前字符串中未必出现的其他字形留出空间，`line-height` 还可能增加额外行距。因此，可见“墨迹”很少正好位于 CSS 盒的几何中心。
 
-![The results above showing the measurements](../../images/10_little_big_details_33_02_the_results_above_showing_the_measurements.png)
+## 先匹配真实排版
 
-这是不幸的,因为它意味着 如果我们使用对称的垫, 我们的元素会 *appear* 错联!
+进行光学修正前，先排除意外差异：
 
-我们不应根据数学值调整事物,而应依据数学值调整事物。 *perceived symmetry*。这被称为 **optical alignment.**
+- 加载设计中使用的同一字体文件和字重。
+- 匹配字号、行高、字距和可变字体轴。
+- 确认 Web 字体已经加载，而不是正在测量后备字体。
+- 在目标缩放比例和设备像素比下比较。
+- 检查 SVG `viewBox` 空白和图标字形的左右边距。
 
-我们在这个课程中已经触及到光学校正问题。 在这个教训中,我们要更深入地了解为什么这是个问题,看看如何解决.
+设计软件与浏览器可能使用不同文本盒和光栅化方式，因此相同的数字 padding 并不保证相同的可见间距。应把设计测量值当作初始约束，再评估实际渲染结果。
 
-## 翻译设计
+## 保留间距系统
 
-为了理解为什么这是一个问题,我们需要考虑如何在像Figma这样的设计软件中进行打字.
+设计 token 仍应定义主要节奏：
 
-下面是相同的文本,大小相同,在Figma中渲染:
+```css
+:root {
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+}
 
-![](../../images/10_little_big_details_33_03_figma_leading.png)
-
-在设计软件中,文本节点将有一个 *tiny* 周围的空间(底部的空间较多的原因是 字母下降,比如 `j` 或 `p`).
-
-所以即使我们使用 *exact same values* 我们可以看到在法格玛的列表。 这些数字不能被信任,因为打字在设计软件和网络之间处理不同.
-
-我们将在此视频中探索:
-
-> 视频跳过 。
-
-用我的"宝藏之旅"条目 更多地了解测量屏幕上的距离 [“Measuring Pixels”](https://courses.joshwcomeau.com/css-for-js/treasure-trove/008-pixel-measurement).
-
-## 调和光学对齐和设计符号
-
-在现代设计系统中,常用的是与特定像素/rem值相对应的空间符号.
-
-要使用 Tailwind 例如:您通常使用工具类,而不是应用像素值进行粘贴:
-
-- 页:1
-  
-  : 0.25rem
-- 页:1
-  
-  : 0.5rem
-- 页:1
-  
-  : 0.75亿rem
-- 第4页
-  
-  : 1rem
-- 页:1
-  
-  : 1.25rem
-- ...... 诸如此类
-
-这些间距制度的目标是确保应用程序间距一致,以便从有限的尺度上选择一切可能的空间。 这将是伟大的 *if* 网络上的间隔在内部是一致的。 但正如我们所见,它不是。
-
-具有讽刺意味的是,通过专门从这样的间隔系统中选择值,你正在确保你的应用会有不一致的间隔.
-
-如果间距对您很重要,您唯一真正的选择是走出比额,并在必要时适用按声间隔。
-
-> 今后的解决办法
->
-> 这是一个已知的问题,目前正在研究中。
->
-> 起草 `text-box-trim` 和 `text-box-edge` 属性将使我们能够去掉这个额外的垂直空间,更接近于设计软件中文本的设置方式(坦率地说,所有不是网络的地方)。
->
-> 很不幸,现在还很早 [hasn't been implemented in any browsers](https://caniuse.com/css-text-box-trim).
->
-> 现在,我们需要 解决这个问题艰难的方式。
-
-## 工具组件
-
-与通知徽章中的号码一样,我创建了一个通用组件:
-
-```jsx
-function ShiftBy({
-  x = 0,
-  y = 0,
-  children,
-  as = "div",
-  style = {},
-  ...delegated
-}) {
-  const Element = as;
-
-  return (
-    <Element
-      style={{
-        ...style,
-        transform: `translate(${x}px, ${y}px)`,
-      }}
-      {...delegated}
-    >
-      {children}
-    </Element>
-  );
+.badge {
+  padding-block: var(--space-2);
+  padding-inline: var(--space-3);
 }
 ```
 
-此组件像这样使用 :
+如果某个重复组件需要小幅修正，应把修正编码在组件中，并记录其目的：
 
-```jsx
-<Notifications>
-  <ShiftBy y={1}>
-    {numOfNotifications}
-  </ShiftBy>
-</Notifications>
+```css
+.badge__label {
+  position: relative;
+  inset-block-start: -0.04em;
+}
 ```
 
-拥有一个功用部件,很容易对光学校正进行快速调整。
+这样既保留共享间距尺度，也承认可见字形并不对称。不要在单个实例中散落没有解释的 `1px` 调整。
 
-在我们需要取消一些垫子的情况下,比如"Hello World"标题的例子,我们应该使用负差而不是 `transform: translate`。本部分可以更新,以支持变换或负边距,使其更加有用!*
+## 有意识地选择布局移动或视觉移动
 
-## 像素完美
+Margin 会改变布局并影响相邻元素，transform 或 `translate` 长属性只会移动绘制结果：
 
-我发表一篇博客文章, 它以这一课中讨论的想法为基础。
+```css
+.optical-shift {
+  translate:
+    var(--optical-x, 0)
+    var(--optical-y, 0);
+}
 
-此处阅读:“[Chasing the Pixel-Perfect Dream](https://www.joshwcomeau.com/css/pixel-perfection/)”.
+.notification-count {
+  --optical-y: -0.04em;
+}
+```
+
+周围空间确实错误时，应调整布局。布局盒应保持不变、只需微调字形墨迹时，使用视觉偏移。两种技术都不会改变阅读顺序或语义。
+
+图标与文字并排时，应先对齐稳定的包装器，再修正内部图形：
+
+```css
+.label-with-icon {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.label-with-icon svg {
+  inline-size: 1em;
+  block-size: 1em;
+  translate: 0 -0.04em;
+}
+```
+
+应先修正错误的 SVG `viewBox`，不要在每次使用时都靠位移补偿本可避免的空白。
+
+## 裁剪文本盒
+
+CSS 已包含一组仍在逐步普及的属性，可按选定字体度量裁剪行盒空间：
+
+```css
+@supports (text-box-trim: trim-both) {
+  .display-heading {
+    text-box-trim: trim-both;
+    text-box-edge: cap alphabetic;
+  }
+}
+```
+
+`cap` 在起始边采用字体的大写字母高度，`alphabetic` 在结束边采用字母基线边缘。字体数据和书写系统仍会影响结果，也必须针对产品目标浏览器测试支持情况。未裁剪布局应保持为可用回退。
+
+## 评审清单
+
+光学对齐要用真实内容测试，而不只是“Hello”：
+
+- 大写、小写、数字、标点和下伸字形。
+- 本地化字符串和不同文字系统。
+- 支持范围内最小与最大的字号。
+- 单行和换行标签。
+- 轮廓不同的图标。
+- 视觉位移后的焦点轮廓与点击区域。
+
+光学对齐不是追逐截图级像素一致，而是在字体或图形几何让可复用组件持续显得失衡时，采用的一种受控例外。

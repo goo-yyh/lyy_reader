@@ -1,59 +1,46 @@
-# About This Project
+# Building an Interactive MDX Blog
 
-Source: https://courses.joshwcomeau.com/joy-of-react/project-blog/00-introduction
+A technical blog is a useful final integration project because it combines content modeling, server rendering, client-side interaction, accessibility, and performance in one small system.
 
-![Project Blog cover](../../images/10_project_blog_01_cover.png)
+The distinguishing feature of this blog is that an article can contain real React components. Prose can explain the modulo operator, for example, while an embedded control lets the reader change the dividend and divisor and see the quotient and remainder update immediately. The interaction is part of the explanation rather than an unrelated widget.
 
-Video Summary
+## The architecture
 
-Welcome to the final project!
+The application has four layers:
 
-Before we get into the details of this project, I want to congratulate you on making it here, to the final project! This course has been a *ton* of work, so you should give yourself a pat on the back for making it this far!
+1. **Content files** contain trusted, repository-owned MDX and frontmatter.
+2. **Server-only helpers** discover files, validate metadata, and load one post by slug.
+3. **Server Components** render the post list, article shell, metadata, and compiled MDX.
+4. **Client Components** handle only the stateful islands embedded in an article, such as sliders, animation controls, and the theme switcher.
 
-In this project, we're going to build a blog. Now, that might not *sound* like a terribly ambitious final project, but let me assure you, this won't be a typical everyday blog. We get into some *really* cool stuff in this one.
+This split keeps most of the application on the server. A page does not become a Client Component merely because one descendant is interactive; only the interactive boundary and the modules it imports enter the client bundle. See the Next.js guide to [Server and Client Components](https://nextjs.org/docs/app/getting-started/server-and-client-components) for the current boundary rules.
 
-Here's what we'll be building:
+## What the project exercises
 
-![Screenshot of a developer blog](../../images/10_project_blog_01_01_screenshot_of_a_developer_blog.png)
+The implementation brings together several ideas:
 
-At first glance, it looks like a pretty standard blog, but if we scroll down a bit, we come across something pretty unusual:
+- reading local content with Node's file-system APIs without exposing those APIs to the browser;
+- turning frontmatter into a typed, validated content index;
+- compiling trusted MDX and replacing ordinary elements with custom components;
+- generating titles and descriptions from the same metadata used by the page;
+- rendering highlighted code without shipping the highlighter to the client;
+- building accessible animated examples that respect reduced-motion preferences;
+- implementing a theme before first paint so the server HTML and hydrated UI agree;
+- choosing between prerendering, prefetching, and streaming based on measured behavior;
+- returning correct not-found responses and generating an RSS feed from the content index.
 
-Right in the middle of the content, we have an interactive widget.
+## Quality targets
 
-This particular blog post is all about the Modulo operator, `%`. To understand this operator, it really helps to have a specific mental model for division.
+Avoid claims such as “perfect performance” without measurement. A durable implementation instead has explicit properties that can be tested:
 
-It's really hard to convey mental models for stuff like this with words alone. The best way to teach visual concepts like this, in my opinion, is to give users the opportunity to experiment for themselves, to build that mental model in a hands-on way.
+- every content slug is unique and safe to resolve;
+- malformed frontmatter fails the build with a useful error;
+- unknown slugs render the not-found UI;
+- keyboard and screen-reader users can operate every control;
+- animation is optional rather than required for understanding;
+- the first theme paint does not flash the opposite color scheme;
+- article routes are prerendered when all local slugs are known;
+- production navigation is measured with cache enabled and with a throttled network;
+- the feed, metadata, headings, and visible post list all come from the same canonical data.
 
-This is the thing that really makes this blog special. We have the ability to create and embed custom components, to create an interactive learning experience.
-
-More broadly, this blog takes advantage of all the bleeding-edge stuff we've been talking about. We'll build it using the Next.js App Router with React Server Components. The end result achieves a perfect score in Lighthouse:
-
-![Lighthouse results showing perfect 100 scores for all 4 categories (performance, accessibility, best practices, and SEO)](../../images/10_project_blog_01_02_lighthouse_results_showing_perfect_100_scores_for_all_4_categories_performance_a.png)
-
-The blog is architected in such a way that performance should stay strong even as we add more and more content.
-
-Also, it deploys to Vercel in ~30 seconds, and this also shouldn't scale up too much even as the blog grows.
-
-Finally, it also features a flawless, flicker-free “dark mode” implementation.
-
-We cover *a lot* of ground in this project. It's not just about the “full-stack” stuff from Module 6; this project will revisit things we saw much earlier in the course!
-
-I truly believe that this project will be valuable for you even if you have no interest in starting a developer blog… But if you *do* want to start your own blog, **I have some good news for you:** You'll be able to use this project as the foundation for your own personal blog! There are some conditions that I'll link to below, but you can absolutely use this as the start to your own real-world developer blog. 😄
-
-> Video skipped.
-
-In this final project, we're going to build an *interactive MDX-based blog*.
-
-![Screenshot of a developer blog](../../images/10_project_blog_01_03_screenshot_of_a_developer_blog.png)
-
-As I mention in the video above, this is *not* a typical static blog. It uses MDX to embed dynamic, custom components right inside the content, just like I do on [joshwcomeau.com](https://www.joshwcomeau.com).
-
-I'm *so excited* to show you all of the bells and whistles we use in this one. This is a great opportunity to practice all of the bleeding-edge stuff we talked about in Module 6, and it'll be super valuable regardless of whether you have any interest in starting a new blog or not. 😄
-
-> Making it your own!
->
-> If you've been thinking of starting your own developer blog, you're welcome to use the code from this project as the basis for your new blog!
->
-> There are some conditions though. They're outlined in the project's `LICENSE.md`:
->
-> - View blog license
+The following chapters develop this architecture from the content model through the production behavior.

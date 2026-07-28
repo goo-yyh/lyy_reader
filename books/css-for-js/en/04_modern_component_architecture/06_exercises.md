@@ -1,33 +1,67 @@
 # Exercises
 
-Source: https://courses.joshwcomeau.com/css-for-js/03-components/06-exercises
+These exercises start with components that use global class names. Convert each component to styled-components while preserving its markup semantics and visual behavior.
 
-Alright, let's get some hands-on practice!
+For every exercise:
 
-The exercises below include some components styled using vanilla CSS. Your job is to **convert the styles to use styled-components**.
-
-By the time you're done, the `/styles.css` file should be empty.
+1. import `styled` from `styled-components`;
+2. replace each component-owned class with a named styled component;
+3. move the corresponding declarations out of `styles.css`;
+4. verify hover, focus, and responsive states;
+5. leave true application-wide defaults in the global stylesheet.
 
 ## Frequently Asked Question
 
-I've built so many little FAQ components over the years. Let's convert this one!
+Start with this component:
 
-Your mission is to use styled-components to style the `FrequentlyAskedQuestion` component. You'll need to migrate all of the styles currently written in `/styles.css`.
+```jsx
+function FrequentlyAskedQuestion({
+  question,
+  children,
+}) {
+  return (
+    <section className="faq">
+      <h2 className="faq-heading">
+        {question}
+      </h2>
+      <div className="faq-answer">
+        {children}
+      </div>
+    </section>
+  );
+}
+```
 
-**Solution:**
+```css
+.faq {
+  padding: 1.25rem;
+  border: 1px solid hsl(0deg 0% 80%);
+  border-radius: 0.5rem;
+}
 
-> Video skipped.
+.faq-heading {
+  margin: 0 0 0.75rem;
+  font-size: 1.25rem;
+}
+
+.faq-answer {
+  color: hsl(0deg 0% 30%);
+}
+```
+
+Create styled equivalents for the section, heading, and answer. The final component should not depend on the three global class names.
 
 ## Login Form
 
-The login form below is styled using vanilla CSS. Let's migrate it to use styled-components:
+Convert the form and its controls. Preserve the `<label>` associations and the submit behavior.
 
-```html
-import styled from 'styled-components';
-
+```jsx
 function LoginForm({ handleSubmit }) {
   return (
-    <form id="login-form" onSubmit={handleSubmit}>
+    <form
+      className="login-form"
+      onSubmit={handleSubmit}
+    >
       <label>
         Email:
         <input
@@ -50,29 +84,47 @@ function LoginForm({ handleSubmit }) {
 
 const App = () => (
   <LoginForm
-    handleSubmit={(ev) => {
-      ev.preventDefault();
-      alert('Submitted!')
+    handleSubmit={(event) => {
+      event.preventDefault();
+      alert('Submitted!');
     }}
   />
 );
-
-export default App;
 ```
 
-**Solution:**
+```css
+.login-form {
+  display: grid;
+  gap: 1rem;
+  max-width: 24rem;
+}
 
-> Video skipped.
+.login-form label {
+  display: grid;
+  gap: 0.375rem;
+  font-weight: 600;
+}
 
-## Contact card
+.input {
+  padding: 0.5rem 0.75rem;
+  border: 1px solid hsl(0deg 0% 65%);
+  border-radius: 0.25rem;
+  font: inherit;
+}
 
-Next up, a contact card!
+.input:focus-visible {
+  outline: 3px solid hsl(220deg 90% 65%);
+  outline-offset: 2px;
+}
+```
 
-Same deal as last time, with one exception: *you aren't expected to convert any “global” styles*, like the background color on `body`. We'll cover that in the next lesson.
+Decide whether the label rule should be nested inside the form component or represented by its own `StyledLabel`. Either solution is valid if ownership remains clear.
 
-```html
-import styled from 'styled-components';
+## Contact Card
 
+Move the card-specific rules into styled-components, but leave the `body` rule global because it describes the application canvas rather than the card.
+
+```jsx
 function ContactCard({
   avatarSrc,
   name,
@@ -93,15 +145,45 @@ function ContactCard({
 
 const App = () => (
   <ContactCard
-    avatarSrc="https://courses.joshwcomeau.com/cfj-mats/cat-300px.jpg"
+    avatarSrc="/images/cat-profile.jpg"
     name="Mittens"
     email="meow@gmail.com"
   />
 );
-
-export default App;
 ```
 
-**Solution:**
+```css
+body {
+  background: hsl(210deg 20% 95%);
+}
 
-> Video skipped.
+.contact-card {
+  width: min(100%, 22rem);
+  padding: 1.5rem;
+  border-radius: 0.75rem;
+  background: white;
+  box-shadow: 0 0.5rem 1.5rem
+    hsl(210deg 20% 20% / 0.12);
+  text-align: center;
+}
+
+.contact-card h2 {
+  margin: 1rem 0 0.25rem;
+}
+
+.contact-card p {
+  margin: 0;
+  color: hsl(0deg 0% 35%);
+}
+
+.avatar {
+  display: block;
+  width: 6rem;
+  aspect-ratio: 1;
+  margin: 0 auto;
+  border-radius: 50%;
+  object-fit: cover;
+}
+```
+
+After the migration, only the `body` declaration should remain global. Confirm that deleting the card component would also make all of its component-specific styles safe to delete.

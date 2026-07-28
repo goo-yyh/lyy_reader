@@ -1,12 +1,10 @@
 # Cleanup
 
-Source: https://courses.joshwcomeau.com/joy-of-react/03-hooks/05.06-cleanup
+Long-running processes need symmetrical setup and cleanup. An Effect should stop or undo the external work it started whenever React is about to replace that setup or remove the component.
 
-Video Summary
+## Unmounting does not undo browser APIs
 
-We've been learning how to start long-running processes on mount with the `useEffect` hook, but our solutions so far have been incomplete!
-
-To show the problem, we've updated our mouse-tracking example from the [“Running On Mount” lesson](https://courses.joshwcomeau.com/joy-of-react/03-hooks/05.04-running-on-mount) so that it's conditionally rendered:
+Consider a mouse-tracking component that is rendered conditionally:
 
 ```jsx
 function App() {
@@ -27,13 +25,7 @@ function App() {
 }
 ```
 
-When `isTrackingMouse` is a truthy value, we mount the component. As we learned in the [“Component Instances” lesson](https://courses.joshwcomeau.com/joy-of-react/02-state/09-component-instances), this creates a component instance, a place for us to store data related to the component.
-
-When `isTrackingMouse` is *falsy*, however, we unmount the component, destroying the instance and removing all associated DOM nodes.
-
-It's intuitive to think, therefore, that any lingering effects will also be interrupted if the component unmounts, but unfortunately, it doesn't work this way.
-
-Our `MouseTracker` component sets up the following effect:
+When `isTrackingMouse` becomes false, React unmounts `MouseTracker` and removes its DOM. A listener owned by the browser, however, does not disappear automatically:
 
 ```jsx
 React.useEffect(() => {
@@ -48,20 +40,12 @@ React.useEffect(() => {
 }, []);
 ```
 
-When the component unmounts, the event listener remains, tracking the cursor position and calling `setMousePosition` on a component instance that shouldn't exist anymore!
-
-This is a problem for 2 reasons:
+Without cleanup:
 
 1. Every time the component is re-mounted, another event listener will be added, without the previous one being removed.
-2. Because we're referencing a part of the component instance (by calling
-  
-  setMousePosition
-  
-  ), the JavaScript garbage collector isn't able to clean up this instance! That means that every time we mount this component, we create an instance that will never be erased.
+2. The browser event system keeps the callback and its closed-over values reachable. Repeated mounts therefore leak behavior and may retain memory unnecessarily.
 
-This is known as a *memory leak.* The longer the person spends using our application, the more memory it will consume. The memory will be released if the user refreshes the page, but often people will leave the same tab running for weeks or months on end!
-
-**Why isn't the event listener removed automatically?** Here's the thing: React actually has no idea what goes on inside our effect function:
+React cannot infer which external API an Effect used or how that API should be undone:
 
 ```js
 // What React sees:
@@ -70,15 +54,11 @@ React.useEffect(() => {
 }, []);
 ```
 
-React sees that we've given it a function, and we've specified when it should be called (with the dependency array), but React can't “see inside” this function! It has no idea that we've started an event listener, since the event-listener stuff is part of the DOM.
+React sees that we've given it a function, and we've specified its dependencies, but React can't infer which browser APIs the function used or how to undo them.
 
-Similarly, the JavaScript engine that runs our event listener has no idea that it was created within a component instance, and that it should be contingent on that instance existing.
+The browser likewise does not know that its callback belongs to a React lifecycle. The application must synchronize these two independent systems.
 
-Essentially, we have two independent systems here, and it's up to us to synchronize them.
-
-Fortunately, the `useEffect` comes with a tool to make this possible: **cleanup functions.**
-
-Here's what it looks like:
+## Return a cleanup function
 
 ```jsx
 React.useEffect(() => {
@@ -93,19 +73,15 @@ React.useEffect(() => {
 
   return () => {
     window.removeEventListener('mousemove', handleMouseMove);
-  }
+  };
 }, []);
 ```
 
-Within our effect function, we return a function that contains the cleanup work to be done. React will hang onto this function, and invoke it at the appropriate time: right before the component unmounts.
+Setup and cleanup use the same event name and the same function reference. React invokes cleanup before running replacement setup when dependencies change, and once more after the component is removed.
 
-This is typically the pattern for any subscription / long-running process. We *subscribe* in the effect function, and *unsubscribe* in the cleanup function. React will call the cleanup function right before the component unmounts, stopping the process and ensuring we don't wind up with a memory leak.
+This is the standard pattern for subscriptions and long-running processes: *subscribe* in setup and *unsubscribe* in cleanup. Each setup/cleanup pair should be self-contained and safe to repeat.
 
-> Video skipped.
-
-In the last module, we talked about component instances, and how conditionally rendering components will create and destroy these instances. If you're still feeling fuzzy on this concept, you can review the [“Component Instances” lesson](https://courses.joshwcomeau.com/joy-of-react/02-state/09-component-instances) from Module 2.
-
-Here's the sandbox from the video, with the cleanup function added:
+## Why cleanup is returned from setup
 
 > Functions that return functions 😬
 >
@@ -236,8 +212,6 @@ Here's the sandbox from the video, with the cleanup function added:
 
 ## Cleanup with dependencies
 
-Video Summary
-
 In the example above, we saw how to start and stop a long-running effect, tied to the component lifecycle. But what if our effect has dependencies? How do they interact with this cleanup function?
 
 Let's look at an updated example. Instead of having a parent component that mounts/unmounts the `MouseTracker` component, what if everything happens *within* the component?
@@ -334,7 +308,7 @@ React.useEffect(() => {
 }, []);
 ```
 
-If we run this code, we get a *different* lint warning: we're missing a dependency! Like we saw in the [Effect Lint Rules](https://courses.joshwcomeau.com/joy-of-react/03-hooks/05.03-effect-lint-rules) lesson, we need to add all state variables to the dependency array.
+If we run this code, we get a *different* lint warning: we're missing a dependency! Like we saw in the [Effect Lint Rules](../04_hooks/11_effect_lint_rules.md) lesson, we need to add all state variables to the dependency array.
 
 When we add `isEnabled` to the dependency array, we solve all of the lint warnings... and we also solve the problem!
 
@@ -360,46 +334,16 @@ React.useEffect(() => {
 
 How exactly does this work, though?
 
-(This part is hard to summarize, I suggest watching / re-watching the video!)
-
 - When the component mounts, we run the effect, registering the event listener, and handing React the cleanup function, like a gift waiting to be opened
-- As the user moves the mouse around, the
-  
-  mousePosition
-  
-  state will be updated rapid-fire, but the effect doesn't re-run, since
-  
-  mousePosition
-  
-  isn't a dependency.
-- If the user clicks the button,
-  
-  isEnabled
-  
-  flips to false. Since
-  
-  isEnabled
-  
-  is a dependency, it means the effect will re-run.
+- As the user moves the mouse around, the `mousePosition` state will be updated rapid-fire, but the effect doesn't re-run, since `mousePosition` isn't a dependency.
+- If the user clicks the button, `isEnabled` flips to false. Since `isEnabled` is a dependency, it means the effect will re-run.
 - First, though, React invokes the cleanup function!
-- The event listener is removed, and because
-  
-  isEnabled
-  
-  is
-  
-  false
-  
-  , the effect is a no-op.
+- The event listener is removed, and because `isEnabled` is `false`, the effect is a no-op.
 - This process repeats every time the user clicks the button.
 
 The key trick here is that effects aren't meant to "stack". Before React can re-run the effect, it'll invoke the cached cleanup function, to make sure we're starting from a "clean slate".
 
-The video ends with several diagrams illustrating this concept. They can be viewed below:
-
-> Video skipped.
-
-Here are the diagrams from the video:
+Here are the diagrams:
 
 **The order of operations:**
 
@@ -413,9 +357,9 @@ Here are the diagrams from the video:
 
 ![A diagram showing how cleanup functions affect the effect from the previous render.](../../images/04_hooks_14_03_a_diagram_showing_how_cleanup_functions_affect_the_effect_from_the_previous_rend.svg)
 
-Finally, here's the sandbox from the video. I tweaked the button's text to make it a bit clearer:
+Here is the complete implementation:
 
-```html
+```jsx
 import React from 'react';
 
 function MouseTracker() {
@@ -461,6 +405,8 @@ function MouseTracker() {
 export default MouseTracker;
 ```
 
+## Callback ref cleanup in React 19
+
 > Refs and cleanup functions in React 19
 >
 > Starting in React 19, the `ref` attribute we saw earlier can *also* be given a cleanup function:
@@ -468,18 +414,15 @@ export default MouseTracker;
 > ```jsx
 > <input
 >   ref={(element) => {
->     // This callback will be called on every render
+>     // Called when this ref is attached.
 >
 >     return () => {
->       // This cleanup function will be called right before
->       // every re-render, and when the element is destroyed.
+>       // Called when the ref is detached.
 >     }
 >   }}
 > />
 > ```
 >
-> **Personally, I haven’t really found a use for this yet.** Unlike `useEffect`, ref callbacks can’t be given a dependency array, which means the ref callback + cleanup fires every single time.
->
-> That said, this is a very new change, and maybe I just haven’t found the right use case yet. Feel free to experiment with this!
+> React attaches a callback ref when the target node appears, and runs its cleanup when the node is removed or when a different callback is supplied. The inline function above has a new identity on every render, so it will detach and reattach each time. A stable callback ref avoids that churn; unlike an Effect, refs do not use dependency arrays.
 >
 > You can learn a bit more in the [React 19 patch notes](https://react.dev/blog/2024/12/05/react-19#cleanup-functions-for-refs).

@@ -1,10 +1,6 @@
 # Mutation Bugs
 
-Source: https://courses.joshwcomeau.com/joy-of-react/02-state/06.01-mutation-bugs
-
-Video Summary
-
-In this video, we break down a minimal reproduction of my “gradient generator” tool:
+Consider a minimal version of a gradient generator:
 
 ![Screenshot of a gradient that fades from yellow to red. Underneath, there are color inputs for the two colors.](../../images/02_state_18_01_screenshot_of_a_gradient_that_fades_from_yellow_to_red_underneath_there_are_colo.png)
 
@@ -61,7 +57,7 @@ function App() {
 
 The problem is that we’re *mutating* the `colors` array.
 
-The video then jumps to a terminal, where I work through the difference between *assignment* and *mutation*. It’s hard to summarize the explanation in the video, but I offer an alternative text explanation in the JavaScript Primer lesson, [Assignment Vs. Mutation 👀](https://courses.joshwcomeau.com/joy-of-react/10-javascript-primer/11-assignment-vs-mutation).
+Assignment makes a variable refer to a value. Mutation changes an existing object or array in place. React state must be updated with a new value so that React can detect the change; the [Assignment vs. Mutation reference](../12_javascript_primer/14_assignment_vs_mutation.md) explores this distinction in more depth.
 
 The solution to this problem is to update our `onChange` function so that we’re always generating a new array:
 
@@ -79,23 +75,8 @@ The solution to this problem is to update our `onChange` function so that we’r
 />
 ```
 
-> Video skipped.
+## Complete solution
 
-**References:**
-
-- “Rest / Spread” JavaScript Primer lesson
-  
-  👀
-- “Assignment Vs. Mutation” JavaScript Primer lesson
-  
-  👀
-
-**Initial code from video:**
-
-> Solution code
->
-
->
 > ```jsx
 > import React from 'react';
 >
@@ -150,11 +131,11 @@ The solution to this problem is to update our `onChange` function so that we’r
 
 > Tricky business
 >
-> In this video, we cover some pretty tricky advanced topics around mutation and object references. If you haven't been exposed to these ideas before, this video was probably pretty overwhelming!
+> This section covers advanced topics involving mutation and object references. The key distinction is between assigning a new value and mutating an existing object in place.
 >
-> If you're feeling lost, check out this blog post by Dave Ceddia: [A Visual Guide to References in JavaScript](https://daveceddia.com/javascript-references/). It's a wonderful exploration of these ideas, and hopefully can help clarify things quite a bit!
+> For another visual explanation, see Dave Ceddia's [A Visual Guide to References in JavaScript](https://daveceddia.com/javascript-references/).
 >
-> And if you're still feeling confused, please don't worry too much. Later in this course, we'll learn about a tool called [Immer](https://www.npmjs.com/package/immer). When we use Immer, we don't really have to worry about this stuff, since Immer makes it impossible to accidentally mutate objects and arrays.
+> [Immer](https://www.npmjs.com/package/immer), introduced later, provides a draft-based API that lets us write mutation-style code while still producing immutable updates.
 
 ## Never mutate React state (even when it seems to work)
 
@@ -178,7 +159,7 @@ You might be wondering: is it OK to flip the order of the first two steps? What 
 />
 ```
 
-Seems a bit simpler, right? Make whatever modifications we want, and then copy the array right before we call `setColors`, so that we're providing a new value. And if you try this in the above sandbox, it appears to work?
+This may appear to work: mutate the existing array, then copy it immediately before calling `setColors` so React receives a new outer reference.
 
 **Here's the problem:** By doing it this way, we're modifying the values held in React state. React *really* doesn't expect us to do this, and there are no guardrails in place to warn us if we try.
 

@@ -1,19 +1,24 @@
-# 导言
+# JavaScript 入门
 
-Source: https://courses.joshwcomeau.com/joy-of-react/10-javascript-primer/00-introduction
+React 使用普通 JavaScript 完成数据转换、控制流、模块组织、异步工作以及浏览器 API 调用。`{...props}`、`items.map(...)` 和 `await fetch(...)` 这样的语法属于 JavaScript，并不是 React 特有的魔法。
 
-![JavaScript Primer cover](../../images/12_javascript_primer_01_cover.png)
+本模块会建立一套语言心智模型，帮助你自信地阅读和编写这些代码。
 
-比其他任何框架都要多 React 生产 *heavy* 使用 JavaScript如果你想当个踢屁股 React 开发者,需要牢牢把握 JavaScript.
+## 内容范围
 
-特别是, React 利用一吨现代 JavaScript 特征,如“调整转让结构”和“恢复/扩展语法”。 如果你不熟悉这些东西,它使 React 感觉更混乱 这是 `{...props}` 其实 JavaScript,或者它是某种 React 魔术?
+这些章节覆盖四个相互关联的领域：
 
-在这个奖励模块中,我们将探索最相关的特征 JavaScript 语言。 我们将研究最关键的基本要素,比如理解言论和表达的区别. 学学现代 JavaScript 特征,以及它们在 React 上下文。
+1. **语言基础：**表达式、真假值、逻辑运算符、绑定、修改和函数。
+2. **数据语法：**对象与数组解构、属性简写、rest、spread 和数组迭代方法。
+3. **运行时行为：**模块、定时器、全局事件、Promise 和 `async`/`await`。
+4. **Web 通信：**HTTP 方法、Fetch 和响应状态码。
 
-## 如何使用此模块
+DOM 章节会解释 React 通常替我们协调的命令式浏览器操作。理解这些操作之后，就更容易推理 ref、effect、事件清理和水合约束。
 
-与课程中的模块不同,这个奖金模块并不是真正意义上的线性完成. 更像是个 *reference module*.
+## 如何使用本模块
 
-当你通过核心课程时,你会注意到这个奖金模块中的课程链接. 当我们建立自己的 React 例如,在单元1中,我们需要了解 DOM 操作,所以有一个链接 [“Interacting with the DOM”](https://courses.joshwcomeau.com/joy-of-react/10-javascript-primer/01-dom-operations) 奖金课。
+如果这些特性对你很陌生，可以按顺序阅读；否则，可以在遇到陌生语法时把每一章当作参考资料。
 
-**I recommend popping in and out of this module as-needed.** 什么都没有 *stopping* 你从一次经历这一切, 从开始到完成, 但会有点无聊。 我想你会有更多的乐趣 以它作为参考,深入挖掘 JavaScript 当您遇到混乱的情况或外国语法时,
+每个技术章节都以一个小练习和完整解答收尾。先自己尝试，再比较行为和推理过程，而不只是对照标点和语法。
+
+独立 JavaScript 示例可以在浏览器控制台或本地 `.js` 文件中运行。使用 `document`、`window` 或 `navigator` 的示例需要浏览器；使用 JSX 的示例需要 React 构建环境。

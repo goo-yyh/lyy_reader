@@ -1,19 +1,21 @@
 # The Terminal
 
-Source: https://courses.joshwcomeau.com/joy-of-react/11-tools-of-the-trade/01-terminal
+A **terminal** is the window that displays text and forwards keystrokes. A **shell** is the program inside that window that parses commands. Bash and Zsh are common on macOS and Linux; PowerShell is common on Windows. The distinction matters because quoting, environment variables, and some commands differ between shells.
 
-It's a bit ironic, but in order to be productive as a React developer, you need to be comfortable using the terminal.
+When the shell shows a prompt, it is ready for a command:
 
-I say that it's ironic because React is a tool used for building *graphical user interfaces*, and yet most React-related development tasks happen through a text-based command-line interface!
-
-For example, in order to work on a React application on your computer, you'll need to run a local development server. This is typically done by executing the following terminal command:
-
-```
+```sh
 npm run dev
 ```
 
-Frustratingly, most tutorials and documentation assume that you're already proficient with the terminal. Unless you have a Computer Science background, or started using a computer in the 80s, this is a very poor assumption! And it can be very discouraging for beginners.
+This command asks the `npm` program to run the project script named `dev`. If that script starts a development server, the process keeps the terminal session busy until it exits or is interrupted.
 
-It takes years of practice to become a terminal guru, but that's not really necessary. Our goal is to learn just enough for us to "unblock" ourselves so that we can build React applications! This is a much more modest goal.
+Every process has three pieces of context worth remembering:
 
-In the lessons that follow, we'll look at the most-critical fundamentals, the need-to-know stuff. I'll also share some of my favourite tips and tricks, the stuff I wish someone had shown me when I was getting started with the terminal.
+- A **current working directory**, which determines how relative paths are resolved.
+- An **environment**, containing values such as `PATH` and application configuration.
+- An **exit status**: `0` conventionally means success, while a non-zero value means failure.
+
+The shell locates executable programs using `PATH`, starts them as child processes, and displays their output. An error such as “command not found” therefore means something different from a JavaScript syntax error: the former occurred before the application even started.
+
+Commands can modify files and contact remote services with your user permissions. Read unfamiliar commands before running them, verify the working directory, and avoid pasting secrets into command arguments because they can be saved in shell history or exposed to other processes.

@@ -1,74 +1,87 @@
 # Radial Gradients
 
-Source: https://courses.joshwcomeau.com/css-for-js/09-little-big-details/05.02-radial-gradients
+`radial-gradient()` starts at a center point and expands outward as concentric circles or ellipses. Like every CSS gradient, it accepts color stops and produces an image.
 
-A radial gradient emanates outwards in a circle from a single point
+## Shape, size, and position
 
-Gradient Function
+The prelude before the first comma can specify:
 
-linear-gradient
-
-radial-gradient
-
-Here it is in code:
-
-In some ways, the different gradient functions in CSS are quite similar. They all work on the principle of accepting multiple color stops and hints, and interpolating color between them.
-
-They do have some differences, though!
-
-The optional first argument for radial gradients is a bit funky. It's sort-of a position, sort-of a size.
-
-Here's an example:
+- `circle` or `ellipse`;
+- a size such as `closest-side`, `farthest-corner`, or explicit radii;
+- a center after the `at` keyword.
 
 ```html
+<div class="spotlight" aria-hidden="true"></div>
+
 <style>
-  .box {
-    width: 200px;
-    height: 200px;
-    border: 3px solid;
+  .spotlight {
+    inline-size: min(28rem, 100%);
+    aspect-ratio: 16 / 9;
     background-image: radial-gradient(
-      50% 100%,
-      deeppink,
-      gold
+      circle 8rem at 30% 35%,
+      hsl(48deg 100% 92%) 0%,
+      hsl(42deg 100% 65%) 35%,
+      hsl(260deg 55% 28%) 100%
     );
   }
 </style>
-
-<div class="box"></div>
 ```
 
-We're saying that the gradient's "core" should span half of the available width, and the full height. This creates a tall, skinny ellipse.
+The example creates a circle with an `8rem` radius centered at `30% 35%`. The percentages are measured within the gradient box.
 
-Gradient ellipses get really complicated really fast, and honestly, I've never found I needed to go down that rabbit hole. Instead, let's focus on circular radial gradients.
+## Circles and ellipses
 
-We can "lock in" the shape using the `circle at` prefix. We'll use it here to create a sunset effect:
+When no shape is specified, the default is an ellipse. This is useful for filling a rectangular surface:
 
-```html
-<style>
-  .box {
-    width: 200px;
-    height: 200px;
-    border: 3px solid;
-    background-image: radial-gradient(
-      circle at 50% 100%,
-      white 0%,
-      yellow 10%,
-      gold 20%,
-      coral 30%,
-      skyblue
-    );
-  }
-</style>
-
-<div class="box"></div>
+```css
+.soft-vignette {
+  background-image: radial-gradient(
+    ellipse at center,
+    transparent 45%,
+    hsl(220deg 30% 10% / 0.75) 100%
+  );
+}
 ```
 
-Here's how this works: we're creating a circular gradient centered at `(50%, 100%)` — the midpoint along the bottom edge. The colors radiate outwards from this point, and I use color stop percentages to define the shape I want.
+Use `circle` when equal horizontal and vertical radii matter:
 
-> Gradient sunset
->
-> Codepen user [Marty](https://codepen.io/msaetre) has created a *ridiculously beautiful* interactive sunset using linear and radial gradients:
->
-> Check it out for yourself [on Codepen](https://codepen.io/msaetre/pen/nlsJL)!
+```css
+.sunset {
+  background-image: radial-gradient(
+    circle at 50% 100%,
+    white 0%,
+    yellow 8%,
+    gold 18%,
+    coral 32%,
+    skyblue 70%
+  );
+}
+```
 
-If you're interested in going deeper and learning the ins and outs of radial gradients, MDN has a fantastic [in-depth article on the subject](https://developer.mozilla.org/en-US/docs/Web/CSS/gradient/radial-gradient()).
+Here the center sits at the midpoint of the bottom edge, so the colors radiate upward and outward.
+
+## Control the ending shape
+
+Size keywords describe where the final gradient shape reaches:
+
+```css
+.near-edge {
+  background: radial-gradient(
+    circle closest-side at 25% 40%,
+    white,
+    royalblue
+  );
+}
+
+.far-corner {
+  background: radial-gradient(
+    circle farthest-corner at 25% 40%,
+    white,
+    royalblue
+  );
+}
+```
+
+`closest-side` reaches the nearest side of the box; `farthest-corner` reaches its farthest corner. Explicit sizes are better when two components must match exactly, while keywords adapt naturally to changing dimensions.
+
+Multiple radial gradients can be layered with commas to create highlights, dots, or lighting effects. Remember that the first listed background image is painted on top.

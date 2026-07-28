@@ -1,33 +1,33 @@
-# 供应商前缀
+# 浏览器厂商前缀
 
-Source: https://courses.joshwcomeau.com/css-for-js/03-components/09.01-vendor-prefixes
-
-以前,血流成河很常见 CSS 带有供应商前缀的属性/值。 例如,在早期, Flexbox我们必须写:
+过去，浏览器经常把实验性 CSS 放在引擎专用前缀之后发布。早期 Flexbox 代码有时需要同时包含几代语法：
 
 ```css
 .flex-wrapper {
-  /* Supported in Safari and other webkit browsers: */
   display: -webkit-flex;
-  /* Supported in Internet Explorer: */
   display: -ms-flexbox;
-  /* Supported in all other browsers: */
   display: flex;
 }
 ```
 
-这是一个很大的痛 屁股, 所以我们建造了工具 来解决我们的问题。 CSS 预处理器喜欢 Sass 将自动增加这些重复声明。 我们会写 `display: flex`,工具将生成其余。
+无前缀的标准声明放在最后，这样理解标准语法的浏览器会采用它；旧浏览器则可以回退到自己认识的前缀形式。
 
-styled-components 在引擎盖下使用名为Stylis的预处理器,Stylis也为我们生成这些销售商前缀. 因此,这不是我们历史上必须处理的问题。
+现代 CSS 功能通常会在标准制定和浏览器实验完成后直接以无前缀形式发布。旧代码以及少量平台专用或尚未标准化的功能中仍能看到前缀，但不应靠猜测手工添加。
 
-**However, starting in styled-components v6, vendor prefixes are disabled by default.**
+## 自动执行兼容策略
 
-我能理解他们的推理 如今,卖家前缀更不常见, CSS 特性以任何供应商前缀发布。 这是过去的事情 我们可以通过排除这些基本不必要的前缀 来缩小我们的捆绑。
+对于静态样式表，可以使用 [Autoprefixer](https://github.com/postcss/autoprefixer)，根据项目的 Browserslist 目标添加或移除前缀。Sass 本身不会替项目决定浏览器兼容范围；实际构建流程中通常会再结合 PostCSS 和 Autoprefixer。
 
-不幸的是,仍有一些财产需要供应商前缀才能正确工作。 例如, [backdrop-filter property](https://courses.joshwcomeau.com/css-for-js/09-little-big-details/01.03-backdrop-filters) (模块9中的讨论)当我们排除供应商前缀时,支持率从97%下降到85%。
+自动化有两个好处：
 
-我们最好能选择 *which* 但Stylis并没有提供任何颗粒性, 我个人认为,
+- 输出与明确的浏览器支持策略保持一致；
+- 目标列表变化后，已经不需要的前缀会自动消失。
 
-我们如何选择销售商前缀:
+关键视觉行为仍应在项目支持的最旧浏览器中实测。前缀只能让某条声明被解析，不能保证不同浏览器拥有完全一致的渲染结果或可访问性。
+
+## styled-components
+
+styled-components 使用 Stylis 处理 CSS。从 styled-components v6 开始，浏览器前缀默认关闭。如果项目仍需要 Stylis 生成的前缀，可以在应用边界启用：
 
 ```jsx
 import { StyleSheetManager } from 'styled-components';
@@ -41,6 +41,12 @@ function App() {
 }
 ```
 
-这个标签应该像其它上下文提供者一样 包围整个应用程序 。
+`StyleSheetManager` 应包住需要添加前缀的 styled-components 子树。全局启用最简单，但也可能输出项目所支持浏览器已经不再需要的声明。
 
-这个改变是针对课程平台上所有游乐场的,
+应根据三类证据作出决定：
+
+1. 项目文档中明确的浏览器支持矩阵；
+2. 实际使用 CSS 功能的当前兼容数据；
+3. 在代表性浏览器和设备上的测试结果。
+
+不要因为某个前缀出现在旧代码片段里就永久保留它。只有当它仍服务于产品承诺支持的浏览器时，才有继续存在的价值。

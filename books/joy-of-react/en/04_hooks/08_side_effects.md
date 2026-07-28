@@ -1,68 +1,47 @@
 # Side Effects
 
-Source: https://courses.joshwcomeau.com/joy-of-react/03-hooks/05-effects
+Rendering a React component should be a pure calculation: given the same props, state, and context, it should return the same element description. Rendering should not modify the DOM, start timers, send requests, or register global listeners.
 
-As we build applications, we often need to synchronize with external systems. This can include things like:
+Applications still need to interact with systems outside React, for example:
 
-- Making network requests
-- Managing timeouts / intervals
-- Reading/writing from localStorage
-- Listening for global events
+- making network requests;
+- creating and clearing timers;
+- reading or writing `localStorage`;
+- subscribing to events from `window`, `document`, or an external data source;
+- controlling browser APIs or third-party widgets.
 
-React calls all of these things “side effects”. In the lessons that follow, we'll learn how to use side effects effectively within our React applications.
+Operations that observe or change the world outside the component are called **side effects**.
 
-## About “Best Practices”
+## Where side effects belong
 
-So, here's the thing: **Effects are hard.** They're one of the hardest things in modern React. And it can often feel like we're doing things wrong, that we're not following the best practices.
+A side effect does not automatically require `useEffect`. Choose its location based on what caused it:
 
-I have some thoughts about this.
+1. **Caused by a specific user action:** put it in that event handler. For example, send an order after a purchase click or update a media element after the user selects a playback speed. The handler expresses the cause directly.
+2. **Caused by the component being present or by a reactive value changing:** use an Effect to synchronize React with an external system. For example, subscribe to a chat room on mount and switch subscriptions when `roomId` changes.
+3. **Derivable during render:** do not use a side effect. Filtered lists, combined names, and values calculated from props should be derived directly, with memoization considered only when performance requires it.
 
-Video Summary
+`useEffect` runs after React commits a render. It is appropriate for “the committed UI now represents this state, so synchronize the external system to the same state”—not as a general-purpose time to run code.
 
-Back in 2014, I was having lunch with a friend.
+## Responsibilities of an Effect
 
-I had just started my very first developer job, at a very tiny company: it was me and one other developer. We were both very new, and didn't really know what we were doing.
+A reliable Effect usually has three parts:
 
-The friend I was meeting had been working for a few years as a software engineer at Twitter. I met her on-campus for lunch. Back then, Twitter was seen as a rising star, and they had all the typical Silicon Valley perks. Their cafeteria had master chefs, doing knife tricks and preparing the most gourmet food I had ever seen.
+- **Synchronization:** connect to the external system or update it to match current props and state.
+- **Complete dependencies:** list every reactive value read by the synchronization logic so React can resynchronize when one changes.
+- **Cleanup:** unsubscribe, clear timers, abort work, or release resources. React calls cleanup before the next synchronization and when the component is removed.
 
-So in this amazing plaza, surrounded by world-class engineers, we sit down to eat, and I start telling my friend about my job: it's alright, but I don't really know what I'm doing. It feels like I'm just hacking stuff together. I'm not confident at all that I'm doing it right.
+If an Effect is difficult to write, first verify that it truly synchronizes an external system. Many complicated Effects are actually responding to an event or copying state that can be calculated during render. Moving that logic back to the event handler or render often makes the design simpler.
 
-My friend looks at me, and she says “That's how everyone feels. That's how it is here at Twitter. None of us know what we're doing, we're all sticking things together with duct tape and hoping they hold.”
+## A practical view of best practices
 
-“There is no moment in your journey where you reach *Expert Status*, where every line of code that you write is perfect and every best practice comes to you naturally. That's not really the way it works.”
+Side effects are a common source of subtle React bugs: missing dependencies read stale values, missing cleanup duplicates subscriptions, and unnecessary Effects create extra render chains. The rules are not about stylistic perfection; they make cause and effect predictable.
 
-Sure enough, almost a decade later, I can confirm she was right. 😅
+When diagnosing a side effect, ask:
 
-A few years ago, I worked for a company called [Khan Academy](https://www.khanacademy.org/). Khan Academy is notable in the React community for being one of the earliest non-Facebook organizations to adopt React. An engineer named Sophie Alpert* had started moving the codebase from Backbone? to React before it was even formally announced.
+1. Does this code need to touch a system outside React?
+2. Which user event or committed render state causes it?
+3. Is repeated setup safe?
+4. When must the external resource be released?
+5. When dependencies change, should the existing connection update or be cleaned up and recreated?
 
-And so, when I joined Khan Academy, I sorta figured it would be this bastion, with the best React code I'd ever seen, all of the best practices neatly followed… And it was not that. There was a ton of daylight between the established “best practices”, and what we had been doing.
-
-And yet, Khan Academy as a platform worked very well. And while some decisions did have a bit of an impact on developer productivity, overall we were an effective team, getting things done, building a good product.
-
-**It made me wonder:** how much harm is there, if we don't follow all of the best practices?
-
-Modern hooks-based React is tricky. There are a lot of best practices, and they're hard to follow. For example, if you ever share your `useEffect` code on Twitter, you'll likely hear from lots of well-intentioned and very smart people about how you're doing it wrong.
-
-This advice can often feel overwhelming, like it's impossible to come up with the perfect solution or to do things right. I think sometimes we take this advice too seriously.
-
-I started this course platform in early 2020, a few months after hooks had been released. At the time, none of us really knew what we were doing with hooks, we were all figuring it out as we went. **I look back now at code from a couple years ago and I'm embarrassed by it.** It isn't following any of the best practices I teach in this very React course!
-
-*And yet,* the platform seems to work pretty well. Users can't see how messy some of the code is.
-
-**To be clear, I'm not trying to say that “Best Practices” don't matter.** We should always strive to be better, and it does indeed help if we follow the best practices. **But the consequences are not life and death.** You should never feel shame or guilt for writing code that doesn't comply with all of the best practices.
-
-Ultimately, we're all learning, and the most important thing is that we're always improving. If we ever get to the point where we look at code we wrote a couple years ago and we're not a little bit embarrassed by it, that's a problem, since it means we're stagnating.
-
-So: be patient with yourself, be forgiving with yourself, and don't forget to have fun!
-
-> Video skipped.
-
-> Frozen code editors
->
-> On this course platform, the changes you make to code editors are automatically saved. This is generally a good thing, but it can be problematic in some circumstances!
->
-> In the lessons ahead, you'll be asked to solve a number of problems that involve intervals or loops. If you accidentally write an infinite loop, it can crash the page. Refreshing the page reloads the problematic code, and the lesson is effectively bricked!
->
-> If this happens to you, you can [delete the code for any individual sandbox](https://courses.joshwcomeau.com/joy-of-react/delete-snippets).
->
-> Sorry in advance for any issues!
+The following lessons apply these questions with `useEffect`, dependency arrays, and cleanup functions. Keep the main boundary in mind: **render describes the UI, event handlers respond to user actions, and Effects synchronize external systems with committed UI state.**

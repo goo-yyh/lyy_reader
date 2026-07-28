@@ -1,51 +1,34 @@
-# 内容提要
+# 总结
 
-Source: https://courses.joshwcomeau.com/css-for-js/03-components/16-summary
+组件化应用需要用多种方式表达视觉变化。目标不是把所有情形都塞进同一种 API，而是让每种变化都可预测、容易发现，并由正确的组件负责。
 
-在现代基于组件的应用中与风格合作最困难的部分之一,就是处理所有的变体. 不幸的是,一个 `Button` 组件可能有 *lots* 视背景情况不同而不同。
+## 实用的选择指南
 
-在这个模块中,我们看到了许多添加或微调风格的方法,可能不清楚何时使用哪个. 让我们回顾一下我们所看到的方法, 考虑当它们有用。
+| 需求 | 优先选择 | 原因 |
+| --- | --- | --- |
+| 少量、反复出现且具有语义的选择 | prop 或 `data-*` 属性 | 组件提供经过设计和说明的明确 API。 |
+| 某个功能独有的外观 | 用 `styled(Component)` 组合 | 可复用的基础组件保持精简，特殊处理由功能自身负责。 |
+| 组件位于某个常见父组件中时总要变化 | 上下文组件选择器 | 结构规则自动生效，并与被改变的样式放在一起。 |
+| 数字或颜色等值存在大量可能 | CSS 自定义属性 | 样式表保留规则，调用方只提供数据。 |
+| 全页面默认值、字体或重置规则 | 全局样式 | 这些规则确实属于文档，而不是某个组件。 |
+| 同一种外观需要不同的 HTML 语义 | `as` prop 或明确的多态 API | 无须复制外观即可改变标记。 |
+| 真正的一次性调整 | 正确转发的 `className` | 无须扩张核心 API，也能提供受控的逃生口。 |
 
-## 通过道具的核心选项
+## 核心变体
 
-当我们创造我们 `Button` 组件,我们添加道具 `variant` 和 `size`。例如:
+对于整个产品中都有明确意义的差异，可以使用少量 prop：
 
 ```jsx
-<Button
-  variant="ghost"
-  size="small"
->
-  Click me
+<Button variant="ghost" size="small">
+  Save
 </Button>
 ```
 
-我们创造的大多数可重复使用的组件,都会为他们的"核心"选项取少量道具. 这些选项将映射到组件内应用的特定样式。
+`variant="ghost"` 这类名称描述的是组件正式支持的设计选择。不要把每条 CSS 声明都变成 prop。由 `backgroundColor`、`cornerRadius`、`hoverEffect` 和几十个类似选项组成的 API，只是把 CSS 重新包装成了更难使用的形式。
 
-## 有样式的构成( )
-
-这很重要,不要加 *too many* 核心选项。 很难使用(更不用提维护!)这样起作用的组件:
+如果某个变体是临时的，或者只属于一项功能，可以通过组合来实现：
 
 ```jsx
-<Button
-  fontFamily="Spooky"
-  buttonSize="small"
-  textSize="small"
-  backgroundColor="orange"
-  color="black"
-  cornerRadius="small"
-  hoverEffect="grow"
-  focusStyles="default"
-  disappearOnClick={true}
-  isPartOfAGroup={false}
->
-  Click me
-</Button>
-```
-
-随着我们的应用不断增长,我们最终会有很多"一次性"的要求,就像我们的 `SpookyButton` 从早先。 我们可以利用组成来解决这些问题:
-
-```jsx
-/* components/SpookyButton.js */
 import Button from './Button';
 
 const SpookyButton = styled(Button)`
@@ -53,127 +36,60 @@ const SpookyButton = styled(Button)`
   background-color: orange;
   color: black;
 `;
-
-export default SpookyButton
 ```
 
-我们如何决定一个财产是"核心选项"还是"一次性变体"?. 诚然,有时线条可能有点模糊. 用你最好的判断力 记住你以后总能改变主意! 如果 `Button` 构件开始感到过于压倒性,选择太多,考虑抽取几个由组合组成的变体来减轻精神负荷.
+如果这种专用设计后来变得常见，再把它提升为基础组件的公开变体即可。组件 API 可以随着实际证据逐步演进。
 
-目标应当是为日常常用案例提供道具,为特殊特殊情况提供一次性服务。
+## 上下文样式
 
-## 背景样式
-
-有时,我们想要应用一种风格,只当它属于另一部分,或者在特定情况下.
-
-在这种情况下, 选择合适的道具的工作, 更多的是 *changing the defaults*.
-
-我们在最后一堂课上看到了这个 我称之为"控制巢穴的倒置":
+如果子组件在稳定的结构上下文中总要变化，可以使用组件选择器：
 
 ```jsx
 const ButtonBase = styled.button`
-  /* Standard styles omitted */
+  border-radius: 0.5rem;
 
   ${ButtonGroup} & {
-    border-radius: 0px;
+    border-radius: 0;
   }
 `;
 ```
 
-这种技巧在我们希望一个变化是"隐性"的时候是有用的. 它可以使开发者(us)不必记住在特定情况下使用特定的变体道具.
+这样，每个调用方都不必再记住额外规则：位于 `ButtonGroup` 中的按钮会自动调整。应把这种技术留给小型组件之间常见的关系。若低层基础组件导入大型功能组件，依赖方向会被倒置，还可能影响代码拆分。
 
-这里有点模糊不清 难道我们不能说 `SpookyButton` 是一种上下文样式,随时使用 `Button` 内在 `HalloweenPage`?
+如果导入会造成错误的依赖关系，也可以用稳定的数据属性表达上下文：
 
 ```jsx
-// Button.js
-import { Wrapper as HalloweenWrapper } from '../HalloweenPage';
+const ButtonGroup = styled.div.attrs({
+  'data-layout': 'button-group',
+})`
+  display: flex;
+`;
 
-const ButtonBase = styled.button`
-  /* Standard styles omitted */
+const Button = styled.button`
+  border-radius: 0.5rem;
 
-${HalloweenWrapper} & {
-    font-family: 'Spooky Halloween Font';
-    background-color: orange;
-    color: black;
+  [data-layout='button-group'] & {
+    border-radius: 0;
   }
 `;
 ```
 
-这实现了完全相同的目标,但权衡是不同的:
+这种方式避免了 JavaScript 导入，却把明确的模块依赖换成了字符串约定。重命名或删除 `data-layout="button-group"` 可能悄悄破坏选择器，因此需要记录并测试这项约定。
 
-- 赞成:
-  
-  我可以看到这些风格与我的其他按钮风格在同一位置,让我知道这个变体是存在的.
-- 赞成:
-  
-  让背景风格"自动". 开发者不需要记住要使用
-  
-  幽灵按钮
-  
-  自动发生
-- 组合 :
-  
-  我们的巨头 JavaScript 捆绑。 因为我们需要进口
-  
-  万圣节
-  
-  ,这意味着任何使用按钮的页面,也必须下载万圣节页面的所有标记和代码,即使这是二月中旬!
-- 组合 :
-  
-  能够进入
-  
-  尽可能
-  
-  在一个位置的背景风格可以压倒一切. 增诸声闻.
+## 保持语义与无障碍能力
 
-超凡的风格 `HalloweenPage`我认为, 弊端大于利。 我们不想泡泡我们的包 *or* 通过添加所有可能的一次性变体来定义我们的风格。
+样式不会改变元素的含义。操作应使用按钮，导航应使用链接，表单控件应配有标签；原生控件已经提供所需行为时，应优先保留它。如果 `as` 改变了最终渲染的元素，还要确认键盘行为、属性和无障碍名称仍与新元素匹配。
 
-通过保留这个诡计 对于常见的,每天的情况, 我们增加了它的力量,因为我们更有可能 *pay attention* 给他们。 如果有一个地方定义了30种背景风格, 我们可能只是忽略它们, 因为这是太多的 精神管理费 通过每一个。
+悬停、聚焦、禁用、无效和加载等视觉状态同样属于组件 API。它们应与默认状态一起设计和测试，而不是最后才临时补上。
 
-> 删除 JS 脂
->
-> "反转控制筑巢"的想法要求我们导入母组件. 我知道这是很多 JavaScript 开发商很紧张,因为它似乎可以充气我们 JS 捆绑大小!
->
-> 依我的经验,这真的不是一个问题。 我保留这个把戏 用于"低级"组件,比如 `TextLink` 和 `Quote`。这些组件往往很小,而且被广泛使用。 这说明我们不停车了 *that* 许多不必要的组件,当我们这样做时,它们往往很小。
->
-> 说到这里 *is* 一种避免进口的替代办法。 **I don't recommend it** 对于大多数案件来说,因为它有自己的权衡, 但它可能是一个值得玩弄的把戏 *very* 大型或对性能敏感的应用程序,供高级用户使用。
->
+## 一套实用的检查顺序
 
->
-> 替代办法是使用数据属性作为选择者:
->
-> ```jsx
-> // ButtonGroup.js
-> const ButtonGroup = styled.div.attrs({
->   'data-id': 'ButtonGroup'
-> })`
->   padding: 16px;
->   border: 1px solid;
-> `;
-> ```
->
-> ```jsx
-> // Button.js
-> const Button = styled.button`
->   border-radius: 16px;
->
->   [data-id=ButtonGroup] & {
->     border-radius: 0px;
->   }
-> `;
-> ```
->
-> 我们没见过 [the “attrs” API](https://styled-components.com/docs/api#attrs)但它是联系特定 HTML 属性与元素。 这意味着,每当我们做出 `<ButtonGroup>`,我们会结束与 `<div className="abc123" data-id="ButtonGroup">`.
->
-> **Here's my problem with this approach:** 开发商可能会改变 `data-id` 内部 `ButtonGroup.js` 没想到他们无意中打破了风格 `Button.js`这两份文件之间有隐含的依赖性
->
-> 有了“控制倒置”技术,这种关系是明确的。 `Button.js` 将导入 `ButtonGroup`。意外中断(如果有人删除的话)是一个更难的链接。 `ButtonGroup.js`因为进口会失败!
->
-> 由于这个原因,我并不建议对大多数使用案例采用这种方法,而是希望将其纳入到寻求优化非常大应用的高级用户中.
+当组件开始堆积选项时，可以依次询问：
 
-## 工作的适当工具
+1. 这是反复出现且具有语义的选择吗？添加聚焦的 prop 或数据属性。
+2. 这是可能取很多值的数据吗？通过 CSS 自定义属性传递。
+3. 它只属于某一项功能吗？在功能附近组合一个专用组件。
+4. 它总是随稳定的父子关系出现吗？使用上下文选择器。
+5. 它确实是例外吗？采用最小的逃生口，并把影响限制在局部。
 
-styled-components 提供许多不同的工具,并发展一种直觉,供多年工作时使用。 希望这个总结能帮助你走上正轨, 但归根结底,这是随实践而来的。 不要担心,如果你不觉得 你有一个柄呢!
-
-对于没有使用 styled-components 除此课程外,请花一些时间考虑这些替代方法与你所选择的工具的关系。 如何模拟你当前堆栈中的每一种替代品 实现类似的权衡?
-
-回到我们开始的地方,我们的目标是了解哪些风格影响哪些要素,最终,本单元中的想法都为这一目标服务。
+“样式的单一来源”并不要求所有规则都塞进一个巨大的文件。它意味着每项样式职责都有清晰的唯一所有者，让读者无须搜索无关功能，就能判断哪些规则会影响某个元素。

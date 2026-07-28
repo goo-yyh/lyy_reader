@@ -1,137 +1,160 @@
 # Containing Blocks
 
-Source: https://courses.joshwcomeau.com/css-for-js/02-rendering-logic-2/04-containing-blocks
+A **containing block** is a rectangle used by a layout calculation. It is not necessarily the element's direct parent, and it is not the same thing as a stacking context, formatting context, or scroll container.
 
-In CSS, every HTML element has a “containing block”. A containing block is a rectangle that forms the bounds of the element's container.
+The question “what is this percentage or inset measured against?” is often answered by finding the relevant containing block.
 
-In Flow layout, elements are contained by their parents. For example, this paragraph is contained by its parent `<section>`:
+![A containing block defines a rectangle used by layout](../../images/03_rendering_logic_ii_04_01_diagram_showing_the_containing_block.svg)
+
+## Normal-flow boxes
+
+For static, relative, and sticky boxes, the containing block is determined by the surrounding formatting context. In ordinary block layout, a block's containing block is usually formed by the content box of its nearest block-container ancestor.
 
 ```html
 <style>
   .container {
-    width: 200px;
-    border: 5px solid;
-    padding: 16px;
+    width: 320px;
+    padding: 24px;
+    border: 4px solid;
+  }
+
+  .child {
+    width: 50%;
+    background: lavender;
   }
 </style>
 
 <section class="container">
-  <p>Hello World!</p>
+  <div class="child">Half of the containing block's width</div>
 </section>
 ```
 
-To be precise: the paragraph is contained by a “containing block” the size and shape of the parent element's *content box*:
+The parent happens to establish the containing block here, but “parent” and “containing block” are not synonyms.
 
-![diagram showing the containing block](../../images/03_rendering_logic_ii_04_01_diagram_showing_the_containing_block.svg)
+## Absolute-position containing blocks
 
-Flow layout uses containing blocks to figure out where on the screen to place the element.
+An absolutely positioned box uses the nearest ancestor that establishes an **absolute-position containing block**. Common causes include:
 
-When it comes to absolute positioning, however, containing blocks work a little bit differently.
+- any ancestor whose `position` is not `static`;
+- a transform such as `transform: translate(...)`;
+- `perspective` other than `none`;
+- layout or paint containment, including `contain: layout`, `contain: paint`, `contain: content`, and `contain: strict`;
+- a relevant `will-change` value;
+- other properties whose specifications explicitly establish a containing block.
 
-When we set the position of an element using `top` / `left` / `right` / `bottom`, we're positioning the element **based on the element's containing block.** If our element sets `top: 0; left: 0`, the element will be nestled in the top-left corner of the containing block.
-
-The million-dollar question is this: *how is an absolute element's containing block calculated?*
-
-Unlike in Flow layout, absolutely-positioned elements aren't necessarily contained by their direct parent. They're a bit like **rebellious teenagers** in this way. They won't necessarily pay any attention to their parents.
-
-Here's an example of an absolute element ignoring its parent:
+For a non-inline ancestor, the containing block is normally formed by its padding edge:
 
 ```html
 <style>
-  .parent {
-    width: 200px;
-    height: 150px;
+  .card {
+    position: relative;
+    width: 260px;
+    height: 160px;
+    padding: 20px;
     border: 5px solid;
   }
 
-  .rebellious-teenager {
+  .marker {
     position: absolute;
-    bottom: 0px;
-    left: 0px;
+    right: 0;
+    bottom: 0;
+    width: 32px;
+    height: 32px;
     background: deeppink;
-    width: 50px;
-    height: 50px;
-    border-radius: 50%;
   }
 </style>
 
-<div class="parent">
-  <div class="rebellious-teenager"></div>
+<div class="card">
+  <div class="marker"></div>
 </div>
 ```
 
-Here's what's going on: **Absolute elements can only be contained by *other* elements using Positioned layout.** This is a really important point, and a really common source of confusion.
+The marker touches the inner border edge—the padding edge—not the content edge. The card's padding is inside the containing-block rectangle.
 
-If we add `position: relative` to the `.parent` class, it flips the child's containing block. It will now be contained by the parent:
+If no ancestor establishes an absolute-position containing block, the box uses the **initial containing block**.
 
-```html
-<style>
-  .parent {
-    /* The magic property: */
-    position: relative;
-
-    width: 200px;
-    height: 150px;
-    border: 5px solid;
-  }
-
-  .rebellious-teenager {
-    position: absolute;
-    bottom: 0px;
-    left: 0px;
-    background: deeppink;
-    width: 50px;
-    height: 50px;
-    border-radius: 50%;
-  }
-</style>
-
-<div class="parent">
-  <div class="rebellious-teenager"></div>
-</div>
-```
-
-Here's how the algorithm works: When deciding where to place an absolutely-positioned element, it crawls up through the tree, looking for a Positioned ancestor. The first one it finds will provide the containing block.
-
-**What if it doesn't find one?** In many of the examples we've seen so far, there aren't any Positioned ancestors.
-
-In this case, the element will be positioned according to the **“initial containing block”**. This is a box the size of the viewport, right at the top of the document.
-
-Here's another example. Our box is placed in a Russian-nesting-dolls-type collection of boxes. It only pays attention to the closest `relative` ancestor:
+## The nearest qualifying ancestor wins
 
 ```html
 <style>
-  .block {
-    padding: 16px;
-    border: 2px solid silver;
-  }
-
-  .relative.block {
+  .outer {
     position: relative;
-    border-color: black;
+    padding: 40px;
+    border: 3px solid navy;
   }
 
-  .pink-box {
+  .inner {
+    transform: translateZ(0);
+    min-height: 120px;
+    padding: 24px;
+    border: 3px solid silver;
+  }
+
+  .marker {
     position: absolute;
-    top: 0px;
-    right: 0px;
-    background: deeppink;
-    width: 50px;
-    height: 50px;
+    top: 0;
+    right: 0;
+    width: 24px;
+    height: 24px;
+    background: tomato;
   }
 </style>
 
-<div class="block">
-  <div class="relative block">
-    <div class="block">
-      <div class="block">
-        <div class="pink-box"></div>
-      </div>
-    </div>
+<div class="outer">
+  <div class="inner">
+    <div class="marker"></div>
   </div>
 </div>
 ```
 
-It doesn't matter how many parent elements are wrapping the child, it will ignore all of them until it finds a `position`. It doesn't have to be `relative`, as seen here, but it has to use Positioned layout. `absolute`, `fixed`, and `sticky` will also work.
+Although `.outer` is positioned, the transform on `.inner` also establishes a containing block and is closer to `.marker`. The marker is therefore anchored to `.inner`.
 
-One last quick point: **the pink box ignores the padding of the containing block.** It sits right up against the border, even though each of these boxes has `16px` of padding. The way to think about this: padding is used in Flow layout calculations, and absolute elements are taken out-of-flow. Those rules don't apply.
+Do not add `translateZ(0)` as a casual performance hint. It changes containing-block and stacking behavior even when the visual transform is an identity.
+
+## Fixed-position containing blocks
+
+A fixed box does **not** always use the viewport. It uses the nearest ancestor that establishes a fixed-position containing block. Transforms, perspective, layout or paint containment, and certain related properties can do this:
+
+```html
+<style>
+  .panel {
+    transform: translateX(0);
+    height: 240px;
+    overflow: auto;
+  }
+
+  .actions {
+    position: fixed;
+    right: 0;
+    bottom: 0;
+  }
+</style>
+
+<section class="panel">
+  <button class="actions">Save</button>
+</section>
+```
+
+Here `.actions` is fixed to `.panel`'s coordinate system and can move when `.panel` scrolls. Only when no ancestor establishes a fixed-position containing block does a fixed box fall back to the initial fixed containing block, which is based on the layout viewport in continuous media.
+
+By contrast, `position: relative` alone establishes a containing block for absolute descendants, but not for fixed descendants.
+
+## Four concepts that are easy to mix up
+
+| Concept | Main question it answers |
+| --- | --- |
+| Containing block | Which rectangle resolves size and position? |
+| Formatting context | Which layout rules arrange the participating boxes? |
+| Stacking context | Which boxes compare as one atomic painting group? |
+| Scroll container and scrollport | Which overflow can be scrolled, and through which viewport? |
+
+One declaration can create several of these at once. For example, `transform` creates a containing block and a stacking context; `overflow: auto` can create a scroll container and an independent formatting context, but does not by itself establish the absolute-position containing block used in the usual badge pattern.
+
+When debugging a misplaced positioned element:
+
+1. Inspect every ancestor, not only the parent.
+2. Identify the nearest ancestor that establishes the relevant *absolute* or *fixed* containing block.
+3. Check which box edge defines the rectangle.
+4. Inspect transforms, containment, filters, and `will-change` before changing inset values.
+
+See the normative [containing-block rules in CSS Positioned Layout](https://www.w3.org/TR/css-position-3/#def-cb).

@@ -1,21 +1,33 @@
-# 开始
+# 开始实践
 
-Source: https://courses.joshwcomeau.com/joy-of-react/project-toast/02-getting-started
+克隆或下载 [project-toast 仓库](https://github.com/joy-of-react/project-toast)，然后阅读其中当前的 `README.md`。仓库是可执行项目；本章提供推理过程、提示和解答。
 
-要开始这个项目,您可以叉或下载以下内容: Github 仓库 :
+## 运行项目
 
-- https://github.com/joy-of-react/project-toast
+使用仍受支持、且满足仓库 `package.json` 中 engine 要求的 Node.js LTS 版本。在项目目录运行：
 
-**This project follows the same structure as the “Word Game” project.** 你不妨回顾一下 [“Local Development” instructions 👀](https://courses.joshwcomeau.com/joy-of-react/project-wordle/03-dev-server) 从那个项目上看 一切都是一样的!
+```bash
+npm install
+npm run dev
+```
 
-如果你遇到任何问题,请检查 [“Troubleshooting” guide](https://courses.joshwcomeau.com/joy-of-react/project-wordle/03-dev-server#troubleshooting) 从Wordle项目。
-
-在下载项目存储器并启动开发服务器后( E)`npm run dev`),请参见以下首页:
+打开开发服务器输出的本地地址。初始页面应与下面的布局一致：
 
 ![Screenshot of a web page with the title “Toast Playground”, showing a couple of form controls](../../images/06_project_toast_02_01_screenshot_of_a_web_page_with_the_title_toast_playground_showing_a_couple_of_for.png)
 
-**The `README.md` file is your home base.** 它将指导你完成这个项目,一次一次练习。 打开 [using a markdown renderer](https://courses.joshwcomeau.com/joy-of-react/project-wordle/03-dev-server#viewing-the-readme) 最好的结果!
+仓库还提供组件生成脚本：
 
-如果你有任何关于这个项目的问题, 请随意在Discord中提问!
+```bash
+npm run new-component ToastProvider
+```
 
-玩得开心!
+这个命令不是必需的；手动创建文件也会得到相同结果。
+
+## 修改代码之前
+
+1. 先运行起始项目，确认页面能够加载。
+2. 每次只阅读一项练习及其验收标准。
+3. 保持浏览器控制台和 ESLint 诊断可见。
+4. 每完成一项练习，都测试鼠标、键盘以及连续添加和删除行为。
+
+如果 Parcel 缓存出现不一致，先停止开发服务器，只删除当前项目的 `.parcel-cache` 目录，再重新启动。如果 Context 消费者报告值为 undefined，首先确认对应 Provider 包住了整个消费者子树。

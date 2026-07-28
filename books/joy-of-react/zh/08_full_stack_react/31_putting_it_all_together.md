@@ -1,126 +1,106 @@
-# 将它放在一起
+# 组合所有机制
 
-Source: https://courses.joshwcomeau.com/joy-of-react/06-full-stack-react/09.04-the-whole-toolkit
+现代服务器渲染组合了多个彼此独立的概念：
 
-在之前的教训中,我们了解到了Suspense的起源故事,并挖掘出它发挥作用的基本机制:我们创造 *Suspense boundaries* 环绕着我们的片段 React 应用程序, *suspending* 渲染,直到所有组件都获取了数据。 我们的目标是避免 " 龙狼 " 组件造成的一连串粗糙布局变化,每个部件都按自己的时间表运作。
+- **服务器渲染**在浏览器之外生成 HTML。
+- **流式传输**分块发送响应。
+- **Suspense**定义未完成工作可以被 fallback 替换的位置。
+- **Server Components**让服务器专用模块和数据访问不进入客户端 bundle。
+- **选择性 hydration**让 React 可以在代码和流式内容陆续可用时，优先处理交互式 Client Component。
 
-这是Suspense最初的愿景,早在它完全用于客户端的时候. 为了去 *true* 悬念的潜力,我们必须谈论它如何在服务器侧渲染的上下文中工作. 事实证明,*Suspense is useful for *这么多* than avoiding Spinner Hell!**
+理解这些概念之间的边界，能够避免“Suspense 让查询更快”或“Server Component 不使用 JavaScript”之类的误导性说法。
 
-让我们再看看我们在上一个课中 绘制的悬疑边界:
+## 一次请求，多个阶段
 
-![Diagram showing a box drawn around the elements within the Suspense boundary](../../images/08_full_stack_react_31_01_diagram_showing_a_box_drawn_around_the_elements_within_the_suspense_boundary.svg)
+假设商品页面有一个快速 Header 和缓慢的推荐区域：
 
-我们设置这个边界是为了避免重复的加载状态,但我们实际上做了一些更根本的事情: **we've drawn a circle around the slowest part of our application.**
+```tsx
+import { Suspense } from 'react';
 
-基本上,我们把页面分成两个逻辑“圆点”:
+export default function ProductPage() {
+  return (
+    <>
+      <ProductHeader />
+      <Suspense fallback={<RecommendationSkeleton />}>
+        <Recommendations />
+      </Suspense>
+    </>
+  );
+}
+```
 
-![Diagram showing two separate chunks, drawn along the Suspense boundary](../../images/08_full_stack_react_31_02_diagram_showing_two_separate_chunks_drawn_along_the_suspense_boundary.svg)
+服务器可以：
 
-让我们来考虑在服务器侧渲染语境中的影响. 在“经典”中 SSR 设置,没有悬念,一切依次发生:
+1. 渲染 Header 和 fallback。
+2. 发送该外壳，但不结束响应。
+3. 继续执行推荐查询。
+4. 渲染完成的边界。
+5. 流式发送后续分块。
 
-0
+与此同时，浏览器可以绘制外壳、下载 Client Component 代码，并对交互区域进行 hydration。慢查询与原本只能排在它后面的工作发生重叠。
 
-10
+## Server Component 与 Client Component
 
-20
+Server Component 在服务器执行，并发送其产物的序列化表示。它的实现代码不会包含在浏览器 bundle 中。
 
-30
+Client Component 默认仍会参与初始服务器渲染产物，但必须等它的 JavaScript 到达浏览器后才能交互。
 
-服务器
+由此可以得到一套重要的优化顺序：
 
-客户端
+1. 在可行时，把非交互式数据和格式化留在 Server Component。
+2. 把 Client Component 边界缩小到交互真正需要的范围。
+3. 延迟加载不是立即需要的重型 Client Component。
+4. 把缓慢的服务器工作放在有意义的 Suspense 边界后流式发送。
 
-渲染应用程序
+流式传输减少服务器渲染阻塞；延迟加载减少或推迟客户端 JavaScript。它们分别针对请求的不同一侧。
 
-水合剂
+## 并行处理独立区域
 
-下载 JS
+并列边界允许独立工作分别完成：
 
-数据库查询
+```tsx
+export default function Dashboard() {
+  return (
+    <main>
+      <Suspense fallback={<SalesSkeleton />}>
+        <Sales />
+      </Suspense>
+      <Suspense fallback={<InventorySkeleton />}>
+        <Inventory />
+      </Suspense>
+    </main>
+  );
+}
+```
 
-在这个设置中,每个步骤都屏蔽:
+如果两个区域应该作为一个连贯视图一起出现，就改用一个边界。技术上最快的展示顺序，不一定提供最清晰的视觉体验。
 
-- 我们需要取回
-  
-  全部
-  
-  在开始渲染前,输入数据库中的数据。
-- 我们需要生成
-  
-  全部
-  
-  会 议 日 程 和 议 程 HTML 在向浏览器发送任何信息之前。
-- 在浏览器中,我们需要下载
-  
-  全部
-  
-  会 议 日 程 和 议 程 JavaScript 在我们开始水分之前
-- 我们需要水合剂
-  
-  全部
-  
-  在任何内容交互之前的组件。
+避免在父组件内意外串行化工作：
 
-**But with Suspense, our app has been broken into multiple chunks.** 我们可以平行研究这些块。
+```tsx
+// Sequential
+const sales = await getSales();
+const inventory = await getInventory();
+```
 
-首先,我们将生成和发送 HTML 第一块。 这件事发生得很快,因为我们不需要等待任何数据库查询. 这个 HTML 包括 `fallback` 悬时边界的加载状态 :
+应当同时启动独立操作，或让独立异步组件在并列边界后分别开始。
 
-![diagram showing all of the elements except the stuff in the Suspense boundary, with a spinner replacing the Suspense elements](../../images/08_full_stack_react_31_03_diagram_showing_all_of_the_elements_except_the_stuff_in_the_suspense_boundary_wi.svg)
+## 加入错误恢复
 
-然后,一旦数据库查询完成, 我们生成和发送其余的 HTML:
+每个慢边界都应有失败方案：
 
-![diagram showing the 2nd half of the element tree, everything inside the Suspense boundary](../../images/08_full_stack_react_31_04_diagram_showing_the_2nd_half_of_the_element_tree_everything_inside_the_suspense.svg)
+```text
+pending -> Suspense fallback
+fulfilled -> real content
+rejected -> error boundary
+```
 
-这就是我们如何实现 令人难以置信的表演,我们看到与Sole & Ankle:
+fallback 应预留稳定空间；在重试安全时提供重试；记录原始服务器错误。不要向客户端泄露数据库或凭据细节。
 
-流线 SSR 有悬念
+## 基础设施也是功能的一部分
 
-SSR
+只有运行时、适配器、代理、压缩层和浏览器都保留渐进交付时，流式传输才有效。应在限速连接下测试生产部署。
 
-水资源
+某些爬虫或静态消费者可能等待完整 HTML。这不妨碍浏览器获益，但说明性能评估必须针对预期客户端。
 
-流线 SSR
-
-0
-
-10
-
-20
-
-30
-
-40
-
-服务器
-
-客户端
-
-朗德·斯凯莱顿
-
-水合剂
-
-彩鞋
-
-水合剂
-
-下载 JS
-
-数据库查询
-
-我们能发送 HTML 在这样的块中,由于网络服务器的超能力: *stream the response*.
-
-我们经常用视频看到这些 例如,当你在这个课程平台上观看一段视频时,你不必等待 *entire* 在您开始观看之前, 要接收的视频 。 相反,服务器发送它成块.
-
-因此,我们所构建的现代系统 有几个部分:
-
-- 服务器侧渲染
-  
-  允许我们生成 HTML 在服务器上。
-- 流线 SSR
-  
-  允许我们把反应分解成块,以更快的性能.
-- 暂停
-  
-  让我们确定这些块是什么, 围绕部分区域划定界限 React 应用。
-
-还有一段: *React Server Components.* 下个课我们看看他们如何融入这个工具箱。
+最终目标不是制造最多的边界，而是设计明确的关键路径：有用结构尽早到达，独立工作彼此重叠，错误局部隔离，并且只有必要的 JavaScript 需要 hydration。

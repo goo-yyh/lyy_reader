@@ -1,90 +1,100 @@
 # Grid Flow and Layout Modes
 
-Source: https://courses.joshwcomeau.com/css-for-js/07-css-grid/04-grid-flow
-
-Alright, let's create some grids!
-
-Like Flexbox, we can enable the Grid layout mode with the `display` property:
+`display: grid` changes how an element lays out its direct children:
 
 ```css
-.wrapper {
+.container {
   display: grid;
 }
 ```
 
-Here's what happens when we dump some stuff into this element:
+The element still participates in its parent's layout as a normal block-level box. Inside it, however, in-flow direct children become grid items.
 
-This is known as an *implicit grid*. We haven't told the engine what the rows and columns should be, and so it's come up with its own grid, based on the number of children.
+## What changes inside a grid
 
-By default, it creates 1 new row for each element. Because our grid parent is given 3 children, we'll wind up with a 1x3 grid:
+Grid items are “blockified”: an inline child behaves as a grid-level box for placement. Floats and `clear` no longer move grid items, and `vertical-align` does not align them.
 
-Grid children![](../../images/08_css_grid_03_01_stem.png)Grid structure![](../../images/08_css_grid_03_02_stem.png)
+Each ordinary grid item establishes an independent formatting context for its own contents. That containment has practical consequences:
 
-*Heads up!* This is one of those interactive widgets. Hover or focus to see the transformation.
-
-Implicit grids want to fill the available space. Notice that the elements stretch across the horizontal space like block-level elements in Flow.
-
-If we give our grid a fixed height, we notice the same behaviour with rows:
+- margins of adjacent grid items do not collapse;
+- a grid item's descendants do not automatically join the parent grid;
+- an overflowing child can affect the item's intrinsic size and therefore track sizing.
 
 ```html
+<div class="gallery">
+  <article>
+    <h2>First card</h2>
+    <p>This paragraph is laid out inside the article.</p>
+  </article>
+  <article>
+    <h2>Second card</h2>
+    <p>The articles, not their descendants, are gallery grid items.</p>
+  </article>
+</div>
+
 <style>
-  .wrapper {
+  .gallery {
     display: grid;
-    height: 300px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1rem;
   }
 </style>
-
-<div class="wrapper">
-  <header>Hello World</header>
-  <section>Stuff here</section>
-  <footer>Copyright notice</footer>
-</div>
 ```
 
-Because our grid is 300px tall, each row winds up being 100px tall. Each element in our grid spans the entire width and height of its cell by default.
+Bare text inside a grid container is wrapped in an anonymous grid item. Because there is no element to select, it cannot be placed or styled directly. Prefer wrapping meaningful text in an element.
 
-Grid children![](../../images/08_css_grid_03_03_stem.png)Grid structure![](../../images/08_css_grid_03_04_stem.png)
+## Auto-placement
 
-## Inspecting grids in the devtools
+Items without explicit positions use the auto-placement algorithm. Its default flow is row-major: fill each row from inline start to inline end, then create another row.
 
-> Video skipped.
+```css
+.grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  grid-auto-flow: row;
+}
+```
 
-In this video, we see how to use the CSS Grid devtools to visualize the grid structure. This is especially important when our grid children don't align perfectly with the grid structure:
+`grid-auto-flow: column` reverses the main search direction. The grid fills rows in each column and creates implicit columns as necessary; define `grid-template-rows` when you need a predictable number of rows.
 
-Grid children![](../../images/08_css_grid_03_05_stem.png)Grid structure![](../../images/08_css_grid_03_06_stem.png)
+```css
+.shelf {
+  display: grid;
+  grid-template-rows: repeat(2, 6rem);
+  grid-auto-flow: column;
+  grid-auto-columns: 10rem;
+}
+```
 
-**Update:** In the video, I mention that Chrome's Grid Inspector struggles with the iframes on this platform, and that you can fix it by refreshing the page. You can also fix it by closing and reopening the devtools! Still annoying, but less trouble.
+Adding `dense` allows the algorithm to backfill earlier holes:
 
-## Grid auto flow
+```css
+.mosaic {
+  grid-auto-flow: row dense;
+}
+```
 
-So far, all of the grids we've seen have been 1 × 𝓃, where 𝓃 is the number of children. We wind up with a single column and 𝓃 rows.
+Dense packing can place a later item visually before an earlier one. Use it only when the items' sequence is unimportant, such as decorative tiles—not for steps, messages, search results, or keyboard-operable controls.
 
-What if we want to distribute the elements horizontally instead of vertically, though?
+## Explicit placement and automatic growth
 
-We can change the flow direction for implicit grids with the `grid-auto-flow` property:
+Explicit and automatic placement can coexist. Position the exceptional items and let the rest flow:
 
-1
+```css
+.featured {
+  grid-column: span 2;
+}
+```
 
-2
+If no two-cell opening remains on the current row, the auto-placement cursor advances and creates an implicit row. It does not overlap occupied cells.
 
-3
+## Inspecting the invisible structure
 
-4
+Grid overlays in browser developer tools reveal:
 
-grid-auto-flow
+- explicit and implicit line numbers;
+- named lines and named areas;
+- track sizes and gaps;
+- the area occupied by each selected item.
 
-row (default)
-
-column
-
-At first glance, this feels quite a bit like `flex-direction`, but there's a critical difference.
-
-The truly unique thing about Flexbox is that it's bi-directional. By flipping `flex-direction` from `row` to `column`, we're changing which axis is the primary axis, and which one is the cross axis.
-
-In CSS Grid, there's no such thing as a "primary axis" or a "cross axis". The concept doesn't exist.
-
-Instead, CSS Grid has rows and columns. The rows are always arranged along the "block" axis. In English and other horizontal languages, this is the vertical axis. Rows are always stacked one on top of the other. Columns are always arranged along the "inline" axis (horizontally).
-
-CSS Grid is like Flow layout in this respect. Rows are distributed along the "block" axis, just like block-level elements in Flow.
-
-When we change `grid-auto-flow` from `row` to `column`, we're not fundamentally changing the orientation of our grid; everything stays the same, except for the fact that our grid will have multiple columns instead of multiple rows.
+Use the overlay to confirm a mental model, not to replace one. If an item appears in an unexpected place, first determine whether the cause is explicit placement, auto-placement order, a span, or an unintended implicit track.

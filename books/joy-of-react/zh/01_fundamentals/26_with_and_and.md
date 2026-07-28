@@ -1,16 +1,12 @@
-# 与 .
+# 使用 &&
 
-Source: https://courses.joshwcomeau.com/joy-of-react/01-fundamentals/07.02-and-and
+使用 `if` 语句有一个缺点：我们必须把条件逻辑移到上方，使它远离相关标记。这种写法完全有效，但在规模较大、结构较复杂的组件中，可能让代码更难理解。为了弄清组件最终返回了什么，我们不得不在不同位置之间来回查看。
 
-使用一个 `if` 声明是,我们需要把逻辑拉高,远离其他标记。 虽然这是完全有效的,但它 *can* 更难理解一个组件的结构,特别是更大和更复杂的组件的结构. 我们不得不跳遍各地 才能明白什么会回来!
+好在，我们可以使用 `&&` 运算符，直接在 JSX 中嵌入类似 `if` 的条件逻辑。
 
-幸好我们有办法安插 `if` 我们的逻辑 JSX: 使用 `&&` 操作员。
+在 JavaScript 中，`&&` 是**逻辑与运算符**。它采用短路求值并产生一个值，因此可以放进 JSX 表达式插槽。
 
-我们是这样做的:
-
-内 JavaScript, `&&` 是一个 **control flow operator**它的工作有点像如果/else, 除了它是一个 *expression* 代替 *statement*.
-
-为了帮助我们了解这里实际发生的情况, 让我们看看完全一样的逻辑, 但用 `if`/`else`:
+为了看清它实际执行的逻辑，下面使用 `if`/`else` 表达完全相同的行为：
 
 ```jsx
 function Friend({ name, isOnline }) {
@@ -30,19 +26,15 @@ function Friend({ name, isOnline }) {
 }
 ```
 
-那个 `&&` 据说操作员是一个“控制流”操作员,因为,就像如果/过去一样,它总是会导致走两种路径之一。
+如果左侧的值 `isOnline` 是假值，求值会停止，表达式返回这个左侧值。如果左侧是真值，JavaScript 才会计算并返回右侧内容，即 `<div className="green-dot" />`。
 
-如果左手值为 (`isOnline`)是 falsy,表达式短路,并评价到 `isOnline`,决定 `false`但是,如果这一价值是真实的,它就会对操作者右手边的任何东西进行评估(例如:`<div className="green-dot" />`).
+你可以把 `&&` 想象成夜店门口的保安。如果你拿着假证件，保安就不会放你进入，也就无法访问另一侧的 React 元素；如果左侧的值为真，保安就会解开隔离绳，让你继续访问右侧的元素。
 
-你可以考虑 `&&` 操作员有点像夜总会保镖 如果你想用假身份证进去 保镖不会让你进入 React 元素在另一边。 如果价值是真实的,但是,保镖解开天鹅绒绳 我们被允许进入 React 键。
+![隔离绳前站着一名保安，绳子后方是代码 “<div className='green-dot' />”](../../images/01_fundamentals_26_01_illustration_of_a_bouncer_in_front_of_velvet_ropes_behind_the_ropes_is_the_code.png)
 
-![Illustration of a bouncer in front of velvet ropes. Behind the ropes is the code “<div className='green-dot' />”](../../images/01_fundamentals_26_01_illustration_of_a_bouncer_in_front_of_velvet_ropes_behind_the_ropes_is_the_code.png)
+## 常见陷阱：数字 0
 
-这一概念在下文中作了更深入的解释。 JavaScript 入门课 [“Logical Operators” 👀](https://courses.joshwcomeau.com/joy-of-react/10-javascript-primer/10-logical-operators).
-
-## 常见的获得查: 0 号
-
-考虑这种情况:
+看看下面的场景：
 
 ```jsx
 function App() {
@@ -59,15 +51,15 @@ function App() {
 }
 ```
 
-我们有一个组成部分, `ShoppingList`,而且如果我们在购物清单中至少有一个项目,那么使这个部分真正有意义。
+这里有一个 `ShoppingList` 组件。只有当购物清单中至少有一项内容时，渲染它才有意义。
 
-如果你已经使用 JavaScript 暂时,你可能知道 每一个数字在 JS 真实 *except* 0.0是唯一的病态数字,就像如何 `''` 是唯一的病态字符串。
+大多数数字都是真值，但 `0`、`-0` 和 `NaN` 是假值；空字符串 `''` 也是假值。
 
-因此,这样做似乎是有道理的。 若为 `numOfItems` 里面至少有一个东西, 它会是真实的, 我们会使 `<ShoppingList>` 键。 如果我们有零项,我们应该跳过它。
+因此，上面的写法似乎很合理：如果 `numOfItems` 至少为 `1`，它就是真值，应用会渲染 `<ShoppingList>` 元素；如果它为 `0`，则应跳过该元素。
 
-但看看当我们实际运行这个设置时会发生什么:
+但实际运行下面的代码时，会发生意外：
 
-```html
+```jsx
 import ShoppingList from './ShoppingList';
 
 function App() {
@@ -86,34 +78,18 @@ function App() {
 export default App;
 ```
 
-и挡 `0` 被送进监狱!
+页面最终会渲染出一个 `0`。
 
-为什么这样? 我们必须牢记两点:
+要理解原因，需要记住两件事：
 
-1. 那个
-  
-  &&
-  
-  操作员不返回
-  
-  真实
-  
-  或
-  
-  虚假
-  
-  返回左侧或右侧。 因此,当我们的列表为空时,这个表达式会评估到
-  
-  0
-  
-  .
-2. React 你给它的任何数字,甚至零!
+1. `&&` 运算符不会固定返回 `true` 或 `false`，而是返回左侧或右侧的值。因此，当列表为空时，这个表达式的求值结果是 `0`。
+2. React 会渲染你交给它的任何数字，包括 `0`。
 
-React 将忽略大多数的病态值,如 `false` 或 `null`但它不会忽略数字0。
+React 会忽略 `false`、`null` 等大多数假值，却不会忽略数字 `0`。
 
-其实,让我们看看如何 React 处理所有不同的疟体值:
+下面看看 React 如何处理各种不同的假值：
 
-```html
+```jsx
 function App() {
   return (
     <ul>
@@ -130,7 +106,7 @@ function App() {
 export default App;
 ```
 
-React 将实际使数字 `0`当我们想到它,这是有道理的。 我们有很多情况 *want* 将此数字改为:
+React 确实会渲染数字 `0`。仔细想想，这其实很合理，因为很多场景下我们就是希望显示它：
 
 ```jsx
 function Banner({ ticketsRemaining }) {
@@ -142,13 +118,13 @@ function Banner({ ticketsRemaining }) {
 }
 ```
 
-若为 `ticketsRemaining` 等于 `0`,我们要显示数字 `0`不是空的空间!
+如果 `ticketsRemaining` 等于 `0`，界面就应该显示数字 `0`，而不是留下一片空白。
 
-### 解决方案: 总是使用带有 QQ 的布尔值
+### 左侧优先使用布尔条件
 
-避免随机 `0` 我建议遵循“金刚规则”:确保左手边 `&&` 总是对布尔值进行评价,或者 `true` 或 `false`.
+为了避免应用中莫名出现 `0`，建议遵守一条“黄金法则”：确保 `&&` 左侧的表达式始终求值为布尔值，也就是 `true` 或 `false`。
 
-例如,我们可以检查数字是否大于零:
+例如，可以明确检查数字是否大于零：
 
 ```jsx
 function App() {
@@ -165,9 +141,9 @@ function App() {
 }
 ```
 
-我真的很喜欢这个方法。 我们非常具体 条件是什么 如果我们在购物名单上有1个或更多项目 `<ShoppingList>` 键。 “大于”操作者(`>`) 总是产生布尔值,或者 `true` 或 `false`.
+这种写法准确描述了条件：购物清单中有一项或更多内容时，才渲染 `<ShoppingList>` 元素。“大于”运算符 `>` 会返回布尔值。
 
-我们还可将任何非布尔值转换为布尔值,使用 `!!`:
+也可以使用 `!!`，把任何非布尔值转换为布尔值：
 
 ```jsx
 function App() {
@@ -184,10 +160,6 @@ function App() {
 }
 ```
 
-如果你不知道这是怎么回事 `!!`检查 JavaScript 初级课程 [Truthy and Falsy 👀](https://courses.joshwcomeau.com/joy-of-react/10-javascript-primer/09-truthy-falsy).
-
-> ESLint规则
+> ESLint 规则
 >
-> 有一条简便的ESLint规则会警告您,当您的表达方式有可能造成意外 `0` 或 `NaN` 出现在UI: [jsx-no-leaked-render](https://github.com/jsx-eslint/eslint-plugin-react/blob/master/docs/rules/jsx-no-leaked-render.md)我个人没有使用过,因为我最近才得知,但似乎很有帮助,特别是当你还在学习 JSX 和它的诡异!
->
-> 你可以在游戏中更多地了解ESLint [Tools of the Trade 👀](https://courses.joshwcomeau.com/joy-of-react/11-tools-of-the-trade/05-eslint) 参考模块。
+> ESLint 提供了一条实用规则 [jsx-no-leaked-render](https://github.com/jsx-eslint/eslint-plugin-react/blob/master/docs/rules/jsx-no-leaked-render.md)。当表达式可能导致意外的 `0` 或 `NaN` 出现在界面中时，它会发出警告。对于仍在熟悉 JSX 及其边界行为的学习者，这条规则尤其有帮助。

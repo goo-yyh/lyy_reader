@@ -1,16 +1,10 @@
-# 闪闪发光
+# `onClick` 的警示故事
 
-Source: https://courses.joshwcomeau.com/joy-of-react/02-state/04.02-on-click-parable
+React 开发中有一个很常见的错误：把表单提交逻辑只绑定在按钮点击上。
 
-我见过很多错误 React 开发者制作。 这个教训是一个警告性的故事。
+假设正在构建搜索表单，`runSearch` 是用户点击或轻点“Search!”按钮后要调用的函数。网络请求会在后续模块介绍，这里先把它视作占位函数。
 
-假设我们造了一个搜索表:
-
-在这个例子中, `runSearch` 是当用户点击/调用“Search!”按钮时,我们要调用的功能。 在模块3中,我们将学习如何提出网络请求,但目前,它是一个支点?
-
-**Here's the question:** 我该如何使用这个功能?
-
-许多开发者通过添加一个 `onClick` 处理器到提交按钮 :
+很多人会本能地给提交按钮添加 `onClick`：
 
 ```jsx
 <button onClick={() => runSearch(searchTerm)}>
@@ -18,9 +12,9 @@ Source: https://courses.joshwcomeau.com/joy-of-react/02-state/04.02-on-click-par
 </button>
 ```
 
-**There are a number of problems with this approach.** 例如,如果用户在文本输入中输入后按下"Enter"来尝试搜索呢?
+这种方式存在多个问题。例如，用户在输入框中键入后按 Enter，搜索是否会执行？
 
-这个... 我想我们可以用 `onKeyDown` 事件听众?
+也许可以再添加一个 `onKeyDown`：
 
 ```jsx
 <input
@@ -37,22 +31,20 @@ Source: https://courses.joshwcomeau.com/joy-of-react/02-state/04.02-on-click-par
 />
 ```
 
-我们要走一条坏路 我们正在重新执行浏览器已经知道怎么做的东西!
+但这样是在重新实现浏览器本来就已经支持的表单行为。
 
-## 使用窗体
+## 使用 `<form>`
 
-为了解决这个问题,我们应同许多其他人一道,将形式控制包成 `<form>` 标记。
+正确做法是把控件放进 `<form>`，不再分别监听鼠标和键盘，而是监听**表单提交事件**。
 
-然后,不听点击和键, 我们可以听 *form submit event*.
+代码会简单很多：
 
-看,代码有多简单:
-
-```html
+```jsx
 import React from 'react';
 
 function SearchForm({ runSearch }) {
   const [searchTerm, setSearchTerm] = React.useState('');
-  
+
   return (
     <form
       className="search-form"
@@ -68,7 +60,7 @@ function SearchForm({ runSearch }) {
           setSearchTerm(event.target.value);
         }}
       />
-      <button>
+      <button type="submit">
         Search!
       </button>
     </form>
@@ -78,11 +70,11 @@ function SearchForm({ runSearch }) {
 export default SearchForm;
 ```
 
-格式提交事件会在用户点击按钮时自动调用,或者在输入或按钮聚焦时按下"Enter". 当事件发生时,我们将进行搜索。
+用户激活提交按钮，以及在符合隐式提交规则的单行输入框中按 Enter，都会到达表单的 `onSubmit`。显式写出 `type="submit"` 也能避免周围标记重构后按钮职责变得含糊。
 
-而不是试图重新创建 一堆标准网络平台的东西,我们应该 *use the platform* 让它解决我们的问题!
+与其重新实现标准 Web 平台行为，不如利用平台已经提供的语义和交互。
 
-通过使用表格提交事件,我们可以使用 *client-side validation*:
+使用表单提交事件后，还能直接使用浏览器的**客户端校验**：
 
 ```jsx
 <input
@@ -92,11 +84,11 @@ export default SearchForm;
 />
 ```
 
-更多地了解验证属性,例如 `required`, `minLength`,以及 `pattern` [on MDN](https://developer.mozilla.org/en-US/docs/Learn/Forms/Form_validation).
+可以在 [MDN](https://developer.mozilla.org/en-US/docs/Learn/Forms/Form_validation) 了解 `required`、`minLength`、`pattern` 等校验属性。
 
-## 默认形式行为
+## 表单的默认行为
 
-好吧,这样吧 *is* 一个小怪胎与使用 `onSubmit`。我们需要防止默认提交行为:
+使用 `onSubmit` 时，还需要阻止浏览器的默认提交行为：
 
 ```jsx
 <form
@@ -108,11 +100,9 @@ export default SearchForm;
 >
 ```
 
-为了理解为什么有必要这样做,我们需要穿越时间,回到一个没有客户方要求的时代。 在此之前 `fetch`,在 `XMLHttpRequest`,在JSON之前。 。 。
+要理解原因，需要回到客户端请求尚未普及的年代。在 `fetch`、`XMLHttpRequest` 和 JSON 出现之前，浏览器无法只向服务器请求一小段数据。提交表单通常会导航到新 URL，由服务器根据表单数据渲染并返回一整份新 HTML。
 
-如果您想要向服务器提出请求, 就像在获取搜索结果时, 您不能只请求数据 。 你需要一个全新的 HTML 文档。 基本上,用户将被重定向到一个新的URL,然后服务器将一个模板制成 HTML 文档,使用随请求发送的数据。
-
-**Forms still operate this way by default.** 当您提交表单时,浏览器将尝试将用户发送到指定的 URL `action` 属性 :
+**表单至今仍保留这种默认行为。** 提交时，浏览器会导航到 `action` 指定的 URL：
 
 ```html
 <!--
@@ -126,8 +116,8 @@ export default SearchForm;
 >
 ```
 
-如果我们省略 `action` 属性,浏览器将使用 *current* URL,有效重新装入页面.
+如果省略 `action`，浏览器会使用当前 URL，效果通常是重新加载当前页面。
 
-在现代社会中 React 应用,这通常不是我们希望的。 我们不想重新装入整个页面, 我们想要获取一些数据, 并重新将一些组件 与这些数据。 这产生了更快,更平滑的用户体验.
+现代 React 应用往往不希望整页刷新，而是只获取所需数据，并用它重新渲染相关组件。这样响应更快，交互也更连贯。
 
-这就是为什么我们需要包括 `event.preventDefault()`。它阻止浏览器执行整页重装。
+`event.preventDefault()` 会阻止浏览器执行默认导航，让应用可以自行处理搜索请求与界面更新。

@@ -1,214 +1,181 @@
-# 管弦乐
+# 动画编排
 
-Source: https://courses.joshwcomeau.com/css-for-js/08-animations/11-orchestration
+动画编排会协调多个效果，让它们共同表达一次状态变化。目标是建立层级和因果关系，而不是让所有元素都动起来。
 
-在最后一课中,我们看到我们如何通过区分进出行动来改进模式动画。
+## 并行、顺序与错峰
 
-我们可以改进这部动画 *sequencing it*.
+大多数界面只需要三种时间关系：
 
-再看看这个动画:
+- **并行**效果同时开始，例如背景淡入时对话框上升。
+- **顺序**效果等待具有实际意义的前置阶段，例如容器打开后再显示内容。
+- **错峰**效果共享一种模式，但开始时间略有偏移。
 
-打开模式
+应根据信息结构选择关系。如果子项目本来就属于已经可见的容器，大幅装饰性延迟只会拖慢界面，并不会解释更多信息。
 
-# 哈罗世界
+## 使用索引实现 CSS 错峰
 
-这是一个模式!
+自定义属性可以分配偏移，而不必复制关键帧：
 
-输入持续时间
+```html
+<ul class="results" aria-label="Search results">
+  <li style="--item-index: 0">Alpha</li>
+  <li style="--item-index: 1">Beta</li>
+  <li style="--item-index: 2">Gamma</li>
+</ul>
+```
 
-输入计时函数
+```css
+@keyframes result-enter {
+  from {
+    opacity: 0;
+    transform: translateY(0.4rem);
+  }
+}
 
-线性
+.results > li {
+  animation: result-enter 200ms ease-out both;
+  animation-delay:
+    calc(min(var(--item-index), 6) * 35ms);
+}
 
-轻松
-
-简易
-
-轻松退出
-
-简易出局
-
-轻松退出
-
-退出时间
-
-退出时间函数
-
-线性
-
-轻松
-
-简易
-
-轻松退出
-
-简易出局
-
-简易
-
-看上去还不错,但感觉有点机械化,有点僵硬。 我们可以大大改进这部动画 *orchestrating* 不同要素:
-
-而不是同时发生的一切,个别的元素是错位的:
-
-- 背景立即开始淡出,持续时间很长(1000ms).
-- 模式等待250米,然后滑行超过400米
-- 关闭按钮现在默认被隐藏,并被赋予自己独特的过渡. 它在600ms后开始动画,持续250ms.
-
-我们可以在时间线上直观地看到,显示每个元素何时开始和完成. 以下是输入动画:
-
-![A timeline showing the 3 moving elements, and when they start/stop](../../images/09_animations_12_01_a_timeline_showing_the_3_moving_elements_and_when_they_start_stop.svg)
-
-出道动画的顺序如下:
-
-![A timeline showing the 3 moving elements, and when they start/stop](../../images/09_animations_12_02_a_timeline_showing_the_3_moving_elements_and_when_they_start_stop.svg)
-
-可能看起来是过度杀戮,但这种关注到细节的级别是制作下一级动画的关键. 这是秘密酱汁。
-
-像苹果这样的公司理解这一点。 他们的动画 *so many little orchestrated details*。举例来说,当你把搜索栏的焦点放在 [apple.com](https://www.apple.com/ca/mac/):
-
-以下是我发现的细节列表:
-
-1. 一个背景逐渐消失
-2. 标题导航逐渐淡出, 从被点击的图标向外突起
-3. 滴滴会逐渐消失
-4. 滴滴项目一旦可见就分别滑入
-5. 搜索输入和关闭按钮滑入, 在下拉上方
-
-## 执行协调
-
-那么,我们如何利用管弦乐? 有许多三角形。
-
-以下是我们系列模式动画的高级素描,使用 React:
-
-```jsx
-function Modal({ isOpen, handleDismiss, children }) {
-  return (
-    <Wrapper>
-      <Backdrop
-        style={{
-          opacity: isOpen ? 0.75 : 0,
-          transition: 'opacity',
-          transitionDuration: isOpen
-            ? '1000ms'
-            : '500ms',
-          transitionDelay: isOpen
-            ? '0ms'
-            : '100ms',
-          transitionTimingFunction: isOpen
-            ? 'ease-out'
-            : 'ease-in',
-        }}
-        onClick={handleDismiss}
-      />
-      <DialogContent
-        style={{
-          transform: isOpen
-            ? 'translateY(0vh)'
-            : 'translateY(100vh)',
-          transition: 'transform',
-          transitionDuration: isOpen
-            ? '400ms'
-            : '250ms',
-          transitionDelay: isOpen
-            ? '250ms'
-            : '0ms',
-          transitionTimingFunction: isOpen
-            ? 'ease-out'
-            : 'ease-in',
-        }}
-      >
-        <ButtonWrapper>
-          <CloseButton
-            onClick={handleDismiss}
-            style={{
-              opacity: isOpen ? 1 : 0,
-              transform: isOpen
-                ? 'translateY(0)'
-                : 'translateY(25%)',
-              transition: 'opacity, transform',
-              transitionDuration: '250ms',
-              transitionDelay: isOpen ? '600ms' : '0ms',
-            }}
-          />
-        </ButtonWrapper>
-        {children}
-      </DialogContent>
-    </Wrapper>
-  )
+@media (prefers-reduced-motion: reduce) {
+  .results > li {
+    animation: none;
+  }
 }
 ```
 
-因为我们需要单独的进/出动画,我们需要为一组基于是否 `isOpen` 被设定为真实。
+`min()` 上限可以防止长列表累积过度等待。对于虚拟列表或频繁更新的列表，只动画化刚插入且当前可见的项目通常更清晰。
 
-无可否认的是 这东西会弄得一团糟 当我拥有这么多属性时, 我喜欢把它们嵌入一个帮助器函数中, 这样动画设置就不会妨碍理解整个结构/业务逻辑:
+## 根据真实完成时刻协调
 
-```jsx
-function Modal({ isOpen, handleDismiss, children }) {
-  const {
-    backdropStyles,
-    modalStyles,
-    closeButtonStyles
-  } = getTransitionStyles(isOpen);
+不要使用 JavaScript timeout 猜测 CSS 何时结束。时长可能因媒体查询、主题、浏览器设置或中断而改变。如果一个阶段确实依赖另一个阶段，就观察真实动画对象。
 
-  return (
-    <Wrapper>
-      <Backdrop
-        style={{
-          opacity: isOpen ? 0.75 : 0,
-          ...backdropStyles,
-        }}
-        onClick={handleDismiss}
-      />
-      <DialogContent
-        style={{
-          transform: isOpen
-            ? 'translateY(0vh)'
-            : 'translateY(100vh)',
-          ...modalStyles,
-        }}
-      >
-        <ButtonWrapper>
-          <CloseButton
-            onClick={handleDismiss}
-            style={{
-              opacity: isOpen ? 1 : 0,
-              transform: isOpen
-                ? 'translateY(0)'
-                : 'translateY(25%)',
-              ...closeButtonStyles,
-            }}
-          />
-        </ButtonWrapper>
-        {children}
-      </DialogContent>
-    </Wrapper>
+```js
+async function waitForAnimations(element, options = {}) {
+  const animations = element.getAnimations(options);
+  await Promise.allSettled(
+    animations.map((animation) => animation.finished)
   );
 }
+```
 
-function getTransitionStyles(isOpen) {
-  /* Return 3 objects, one for each animated element */
+`Promise.allSettled` 可以处理取消，而不会让整个组拒绝。应用仍然需要取消令牌或状态检查，防止旧序列在新操作之后提交结果。
+
+许多阶段不需要强制依赖。背景和面板同时开始，比先等待一个结束再播放另一个响应更快。
+
+## 命令式编排
+
+Web Animations API 可以创建协调后的动画组，同时保留明确取消能力：
+
+```js
+function createEntrance(root) {
+  const reduceMotion = window.matchMedia(
+    '(prefers-reduced-motion: reduce)'
+  ).matches;
+
+  if (reduceMotion) {
+    return {
+      finished: Promise.resolve(),
+      cancel() {},
+    };
+  }
+
+  const backdrop = root.querySelector('.modal__backdrop');
+  const panel = root.querySelector('.modal__panel');
+  const items = root.querySelectorAll('.modal__item');
+
+  const animations = [
+    backdrop.animate(
+      [{ opacity: 0 }, { opacity: 1 }],
+      { duration: 160, easing: 'linear' }
+    ),
+    panel.animate(
+      [
+        { opacity: 0, transform: 'translateY(0.75rem)' },
+        { opacity: 1, transform: 'translateY(0)' },
+      ],
+      {
+        duration: 220,
+        easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)',
+      }
+    ),
+    ...Array.from(items, (item, index) =>
+      item.animate(
+        [
+          { opacity: 0, transform: 'translateY(0.25rem)' },
+          { opacity: 1, transform: 'translateY(0)' },
+        ],
+        {
+          duration: 160,
+          delay: 80 + Math.min(index, 5) * 30,
+          easing: 'ease-out',
+          fill: 'backwards',
+        }
+      )
+    ),
+  ];
+
+  return {
+    finished: Promise.allSettled(
+      animations.map((animation) => animation.finished)
+    ),
+    cancel() {
+      for (const animation of animations) {
+        animation.cancel();
+      }
+    },
+  };
 }
 ```
 
-我漏掉了那些内容 `getTransitionStyles` 函数。 [View the complete, live demo](https://courses.joshwcomeau.com/playground/modal-orchestrations).
+底层 DOM 和 CSS 应当已经表达最终打开状态。这些效果从临时视觉值开始，完成后释放控制权。如果模态框提前关闭，应先调用 `cancel()`，再启动退出序列。
 
-它超出了本课程的范围, 但动画库喜欢 [React Spring](https://react-spring.io/) 和 [GSAP](https://greensock.com/gsap/) 还可以更容易地协调多个移动元素.
+## 组件系统中的编排
 
-> 过渡结束事件
->
-> 另一种管理管弦乐的方法是使用 `transitionEnd` 活动。
->
-> 我们可以像其他任何事件一样将事件听众捆绑起来:
->
-> ```js
-> element.addEventListener('onTransitionEnd', () => {
->   // Whenever a transition completes on the target element,
->   // this function will be called.
-> });
-> ```
->
-> 我们指示一个动画片 开始另一个动画片结束的时刻 这可以清理我们的代码, 并更容易解释 元素之间的关系。
->
-> 缺点在于其灵活性较低. 我不总是想等待一个元素停止移动 直到另一个元素开始! 在上述例子中,我们的模式开始滑动,而背景却在逐渐消失。 没有办法做到这一点 `transitionEnd`.
->
-> 如果你有兴趣开发你的动画技能集,这个工具在工具带里值得使用,但它当然不能取代过渡延迟.
+保持所有权清晰：
+
+- 父组件拥有阶段：进入中、已打开或退出中。
+- 子元素接收索引或延迟令牌。
+- 一条统一清理路径取消该阶段创建的全部效果。
+- 稳定状态的提交不依赖动画完成。
+
+不要建立由每个子元素拥有一个定时器、再启动下一个子元素的链。这种结构难以取消，元素树变化后还会产生过期回调。
+
+## 练习
+
+为一个包含四个项目的导航列表制作动画。列表应立即淡入；项目以 `30ms` 间隔跟随，并设置上限，让未来新增项目最多等待 `90ms`。减弱动态效果模式下删除全部位移。
+
+## 解答
+
+```css
+@keyframes nav-list-enter {
+  from { opacity: 0; }
+}
+
+@keyframes nav-item-enter {
+  from {
+    opacity: 0;
+    transform: translateX(-0.35rem);
+  }
+}
+
+.nav-list {
+  animation: nav-list-enter 140ms linear;
+}
+
+.nav-list > li {
+  animation: nav-item-enter 180ms ease-out both;
+  animation-delay:
+    calc(min(var(--item-index), 3) * 30ms);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nav-list,
+  .nav-list > li {
+    animation: none;
+  }
+}
+```
+
+容器会立即建立主要状态，短暂且有上限的子元素错峰只增加层级，不会让后续内容无限等待。

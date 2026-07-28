@@ -1,123 +1,113 @@
-# 点击外部
+# 挑战：外部交互时关闭
 
-Source: https://courses.joshwcomeau.com/joy-of-react/bonus-job-hunting-kit/05.08-use-on-click-outside-hook
+创建一个自定义 Hook：当指针交互开始于触发器和弹出内容之外时关闭弹出层，同时支持 Escape 和可预测的焦点恢复。
 
-在这个挑战中,您将构建一个自定义的钩子,允许我们在用户点击时运行一些代码 *outside* 特定 DOM 节点。
+## 验收标准
 
-具体地说,你会用这个钩子来实施一个可以通过点击外部而解脱的弹出式:
+- 点击触发器会切换弹出层。
+- 包裹区域内部的指针交互不会关闭。
+- 其他位置的指针交互会关闭。
+- Escape 会关闭，并把焦点还给触发器。
+- 触发器暴露 `aria-expanded` 和 `aria-controls`。
+- Hook 始终调用最新回调，并移除文档监听器。
+- 后代元素阻止冒泡时，事件处理仍然有效。
 
-## 困难
+## 提示
 
-这就是事情开始变得困难得多的地方。 这一挑战涉及到与现代企业合作的一些最复杂的部分。 React.
+1. 把触发器和弹出内容放在同一个包裹元素 ref 下。
+2. 在捕获阶段监听 `document` 的 `pointerdown`。
+3. `event.composedPath()` 比只检查 `event.target` 更稳健，特别是跨越 shadow DOM 边界时。
+4. React 的 `useEffectEvent` 可以让 effect 使用最新回调，而不必每次渲染都重新订阅。
 
-你可能无法 *fully* 解决这个问题, 但一如既往, 这不是最重要的事情。 大多数的采访者都会留下深刻的印象,即使你只经历了这个挑战的中途,但你可以展示你的思考过程,并取得一些良好的进展.
+## 参考实现
 
-## 规则
+```jsx
+import * as React from 'react';
 
-- 允许您访问 Google 一般帮助( 例如抬头) JavaScript 但请不要寻找这个特殊问题的全面解决办法。 采访者想看看你能不能自己解决!
-- 无第三方包.
-- 你不应该禁用任何ESLint规则.
+function useOnPointerDownOutside(ref, onOutside) {
+  const onOutsideEvent = React.useEffectEvent(onOutside);
 
-## 游戏场
+  React.useEffect(() => {
+    function handlePointerDown(event) {
+      const node = ref.current;
 
-> 提示
->
-> 在这项工作中我们需要回答的核心问题是:“用户是否点击了当时的某一要素? *inside* 弹珠,或 *outside* 弹珠?”
->
-> 为了回答这个问题,我们需要捕捉到一个引用 流行乐节点,并存储在裁判。
->
-> 然后,我们需要听 点击 `window` 对象。 这应被视为副作用。
+      if (!node || event.composedPath().includes(node)) {
+        return;
+      }
 
-> 提示
->
-> 你可以检查一个 DOM 节点是另一个节点的后代 DOM 带节点 [.contains method](https://developer.mozilla.org/en-US/docs/Web/API/Node/contains).
->
-> 你应该把这种方法叫做 DOM 在裁判室抓获的节点 您可以获得用户点击的节点 `event.target`.
+      onOutsideEvent(event);
+    }
 
-> 提示
->
-> 这个问题最狡猾的一面是 `<button>` 不在弹簧管里 在尝试中,我最终陷入了这样的情况: *open* 弹出器结束了 *closing* 是因为我点击了弹珠窗外
->
-> 你可以通过移动 `ref` 属性给父节点,其中既包括弹出符,也包括按钮。
+    document.addEventListener(
+      'pointerdown',
+      handlePointerDown,
+      true
+    );
 
-## 我的尝试
+    return () => {
+      document.removeEventListener(
+        'pointerdown',
+        handlePointerDown,
+        true
+      );
+    };
+  }, [ref]);
+}
 
-> 视频跳过 。
+function AccountPopover() {
+  const [isOpen, setIsOpen] = React.useState(false);
+  const wrapperRef = React.useRef(null);
+  const triggerRef = React.useRef(null);
 
-> 尝试代码
->
+  useOnPointerDownOutside(wrapperRef, () => {
+    setIsOpen(false);
+  });
 
->
-> 下面是视频的最终代码, 有一些小位的抛光(例如去除) `console.log`):
->
-> ```jsx
-> import React from 'react';
->
-> function useOnClickOutside(ref, callback) {
->   React.useEffect(() => {
->     function handleClick(event) {
->       if (
->         ref.current &&
->         !ref.current.contains(event.target)
->       ) {
->         callback();
->       }
->     }
->
->     window.addEventListener('click', handleClick);
->
->     return () => {
->       window.removeEventListener('click', handleClick);
->     };
->   }, [ref, callback]);
-> }
->
-> function App() {
->   const [isOpen, setIsOpen] = React.useState(false);
->
->   const accountPopoverRef = React.useRef();
->
->   const handleClickOutside = React.useCallback(() => {
->     setIsOpen(false);
->   }, []);
->
->   useOnClickOutside(
->     accountPopoverRef,
->     handleClickOutside
->   );
->
->   return (
->     <div className="wrapper">
->       <div ref={accountPopoverRef}>
->         <button
->           className="account-toggle-trigger"
->           aria-label="Toggle account dropdown"
->           onClick={(event) => {
->             setIsOpen(true);
->           }}
->         >
->           <img alt="" src="https://sandpack-bundler.vercel.app/img/avatars/005.png" />
->         </button>
->
->         {isOpen && (
->           <div className="popover">
->             <ul className="account-links">
->               <li>
->                 <a href="/account">My Account</a>
->               </li>
->               <li>
->                 <a href="/stats">Statistics</a>
->               </li>
->               <li>
->                 <a href="/logout">Log out</a>
->               </li>
->             </ul>
->           </div>
->         )}
->       </div>
->     </div>
->   );
-> }
->
-> export default App;
-> ```
+  React.useEffect(() => {
+    if (!isOpen) {
+      return undefined;
+    }
+
+    function handleKeyDown(event) {
+      if (event.key === 'Escape') {
+        setIsOpen(false);
+        triggerRef.current?.focus();
+      }
+    }
+
+    document.addEventListener('keydown', handleKeyDown);
+    return () =>
+      document.removeEventListener('keydown', handleKeyDown);
+  }, [isOpen]);
+
+  return (
+    <div ref={wrapperRef}>
+      <button
+        ref={triggerRef}
+        type="button"
+        aria-expanded={isOpen}
+        aria-controls="account-popover"
+        onClick={() => setIsOpen((current) => !current)}
+      >
+        Account
+      </button>
+
+      {isOpen && (
+        <div id="account-popover">
+          <p>Signed in as reader@example.test</p>
+          <a href="/account">Account settings</a>
+        </div>
+      )}
+    </div>
+  );
+}
+
+export { useOnPointerDownOutside };
+export default AccountPopover;
+```
+
+## 边界情况与测试
+
+测试触发器、弹出内容、嵌套元素、无关元素、Escape 和卸载。重新渲染后替换回调，确认无需新增监听器就能运行当前回调。指针事件统一了鼠标、触控笔和触摸，但界面也可能在没有指针时移动焦点；应根据弹出层用途决定焦点离开时是否关闭。
+
+通过 portal 渲染的内容在物理结构上不位于包裹元素内部。如果 portal 属于同一交互，应传入多个 ref 或采用另一种所有权判断。模态对话框需要完整的对话框模式，包括焦点约束、无障碍名称、背景行为和焦点恢复，不能只靠外部点击 Hook。

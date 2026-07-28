@@ -1,16 +1,79 @@
-# Scrollburglars
+# Finding Accidental Horizontal Overflow
 
-Source: https://courses.joshwcomeau.com/css-for-js/05-responsive-css/13-scrollburglars
+An unexpected horizontal page scrollbar is evidence that at least one box extends beyond the document's scrollport. Hiding overflow treats the symptom and can make content or focus indicators unreachable.
 
-A scrollburglar is my cute made-up name for a common phenomenon: A webpage has an accidental horizontal scrollbar that allows you to scroll by a few pixels.*
+Common causes include:
 
-Frustratingly, there isn't a single cause for this phenonenon. They can be triggered by lots of different things. Some examples:
+- a fixed width or `min-width` larger than the containing block;
+- `100vw` inside a page with a classic vertical scrollbar;
+- an image, SVG, canvas, iframe, or other replaced element without a responsive maximum;
+- an unbreakable URL, identifier, table, or code block;
+- Grid tracks using `1fr` where `minmax(0, 1fr)` is required;
+- Flex or Grid items retaining their automatic minimum size;
+- transforms, negative margins, positioned offsets, shadows, or generated content extending outside the intended area.
 
-- An element has an explicit width that is too large to fit in the parent container.
-- A replaced element (eg. a video or an image) is used without constraining its width to fit in the parent container.
-- A really long word like “disestablishmentarianism” forces an element to be too wide for its parent container.
-- An element is explicitly pulled outside of the parent (positioned elements with negative left/right values, elements with negative margin, etc).
+## Locate the overflowing box
 
-Our first step when solving these sorts of issues is to find the specific element causing the overflow, and fix it so that it stops doing that.
+First reproduce the issue at the exact width and zoom level. In developer tools, inspect the document's scroll width and highlight suspicious elements. This temporary diagnostic rule makes box boundaries visible:
 
-Our second (and often neglected) step is to try and find a way to prevent this issue from reoccuring.
+```css
+* {
+  outline: 1px solid rgb(255 0 0 / 0.25);
+}
+```
+
+For a large document, run a console check and inspect the reported nodes:
+
+```js
+const viewportRight = document.documentElement.clientWidth;
+
+const offenders = [...document.querySelectorAll('*')].filter((element) => {
+  const rect = element.getBoundingClientRect();
+  return rect.left < 0 || rect.right > viewportRight;
+});
+
+console.table(
+  offenders.map((element) => ({
+    element,
+    left: element.getBoundingClientRect().left,
+    right: element.getBoundingClientRect().right,
+  }))
+);
+```
+
+Transforms and intentionally off-screen UI may produce false positives. Inspect each result rather than applying a global fix.
+
+## Fix the cause
+
+Useful defensive defaults include:
+
+```css
+img,
+svg,
+video,
+canvas {
+  max-inline-size: 100%;
+  block-size: auto;
+}
+
+pre {
+  max-inline-size: 100%;
+  overflow-x: auto;
+}
+
+.grid {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+}
+
+.flex-child {
+  min-inline-size: 0;
+}
+
+.user-content {
+  overflow-wrap: anywhere;
+}
+```
+
+Choose the rule that matches the content. A data table or code sample may need its own horizontal scrolling region; ordinary prose should wrap. Images should preserve their intrinsic aspect ratio. Do not apply `overflow-wrap: anywhere` indiscriminately to identifiers that must remain copyable.
+
+After fixing the box, add a regression case at nearby widths, with long translated text, enlarged fonts, and representative user content. Prevention comes from testing the constraint that failed, not from suppressing the page scrollbar.

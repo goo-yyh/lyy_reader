@@ -1,226 +1,143 @@
 # Dynamic Layouts
 
-Source: https://courses.joshwcomeau.com/css-for-js/07-css-grid/18.01-new-layout-possibilities
+Independent nested grids calculate their tracks independently. This is usually correct, but it becomes a problem when cards in separate rows should share an image/text boundary.
 
-Sticking with the artist portfolio example from the previous lesson, let’s suppose we have this card design:
+![A yellow pufferfish artwork](../../images/08_css_grid_18_01_a_big_yellow_pufferfish.jpg)
 
-![A big yellow pufferfish](../../images/08_css_grid_18_01_a_big_yellow_pufferfish.jpg)
-
-Bret’s Dead Fish
-
-I created this render for the Animation Design module in my upcoming course, Whimsical Animations. The fish is a nod to Bret Victor’s talk, “Stop Drawing Dead Fish”, which is referenced in the course.
-
-This looks alright on its own, but something funky happens when we put it in a grid:
-
-Notice that the images are different widths? The fish image, for example, is much wider than the final supercomputer image. What’s going on here? 🤔
-
-Well, let’s take a look at the CSS. The four cards are arranged in a two-column grid (which shrinks to a one-column grid on smaller screens):
+## Why equal fractions can look unequal
 
 ```css
-.grid {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-
-  @media (max-width: 32rem) {
-    grid-template-columns: 1fr;
-  }
-}
-```
-
-We’re populating this top-level grid with four `<article>` cards. Each card declares its own two-column grid:
-
-```css
-.grid article {
+.card {
   display: grid;
   grid-template-columns: 2fr 1fr;
 }
 ```
 
-The goal here is for the image to take up the lion’s share of the space within each card, since that’s the important part (the point of an artist’s portfolio, after all, is to showcase the art!). **But the `fr` unit is designed to be flexible;** it will *try* to match the requested ratio, but it’ll adapt based on the content.
+The ratio is calculated within each card. A long unbreakable heading in the text column can increase that track's automatic minimum, leaving less room for the image. A sibling with shorter content performs a different calculation.
 
-**This is actually a very good thing.** We *could* force the image column to be a fixed size, but we wouldn’t like the results:
+Replacing fractions with `66% 34%` forces the ratio, but it can make the text overflow. The useful behavior is the content-aware flexibility; the missing behavior is coordination between cards.
 
-```html
-<style>
-  .grid {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    
-    @media (max-width: 32rem) {
-      grid-template-columns: 1fr;
-    }
-  }
-  .grid article {
-    display: grid;
-    
-    /* 👇 This is the change 👇 */
-    grid-template-columns: 66% 1fr;
-  }
-</style>
+![A card whose text needs more width than the forced ratio provides](../../images/08_css_grid_18_02_screenshot_showing_the_fourth_card_the_machine_image_is_nice_and_wide_but_the_te.png)
 
-<div class="grid">
-  <article>
-    <img
-      alt="A big yellow pufferfish"
-      src="/img/thumb-fish.jpg"
-    />
-    <div class="content">
-      <h2>Bret’s Dead Fish</h2>
-      <p>
-        I created this render for the Animation Design module in my upcoming course, Whimsical Animations. The fish is a nod to Bret Victor’s talk, “Stop Drawing Dead Fish”, which is referenced in the course.
-      </p>
-    </div>
-  </article>
-  <article>
-    <img
-      alt="two white sneakers with pink details and a shiny sparkly rainbow"
-      src="/img/thumb-sneakers.jpg"
-    />
-    <div class="content">
-      <h2>Big Shoes To Fill</h2>
-      <p>
-        In this piece, I tried to create my own sneaker design, taking
-        inspiration from the Air Force Ones I’ve been wearing for most of
-        my adult life. Topographically, shoes are a really weird shape, so
-        this was a good challenge!
-      </p>
-    </div>
-  </article>
-  <article>
-    <img
-      alt="three colorful guitar pedals, with foot controls and knobs"
-      src="/img/thumb-guitar-pedals.jpg"
-    />
-    <div class="content">
-      <h2>Guitar Pedalboard</h2>
-      <p>
-        Over the past few years, I’ve been getting back into music
-        production, and have started collecting effect pedals. This render
-        is my attempt to create my own pedal designs. The middle one is
-        meant to look a bit like Zoidberg.
-      </p>
-    </div>
-  </article>
-  <article>
-    <img
-      alt="A very complicated machine with a plane-style throttle, a piano keyboard, radar, a bunch of sliders and knobs, and so much more"
-      src="/img/thumb-machine.jpg"
-    />
-    <div class="content">
-      <h2>Infinite Supercomputer</h2>
-      <p>
-        I spent more time than I’d care to admit creating an enormous
-        machine in Blender, full of weird knobs and sliders and extras. The
-        goal was to produce a completely ridiculous cockpit-style panel.
-      </p>
-    </div>
-  </article>
-</div>
-```
+## Move the shared tracks to the parent
 
-On certain viewport sizes, the cards simply aren’t large enough to devote ⅔rds of the available space to the image *and* still contain the text content. If we force that column to have a fixed size, the text could wind up overflowing:
-
-![Screenshot showing the fourth card. The machine image is nice and wide, but the text column is spilling beyond the right edge of the card](../../images/08_css_grid_18_02_screenshot_showing_the_fourth_card_the_machine_image_is_nice_and_wide_but_the_te.png)
-
-So, the flexibility we get from the `fr` unit is a good thing. **The problem is that each card is doing its own internal calculation.** The heading in the first card (“Bret’s Dead Fish”) is made up of small words, so it can fit comfortably in a narrow column. But the final card’s heading (“Infinite Supercomputer”) requires quite a bit more room.
-
-**If you’ve worked with CSS for a while, you’ve probably gotten stuck in cul-de-sacs like this.** One of the hardest problems in CSS is when *siblings* need to be aware of each other inside nested / complex layouts.
-
-**Miraculously, subgrid offers a solution to these sorts of problems.** Check this out:
+The parent can own two tracks for each visual card column. Every card spans one image/text pair and adopts it with subgrid.
 
 ```html
-<style>
-  .grid {
-    display: grid;
-    grid-template-columns: repeat(2, 2fr 1fr);
-    
-    @media (max-width: 32rem) {
-      grid-template-columns: 2fr 1fr;
-    }
-  }
-  .grid article {
-    grid-column: span 2;
-    display: grid;
-    grid-template-columns: subgrid;
-  }
-</style>
+<section class="works">
+  <article class="work">
+    <div class="art art-a" role="img" aria-label="Yellow organic form"></div>
+    <div class="copy">
+      <h2>Organic Study</h2>
+      <p>A compact investigation of shape and reflected light.</p>
+    </div>
+  </article>
 
-<div class="grid">
-  <article>
-    <img
-      alt="A big yellow pufferfish"
-      src="/img/thumb-fish.jpg"
-    />
-    <div class="content">
-      <h2>Bret’s Dead Fish</h2>
-      <p>
-        I created this render for the Animation Design module in my upcoming course, Whimsical Animations. The fish is a nod to Bret Victor’s talk, “Stop Drawing Dead Fish”, which is referenced in the course.
-      </p>
+  <article class="work">
+    <div class="art art-b" role="img" aria-label="Pink folded surface"></div>
+    <div class="copy">
+      <h2>Folded Surface</h2>
+      <p>Layered planes create a soft architectural rhythm.</p>
     </div>
   </article>
-  <article>
-    <img
-      alt="two white sneakers with pink details and a shiny sparkly rainbow"
-      src="/img/thumb-sneakers.jpg"
-    />
-    <div class="content">
-      <h2>Big Shoes To Fill</h2>
-      <p>
-        In this piece, I tried to create my own sneaker design, taking
-        inspiration from the Air Force Ones I’ve been wearing for most of
-        my adult life. Topographically, shoes are a really weird shape, so
-        this was a good challenge!
-      </p>
+
+  <article class="work">
+    <div class="art art-c" role="img" aria-label="Blue circular forms"></div>
+    <div class="copy">
+      <h2>Blue Orbit</h2>
+      <p>Repeated circles explore scale and negative space.</p>
     </div>
   </article>
-  <article>
-    <img
-      alt="three colorful guitar pedals, with foot controls and knobs"
-      src="/img/thumb-guitar-pedals.jpg"
-    />
-    <div class="content">
-      <h2>Guitar Pedalboard</h2>
-      <p>
-        Over the past few years, I’ve been getting back into music
-        production, and have started collecting effect pedals. This render
-        is my attempt to create my own pedal designs. The middle one is
-        meant to look a bit like Zoidberg.
-      </p>
+
+  <article class="work">
+    <div class="art art-d" role="img" aria-label="Dense mechanical study"></div>
+    <div class="copy">
+      <h2>Infinite Instrument Panel</h2>
+      <p>A dense arrangement of switches, keys, and indicators.</p>
     </div>
   </article>
-  <article>
-    <img
-      alt="A very complicated machine with a plane-style throttle, a piano keyboard, radar, a bunch of sliders and knobs, and so much more"
-      src="/img/thumb-machine.jpg"
-    />
-    <div class="content">
-      <h2>Infinite Supercomputer</h2>
-      <p>
-        I spent more time than I’d care to admit creating an enormous
-        machine in Blender, full of weird knobs and sliders and extras. The
-        goal was to produce a completely ridiculous cockpit-style panel.
-      </p>
-    </div>
-  </article>
-</div>
+</section>
 ```
 
-**How cool is this??** 🤯
+```css
+.works {
+  display: grid;
+  grid-template-columns:
+    minmax(8rem, 2fr) minmax(min-content, 1fr)
+    minmax(8rem, 2fr) minmax(min-content, 1fr);
+  gap: 1rem;
+}
 
-In the original version, the parent grid was a one-column layout (on smaller screens), and it contained a bunch of independent grids. In this new version, the *parent* grid holds the two-column layout:
+.work {
+  grid-column: span 2;
+  display: grid;
+  grid-template-columns: subgrid;
+  min-width: 0;
+  border: 1px solid #aaa;
+}
 
-![The grid from the playground above, showing that each card has an image which is 95.85px wide and a text column that is 96.15px wide](../../images/08_css_grid_18_03_the_grid_from_the_playground_above_showing_that_each_card_has_an_image_which_is.png)
+.art {
+  min-height: 12rem;
+  background: linear-gradient(135deg, #ffd43b, #f08c00);
+}
 
-In the original version, the parent grid was a two-column layout, with each card assigned to a grid cell. In this new version, the parent grid grows to *four* columns:
+.art-b {
+  background: linear-gradient(135deg, #fcc2d7, #cc5de8);
+}
 
-![The grid from the playground above, showing that the two image columns (1 and 3) are the same size at 67px. The second column is 73px, and the final column is 96px.](../../images/08_css_grid_18_04_the_grid_from_the_playground_above_showing_that_the_two_image_columns_1_and_3_ar.png)
+.art-c {
+  background: radial-gradient(circle, #74c0fc 20%, #1864ab 21% 45%, #0b2239 46%);
+}
 
-Each `<article>` will span two of these columns (`grid-column: span 2`), and inherits the column definitions from the parent (`grid-template-column: subgrid`).
+.art-d {
+  background: repeating-linear-gradient(45deg, #495057 0 8px, #adb5bd 8px 16px);
+}
 
-**As a result, the grid can dynamically react to content changes.** Try erasing the word “Supercomputer” in the playground above and notice how the columns readjust!
+.copy {
+  min-width: 0;
+  padding: 1rem;
+}
 
-**As a result, the grid can dynamically react to content changes.** If that final card (“Infinite Supercomputer”) had a shorter title, the whole grid would rearrange, shrinking the text columns and allowing more of the images to be shown.
+.copy h2 {
+  overflow-wrap: anywhere;
+}
 
-Honestly, I’m not really used to thinking about layouts like this. Before subgrid, I might’ve solved this problem by picking a very narrow fixed width for the image column, so that there was always enough space for the text column. This would ensure that the layout never breaks, but remember, the goal of a portfolio is to display as much of the images as possible! Subgrid allows us to adapt to the content dynamically, so that we can produce the best possible UI in various contexts.
+@media (width < 42rem) {
+  .works {
+    grid-template-columns: minmax(8rem, 2fr) minmax(0, 1fr);
+  }
+}
+```
 
-**This is where subgrid truly shines, in my opinion.** By extending the grid downwards, it means that we can allow siblings to become responsive to each other, in a way that hasn’t been possible until now. ✨
+On a wide screen, parent tracks 1–2 form the left card column and tracks 3–4 form the right card column. Cards in later rows reuse the same pair, so their image/text boundaries align.
+
+On a narrow screen, the parent has one pair. Every card spans those two tracks, so all four cards share one boundary.
+
+## What content changes
+
+The text tracks use `minmax(min-content, 1fr)`. A longer title can increase the relevant track's minimum. The paired image track then receives less free space, but the card remains contained.
+
+This is dynamic in a useful sense:
+
+- content determines the minimum it genuinely needs;
+- available space determines the flexible remainder;
+- all cards sharing those parent tracks see the same result.
+
+If breaking long words is acceptable, use `minmax(0, 1fr)` for the text track and `overflow-wrap: anywhere`. That changes the product decision from “preserve min-content” to “permit more wrapping.”
+
+## Keep shared scope intentional
+
+Subgrid coordinates only cards that cover the same parent tracks. In the four-track desktop layout, the left and right card columns may have different boundaries because they use different track pairs.
+
+If every card on the page must use one identical boundary, choose one parent pair and place cards in one column, or use a fixed/design-token image track. Do not expand the shared grid farther than the relationship requires.
+
+## When independent grids are better
+
+Keep each card independent when:
+
+- cards have intentionally different proportions;
+- alignment across rows has no visual meaning;
+- the collection uses arbitrary masonry-like placement;
+- a responsive breakpoint changes the card's internal structure completely.
+
+Subgrid is valuable because it exposes content contributions to a shared sizing calculation—not because every nested layout should become globally coupled.

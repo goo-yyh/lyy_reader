@@ -1,217 +1,139 @@
-# Alignment Tricks
+# Alignment Techniques
 
-Source: https://courses.joshwcomeau.com/css-for-js/04-flexbox/03-alignment-tricks
-
-Flexbox gives us a couple pretty neat tricks when it comes to alignment. Let's learn a couple.
+Flexbox offers several alignment tools that solve different problems. Choosing among them starts with identifying whether the relationship belongs to the whole group, one item, or the space between groups.
 
 ## Baseline alignment
 
-A common UI pattern involves having the site's logo right before the primary navigation:
+Center alignment compares item boxes:
 
-In this example, we've vertically aligned the items to `center`, but it doesn't quite look right, does it?
+![A guide through the centers of a logo and navigation text](../../images/05_flexbox_03_01_a_line_drawn_through_the_playground_above_shows_center_alignment.png)
 
-![A line drawn through the playground above shows center-alignment](../../images/05_flexbox_03_01_a_line_drawn_through_the_playground_above_shows_center_alignment.png)
+When adjacent text uses different font sizes, geometrically centered boxes can make the text appear uneven. Baseline alignment compares the baselines used to lay out text:
 
-The trouble is that `align-items: center` isn't what we want in this case. Instead, we want to make sure the bottoms of each character are aligned, as they would be if they were written on a page.
-
-This can be done with `align-items: baseline`:
-
-![A line drawn through the playground above shows center-alignment](../../images/05_flexbox_03_02_a_line_drawn_through_the_playground_above_shows_center_alignment.png)
-
-Remarkably, this “just works” even if there are multiple DOM levels. It even works with specialized HTML elements like inputs and buttons. Here's a more complex example:
+![A guide through the shared text baseline](../../images/05_flexbox_03_02_a_line_drawn_through_the_playground_above_shows_center_alignment.png)
 
 ```html
-<style>
-  form {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-  }
-</style>
-
-<form>
-  <label for="email">
-    <div>
-      <strong>
-        Email:
-      </strong>
-    </div>
-  </label>
-  <input type="email" id="email" value="test@hello.com" />
-</form>
+<header class="site-header">
+  <a class="logo" href="/">Tommy's</a>
+  <nav class="links" aria-label="Primary">
+    <a href="/">Home</a>
+    <a href="/browse">Browse</a>
+  </nav>
+</header>
 ```
 
-> Watch out for Safari!
->
-> In older versions of Safari, baseline alignment was buggy when working with empty text inputs.
->
-> For example, suppose we have the following setup:
->
-> ![A form input with a correctly-aligned label](../../images/05_flexbox_03_03_a_form_input_with_a_correctly_aligned_label.png)
->
-> We’re using `align-items: baseline` to neatly align the input’s label with the input’s content. Unfortunately, when that input is empty, the alignment shifts:
->
-> ![A form input with a label stuck near the bottom of the input](../../images/05_flexbox_03_04_a_form_input_with_a_label_stuck_near_the_bottom_of_the_input.png)
->
-> **Fortunately, this bug was fixed in Safari 26, released in September 2025.** That said, as I write this in early 2026, there are still *tons* of Apple users who haven’t updated to the very latest browser/OS, so it’s not quite something we can ignore just yet.
->
-> Until then, the easiest solution is to add placeholder text! As long as the input has a placeholder, baseline alignment will still function correctly. If you don’t want to include any visible placeholder text, you can set it to a single whitespace character:
->
-> ```html
-> <input
->   type="text"
->   placeholder=" "
-> />
-> ```
+```css
+.site-header {
+  display: flex;
+  align-items: baseline;
+  gap: 2rem;
+}
 
-### Centered AND baseline?
+.logo {
+  font-size: 2rem;
+  font-weight: 700;
+}
 
-Here's an interesting thought experiment: What if we wanted to *combine* `baseline` and `center` alignment, so that the tallest item would be vertically centered, and then all siblings would be aligned to its baseline?
-
-![A screenshot showing a logo and navigation which are baseline-aligned, but then centered within a larger container](../../images/05_flexbox_03_05_a_screenshot_showing_a_logo_and_navigation_which_are_baseline_aligned_but_then_centered_within_a_larger_container.png)
-
-Spend a couple minutes giving it a shot. Treat it as an open-ended exercise (there is no "right answer").
-
-```html
-<style>
-  nav {
-    height: 100px;
-    outline: 2px solid;
-    display: flex;
-    flex-direction: column;
-  }
-  ul {
-    display: flex;
-    justify-content: space-evenly;
-    align-items: baseline;
-  }
-  h1 {
-    font-size: 32px;
-  }
-</style>
-
-<nav>
-  <ul>
-    <li>
-      <h1>Tommy's</h1>
-    </li>
-    <li>
-      <a href="">Home</a>
-    </li>
-    <li>
-      <a href="">Browse</a>
-    </li>
-  </ul>
-</nav>
+.links {
+  display: flex;
+  gap: 1rem;
+}
 ```
 
-Once you've given it a shot, see how I did it here:
+With `align-items: baseline`, the first baselines of the flex items are aligned. A flex item's baseline may come from text inside a descendant; if an item has no usable baseline, the browser synthesizes one from its box.
 
-> Video skipped.
+Form controls and custom fonts can have platform-specific metrics. Test the actual control, font, empty state, zoom level, and supported browsers instead of assuming every box will share the desired baseline.
 
-> No more <h1>
->
-> In the video above, the site name (“Tommy's”) is an `<h1>`. This doesn't match the playground, where the site name is inside a `<div class="logo">`.
->
-> Semantically, it wasn't quite right for this to be an `h1`. Our pages should only have a single `<h1>` element, and it should reflect the name of the *page.* The site name is the same across every page, and so it doesn't tell the user anything about what each specific page is about.
->
-> Sorry for any confusion!
+## Center a baseline-aligned group
 
-## Align self
+Sometimes the group should be centered inside a taller region while its members remain baseline-aligned:
 
-So far, we've been aligning all children in a group. But what if we want specific children to have specific alignments?
+![A baseline-aligned logo and navigation centered in a taller header](../../images/05_flexbox_03_05_a_screenshot_showing_a_logo_and_navigation_which_are_baseline_aligned_but_then_centered_within_a_larger_container.png)
 
-Flexbox gives us the `align-self` property to manage this situation!
-
-Here's an example. Notice that the first item sticks to the start of the container, while all other children are centered:
+Use two layout levels. The outer container centers the group; the inner container aligns the text:
 
 ```html
-<style>
-  section {
-    display: flex;
-    flex-direction: column;
-    /* Set all children to be center-aligned */
-    align-items: center;
-  }
-  
-  a:first-of-type {
-    /* Override that default alignment */
-    align-self: flex-start;
-  }
-</style>
+<header class="header-shell">
+  <nav class="primary-nav" aria-label="Primary">
+    <a class="logo" href="/">Tommy's</a>
+    <a href="/">Home</a>
+    <a href="/browse">Browse</a>
+  </nav>
+</header>
+```
 
-<section>
-  <a href="">← Go back</a>
-  <a href="">View account</a>
-  <a href="">Make a transfer</a>
-  <a href="">Request a loan</a>
+```css
+.header-shell {
+  min-height: 6rem;
+  display: flex;
+  align-items: center;
+}
+
+.primary-nav {
+  width: 100%;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-evenly;
+}
+
+.logo {
+  font-size: 2rem;
+  font-weight: 700;
+}
+```
+
+One container cannot apply `center` and `baseline` to the same items on the same axis. Nesting creates two separate alignment relationships.
+
+Use heading elements for document headings, not merely to obtain a large font. A repeated site logo is usually a home link; the page's real heading should describe that page.
+
+## Override one item with align-self
+
+`align-self` overrides the container's cross-axis alignment for one flex item:
+
+```html
+<section class="account-actions">
+  <a class="back-link" href="/dashboard">← Go back</a>
+  <a href="/account">View account</a>
+  <a href="/transfer">Make a transfer</a>
+  <a href="/loan">Request a loan</a>
 </section>
 ```
 
-Our interactive Flex widget has been updated, so that the final item ("World") can be given `align-self`. Check it out:
+```css
+.account-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.75rem;
+}
 
-Hello
+.back-link {
+  align-self: flex-start;
+}
+```
 
-to
+The initial `align-self: auto` takes the container's `align-items` value. An explicit value such as `flex-start` replaces that default for the selected item.
 
-the
+## Why Flexbox has no justify-self
 
-World
+Flexbox distributes main-axis free space among a group of items. A per-item `justify-self` would conflict with that group calculation, so it has no effect in Flexbox.
 
-Primary axis
+To separate one item or one group on the main axis, an auto margin is often the direct tool:
 
-Cross axis
+```css
+.toolbar {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
 
-flex-direction: row
+.account-menu {
+  margin-inline-start: auto;
+}
+```
 
-flex-direction: column
+The auto margin absorbs available main-axis space before `justify-content` distributes any remainder. Growth, shrinkage, nested groups, and sometimes Grid solve other main-axis requirements; none is a universal replacement.
 
-flex-direction: row
+## Exercise
 
-justify-content: flex-start
-
-justify-content: flex-end
-
-justify-content: center
-
-justify-content: space-between
-
-justify-content: space-around
-
-justify-content: space-evenly
-
-justify-content: flex-start
-
-align-items: stretch
-
-align-items: flex-start
-
-align-items: flex-end
-
-align-items: center
-
-align-items: baseline
-
-align-items: stretch
-
-align-self: stretch
-
-align-self: flex-start
-
-align-self: flex-end
-
-align-self: center
-
-align-self: baseline
-
-align-self: flex-end
-
-### What about justify-self?
-
-`align-self` allows us to pick specific alignment options for each individual item along the cross (secondary) axis. But what about the primary axis?
-
-Unfortunately, `justify-self` doesn't exist in Flexbox. And if you think about it, it kinda makes sense that it wouldn't! In fact, *it's good that it doesn't exist*.
-
-We can solve for primary-axis positioning using other properties we'll discover, like `flex-grow`, `flex-shrink`, `flex-basis`, and `order`. These properties offer *much* more flexibility than `justify-self` would!
-
-We'll learn all about these properties in the lessons ahead.
+Build a toolbar with a logo, three navigation links, and an account button. Align the text baselines, keep at least `1rem` between adjacent items, and push the account button to the logical end without changing the HTML order. Then switch the document to right-to-left direction and confirm that the logical auto margin moves the account button to the appropriate side.

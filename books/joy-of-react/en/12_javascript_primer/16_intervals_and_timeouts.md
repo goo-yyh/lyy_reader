@@ -1,88 +1,141 @@
 # Intervals and Timeouts
 
-Source: https://courses.joshwcomeau.com/joy-of-react/10-javascript-primer/13-intervals-and-timeouts
-
-Sometimes, we want to run a chunk of code on a specific schedule. For example, maybe we wish to "ping" our server every 10 seconds, to check for new data.
-
-We can do this using `window.setInterval`:
+Timers schedule callbacks as future event-loop tasks:
 
 ```js
-window.setInterval(
-  () => {
-    pingServer();
-  },
-  10 * 1000
-);
+const timeoutId = window.setTimeout(() => {
+  console.log('At least one second has passed');
+}, 1000);
 ```
 
-The first argument is a function that contains the code we want to run. The JavaScript engine will call this function over and over again, based on the interval duration.
+The delay is a **minimum**, not an exact appointment. The callback cannot run until the current task and earlier queued work finish. Browsers may throttle timers in background tabs, and deeply nested short timers are clamped.
 
-The second argument is the interval duration, in milliseconds. In this case, we've specified `10 * 1000`, which resolves to 10,000 milliseconds, or 10 seconds.
+## One-time timeouts
 
-Putting these two together, the `pingServer` function will be called every 10 seconds.
+`setTimeout` schedules one callback and returns an ID. Cancel it before it runs with `clearTimeout`:
 
-> Show your work
->
-> You might be wondering why I chose to set the interval duration to `10 * 1000`. Why not skip the math and make it `10000`?
->
-> I prefer to “show my work” when it comes to interval durations. This makes it easier to "decipher" what the actual amount of time is.
->
-> If this feels silly to you, consider these two equivalent numbers:
->
-> ```js
-> const finalResult = 180000;
-> const showingMyWork = 3 * 60 * 1000;
-> ```
->
-> This number, `180000`, is equivalent to 3 minutes in milliseconds. But I sure as heck wouldn't know that. By writing it as `3 * 60 * 1000`, it becomes much more obvious.
+```js
+const timeoutId = window.setTimeout(() => {
+  showReminder();
+}, 5 * 60 * 1000);
 
-## Cancelling intervals
+window.clearTimeout(timeoutId);
+```
 
-By default, an interval will run forever, until the user closes the tab or refreshes the page.
+Writing `5 * 60 * 1000` communicates five minutes more clearly than `300000`.
 
-We can cancel an interval using the `clearInterval` method:
+Never pass a string of code to a timer. A function is easier to analyze and avoids eval-like security risks.
+
+## Repeating intervals
+
+`setInterval` schedules repeated callbacks:
 
 ```js
 const intervalId = window.setInterval(() => {
-  pingServer();
-}, 10 * 1000);
+  updateClock();
+}, 1000);
 
-// When I'm ready to stop the interval, I'd run:
-window.clearInterval(intervalId)
+window.clearInterval(intervalId);
 ```
 
-Whenever we create an interval with `setInterval`, the JavaScript engine automatically assigns it a unique ID and provides it to us.
+An interval does not automatically wait for an asynchronous callback to finish. If the work can take longer than the interval, executions may overlap.
 
-We can then call the `clearInterval` method with this ID, whenever we wish to stop the interval.
-
-Because it's possible to have multiple intervals running at the same time, we need to specify *which* interval we're trying to cancel. That's why we need the ID.
-
-## Timeouts
-
-The `setInterval` function will call the provided callback over, and over, and over. But what if we only need it to be called *once*?
-
-`setTimeout` is identical to `setInterval` in every way, except it only calls the function a single time, after a provided delay.
+Use a recursive timeout for async polling so the next delay begins after the current request settles:
 
 ```js
-window.setTimeout(
-  () => {
-    console.log('10 seconds have passed!')
-  },
-  10 * 1000
-);
+function startPolling() {
+  let stopped = false;
+  let timeoutId;
+
+  async function poll() {
+    try {
+      await refreshData();
+    } finally {
+      if (!stopped) {
+        timeoutId = window.setTimeout(poll, 10_000);
+      }
+    }
+  }
+
+  poll();
+
+  return () => {
+    stopped = true;
+    window.clearTimeout(timeoutId);
+  };
+}
 ```
 
-As with `setInterval`, we can cancel a pending timeout with `clearTimeout`:
+Production polling should also cancel the active request, pause when appropriate, and apply backoff after repeated failures.
+
+## Timer cleanup in React
+
+Create and clear a timer in the same effect:
+
+```jsx
+import { useEffect, useState } from 'react';
+
+function ElapsedSeconds() {
+  const [seconds, setSeconds] = useState(0);
+
+  useEffect(() => {
+    const intervalId = window.setInterval(() => {
+      setSeconds((current) => current + 1);
+    }, 1000);
+
+    return () => {
+      window.clearInterval(intervalId);
+    };
+  }, []);
+
+  return <output>{seconds}</output>;
+}
+```
+
+The functional state update avoids capturing a stale `seconds` value. Cleanup prevents an orphan interval after unmount and makes the effect safe under React's development setup-cleanup check.
+
+## Practice
+
+Implement `startCountdown(seconds, onTick, onDone)`. It should call `onTick` immediately and once per second, call `onDone` after reaching zero, and return a cancellation function.
+
+## Solution
 
 ```js
-const timeoutId = window.setTimeout(
-  () => {
-    console.log('10 seconds have passed!')
-  },
-  10 * 1000
-);
+function startCountdown(seconds, onTick, onDone) {
+  let remaining = Math.max(0, seconds);
+  let intervalId;
+  let finished = false;
 
-window.clearTimeout(timeoutId)
+  function finish() {
+    if (finished) {
+      return;
+    }
+
+    finished = true;
+    window.clearInterval(intervalId);
+    onDone();
+  }
+
+  onTick(remaining);
+
+  if (remaining === 0) {
+    finish();
+  } else {
+    intervalId = window.setInterval(() => {
+      remaining -= 1;
+      onTick(remaining);
+
+      if (remaining === 0) {
+        finish();
+      }
+    }, 1000);
+  }
+
+  return () => {
+    finished = true;
+    window.clearInterval(intervalId);
+  };
+}
 ```
 
-If `clearTimeout` is called *before* the time has expired, the timeout will be cancelled, and the callback function will never be called. if we try to call `clearTimeout` *after* the time has expired, it has no effect.
+The `finished` guard prevents `onDone` from firing twice. Cancellation is safe before or after the countdown completes.

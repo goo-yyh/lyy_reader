@@ -1,111 +1,130 @@
-# Hello Next!
+# Hello Next.js
 
-Source: https://courses.joshwcomeau.com/joy-of-react/06-full-stack-react/03.01-hello-next
+A minimal App Router project needs a package manifest, a Next.js configuration, and an `app` route tree. The official generator creates these pieces with compatible versions and useful defaults.
 
-Video Summary
+## Create and run a project
 
-In this video, we walk through the fundamentals of a minimal Next.js 13 project.
+Next.js 16 requires Node.js 20.9 or newer. Confirm the active runtime, then create the project:
 
-This is a very visual video, and there's no way for me to do it justice in a summary. Please watch this one!
+```bash
+node --version
+npx create-next-app@latest hello-next --yes
+cd hello-next
+npm run dev
+```
 
-Here's a quick summary of what we cover:
+The default generator enables TypeScript, ESLint, the App Router, Tailwind CSS, Turbopack, and the `@/*` import alias. Open `http://localhost:3000`.
 
-- The minimal files needed for a modern Next project.
-- Running a dev server with
-  
-  npm run dev
-- The
-  
-  /app
-  
-  directory, as our way of creating routes
-- page.js
-  
-  lets us "publish" a React component so that it's visible on the web
-- layout.js
-  
-  provides a shared structure, to be used by one or more pages. Essentially, every visible page is a combination of a layout + a page component.
-  
-  - Unlike with Parcel and other build tools, we render the
-    
-    entire
-    
-    DOM structure with Next, from the root
-    
-    <html>
-    
-    tag, the
-    
-    <body>
-    
-    tag, and everything else. There are no
-    
-    .html
-    
-    files in a Next project.
-- By default, the "root"
-  
-  layout.js
-  
-  and
-  
-  page.js
-  
-  will be used when visiting the site (eg.
-  
-  localhost:3000
-  
-  or
-  
-  mywebsite.com
-  
-  ). We can nest directories if we want to create additional URLs.
-- For example, if we create
-  
-  /src/app/about/page.js
-  
-  , that component will be shown when visiting
-  
-  localhost:3000/about
-  
-  . The
-  
-  layout.js
-  
-  will be reused by default.
-- This is the fundamental flow with Next. We create a bunch of
-  
-  page.js
-  
-  files that mirror the routes we want to be accessible in-browser. The Next.js App Router includes a bunch of other fancy customizations, and we'll see some of them in this course, though we won't go
-  
-  too
-  
-  deep.
-- All components in Next.js are server components by default. If we try to add a
-  
-  React.useEffect()
-  
-  call, we'll get an error. We can convert any component to a Client Component with the
-  
-  "use client"
-  
-  directive.
-- Next.js is my favourite way to work with React, and this is a particularly exciting time!
+The important structure is:
 
-> Video skipped.
+```text
+hello-next/
+├── public/
+├── src/
+│   └── app/
+│       ├── globals.css
+│       ├── layout.tsx
+│       └── page.tsx
+├── next.config.ts
+├── package.json
+└── tsconfig.json
+```
 
-**Note:** In this video, I briefly show a project setup using Create React App, because this was the build tool originally used for the first two projects. I've since migrated these projects to use Parcel. Fortunately, Parcel and Create React App are structured the same way, and so the comparison is still relevant.
+If the generator is configured without `src`, the `app` directory appears at the project root. Both layouts are supported.
 
-If you'd like to play around with this minimal starter, you can access it here:
+## The root layout
 
-- View on Github
-- View on CodeSandbox
+Every App Router application needs a root layout. It owns the document’s `<html>` and `<body>` elements and wraps every route:
 
-> Minimum Node version
->
-> Next.js requires at least **Node 18.18** to work correctly. If you try to run these projects with a lower version of Node, you'll likely run into cryptic / hard-to-decipher error messagers.
->
-> You can check your current version of Node using the terminal command `node -v`. If the value is less than 18.18, you'll want to upgrade Node to the [current LTS (Long Term Support) version](https://nodejs.org/en).
->
-> I recommend using a version manager like [nvm](https://github.com/nvm-sh/nvm) so that you can install multiple versions of Node and hop between them easily. If you're a Windows user, you may need to use WSL, discussed in the [“Tools of the Trade” reference module 👀](https://courses.joshwcomeau.com/joy-of-react/11-tools-of-the-trade/01.01-initial-setup).
+```tsx
+import type { Metadata } from 'next';
+import type { ReactNode } from 'react';
+import './globals.css';
+
+export const metadata: Metadata = {
+  title: {
+    default: 'Field Notes',
+    template: '%s | Field Notes',
+  },
+  description: 'Concise notes about the web platform.',
+};
+
+export default function RootLayout({
+  children,
+}: {
+  children: ReactNode;
+}) {
+  return (
+    <html lang="en">
+      <body>{children}</body>
+    </html>
+  );
+}
+```
+
+Only the root layout should create `<html>` and `<body>`. Nested layouts wrap route content without recreating the document.
+
+## The index page
+
+`src/app/page.tsx` maps to `/`:
+
+```tsx
+import Link from 'next/link';
+
+export default function HomePage() {
+  return (
+    <main>
+      <h1>Field Notes</h1>
+      <p>Short explanations of durable web concepts.</p>
+      <Link href="/about">About this site</Link>
+    </main>
+  );
+}
+```
+
+The page is a Server Component by default. It can be synchronous, as above, or `async` when it needs server data.
+
+## A nested route
+
+Create `src/app/about/page.tsx`:
+
+```tsx
+import type { Metadata } from 'next';
+import Link from 'next/link';
+
+export const metadata: Metadata = {
+  title: 'About',
+};
+
+export default function AboutPage() {
+  return (
+    <main>
+      <h1>About</h1>
+      <p>These notes favor examples that can be tested.</p>
+      <Link href="/">Return home</Link>
+    </main>
+  );
+}
+```
+
+The folder name becomes the URL segment, so this file maps to `/about`. Both pages are wrapped by the root layout.
+
+## Development and production commands
+
+The standard scripts have distinct purposes:
+
+```bash
+npm run dev
+npx eslint .
+npm run build
+npm run start
+```
+
+- `dev` starts the development server with Fast Refresh.
+- `eslint` checks source quality. Next.js 16 no longer runs linting as part of `next build`.
+- `build` creates an optimized production build and reports route rendering behavior.
+- `start` serves that completed build in the Node.js runtime.
+
+Always run a production build before deployment. Development mode intentionally behaves differently in areas such as caching, error reporting, and asset optimization.
+
+See the current [installation guide](https://nextjs.org/docs/app/getting-started/installation) and [layouts and pages guide](https://nextjs.org/docs/app/getting-started/layouts-and-pages).

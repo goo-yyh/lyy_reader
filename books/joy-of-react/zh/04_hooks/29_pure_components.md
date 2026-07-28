@@ -1,16 +1,12 @@
-# 纯元件
+# 纯组件与 `React.memo`
 
-Source: https://courses.joshwcomeau.com/joy-of-react/03-hooks/08.02-pure-components
+上一节看到：父组件重新渲染时，默认会继续渲染后代，即使传给某个子组件的 props 没有变化。
 
-在最后一课中,我们看到当一个组件的母机重置时,无论它的道具是否发生变化,它都会自动重置.
+在大型应用中，一次 state 更新可能带动几十甚至几百个组件执行，而其中真正需要产生新结果的只有一小部分。这时可以考虑 React 提供的性能优化工具：`React.memo`。
 
-在较大的应用中,这会导致性能问题. 一个单一的状态改变可能会重新给数十个甚至数百个部件,即使实际上只有一小部分 *need* 以重新调遣。
+基本用法如下：
 
-幸运的是, React 提供可以使用的逃生舱: **the `React.memo` utility.**
-
-是这样的:
-
-```js
+```jsx
 function Decoration() {
   return (
     <div className="decoration">
@@ -24,50 +20,29 @@ const PureDecoration = React.memo(Decoration);
 export default PureDecoration;
 ```
 
-`React.memo` 是让我们知道 React:"嘿,这个组件是纯的! 除非它的道具或状态发生变化,它不需要重新交接. 如果得到同样的道具+状态,它将永远返回完全相同的UI”。
+`React.memo` 接收一个组件，返回它的记忆化版本。父组件再次渲染时，如果传入的每个 prop 与上次相比都没有变化，React 可以复用 `PureDecoration` 之前的结果，跳过这次由父组件带来的渲染。
 
-它以一个组成部分作为论据(`Decoration`并增强它,赋予它一个新的超级力量: **it can selectively ignore re-renders that don't affect it.**
+默认情况下，React 使用 `Object.is` 逐个比较新旧 props。
 
-当母部件重现时, React 将 *try* 重新交出孩子 `PureDecoration`不过 `PureDecoration` 并说,“我的道具没有改变过,所以这次我不会再放弃。”
+这项技术称为 *memoization*，即记忆化。可以把它理解为 React 记住了上一次的界面快照：输入没有变化时，直接复用旧结果，而不重新生成一份完全相同的快照。
 
-这个技术叫做 *memoization*.
+需要强调的是，`React.memo` 是性能优化，不是语义保证。记忆化组件自己的 state 更新时仍会渲染；它读取的 context 发生变化时也会渲染；React 还可能出于实现需要再次调用它。因此，组件必须在没有记忆化的情况下也能正确工作。
 
-它缺少R, 但我们可以把它看成“memo”**r**” 这个想法是 React 将记住前一个快照。 如果道具没有改变 React 将重新使用这种僵硬的快照,而不是经历制造全新的快照的麻烦.
+假设 `BigCountNumber` 和 `Decoration` 都由 `React.memo` 包装。`count` 更新后，`Counter` 会重新渲染，并尝试处理这两个子组件：
 
-假设我把两个都包起来 `BigCountNumber` 和 `Decoration` 与 `React.memo` 帮手 情况是这样的:
+- `BigCountNumber` 接收的 `count` prop 已经变化，所以需要重新渲染。
+- `Decoration` 没有 props，新旧输入相同，因此可以复用上一次的结果。
 
-应用
+可以把 `React.memo` 想成一位偷懒但守规矩的摄影师：如果连续五次拍摄指令完全相同，它只拍一次，再交出五份副本；只有指令变化时，才重新按下快门。
 
-计数器
+下面是加入日志后的 `Decoration`。运行应用并观察控制台，就能看到它何时真正执行：
 
-计数: 0
-
-增加额
-
-大数
-
-道具 : {计 }
-
-纯组件
-
-装饰
-
-纯组件
-
-何时 `count` 改变,我们重新放弃 `Counter`,以及 React 将尝试使两个后代组成。
-
-因为 `BigCountNumber` 带 `count` 作为道具, 由于道具已经改变, `BigCountNumber` 改为重置。 但因为 `Decoration`道具没有改变(因为没有), *original* 取而代之的是快照。
-
-我喜欢假装 `React.memo` 有点像懒摄影师 如请其照五部同本同本异本,则取一照,分五本. 摄影师只有在你的指示改变时 才能拍出新照片
-
-这里有一个直播码版本, 如果你想戳它自己。 每一个记忆部分都有 `console.info` 调用后,您可以在控制台中看到每个组件何时:
-
-```html
+```jsx
 import React from 'react';
 
 function Decoration() {
   console.info('Decoration render');
-  
+
   return (
     <div className="decoration">
       ⛵️
@@ -78,24 +53,14 @@ function Decoration() {
 export default React.memo(Decoration);
 ```
 
-总结如下:
+总结：
 
-- 唯一的办法 重新交出任何东西 React 通过调用状态制定函数来更新状态变量(如.
-  
-  设置
-  
-  ).
-- 当一个组件重置时,它会自动重置其所有后代,即使他们的道具都没有改变.
-- 我们可以把部件包起来
-  
-  React. memo.
-  
-  以优化它,因此它只有在自上次渲染后至少1个道具发生改变时才重新发售.
+- 组件会在挂载时渲染，之后可能因自身 state、祖先渲染或相关 context 更新而再次渲染。
+- 默认情况下，组件渲染会继续遍历后代，即使后代的 props 没有变化。
+- 当所有 props 通过 `Object.is` 比较都相等时，`React.memo` 可以跳过一次由父组件带来的渲染；但组件自身的 state 和 context 仍然可以让它更新。
 
-> 为什么这不是默认行为?
+> 为什么这不是默认行为？
 >
-> 你可能想知道为什么 `React.memo` 行为不是默认的。 如果我们跳过不需要渲染的组件,我们肯定能提高性能?
+> 重新渲染的成本常常被高估。像 `Decoration` 这样的小组件，重新执行几乎没有负担。相反，如果组件 props 很多、后代很少，逐项比较 props 甚至可能比直接重新渲染更慢。
 >
-> 我认为作为开发者,我们往往高估重新发货的花费。 至于我们 `Decoration` 组件,重击是闪电快。 如果一个组件有一堆道具 而不是很多后代, 它实际上可能是 *slower* 以检查道具与重交部件相比是否有变化。
->
-> 因此,官方建议是使用 `React.memo` 在试图解决业绩问题时 你不必先发制人地应用它
+> 因此，应先通过性能分析确认问题，再添加 `React.memo`。prop 比较本身也有成本，而大多数渲染并不昂贵。启用 React Compiler 的项目中，许多类似优化还可以由编译器自动完成。

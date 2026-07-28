@@ -1,7 +1,5 @@
 # 伪类
 
-Source: https://courses.joshwcomeau.com/css-for-js/00-recap/04.01-pseudo-classes
-
 假设我们有一个按钮，希望鼠标悬停在它上面时改变文字颜色。
 
 可以使用 `:hover` 伪类来实现：
@@ -22,7 +20,7 @@ Source: https://courses.joshwcomeau.com/css-for-js/00-recap/04.01-pseudo-classes
 
 因此，这类事情用 CSS 会简单得多！
 
-伪类有[非常多种](https://developer.mozilla.org/en-US/docs/Web/CSS/Pseudo-classes)，在这门课程中我们会陆续学习其中不少。现在，先挑几个常见的来看。
+CSS 定义了[许多伪类](https://developer.mozilla.org/en-US/docs/Web/CSS/Pseudo-classes)。下面用几个例子分别说明焦点、选择状态以及元素在兄弟节点中的位置。
 
 ## focus
 
@@ -48,31 +46,23 @@ HTML 提供了按钮、链接、表单输入框等交互元素。当我们与这
 
 > **如何使用键盘导航**
 >
-> 对大多数用户来说，点击按钮就能让它获得焦点。之后可以按 “Tab” 将焦点向前移动，或按 “Shift” + “Tab” 向后移动。
->
-> 在 macOS 上，不同浏览器的行为会有些差异：
->
-> - 在 Safari 中，点击按钮不会让它获得焦点。这是一个已知 bug。
-> - 在 macOS 的某些 Firefox 版本中，“Tab” 会跳过链接，只在按钮和表单字段之间移动。
-> - 在 Safari 中，“Tab” 会跳过按钮和链接。你需要使用 “Option” + “Tab”（以及 “Option” + “Shift” + “Tab”）在按钮之间切换焦点。
->
-> 可以阅读 MDN 上关于[按钮聚焦](https://developer.mozilla.org/en-US/docs/Web/HTML/Element/button#clicking_and_focus)的更多说明。你也可以[配置 Firefox 和 Safari，让它们使用常见的 Tab 行为](https://www.scottohara.me/blog/2014/10/03/link-tabbing-firefox-osx.html)。
+> 按 “Tab” 可在可聚焦控件之间向前移动，按 “Shift” + “Tab” 可向后移动。浏览器和操作系统偏好可能改变哪些控件参与顺序焦点导航。Safari 也会按设计在点击按钮时不把焦点移给它；因此键盘焦点行为需要与指针行为分开测试。更多细节可参考 MDN 的[按钮焦点说明](https://developer.mozilla.org/en-US/docs/Web/HTML/Element/button#clicking_and_focus)。
 
 > **为什么焦点样式很重要？**
 >
 > 你可能会疑惑：为什么需要焦点样式？知道哪个元素被聚焦到底有什么帮助？
 >
-> 焦点样式主要服务于那些不使用“指针式”输入设备的人，比如不使用鼠标、触控板或触摸屏的人。举个例子，因为重复性劳损，我在搭建这套课程平台的基础部分时没有使用键盘/鼠标；一开始，我完全靠语音导航，对着麦克风说 “tab” 来在可聚焦元素之间移动。焦点样式能告诉你当前位于页面的哪个位置，哪个元素正被选中。
+> 焦点样式对不使用指针导航的人至关重要，包括键盘、开关设备和语音控制用户。可见指示器会说明下一次键盘操作由哪个元素接收。除非提供同样清晰的替代样式，否则不要移除浏览器默认轮廓。
 >
-> 好在浏览器本身带有默认焦点样式。不同浏览器略有差异，但通常是蓝色轮廓或虚线轮廓。课程后面会继续讨论[焦点轮廓](https://courses.joshwcomeau.com/css-for-js/09-little-big-details/11.03-focus-outlines)。
+> 浏览器会提供默认焦点指示器，具体外观因浏览器而异。自定义焦点样式应当始终清晰可见，在所有交互状态下都与相邻颜色形成足够对比。
 >
 > 请不要用 `outline: none` 去移除焦点轮廓（除非你用一组更明显的样式替代它）。
 >
-> 这门课程会不断穿插可访问性相关内容。如果你想更深入学习可访问性，我推荐 [a11y.coffee](https://a11y.coffee/)。
+> 可访问的焦点行为是组件功能的一部分，因此需要分别使用键盘和指针输入进行验证。
 
 ## checked
 
-`:checked` 伪类只适用于被“选中”的复选框和单选按钮。你可以应用额外样式，表示这个输入项处于激活状态：
+`:checked` 伪类会匹配已选中的单选按钮和复选框，也会匹配被选中的 `<option>` 元素。可以根据这个状态应用额外样式：
 
 ```html
 <style>
@@ -100,7 +90,7 @@ HTML 提供了按钮、链接、表单输入框等交互元素。当我们与这
 </label>
 ```
 
-浏览器在复选框和单选按钮上的样式灵活性不算高，但这个小技巧能让你根据它们的状态应用某些 CSS 属性。
+原生复选框和单选按钮只接受有限的视觉属性。只需改强调色时应优先使用 `accent-color`；如果要完全自定义控件，则必须保留其语义、焦点指示器和键盘行为。
 
 ## first/last child
 
@@ -156,7 +146,7 @@ p {
     margin-bottom: 1em;
   }
   p:last-child {
-    margin-bottom: 40px;
+    margin-bottom: 0;
   }
 </style>
 
@@ -170,7 +160,7 @@ p {
 </section>
 ```
 
-**它的工作方式是：** `:last-child` 伪类只会选择那些 *在其容器中位于最后一个位置* 的 `<p>` 标签。也就是说，它必须是父元素里的最后一个子元素。
+**它的工作方式是：** 只有当某个 `<p>` 同时也是父元素的最后一个子元素时，`p:last-child` 才会匹配它。把底部外边距重置为 0，就能移除最后一个段落之后的多余空间。
 
 类似地，`:first-child` 伪类会匹配父容器中的第一个子元素。例如：
 

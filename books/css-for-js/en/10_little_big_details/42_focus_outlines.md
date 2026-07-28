@@ -1,45 +1,79 @@
-# Focus Outlines
+# Designing Focus Outlines
 
-Source: https://courses.joshwcomeau.com/css-for-js/09-little-big-details/11.03-focus-outlines
+An outline is painted around an element without taking up layout space. Unlike a border, adding it does not resize the box or move neighboring content.
 
-The `outline` property is a bit sneaky.
-
-When we apply outline styles to a non-interactive element, like a `<div>` or a `<p>`, it essentially acts like a border. It takes on a solid color with hard edges.
-
-Non-interactive outlines will look the same across all browsers and devices, just like a border.
-
-When we focus an *interactive* element, though, we're treated to a browser-specific “focus outline”. This outline is controlled with the `outline` property as well, but it's a fundamentally different beast.
-
-## Customizing focus outlines
-
-What happens if we change the `outline-color` property of a focus outline?
-
-Try it for yourself:
-
-If you're using Chrome, you should see a “focus outline”, but with a red color instead of blue.
-
-On Firefox and Safari, though, this property has no effect.
-
-The `outline-color` property is [broadly supported](https://caniuse.com/outline), but that support is about *typical* outlines. Not focus outlines.
-
-Is there a way to “force” focus outlines to behave like typical outlines, so that we can apply a custom color? We can, but we probably shouldn't.
-
-Here's how we can do it:
-
-```html
-<style>
-  a:focus {
-    outline: 2px solid red;
-  }
-</style>
-
-<a href="/">Typical link</a>
+```css
+.example {
+  outline: 3px solid rebeccapurple;
+  outline-offset: 3px;
+}
 ```
 
-Specifically, by setting `outline-style` to `solid` in the `outline` shorthand, we override the focus outline, and replace it with a standard outline.
+`outline-offset` moves the outline away from the border edge. A negative offset moves it inward, which can help when an ancestor clips outside paint.
 
-**Here's why this is usually a bad idea, though:** focus outlines are a tried-and-true convention, one that users have come to expect. The default styling is instantly recognizable as a focus indicator. The non-focus outlines look more like borders, and people don't associate borders with focus. That's my opinion on the matter, at least.
+## A resilient focus indicator
 
-For browsers that support it, changing `outline-color` alone is a happy compromise. We can tailor the focus indicator to our app's theme without fundamentally changing it. A red focus outline is still recognizable as a focus outline.
+Apply custom focus styling through `:focus-visible`:
 
-As we've said many times in this course, we should be OK with different people having different experiences, so long as each person has a good experience. We can still use `outline-color` even though it isn't supported in all browsers because our application is fully usable either way.
+```css
+:where(a, button, input, select, textarea):focus-visible {
+  outline: 3px solid var(--focus-ring);
+  outline-offset: 3px;
+}
+```
+
+The ring must remain visible against every adjacent color. A two-color indicator can preserve contrast on mixed surfaces:
+
+```css
+.control:focus-visible {
+  outline: 3px solid Canvas;
+  outline-offset: 2px;
+  box-shadow: 0 0 0 5px var(--focus-ring);
+}
+```
+
+The inner outline separates the control from the outer ring. `Canvas` is a system color that follows the user's environment.
+
+Box shadow alone is not a reliable replacement for outline. Shadows can be clipped, suppressed in forced-color modes, or confused with elevation. Keep an outline as the semantic visual foundation.
+
+## Forced colors
+
+System colors adapt to high-contrast and forced-color themes:
+
+```css
+@media (forced-colors: active) {
+  .control:focus-visible {
+    outline: 3px solid Highlight;
+    outline-offset: 3px;
+    box-shadow: none;
+  }
+}
+```
+
+Do not force arbitrary brand colors in this mode. The system palette is designed to maintain distinctions the user requested.
+
+## Clipping and rounded controls
+
+An ancestor with `overflow: hidden` or another clip can cut off a ring drawn outside the control. Possible fixes, in order of preference:
+
+1. Remove unnecessary clipping.
+2. Put the focus indicator on an unclipped wrapper that reflects the same control.
+3. Move the outline inward with a negative `outline-offset`.
+4. Add enough internal space to keep the inward ring from covering content.
+
+Do not remove the indicator because clipping makes it inconvenient.
+
+Browsers generally render outlines around rounded geometry, but complex shapes and multi-line inline links can vary. Test the real control rather than assuming it will look like a rectangular design mockup.
+
+## Review criteria
+
+A focus indicator should:
+
+- Be visible on every theme and state.
+- Enclose or clearly identify the focused control.
+- Remain visible at high zoom.
+- Survive scrolling, sticky headers, overlays, and clipping.
+- Not rely only on a subtle color shift.
+- Distinguish focus from selection, error, and hover states.
+
+Consistency helps, but clarity wins. A native ring is preferable to a polished custom ring that disappears on one surface.

@@ -1,223 +1,206 @@
-# Trello Clone
+# Challenge: Accessible Board Movement
 
-Source: https://courses.joshwcomeau.com/joy-of-react/bonus-job-hunting-kit/05.08-trello
+Build a two-column task board. Desktop pointer users can drag a card to another column, while every user can move it with explicit buttons. Cards are appended to the destination column.
 
-In this challenge, you'll be adding “drag-and-drop” functionality to create a Trello-like UI:
+## Acceptance criteria
 
-Trello’s drag-and-drop implementation is deceptively complex. To make this challenge a bit less impossible, you don't have to worry about dropping the card *between* other cards. Notice in the GIF above, the dropped card is always added to the *end* of the column.
+- Store columns and cards in React state with stable IDs.
+- Move a card without mutating the previous state.
+- Preserve the invariant that every card appears exactly once.
+- Support native desktop drag-and-drop.
+- Provide visible previous/next-column buttons for keyboard, touch, and assistive-technology users.
+- Announce successful moves.
+- Treat drops on the current column and unknown IDs as no-ops.
 
-## Difficulty
+Native drag-and-drop alone is not an accessible interaction. The button path is part of the core requirement, consistent with the [W3C keyboard-access principle](https://www.w3.org/WAI/fundamentals/accessibility-principles/).
 
-This question feels like another step up in difficulty to me. The state required for this sort of problem is quite complex, and it's so easy to get lost / overwhelmed.
+## Hints
 
-I don't *think* this problem requires anything beyond what we've covered in the course. It's comparable to an extra-hard exercise from the course.
+1. Write a pure `moveCard` function before adding event handlers.
+2. Find the source and target columns first. If either is missing or they are equal, return the original array.
+3. Put the card ID in `dataTransfer` during `dragstart`; read it during `drop`.
 
-## Rules
+## Reference solution
 
-- You're not allowed to use any drag-and-drop libraries.
-- You can access the internet to google anything else you'd like, including ways to implement drag and drop from scratch.
-- You can use
-  
-  immer
-  
-  , it has been pre-installed in this playground.
-- You don't have to worry about touchscreen support for this challenge.
+```jsx
+import * as React from 'react';
 
-## Playground
+const INITIAL_COLUMNS = [
+  {
+    id: 'upcoming',
+    title: 'Upcoming',
+    cards: [
+      { id: 'a', label: 'Audit keyboard navigation' },
+      { id: 'b', label: 'Add loading state' },
+    ],
+  },
+  {
+    id: 'finished',
+    title: 'Finished',
+    cards: [
+      { id: 'c', label: 'Write setup instructions' },
+    ],
+  },
+];
 
-> Hint
->
-> Even before we get to the dragging and dropping, we'll need to figure out how we're going to track the cards in state.
->
-> Here's the state structure I came up with in my attempt:
->
-> ```jsx
-> const [columns, setColumns] = React.useState([
->   {
->     name: 'Upcoming',
->     columnId: 'column-a',
->     cards: [
->       {
->         id: 'a',
->         label: 'Buy cat food',
->       },
->       {
->         id: 'b',
->         label: 'File taxes',
->       },
->     ],
->   },
->   {
->     name: 'Finished',
->     columnId: 'column-b',
->     cards: [
->       {
->         id: 'c',
->         label: 'Buy Amina’s birthday present',
->       },
->       {
->         id: 'd',
->         label: 'Schedule haircut',
->       },
->     ],
->   },
-> ]);
-> ```
->
-> The “drag-and-drop” interaction will move the dragged card from one array to the other.
+function moveCard(columns, cardId, targetColumnId) {
+  const sourceIndex = columns.findIndex((column) =>
+    column.cards.some((card) => card.id === cardId)
+  );
+  const targetIndex = columns.findIndex(
+    (column) => column.id === targetColumnId
+  );
 
-> Hint
->
-> You'll need to track which card is currently being dragged. I suggest creating a `draggingId` state variable.
+  if (
+    sourceIndex === -1 ||
+    targetIndex === -1 ||
+    sourceIndex === targetIndex
+  ) {
+    return columns;
+  }
 
-> Hint
->
-> There's a native HTML5 “Drag and Drop” API, but I'm personally not a huge fan of it, especially when working with React.
->
-> Instead, I suggest using the events we've been working with throughout the course:
->
-> - onMouseDown
->
->   for starting the drag process
-> - onMouseEnter
->
->   to trigger moving the card from one column to another
-> - onMouseUp
->
->   to commit the drag
+  const card = columns[sourceIndex].cards.find(
+    (item) => item.id === cardId
+  );
 
-## My attempt
+  return columns.map((column, index) => {
+    if (index === sourceIndex) {
+      return {
+        ...column,
+        cards: column.cards.filter((item) => item.id !== cardId),
+      };
+    }
 
-> Video skipped.
+    if (index === targetIndex) {
+      return {
+        ...column,
+        cards: [...column.cards, card],
+      };
+    }
 
-**Clarification:** In this video, I mention that I decided to add `immer` as a dependency, and that unfortunately you can't add dependencies. This playground, however, does come with `immer` installed.
+    return column;
+  });
+}
 
-I record these attempts before I've really figured out what the dependencies will be, since I'm solving the problem for the first time. Sorry for any confusion!
+function boardReducer(state, action) {
+  if (action.type !== 'move') {
+    return state;
+  }
 
-> Attempt code
->
+  const card = state.columns
+    .flatMap((column) => column.cards)
+    .find((item) => item.id === action.cardId);
+  const target = state.columns.find(
+    (column) => column.id === action.targetColumnId
+  );
+  const columns = moveCard(
+    state.columns,
+    action.cardId,
+    action.targetColumnId
+  );
 
->
-> ```jsx
-> import React from 'react';
-> import { produce } from 'immer';
->
-> function App() {
->   const [columns, setColumns] = React.useState([
->     {
->       name: 'Upcoming',
->       columnId: 'column-a',
->       cards: [
->         {
->           id: 'a',
->           label: 'Buy cat food',
->         },
->         {
->           id: 'b',
->           label: 'File taxes',
->         },
->       ],
->     },
->     {
->       name: 'Finished',
->       columnId: 'column-b',
->       cards: [
->         {
->           id: 'c',
->           label: 'Buy Amina’s birthday present',
->         },
->         {
->           id: 'd',
->           label: 'Schedule haircut',
->         },
->       ],
->     },
->   ]);
->   const [draggingId, setDraggingId] = React.useState(null);
->
->   function handleStartDrag(id) {
->     setDraggingId(id);
->   }
->
->   function handleHoverOverColumn(hoveringOverColumnIndex) {
->     if (!draggingId) {
->       return;
->     }
->
->     const { columnId: hoveringOverColumnId } =
->       columns[hoveringOverColumnIndex];
->
->     const draggingFromColumnIndex = columns.findIndex(
->       (column) =>
->         column.cards.some((card) => card.id === draggingId)
->     );
->
->     const draggingFromColumnId =
->       columns[draggingFromColumnIndex].columnId;
->
->     if (draggingFromColumnId === hoveringOverColumnId) {
->       return;
->     }
->
->     const cardIndex = columns[
->       draggingFromColumnIndex
->     ].cards.findIndex((card) => card.id === draggingId);
->
->     const card =
->       columns[draggingFromColumnIndex].cards[cardIndex];
->
->     setColumns(
->       produce(columns, (draftColumns) => {
->         draftColumns[draggingFromColumnIndex].cards.splice(
->           cardIndex,
->           1
->         );
->
->         draftColumns[hoveringOverColumnIndex].cards.push(
->           card
->         );
->       })
->     );
->   }
->
->   return (
->     <main>
->       {columns.map(
->         ({ name, columnId, cards }, columnIndex) => (
->           <section
->             key={columnId}
->             className="column"
->             onMouseEnter={() =>
->               handleHoverOverColumn(columnIndex)
->             }
->             onMouseUp={() => {
->               setDraggingId(null);
->             }}
->           >
->             <header>{name}</header>
->             <div className="cards">
->               {cards.map(({ id, label }) => {
->                 const isDraggingThisCard = id === draggingId;
->                 return (
->                   <button
->                     onMouseDown={() => handleStartDrag(id)}
->                     key={id}
->                     className="card"
->                     style={{
->                       opacity: isDraggingThisCard ? 0.5 : 1,
->                     }}
->                   >
->                     {label}
->                   </button>
->                 );
->               })}
->             </div>
->           </section>
->         )
->       )}
->     </main>
->   );
-> }
->
-> export default App;
-> ```
+  if (columns === state.columns) {
+    return state;
+  }
+
+  return {
+    columns,
+    announcement: `Moved ${card.label} to ${target.title}`,
+  };
+}
+
+function TaskBoard() {
+  const [{ columns, announcement }, dispatch] = React.useReducer(
+    boardReducer,
+    {
+      columns: INITIAL_COLUMNS,
+      announcement: '',
+    }
+  );
+
+  function handleMove(cardId, targetColumnId) {
+    dispatch({
+      type: 'move',
+      cardId,
+      targetColumnId,
+    });
+  }
+
+  return (
+    <main>
+      <h1>Task board</h1>
+      <p aria-live="polite">{announcement}</p>
+
+      <div className="board">
+        {columns.map((column, columnIndex) => (
+          <section
+            key={column.id}
+            onDragOver={(event) => event.preventDefault()}
+            onDrop={(event) => {
+              event.preventDefault();
+              handleMove(
+                event.dataTransfer.getData('text/plain'),
+                column.id
+              );
+            }}
+          >
+            <h2>{column.title}</h2>
+            <ul>
+              {column.cards.map((card) => (
+                <li
+                  key={card.id}
+                  draggable
+                  onDragStart={(event) => {
+                    event.dataTransfer.effectAllowed = 'move';
+                    event.dataTransfer.setData(
+                      'text/plain',
+                      card.id
+                    );
+                  }}
+                >
+                  <span>{card.label}</span>
+                  <div aria-label={`Move ${card.label}`}>
+                    <button
+                      type="button"
+                      disabled={columnIndex === 0}
+                      onClick={() =>
+                        handleMove(
+                          card.id,
+                          columns[columnIndex - 1]?.id
+                        )
+                      }
+                    >
+                      Move left
+                    </button>
+                    <button
+                      type="button"
+                      disabled={columnIndex === columns.length - 1}
+                      onClick={() =>
+                        handleMove(
+                          card.id,
+                          columns[columnIndex + 1]?.id
+                        )
+                      }
+                    >
+                      Move right
+                    </button>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </section>
+        ))}
+      </div>
+    </main>
+  );
+}
+
+export { moveCard, boardReducer };
+export default TaskBoard;
+```
+
+## Edge cases and tests
+
+Test `moveCard` as a pure function: source and destination counts change by one, all IDs remain unique, card order is preserved, and invalid moves return the same reference. In the interface, exercise pointer drop, both move buttons, a column with no cards, and rapid repeated activation.
+
+This simplified board does not reorder within a column. A production board also needs persisted ordering, optimistic failure recovery, focus placement after movement, and a deliberate touch interaction. A mature drag-and-drop library may be safer than maintaining all input modes yourself.

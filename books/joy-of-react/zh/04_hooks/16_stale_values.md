@@ -1,36 +1,14 @@
-# 定点值
+# 陈旧值
 
-Source: https://courses.joshwcomeau.com/joy-of-react/03-hooks/05.08-stale-values
-
-90年代末开始使用计算机时,使用了两个不同的媒体播放器.
-
-在直播方面,我得到了RealPlayer:
-
-![Screenshot of RealPlayer, a Windows 95 themed media player](../../images/04_hooks_16_01_screenshot_of_realplayer_a_windows_95_themed_media_player.png)
-
-RealPlayer是好的,但它并没有真正的人格。 对我十几岁的自己来说,有一个 *much* 可用较冷的选项 : *Winamp*.
-
-![Screenshot of Winamp, a cool retro-looking media player](../../images/04_hooks_16_02_screenshot_of_winamp_a_cool_retro_looking_media_player.png)
-
-从早期到现在 *countless* 媒体玩家,但有一些 他们都有一个共同点。 我用过的每个媒体播放器都执行过 *the exact same keyboard shortcut:*
-
-**The spacebar key will play (or pause) the currently-selected song.**
-
-[Earlier in this module](https://courses.joshwcomeau.com/joy-of-react/03-hooks/04.01-ref-exercises#media-player),我们建造了一个简单的媒体播放器, 我认为我们应该更新它,包括空间栏快捷键!
-
-如果你愿意,我鼓励你花 几分钟尝试这个问题, **but I'll warn you now:** 这很棘手
-
-> 重点和框架
->
-> 这个课程平台中的游乐场使用iframes作为"Result"面板. 这给像事件听众这样的人带来了一点挑战!
->
-> 为了测试你的解决方案,你需要在iframe内点击,以便空间栏事件在正确的上下文中触发. 您可以在 Iframe 内任意点击 。
+多数媒体播放器都用空格键切换播放状态。我们为 React 播放器添加这个全局快捷键，并借此理解长期回调为什么会读到旧的渲染快照。
 
 > 提示
 >
-> 你会想注册一个 `keydown` 事件听众。 如果他们按了空间栏, `event.code` 将等于字符串“空间”。
+> 在 `window` 上订阅 `keydown`。按下空格键时，`event.code` 等于 `"Space"`。
 
-```html
+起始组件已经能通过按钮播放或暂停音频：
+
+```jsx
 import React from 'react';
 import { Play, Pause } from 'react-feather';
 
@@ -39,7 +17,7 @@ import VisuallyHidden from './VisuallyHidden';
 function MediaPlayer({ src }) {
   const [isPlaying, setIsPlaying] = React.useState(false);
 
-  const audioRef = React.useRef();
+  const audioRef = React.useRef(null);
 
   return (
     <div className="wrapper">
@@ -79,11 +57,9 @@ function MediaPlayer({ src }) {
 export default MediaPlayer;
 ```
 
-师便打.
+## 建立键盘订阅
 
-视频摘要
-
-首先,我实施了我们最近看到的标准结构:
+长期键盘监听器使用标准的设置与清理结构：
 
 ```jsx
 React.useEffect(() => {
@@ -101,9 +77,9 @@ React.useEffect(() => {
 }, []);
 ```
 
-我们开始订阅,听 `keydown` 检查是否按下了空间栏键 我们的清理功能不订阅此事件 。 因为我们指定了一个空的依赖阵列,这个事件听器运行了整个组件寿命.
+空依赖数组使这份订阅覆盖当前组件的一次挂载周期。清理函数保证卸载或 Strict Mode 检查时移除对应监听器。
 
-我们该如何演奏或暂停这首歌? 嗯,我们有这块代码 从早些时候:
+原来的按钮同时修改 React 状态和媒体元素：
 
 ```jsx
 <button
@@ -119,16 +95,12 @@ React.useEffect(() => {
 >
 ```
 
-事情使这个有点棘手 是我们实际上有 *two* 我们需要管理的状态 :
+这里存在两套状态：
 
-- 那个 React 状态,在
-  
-  正在播放中
-  
-  变量。
-- 内部 DOM 音频状态,用于控制歌曲是否在实际播放.
+- React 的 `isPlaying`，决定按钮图标。
+- 浏览器管理的 `<audio>` 播放状态。
 
-一种办法是创建一个管理两种功能的功能:
+可以把两项操作封装成一个函数：
 
 ```js
 function togglePlaying() {
@@ -142,42 +114,28 @@ function togglePlaying() {
 }
 ```
 
-然后,当用户点击按钮时,我们都会调用这个功能。 `handleKeydown` 方法。
+但只要某个入口忘记调用它，两套状态就可能分离。并且，如果函数在渲染中声明后直接加入 Effect 依赖，它每次渲染都会获得新身份，造成没有必要的退订与重订。这个监听器的成本很低，问题主要在于数据职责不够清晰。
 
-然而,这种办法有两个问题:
-
-- 我们要加上这个
-  
-  切换播放
-  
-  函数以达到我们的效果的依赖阵列,这可能会带来性能问题。 等我们查完再说
-  
-  使用邮件
-  
-  和
-  
-  使用回调
-  
-  .
-- 忘记这个功能太容易了!
-
-为了扩展第二点 我很容易想象另一个开发商 或者我自己没有意识到 *two* 相关的状态。
-
-如果我们不是 *super* 在两种状态变量有差异的情景下,我们就能结束。 也许 `isPlaying` 被设定为真实, 但音频不是播放! 这些问题非常难调试,我想尽可能降低调试的可能性.
-
-**So, here's my solution:** 我们要加一个 *second* `useEffect` 钩子. 这个钩子有1个任务: 确保音频 DOM 节点的内部状态与 `isPlaying` 状态变量 :
+更明确的结构是让交互只更新 `isPlaying`，再用单独 Effect 把媒体元素同步到该状态：
 
 ```js
 React.useEffect(() => {
+  const audio = audioRef.current;
+  if (!audio) return;
+
   if (isPlaying) {
-    audioRef.current.play();
+    void audio.play().catch(() => {
+      setIsPlaying(false);
+    });
   } else {
-    audioRef.current.pause();
+    audio.pause();
   }
-}, [isPlaying])
+}, [isPlaying]);
 ```
 
-然后,我们可以更新按钮,只切换状态变量:
+`HTMLMediaElement.play()` 返回 Promise。自动播放策略、资源错误等原因都可能让它拒绝，因此不能假设调用后必定开始播放。这里在失败时把状态恢复为 `false`。完整播放器还应监听 `play`、`pause`、`ended` 与 `error`，以浏览器实际状态为准。
+
+按钮现在只负责请求状态切换：
 
 ```jsx
 <button
@@ -195,7 +153,9 @@ React.useEffect(() => {
 >
 ```
 
-我们可以更新 `isPlaying` 我们的状态 `keydown` 调用还:
+## 陈旧闭包从哪里来
+
+直觉上，可以在键盘回调中写同样的切换：
 
 ```jsx
 React.useEffect(() => {
@@ -213,22 +173,15 @@ React.useEffect(() => {
 }, []);
 ```
 
-现在,当我们这样做, 我们得到一个提示:
+lint 会提示缺少 `isPlaying` 依赖。空数组让这份回调来自首次渲染，当时 `isPlaying` 为 `false`。以后每次按空格，它计算的仍是 `!false`，所以只能把状态设为 `true`，无法再次暂停。
 
-React 钩子 React使用效果有一个缺失的依赖性:"玩".
+状态没有变旧；旧的是监听器持有的函数闭包。每次渲染都有自己的 `isPlaying` 绑定，首次渲染创建的回调不会自动读取后续渲染中的绑定。
 
-我们的代码问题在于 我们的效应只在第一次变形后才会生效 意思是,我们只能看到第一张照片 `isPlaying` 永久设定为 `false`.
+有两种修复方式。
 
-每次用户点击空间栏键,我们就叫 `setIsPlaying(!false)`。这意味着键盘快捷键可以 *start* 这首歌,但不能 *stop* 这个
+### 方案一：加入依赖
 
-(在视频中,有图表帮助说明这一点;我把它们放在这个摘要下面. )
-
-这个问题有两个潜在的解决办法。
-
-1. 添加依赖性
-2. 使用回调逃生舱门
-
-第一种选择,加上依赖性, 是我们看到的东西在 [“Effect Lint Rules” lesson](https://courses.joshwcomeau.com/joy-of-react/03-hooks/05.03-effect-lint-rules)。我们添加 `isPlaying` 状态到依赖数组 :
+按照 [Effect lint 规则](../04_hooks/11_effect_lint_rules.md)把 `isPlaying` 加入数组：
 
 ```jsx
 React.useEffect(() => {
@@ -246,15 +199,11 @@ React.useEffect(() => {
 }, [isPlaying]);
 ```
 
-在这个解决方案中,我们称我们为清理功能,并随时重新运行效果. `isPlaying` 变化。 意思是,我们一直在"重新"我们 `keydown` 调用,这样它就能够随时访问最新的快照。
+每当 `isPlaying` 变化，React 先移除旧监听器，再注册捕获最新快照的新监听器。对于浏览器事件，这种重建通常足够便宜。
 
-在这种特殊的情况下,这根本不是问题;它非常迅速地添加/删除事件听众.
+### 方案二：使用状态 updater
 
-但如果订阅/未订阅过程缓慢呢? 是否有办法获得最新价值 `isPlaying` *without* 添加到依赖数组中吗 ?
-
-这是: **Using the callback escape hatch**
-
-是这样的:
+键盘回调并不需要读取当前值来渲染任何内容，它只是要根据上一状态计算下一状态。可以把这个关系交给 setter：
 
 ```jsx
 React.useEffect(() => {
@@ -274,48 +223,28 @@ React.useEffect(() => {
 }, []);
 ```
 
-当我们把一个功能传递给我们的状态完善功能时, React 任何我们回来的东西 都会变成新的国家
-
-例如,这两种说法具有同样的效果:
+setter 既可以接收值，也可以接收返回新值的函数：
 
 ```jsx
 setIsPlaying(5);
 setIsPlaying(() => { return 5 });
 ```
 
-何时 React 为我们引用此函数,它提供了状态的当前值作为参数. 这是 *freshest* 值,直接从组件实例中提取。
+React 处理更新时，会把队列中前一步的待定状态传给 updater，并按顺序应用多个 updater。因此，下一状态依赖上一状态时，函数形式既能避免陈旧闭包，也能在批量更新中正确组合。
 
-有了这个工作,我们可以保持一个单一的事件处理器 运行整个组件生命周期。
+参数可以命名为 `currentIsPlaying`、`currentCount` 或 `currentValue`，让它与某次渲染捕获的变量明显区分。
 
-**Which approach is best?** 在多数情况下,他们的工作同样良好。 这种方法有假想的性能好处,但在大多数情况下可以忽略不计.
+三张图分别展示错误闭包、重建订阅和使用 updater 的数据流：
 
-这两种方法都值得自在 一旦你了解他们,你可以选择你最喜欢的。
+![缺少依赖时，监听器一直读取首次渲染中的值](../../images/04_hooks_16_03_effect_stale_bugged.svg)
 
-我建议使用 `currentX` 作为调用函数中参数的名称。 所以如果状态变量是 `count`我会让参数 `currentCount`。我偶尔也会使用 `currentValue`目标就是要明确我们 *not* 从快照中引用潜在存在变量.
+![加入 isPlaying 后，监听器随依赖更新](../../images/04_hooks_16_04_effect_stale_with_dependency.svg)
 
-> 视频跳过 。
+![使用 updater 后，稳定监听器读取待定状态](../../images/04_hooks_16_05_effect_stale_with_callback.svg)
 
-以下是影片中的图表:
+## 两种完整解法
 
-**Missing dependency:**
-
-![](../../images/04_hooks_16_03_effect_stale_bugged.svg)
-
-**Adding `isPlaying` as a dependency:**
-
-![](../../images/04_hooks_16_04_effect_stale_with_dependency.svg)
-
-**Solving using a callback function:**
-
-![](../../images/04_hooks_16_05_effect_stale_with_callback.svg)
-
-> 解决方案代码
->
-
->
-> 我们在录像里看到了两个潜在的解决方案。
->
-> **Solution 1: Adding the dependency**
+> 方案一：依赖变化时刷新监听器
 >
 > ```jsx
 > import React from 'react';
@@ -326,7 +255,7 @@ setIsPlaying(() => { return 5 });
 > function MediaPlayer({ src }) {
 >   const [isPlaying, setIsPlaying] = React.useState(false);
 >
->   const audioRef = React.useRef();
+>   const audioRef = React.useRef(null);
 >
 >   React.useEffect(() => {
 >     function handleKeyDown(event) {
@@ -343,10 +272,15 @@ setIsPlaying(() => { return 5 });
 >   }, [isPlaying]);
 >
 >   React.useEffect(() => {
+>     const audio = audioRef.current;
+>     if (!audio) return;
+>
 >     if (isPlaying) {
->       audioRef.current.play();
+>       void audio.play().catch(() => {
+>         setIsPlaying(false);
+>       });
 >     } else {
->       audioRef.current.pause();
+>       audio.pause();
 >     }
 >   }, [isPlaying]);
 >
@@ -381,8 +315,8 @@ setIsPlaying(() => { return 5 });
 >
 > export default MediaPlayer;
 > ```
->
-> **Solution 2: Callback form**
+
+> 方案二：稳定监听器配合 updater
 >
 > ```jsx
 > import React from 'react';
@@ -393,7 +327,7 @@ setIsPlaying(() => { return 5 });
 > function MediaPlayer({ src }) {
 >   const [isPlaying, setIsPlaying] = React.useState(false);
 >
->   const audioRef = React.useRef();
+>   const audioRef = React.useRef(null);
 >
 >   React.useEffect(() => {
 >     function handleKeyDown(event) {
@@ -412,10 +346,15 @@ setIsPlaying(() => { return 5 });
 >   }, []);
 >
 >   React.useEffect(() => {
+>     const audio = audioRef.current;
+>     if (!audio) return;
+>
 >     if (isPlaying) {
->       audioRef.current.play();
+>       void audio.play().catch(() => {
+>         setIsPlaying(false);
+>       });
 >     } else {
->       audioRef.current.pause();
+>       audio.pause();
 >     }
 >   }, [isPlaying]);
 >
@@ -451,22 +390,14 @@ setIsPlaying(() => { return 5 });
 > export default MediaPlayer;
 > ```
 
-> 事件浮现
->
-> 在我们上面的操作中,有一个小但有用户经验的peskybug.
->
-> 这与 `useEffect` 或者我们在这个模块里讨论过的一切, 但我想分享一个快速视频 关于这个主题, 以防你绊倒了这个问题。
->
-> 视频摘要
->
-> 执行中有一个UXbug:如果我们聚焦按钮,然后按下空间栏键,歌曲开始然后立即停止,只产生一秒音频的一小部分.
->
-> 之所以发生这种情况,是因为现代浏览器中包含一个无障碍功能: 聚焦一个按钮并按下 Space 键或 Enter 键将模拟点击该按钮, 发射任何附加的 `onClick` 处理者。
->
-> 这是一个问题,因为这意味着 *both* 按钮 `onClick` 和全球 `keydown` 调用函数正在启动 。 我们最终会翻转 `isPlaying` 以轻速回转
->
-> 为了解决这个问题,我们可以在按钮中添加以下代码:
->
+两者都能工作。只要下一状态由上一状态计算，第二种更直接，也避免仅为读取旧值而重建订阅。
+
+## 按钮上的空格与事件冒泡
+
+聚焦播放按钮后按空格，浏览器会把这次键盘操作转换为按钮点击。如果同一个 `keydown` 又传播到 `window`，按钮和全局监听器会各切换一次，最终看起来什么都没发生。
+
+可以在按钮上阻止这次 `keydown` 继续传播：
+
 > ```jsx
 > <button
 >   onKeyDown={(event) => {
@@ -479,19 +410,7 @@ setIsPlaying(() => { return 5 });
 >   }}
 > >
 > ```
->
-> 为了了解这是怎么回事 我们需要谈谈 *event bubbling.*
->
-> 当我们触发一个事件 DOM 节点,那个事件"泡泡"在树上。 一个按键事件在按钮上被触发,但也在它的父母,以及它的外祖父母身上被触发,这是曾祖父母......
->
-> 这就是允许我们注册全球事件听众的原因! 那个 `window` 对象是 DOM因此,所有的事件 最终会泡它。
->
-> 通常,当我们聚焦按钮并按下"空间", 事件触发了按钮, 但是它 *also* 触发 `window` 对象,以及介于中间的每个元素。 但我们可以 *short-circuit* 此进程与 `event.stopPropagation()`.
->
-> 这个方法确保了按键下的事件停止在这个元素上,而不继续向上. 这边,窗口层 `keydown` 事件从不看到事件。 它算作点击按钮, 所以一切工作就像我们点击按钮一样。
->
-> 说清楚 **this has nothing to do with React.** `stopPropagation()` 属于 DOM没有 React但我想在这里分享这个方法 以防你碰到这个问题 误以为这是你代码的问题
->
-> > 视频跳过 。
 
-我们最后执行的是:
+键盘事件从目标按钮经过祖先元素与 `document`，最后到达 `window`。`window` 不是 DOM 元素，而是传播路径最终到达的浏览器全局对象。`stopPropagation()` 让事件停在按钮处；浏览器仍会为按钮触发点击，但全局监听器不会再处理同一次按键。
+
+完整的全局快捷键还应避免劫持输入框、文本域和可编辑区域中的空格，并尊重已经被其他组件处理的事件。这属于浏览器事件与可访问性设计，不是 Effect 本身的行为。

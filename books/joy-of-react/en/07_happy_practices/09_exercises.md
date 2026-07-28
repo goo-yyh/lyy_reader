@@ -1,198 +1,147 @@
-# Exercises
+# Exercise: Compose a Header Action
 
-Source: https://courses.joshwcomeau.com/joy-of-react/05-happy-practices/04.01-lifting-content-up-exercises
+An art store has this component hierarchy:
 
-## Art Store
+- `App`
+- `Header`
+- `CartButton`
 
-In the sandbox below, we're building an e-commerce store for an artist.
+`App` owns the cart state, while `Header` controls where header actions appear. Use composition so `App` can create the cart action without moving its DOM output outside the header.
 
-The header has a cute shopping cart button, and the button has a badge that increments as the user starts adding items to their cart:
+## Requirements
 
-The components are structured in the following hierarchy:
+- `App` should create the `CartButton` element.
+- The rendered cart control must remain inside the `<header>`.
+- `Header` should expose a named content slot rather than understand cart state.
+- Cart updates should use the functional state-setter form.
+- The cart control must use navigation semantics and expose an accessible name.
+- As a bonus, restart the badge animation whenever the item count changes and respect reduced-motion preferences.
 
-- App
-- Header
-- CartButton
+## Solution
 
-Using what we learned in the previous lesson, restructure things so that `App` owns the `CartButton` component, without changing the DOM structure at all.
+```jsx
+// App.js
+import React from 'react';
 
-**Acceptance Criteria:**
+import CartButton from './CartButton';
+import Header from './Header';
+import Shop from './Shop';
 
-- The
-  
-  <CartButton>
-  
-  element should be owned by the
-  
-  App
-  
-  component, rather than
-  
-  <Header>
-  
-  .
-- The DOM structure should not be affected (the cart button should still be a child of the
-  
-  <header>
-  
-  DOM node).
-- Bonus:
-  
-  Using what we learned in the
-  
-  “Leveraging Keys” lesson
-  
-  , update the code so that the “fade” animation retriggers whenever the number changes:
+function App({ paintings }) {
+  const [cartItems, setCartItems] =
+    React.useState([]);
 
-**Solution:**
+  function addToCart(item) {
+    setCartItems((current) => [
+      ...current,
+      item,
+    ]);
+  }
 
-> Video skipped.
+  return (
+    <>
+      <Header
+        actions={
+          <CartButton
+            numOfItems={cartItems.length}
+          />
+        }
+      />
+      <Shop
+        paintings={paintings}
+        onAddToCart={addToCart}
+      />
+    </>
+  );
+}
 
-**Note:** In this video, I share my solution, but I also talk about whether this solution is *actually a good idea or not*. Even if you solved the exercise without issue, I'd suggest checking out the second half of this video.
+export default App;
+```
 
-> Solution code
->
+```jsx
+// Header.js
+function Header({ actions }) {
+  return (
+    <header className="site-header">
+      <a
+        href="/"
+        className="site-brand"
+      >
+        Pintor Famoso
+      </a>
+      <div className="header-actions">
+        {actions}
+      </div>
+    </header>
+  );
+}
 
->
-> ```jsx
-> // App.js
-> import React from 'react';
->
-> import Shop from './Shop';
-> import Header from './Header';
-> import CartButton from './CartButton';
->
-> function App() {
->   const [cartItems, setCartItems] = React.useState(
->     []
->   );
->
->   function addToCart(item) {
->     setCartItems([...cartItems, item]);
->   }
->
->   return (
->     <>
->       <Header
->         actions={
->           <CartButton
->             numOfItems={cartItems.length}
->           />
->         }
->       />
->
->       <Shop
->         paintings={DATA}
->         addToCart={addToCart}
->       />
->     </>
->   );
-> }
->
-> const DATA = [
->   {
->     id: 'summer-jubilee',
->     title: 'Summer Jubilee',
->     caption: 'Oil on canvas, 80" × 64"',
->     src: '/img/painting-01.jpg',
->     price: 12000,
->   },
->   {
->     id: 'spectacular-end',
->     title: 'A Spectacular End',
->     caption: 'Oil on canvas, 40" × 32"',
->     src: '/img/painting-02.jpg',
->     price: 4000,
->   },
->   {
->     id: 'crossing-the-chasm',
->     title: 'Crossing The Chasm',
->     caption: 'Oil on canvas, 32" × 24"',
->     src: '/img/painting-03.jpg',
->     price: 3600,
->   },
->   {
->     id: 'underneath',
->     title: 'Underneath',
->     caption: 'Oil on canvas, 40" × 32"',
->     src: '/img/painting-04.jpg',
->     price: 3000,
->   },
->   {
->     id: 'it-is-what-it-is',
->     title: 'It Is What It Is',
->     caption: 'Oil on canvas, 40" × 32"',
->     src: '/img/painting-05.jpg',
->     price: 6000,
->   },
-> ];
->
-> export default App;
-> ```
->
-> ```jsx
-> // Header.js
-> import React from 'react';
->
-> function Header({ actions }) {
->   return (
->     <header>
->       <h1>
->         Pintor Famoso
->         <span className="artist-title">
->           Abstract Expressionist
->         </span>
->       </h1>
->       {actions}
->     </header>
->   );
-> }
->
-> export default Header;
-> ```
->
-> ```jsx
-> // CartButton.js
-> import React from 'react';
-> import { ShoppingCart } from 'react-feather';
->
-> function CartButton({ numOfItems }) {
->   return (
->     <a href="/" className="cart-button">
->       <ShoppingCart />
->       {numOfItems > 0 && (
->         <span
->           key={numOfItems}
->           className="cart-number"
->         >
->           {numOfItems}
->         </span>
->       )}
->     </a>
->   );
-> }
->
-> export default CartButton;
-> ```
+export default Header;
+```
 
-## More info
+```jsx
+// CartButton.js
+import { ShoppingCart } from 'react-feather';
 
-This “lifting content up” concept has been covered extensively online, largely as a way to potentially improve performance. If you'd like to go deeper, I recommend the following resources:
+function CartButton({ numOfItems }) {
+  const itemLabel =
+    numOfItems === 1 ? 'item' : 'items';
 
-- “Before You Context”
-  
-  , from the legacy React docs
-  
-  - The same concept is covered in the
-    
-    new React docs
-    
-    , but I actually think the legacy docs offer a clearer explanation.
-- “Before you Memo”
-  
-  , by Dan Abramov
-- “One Simple Trick to Optimize Re-Renders”
-  
-  , by Kent C. Dodds
+  return (
+    <a
+      href="/cart"
+      className="cart-button"
+      aria-label={
+        `Cart, ${numOfItems} ${itemLabel}`
+      }
+    >
+      <ShoppingCart
+        aria-hidden="true"
+        focusable="false"
+      />
+      {numOfItems > 0 && (
+        <span
+          key={numOfItems}
+          className="cart-number"
+          aria-hidden="true"
+        >
+          {numOfItems}
+        </span>
+      )}
+    </a>
+  );
+}
 
-Please consider these as optional resources, if you *want* to go deeper into this stuff. It's absolutely not required!
+export default CartButton;
+```
+
+```css
+@keyframes badge-enter {
+  from {
+    opacity: 0;
+    transform: scale(0.75);
+  }
+}
+
+.cart-number {
+  animation: badge-enter 200ms ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cart-number {
+    animation: none;
+  }
+}
+```
+
+`App` creates `CartButton` because it has the count. `Header` receives that element through the `actions` prop and places it in the header. This preserves the DOM hierarchy while preventing the layout component from depending on cart data.
+
+The badge is hidden from assistive technology because the link's accessible name already includes the count. A direct cart URL makes the control a link; if the same visual control opened an in-page cart drawer instead, it should be a `<button type="button">`.
+
+The count is the badge's key, so each count change creates a new badge node and restarts its animation. The cart link itself is not remounted, so keyboard focus remains stable.
+
+## Is composition always better here?
+
+No. If `Header` permanently owns the product's cart navigation, a clear `cartItemCount` prop can be simpler. Use a slot when the header is a general layout that may receive different actions.
+
+Moving JSX creation is also not an automatic rendering optimization. This refactor improves responsibility and data boundaries; performance claims require measurement.

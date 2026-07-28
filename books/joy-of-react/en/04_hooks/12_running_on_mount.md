@@ -1,10 +1,8 @@
 # Running on Mount
 
-Source: https://courses.joshwcomeau.com/joy-of-react/03-hooks/05.04-running-on-mount
+This section explores how we might build an “auto-focusing” text input, one that captures focus when the component mounts.
 
-Video Summary
-
-In this video, we explore how we might build an “auto-focusing” text input, one that captures focus when the component mounts.
+## Focusing an input after mount
 
 Suppose we have the following code:
 
@@ -41,7 +39,7 @@ function App() {
     setSearchTerm,
   ] = React.useState('');
 
-  const inputRef = React.useRef();
+  const inputRef = React.useRef(null);
 
   return (
     <main>
@@ -71,7 +69,7 @@ function App() {
     setSearchTerm,
   ] = React.useState('');
 
-  const inputRef = React.useRef();
+  const inputRef = React.useRef(null);
   inputRef.current.focus();
 
   // ✂️
@@ -80,9 +78,9 @@ function App() {
 
 Unfortunately, this leads to an error:
 
-Cannot read properties of undefined (reading 'focus').
+Cannot read properties of null (reading 'focus').
 
-The trouble is that when we first create the `inputRef`, it's empty (`{ current: undefined }`). It only captures the input DOM node *after* the first render.
+The trouble is that during render, `inputRef.current` is still `null`. React attaches the DOM node during the commit.
 
 The solution is to use the `useEffect` hook:
 
@@ -93,23 +91,19 @@ function App() {
     setSearchTerm,
   ] = React.useState('');
 
-  const inputRef = React.useRef();
+  const inputRef = React.useRef(null);
 
   React.useEffect(() => {
-    inputRef.current.focus();
+    inputRef.current?.focus();
   }, []);
 
   // ✂️
 }
 ```
 
-Critically, we're passing an *empty dependency array*. This is how we tell React, “this effect doesn't depend on any other values”. And if it doesn't depend on any values, it'll never re-run!
+Critically, we're passing an *empty dependency array*. This says that the Effect has no reactive dependencies. It runs after the initial commit for each mount; root-level Strict Mode also performs one extra development-only setup and cleanup check.
 
-Effects always run after the first render, and then again whenever the dependencies change. This structure ensures it'll only run after the first render.
-
-> Video skipped.
-
-Here's the sandbox from the video. Uncomment the line in the effect to pull your focus:
+Effects run after commits when their dependencies require it. This structure focuses the input when this component mounts.
 
 > The “autofocus” attribute
 >
@@ -119,15 +113,13 @@ Here's the sandbox from the video. Uncomment the line in the effect to pull your
 > <input autofocus type="text" />
 > ```
 >
-> Given that there's a built-in way to auto-focus an input, why are we going through all the trouble with `useRef` and `useEffect`??
+> In JSX, the prop is `autoFocus`:
 >
-> **Unfortunately, it isn't safe to use the `autofocus` attribute in React.**
+> ```jsx
+> <input autoFocus type="text" />
+> ```
 >
-> The `autofocus` attribute only works reliably if the element is present when the page first loads. It won't work if the element is dynamically injected into the page afterwards.
->
-> And in React, **pretty much every element is dynamically injected!** The only exception is if you use server-side rendering, and even then, only for the very first page the user visits on your site.
->
-> And so, the solution shown above, capturing an input with a ref and triggering `.focus()` in an effect, is the best way to solve this problem in React.
+> For a simple input that should receive focus whenever it mounts, prefer `autoFocus`. Use a ref and an Effect when focus depends on application logic, must be coordinated with another system, or targets a node selected at runtime. In either case, move focus deliberately: unexpected focus changes can disorient keyboard and screen-reader users.
 
 ## Subscriptions
 
@@ -148,15 +140,15 @@ We can add `onMouseMove` event handlers to specific DOM nodes, like this:
 
 This will only work while the user is hovering over this particular `<div>`, though… What if we want to track their cursor position no matter where the mouse is within the viewport?
 
-Spend a few moments tinkering, if you'd like, to see if you can come up with a solution. A sandbox has been provided:
+Before reading the solution, consider which browser API can observe pointer movement across the whole window.
 
 > Hint
 >
-> In order to listen for global events, you can use `window.addEventListener`. For more information, check out the [“Global Events” Lesson 👀](https://courses.joshwcomeau.com/joy-of-react/10-javascript-primer/14-global-events) from the JavaScript Primer.
+> In order to listen for global events, you can use `window.addEventListener`. For more information, check out the [“Global Events” Lesson 👀](../12_javascript_primer/17_global_events.md) from the JavaScript Primer.
 >
 > Specifically, you'll want to listen for `mousemove` events. You can get the cursor position using `event.clientX` and `event.clientY`.
 
-```html
+```jsx
 import React from 'react';
 
 function MouseCoords() {
@@ -164,7 +156,7 @@ function MouseCoords() {
     mousePosition,
     setMousePosition
   ] = React.useState({ x: 0, y: 0 });
-  
+
   return (
     <div className="wrapper">
       <p>
@@ -177,19 +169,7 @@ function MouseCoords() {
 export default MouseCoords;
 ```
 
-> Hot reload disabled for this playground
->
-> The playground component I use on this course platform features a hot reloader. When you make changes to the code, those changes are instantly applied without the “Result” pane doing a full refresh.
->
-> This works great most of the time, but in certain cases, re-running the JavaScript without doing a full refresh causes problems, since the hot reloader isn’t smart enough to clean up or cancel things like global event listeners.
->
-> To prevent any potential confusion, I’ve disabled the hot reloader for this playground. As a result, the “Result” pane will completely reload on every code change.
->
-> There are a few other playgrounds in this course that also have the hot reloader disabled. This is indicated with a little icon in the playground’s toolbar, .
-
 Let's talk through it:
-
-Video Summary
 
 To listen for global mouse-move events, we need to use `window.addEventListener`. We can register it in an effect hook, like this:
 
@@ -208,7 +188,7 @@ React.useEffect(() => {
 
 At first glance, this *seems* to work, **but there are two problems with this approach.**
 
-First, we aren't ever cleaning up our event listener. Let's put that one on the back burner for now; we'll talk about cleanup in [the next lesson](https://courses.joshwcomeau.com/joy-of-react/03-hooks/05.06-cleanup).
+First, we aren't cleaning up our event listener. Every subscription created by an Effect needs a matching unsubscribe operation.
 
 The issue I want to talk about is that **we're adding multiple event listeners.**
 
@@ -216,7 +196,7 @@ Because we haven't specified a dependency array, this effect will run after ever
 
 **`window.addEventListener` is a subscription.** We only want to subscribe once, when the component first mounts.
 
-Here's what the proper solution looks like:
+Here's the complete subscription:
 
 ```jsx
 React.useEffect(() => {
@@ -228,22 +208,26 @@ React.useEffect(() => {
   }
 
   window.addEventListener('mousemove', handleMouseMove);
+
+  return () => {
+    window.removeEventListener('mousemove', handleMouseMove);
+  };
 }, []);
 ```
 
-`window.addEventListener` is not part of React, it's part of the DOM. When we call this method, we set up a long-running process that will call our callback function whenever the `mousemove` event is detected.
+`window.addEventListener` is a browser Web API, not part of React. It starts a long-running subscription that calls our callback whenever a `mousemove` event is detected.
 
 It's the same story with many other situations, like:
 
 - Running an interval
 - Opening a web socket connection
-- Using
-  
-  ResizeObserver
+- Using ResizeObserver
+
+## Comparing the execution paths
 
 I have some illustrations that show visually what's going on here.
 
-With an empty dependency array, the effect only runs once, after the first render, starting a single long-running process:
+With an empty dependency array, production performs one setup per mount after the initial commit, starting a single long-running process:
 
 ![Illustration showing how the effect only runs after the first render, starting a long-running process](../../images/04_hooks_12_01_illustration_showing_how_the_effect_only_runs_after_the_first_render_starting_a.svg)
 
@@ -251,9 +235,7 @@ With an empty dependency array, the effect only runs once, after the first rende
 
 ![Illustration showing how the effect only runs after the first render, starting a long-running process](../../images/04_hooks_12_02_illustration_showing_how_the_effect_only_runs_after_the_first_render_starting_a.svg)
 
-> Video skipped.
-
-Here are the diagrams from the video:
+Here are the diagrams:
 
 **With an empty dependency array:**
 
@@ -263,9 +245,9 @@ Here are the diagrams from the video:
 
 ![Illustration showing how the effect only runs after the first render, starting a long-running process](../../images/04_hooks_12_04_illustration_showing_how_the_effect_only_runs_after_the_first_render_starting_a.svg)
 
-And here's the final solution from the video:
+And Here's the final solution:
 
-```html
+```jsx
 import React from 'react';
 
 function MouseCoords() {
@@ -283,6 +265,10 @@ function MouseCoords() {
     }
 
     window.addEventListener('mousemove', handleMouseMove);
+
+    return () => {
+      window.removeEventListener('mousemove', handleMouseMove);
+    };
   }, []);
 
   return (
@@ -296,9 +282,3 @@ function MouseCoords() {
 
 export default MouseCoords;
 ```
-
-> Missing cleanup!
->
-> In my solution above, I'm *adding* an event listener, but I never *remove* the event listener. This is a problem — it can introduce memory leaks and other problems.
->
-> [Soon](https://courses.joshwcomeau.com/joy-of-react/03-hooks/05.06-cleanup), we'll see how to clean up our subscriptions. Please don't start applying any of these patterns in your real-world projects until you've completed that lesson!

@@ -1,291 +1,187 @@
 # Overflow
 
-Source: https://courses.joshwcomeau.com/css-for-js/02-rendering-logic-2/14-overflow
+Overflow exists when content extends beyond a box. It can be:
 
-When designers work on mockups, they tend to make assumptions about the kinds of data we'll be working with; they might, for example, assume that all names are fewer than 20 characters long.
+- **ink overflow**, such as a shadow that paints outside the border;
+- **scrollable overflow**, such as text or a child box that needs more layout space.
 
-As JS developers, we know that these assumptions never survive first contact with real data. 😅
+The `overflow` properties control whether scrollable overflow is visible, clipped, or reachable by scrolling.
 
-As a fun example: you've probably heard of Pablo Picasso, the world-famous Spanish artist, with the weird geometrical faces. But do you know his full name? Here it is:
+## Why overflow happens
 
-> Pablo Diego José Francisco de Paula Juan Nepomuceno María de los Remedios Cipriano de la Santísima Trinidad Ruiz y Picasso
-
-Good luck fitting *that* into a table cell!
-
-This section deals with **overflow**, a condition that happens when content doesn't fit into its parent's content box.
-
-Here's a quick example:
+Block boxes normally grow in the block direction, so a fixed or maximum height is a common trigger:
 
 ```html
 <style>
-  .info {
-    max-height: 100px;
+  .summary {
+    max-height: 6rem;
     border: 3px solid;
   }
 </style>
 
-<div class="info">
-  <strong>Name:</strong> Pablo Diego José Francisco de Paula Juan Nepomuceno María de los Remedios Cipriano de la Santísima Trinidad Ruiz y Picasso
+<div class="summary">
+  <strong>Name:</strong>
+  Pablo Diego José Francisco de Paula Juan Nepomuceno María de los
+  Remedios Cipriano de la Santísima Trinidad Ruiz y Picasso
 </div>
 ```
 
-Typically, block elements have *variable height*, so they can grow as-needed to contain their children. But when we constrain the height by setting a specific value, we create an impossible condition.
+Other causes include a fixed-width child, an unbreakable string, intrinsic media dimensions, transforms, negative margins, and minimum-size rules in Flexbox or Grid.
 
-The browser solves for this by letting the content spill outside the bounds, but without accounting for it in flow computations. If we add some additional content below that `name` box, you'll see that *the overflow has no effect on layout*, and we get a big mess of overlapping text:
+Visible overflow does not make following siblings reserve extra space:
 
 ```html
-<style>
-  .info {
-    max-height: 100px;
-    border: 3px solid;
-  }
-</style>
-
-<div class="info">
-  <strong>Name:</strong> Pablo Diego José Francisco de Paula Juan Nepomuceno María de los Remedios Cipriano de la Santísima Trinidad Ruiz y Picasso
-</div>
-<div class="info">
-  <strong>Born:</strong> 25 October 1881
-</div>
+<div class="summary">Long content that exceeds the maximum height…</div>
+<p>This paragraph still starts after the summary's used box.</p>
 ```
 
-To help us manage these kinds of situations, the browser makes a property available: `overflow`.
+The overflow can therefore cover later content. The correct response is not always clipping: first decide whether the container should grow, wrap, scroll, or genuinely hide the excess.
 
-## Accepted values
+## The five values
 
-`overflow` defaults to `visible`, which allows an element's content to extend beyond its bounds. Let's see what our other options are.
+`overflow` is a shorthand for `overflow-x` and `overflow-y`.
 
-### Scroll
+| Value | Clips overflow? | User scrolling? | Script/focus scrolling? | Scroll container? |
+| --- | --- | --- | --- | --- |
+| `visible` | No | No local scroller | No | No |
+| `hidden` | Yes | No ordinary scrollbar/gesture | Yes | Yes |
+| `clip` | Yes | No | No | No |
+| `scroll` | Yes | Yes | Yes | Yes |
+| `auto` | When needed | When needed | Yes | Yes |
 
-If we know that our content is going to overlap, we can slap an `overflow: scroll` declaration on it:
+### `visible`
 
-```html
-<style>
-  .info {
-    overflow: scroll;
-    max-height: 100px;
-    border: 3px solid;
-  }
-</style>
+This is the initial value. Content can paint outside the padding edge:
 
-<div class="info">
-  <strong>Name:</strong> Pablo Diego José Francisco de Paula Juan Nepomuceno María de los Remedios Cipriano de la Santísima Trinidad Ruiz y Picasso
-</div>
-<div class="info">
-  <strong>Born:</strong> 25 October 1881
-</div>
+```css
+.callout {
+  overflow: visible;
+}
 ```
 
-> A warning for macOS developers!
->
-> Beware: depending on your operating system and peripherals, `overflow: scroll` can look quite different!
->
-> On my computer — an iMac with a trackpad — I only see scrollbars when I try and scroll within the target area:
->
-> If I switch to a wired mouse, however, things look quite a bit different:
->
-> ![Visible scrollbars in both directions](../../images/03_rendering_logic_ii_11_01_visible_scrollbars_in_both_directions.png)
->
+Use it when overflow is intentional, such as a shadow or decoration, and when it does not make content unreadable or create unwanted document scrolling.
 
->
-> Historically, the default behaviour for `overflow: scroll` is to *always* show scrollbars, but some operating systems have begun taking liberties. macOS and certain distributions of Linux will do the “scrollbar hiding” thing.
->
-> This may seem like a relatively harmless change, but it can have a pretty drastic effect in some cases. [Maxime Heckel](https://twitter.com/MaximeHeckel), a front-end developer and blogger, learned this the hard way, and accidentally added these huge blocky scrollbars:
->
-> ![A code snippet with scrollbars below every line](../../images/03_rendering_logic_ii_11_02_a_code_snippet_with_scrollbars_below_every_line.jpg)
->
-> Fortunately, macOS lets us disable scrollbar-hiding. It's important for us to see what our app will look like for the majority of our users!
->
-> ![A screenshot of the macOS system preferences, showing a “Show scroll bars” setting](../../images/03_rendering_logic_ii_11_03_a_screenshot_of_the_macos_system_preferences_showing_a_show_scroll_bars_setting.png)
->
-> It is a bit sad — as a user, I enjoy hidden scrollbars! But ultimately, this is a small sacrifice we can make to become better at our job.
+### `auto`
 
-Technically speaking, `overflow` is a shorthand for 2 distinct properties:
+Use `auto` when the box should gain a scrolling mechanism only if its content does not fit:
 
-- overflow-x
-- overflow-y
-
-When we pass a single value, it uses that value for both horizontal and vertical axes. If we only want to allow scrolling in 1 direction, though, we can be a bit more precise:
-
-```html
-<style>
-  .info {
-    overflow-y: scroll;
-    max-height: 100px;
-    border: 3px solid;
-  }
-</style>
-
-<div class="info">
-  <strong>Name:</strong> Pablo Diego José Francisco de Paula Juan Nepomuceno María de los Remedios Cipriano de la Santísima Trinidad Ruiz y Picasso
-</div>
-<div class="info">
-  <strong>Born:</strong> 25 October 1881
-</div>
+```css
+.log {
+  max-height: 16rem;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
 ```
 
-This works alright, but there's another option!
+A constrained size is usually necessary; without one, a block can often keep growing instead of overflowing.
 
-### Auto
+### `scroll`
 
-`overflow: auto` will add scrollbars, like `overflow: scroll`, but *only when the content overflows.* It’s a "have your cake and eat it too" kind of situation.
+`scroll` creates a scrolling mechanism whether or not overflow currently exists:
 
-When the content overflows, it looks just like `overflow-y: scroll`:
-
-```html
-<style>
-  .info {
-    overflow: auto;
-    max-height: 100px;
-    border: 3px solid;
-  }
-</style>
-
-<div class="info">
-  <strong>Name:</strong> Pablo Diego José Francisco de Paula Juan Nepomuceno María de los Remedios Cipriano de la Santísima Trinidad Ruiz y Picasso
-</div>
-<div class="info">
-  <strong>Born:</strong> 25 October 1881
-</div>
+```css
+.results {
+  height: 16rem;
+  overflow-y: scroll;
+  scrollbar-gutter: stable;
+}
 ```
 
-The content is overflowing because the `.info` wrapper has a constrained height. If we remove the `max-height` declaration, the container will grow, and the scrollbar will disappear:
+Scrollbar presentation depends on the operating system and input settings. `scrollbar-gutter: stable` can reserve gutter space for classic scrollbars and reduce layout shifts, but overlay scrollbars may still look different.
+
+![Classic scrollbars can be visible on both axes](../../images/03_rendering_logic_ii_11_01_visible_scrollbars_in_both_directions.png)
+
+### `hidden`
+
+`hidden` clips at the padding box and suppresses ordinary user scrolling, but the element remains a scroll container:
 
 ```html
 <style>
-  .info {
-    overflow: auto;
-    border: 3px solid;
-  }
-</style>
-
-<div class="info">
-  <strong>Name:</strong> Pablo Diego José Francisco de Paula Juan Nepomuceno María de los Remedios Cipriano de la Santísima Trinidad Ruiz y Picasso
-</div>
-<div class="info">
-  <strong>Born:</strong> 25 October 1881
-</div>
-```
-
-In practice, we often don’t know whether an element should have a scrollbar or not: browser windows come in lots of shapes and sizes (not to mention, the content itself might be dynamic!). `overflow: auto` is the ideal behaviour when we know an element *might* overflow.
-
-Now, we don't want to use this property *too* often. Sometimes, we want content to spill beyond the bounds of the container, like when using negative margins, or absolute positioning. We should use `overflow: auto` specifically when we want an element to have its own scrollbar if the content doesn't fit.
-
-> Why use overflow: scroll?
->
-> In most cases, `overflow: auto` is a better choice than `overflow: scroll`, but as with everything, there are tradeoffs involved.
->
-
->
-> Inside an `auto` container, a layout shift will occur when the content grows to exceed the available space; the content box shrinks by ~15 pixels, the width of the scrollbar.
->
-> This can be a bit jarring, so if you *know* that a container will need to scroll, using `overflow-y: scroll` can make for a smoother experience.
->
-> An example might be any UI with a "Load more" button. If we know that the additional content will not fit in our container, I like to start with the scrollbar.
->
-> We'll discuss this optimization strategy [much later in the course](https://courses.joshwcomeau.com/css-for-js/09-little-big-details/10.04-scroll-optimization).
-
-### Hidden
-
-`overflow: hidden` is an extreme option; any content that overflows the container is erased, totally hidden from the user:
-
-```html
-<style>
-  .info {
+  .strip {
+    width: 12rem;
     overflow: hidden;
-    max-height: 100px;
-    border: 3px solid;
+    white-space: nowrap;
   }
 </style>
 
-<div class="info">
-  <strong>Name:</strong> Pablo Diego José Francisco de Paula Juan Nepomuceno María de los Remedios Cipriano de la Santísima Trinidad Ruiz y Picasso
+<div class="strip" id="strip">
+  One two three four five six seven eight
 </div>
-<div class="info">
-  <strong>Born:</strong> 25 October 1881
-</div>
+
+<script>
+  document.querySelector('#strip').scrollLeft = 80;
+</script>
 ```
 
-Why would you ever want to do this? I can think of two main reasons:
+Script, fragment navigation, `scrollIntoView()`, or focus movement can change its scroll position. This distinction matters for both behavior and sticky positioning.
 
-1. Hidden overflow is a necessary ingredient for truncating text with an ellipsis (…). We'll learn all about that in
-  
-  Module 6
-  
-  .
-2. We can hide overflow for artistic purposes, on decorative elements:
+### `clip`
 
-```html
-<style>
-  .wrapper {
-    position: relative;
-    height: 150px;
-    border: 3px solid;
-    border-radius: 8px;
-  }
-</style>
+`clip` clips at the **overflow clip edge** and forbids scrolling by any mechanism:
 
-<div class="wrapper">
-  <div class="flourish one"></div>
-  <div class="flourish two"></div>
-</div>
+```css
+.decorative-frame {
+  overflow: clip;
+  overflow-clip-margin: 4px;
+}
 ```
 
-Try removing `overflow: hidden`, and you'll notice two things:
+Unlike `hidden`, `clip` does not create a scroll container and does not establish a new formatting context. If float containment or margin-collapsing isolation is also required, combine it with `display: flow-root`:
 
-1. The decorative blobs are no longer being constrained by the box.
-2. We've introduced an undesirable horizontal scrollbar!
-
-Accidental horizontal scrollbars are awful. We'll learn how to identify and prevent them in [Module 5](https://courses.joshwcomeau.com/css-for-js/05-responsive-css/13-scrollburglars).
-
-> Do future-you a favor
->
-> So here's the thing about `overflow: hidden`. It's often deployed strategically, to solve specific problems.
->
-> In this course platform, for example, I shift content over to show the menu on mobile:
->
-
->
-> I use `overflow: hidden` to make sure that when the menu is open, the lesson content doesn't force the container to be wider than the screen.
->
-> In my source code, I added a detailed comment explaining exactly why I'm using this property:
->
-> ```css
-> .wrapper {
->   /*
->     On mobile, we shift the lesson-content 300px to the right,
->     off-screen. I want it to be truncated, so that we only see
->     a sliver of the content when the menu is open.
->   */
->   overflow: hidden;
-> }
-> ```
->
-> Adding detailed comments when using `overflow: hidden` is absolutely critical. Otherwise, you'll never remember why you set the property. If you refactor this property away, it won't be immediately obvious that you've broken something; it only causes problems on mobile, and this is primarily a desktop application.
->
-> **My rule of thumb:** Always add a comment when employing this declaration. Future-you will thank you.
-
-### Clip
-
-There’s one more `overflow` value that was recently added to browsers: `overflow: clip`.
-
-For the most part, `overflow: clip` works just like `overflow: hidden`:
-
-```html
-<style>
-  .info {
-    overflow: clip;
-    max-height: 100px;
-    border: 3px solid;
-  }
-</style>
-
-<div class="info">
-  <strong>Name:</strong> Pablo Diego José Francisco de Paula Juan Nepomuceno María de los Remedios Cipriano de la Santísima Trinidad Ruiz y Picasso
-</div>
-<div class="info">
-  <strong>Born:</strong> 25 October 1881
-</div>
+```css
+.cropped-component {
+  display: flow-root;
+  overflow: clip;
+}
 ```
 
-In order to understand the difference between `clip` and `hidden`, we need to dig into one of the hidden mechanisms in CSS, *scroll containers*. We’ll learn about them in the next lesson.
+Do not use `clip` when focusable or essential content might extend outside the visible area; there is no scrolling mechanism to reveal it.
+
+## Axis-specific values have computed-value coupling
+
+This looks like “hide horizontally, remain visible vertically”:
+
+```css
+.wrapper {
+  overflow-x: hidden;
+  overflow-y: visible;
+}
+```
+
+It does not compute that way. When one axis is neither `visible` nor `clip`, `visible` on the other axis computes to `auto`. Similarly, `clip` can compute to `hidden` when paired with a scrollable value.
+
+The non-scrollable pair can be expressed with `clip` and `visible`:
+
+```css
+.decorative-band {
+  overflow-x: clip;
+  overflow-y: visible;
+}
+```
+
+Test the exact design and inspect computed values. If content is interactive, clipping one axis can still make focus or hit targets inaccessible.
+
+## Formatting-context side effect
+
+For block containers, `auto`, `scroll`, and `hidden` establish an independent block formatting context. This prevents floats from protruding into the scroller and avoids rewrapping content on every scroll step.
+
+That side effect is separate from:
+
+- being a containing block for positioned descendants;
+- creating a stacking context;
+- being a scroll container.
+
+Do not use the terms interchangeably.
+
+## Choosing a response to overflow
+
+1. Let the box grow when all content should remain visible.
+2. Allow wrapping with `overflow-wrap: anywhere` for unbreakable text.
+3. Constrain media with `max-width: 100%; height: auto`.
+4. Use `min-width: 0` on Flex/Grid children that must be allowed to shrink.
+5. Use `auto` for independently scrollable content.
+6. Use `hidden` only when programmatic scrolling is acceptable.
+7. Use `clip` for intentional, non-interactive cropping.
+8. Never hide essential content merely to remove a scrollbar.
+
+The precise value definitions are in [CSS Overflow](https://www.w3.org/TR/css-overflow-3/#overflow-properties).

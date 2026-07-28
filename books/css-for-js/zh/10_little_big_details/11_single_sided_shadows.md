@@ -1,79 +1,64 @@
 # 单边阴影
 
-Source: https://courses.joshwcomeau.com/css-for-js/09-little-big-details/03.02-single-sided-shadows
+模糊阴影通常会出现在元素四周。`box-shadow` 可选的扩展半径可以在应用模糊之前收缩阴影，再通过偏移只把某一部分移入可见区域。
 
-有时,我们希望我们的影子被投向单一的方向. 我们希望阴影在元素下方,而不是向四面八方溢出!
+完整参数顺序是：
 
-`box-shadow` 具有解决该问题的独特资格,因为单凭它就需要有可选的第四个理由: **spread radius.**
+```text
+box-shadow: x-offset y-offset blur-radius spread-radius color
+```
+
+正扩展值会放大阴影形状，负扩展值会缩小它：
 
 ```css
-.box {
-  box-shadow: 0px 2px 4px 10px red;
-  /*                       ^-- Spread! */
+.expanded {
+  box-shadow: 0 0 0 0.5rem hsl(220deg 20% 20% / 0.2);
+}
+
+.contracted {
+  box-shadow: 0 0 0 -0.5rem hsl(220deg 20% 20% / 0.2);
 }
 ```
 
-传播半径允许我们 *increase or decrease the size of the shadow*.
+## 只露出一条边
 
-默认的扩展为 `0`,表示阴影与元素的大小相同. 传播 `2px` 表示阴影以2px向每个方向生长,成为4px宽度和4px高度.
-
-框阴影 :
-
-8px 8px 2px 0px hsl(0deg 0%/0.2) 互联网档案馆的存檔,存档日期2013-09-02.
-
-;
-
-展开
-
-这如何帮助我们创造单面阴影?
-
-暗影向四面八方蔓延的原因是 *blur* 半径 我们可以利用扩展半径来抵消这种生长,这样阴影就保持小. 然后,我们可以使用抵消来选择它应该显示在下面的哪一边:
-
-框阴影 :
-
-0px 0px 0px 0px hsl(0deg 0% / 0.2) 维基百科中的相关条目: 维基语录链接:名人名言 - 分类
-
-模糊/ 分散
-
-折换
-
-需要一些实验才能找到正确的组合,这取决于你追求的效果.
-
-我们可以用一个来清理密码 CSS 变量,链接模糊和扩展的光度:
+先使用接近模糊半径的负扩展值，再把剩余阴影移向需要显示的边：
 
 ```html
+<article class="raised-edge">
+  <h2>Single lower edge</h2>
+  <p>The upper and side shadows are contracted out of view.</p>
+</article>
+
 <style>
-  .box {
-    --blur: 8px;
-    --spread: calc(var(--blur) * -1);
-    --offset: 12px;
-    
+  .raised-edge {
+    --blur: 0.75rem;
+    --spread: calc(-1 * var(--blur));
+    --offset-y: 0.9rem;
+
+    max-inline-size: 24rem;
+    padding: 1.25rem;
+    border-radius: 0.75rem;
+    background: white;
     box-shadow:
-      0px var(--offset)
-      var(--blur) var(--spread)
-      hsl(0deg 0% 0% / 0.2);
+      0 var(--offset-y) var(--blur) var(--spread)
+      hsl(220deg 30% 15% / 0.35);
   }
 </style>
-<div class="box">
-  Hello
-</div>
 ```
 
-这些例子显示了底边的阴影,因为这是最常见的. 您可以通过调整横向/纵向偏移来改变阴影出现的哪一边:
+负扩展并不是把阴影真正裁成单边，而是缩小阴影源形状；偏移决定哪一部分仍然可见。具体平衡会受到元素尺寸、圆角、模糊半径和背景的共同影响。
 
-```html
-<style>
-  .box {
-    --blur: 8px;
-    --spread: calc(var(--blur) * -1);
-    
-    box-shadow:
-      12px 0px
-      var(--blur) var(--spread)
-      hsl(0deg 0% 0% / 0.2);
-  }
-</style>
-<div class="box"></div>
+如果只想露出右边，可以改用水平偏移：
+
+```css
+.right-edge {
+  box-shadow:
+    0.9rem 0 0.75rem -0.75rem
+    hsl(220deg 30% 15% / 0.35);
+}
 ```
 
-那个 `drop-shadow` 过滤功能确实 *not* 带一个 `spread` 参数,所以此特性是 `box-shadow`.
+阴影偏移采用物理坐标。如果目标一侧具有“行内末端”一类语义，应为不同书写方向提供相应令牌或规则。
+
+`drop-shadow()` 滤镜没有扩展参数，因此这种收缩技巧只适用于 `box-shadow`。如果阴影必须跟随非矩形内容的 Alpha 轮廓，则应改用 `drop-shadow()`。

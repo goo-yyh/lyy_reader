@@ -1,73 +1,139 @@
-# Using Suspense in Next
+# Using Suspense in Next.js
 
-Source: https://courses.joshwcomeau.com/joy-of-react/06-full-stack-react/09.05-suspense-in-next
+The App Router exposes Suspense at two useful levels:
 
-As we saw in the [Sole&Ankle example](https://courses.joshwcomeau.com/joy-of-react/06-full-stack-react/09.01-exciting-new-world), the primary way to access Suspense in Next is through `loading.js`.
+- `loading.tsx` creates a route-segment loading state.
+- An explicit `<Suspense>` boundary controls a smaller subtree.
 
-When we create a file named `loading.js` and colocate it next to `page.js`, Next will automatically wrap the two in a Suspense boundary. Somewhere in the Next.js codebase, there's likely some code that looks like this:
+Use both when the page needs an immediate navigation response and a more precise reveal sequence.
 
-```jsx
-function NextApp({ params, LoadingComponent, PageComponent }) {
-  if (LoadingComponent) {
-    return (
-      <React.Suspense
-        fallback={<LoadingComponent params={params} />}
-      >
-        <PageComponent params={params} />
-      </React.Suspense>
-    )
-  }
+## Route-level loading UI
+
+Place `loading.tsx` beside the route's `page.tsx`:
+
+```text
+app/
+└── shop/
+    └── [categorySlug]/
+        ├── loading.tsx
+        ├── error.tsx
+        └── page.tsx
+```
+
+```tsx
+// app/shop/[categorySlug]/loading.tsx
+export default function Loading() {
+  return <ProductGridSkeleton />;
+}
+```
+
+Next.js automatically places the page and nested content behind a Suspense boundary. The loading UI can be prefetched, so navigation to a dynamic route can respond immediately while the server prepares the page. Shared parent layouts stay visible and interactive.
+
+Keep this fallback lightweight and stable. It should not perform the same slow work as the page.
+
+## Component-level streaming
+
+A route-level skeleton can hide too much. Move slow work into an async Server Component and wrap it near the data access:
+
+```tsx
+// app/shop/[categorySlug]/page.tsx
+import { Suspense } from 'react';
+
+async function ProductResults({ categorySlug }) {
+  const products = await getProductsForCategory(categorySlug);
+  return <ProductGrid products={products} />;
+}
+
+export default async function CategoryPage({ params }) {
+  const { categorySlug } = await params;
 
   return (
-    <PageComponent params={params} />
+    <main>
+      <CategoryHeader categorySlug={categorySlug} />
+      <Suspense fallback={<ProductGridSkeleton />}>
+        <ProductResults categorySlug={categorySlug} />
+      </Suspense>
+    </main>
   );
 }
 ```
 
-By creating a `loading.js` component, we opt in to Suspense.
+In current Next.js, `params` and other Request APIs are asynchronous. Check the installed version when maintaining older code.
 
-**Hang on a second, though…** Earlier, I mentioned that there were two parts of the Suspense API:
+Place boundaries as close as practical to uncached or request-time work. A layout that awaits slow runtime data before reaching the page can still block a same-segment `loading.tsx`.
 
-1. Creating a Suspense boundary with
-  
-  <React.Suspense>
-  
-  .
-2. Broadcasting the loading status for components within the boundary.
+## Cache Components
 
-Creating the boundary is only half of the story. We also need a way for the components within that boundary to say “Hey, don't render yet! I'm still waiting on data”.
+When `cacheComponents: true` is enabled, Next.js enforces the distinction:
 
-How do we do that in Next.js? Do we need to throw a promise somewhere??
+- Work that can finish during prerendering enters the static shell.
+- Reusable asynchronous work can opt into `"use cache"`.
+- Uncached or request-time work must be behind Suspense.
 
-**Fortunately not.** React Server Components is here to save the day.
+```tsx
+import { Suspense } from 'react';
+import { cookies } from 'next/headers';
 
-Let's take another look at the `page.js` component from that project:
-
-```jsx
-// /src/app/shop/[categorySlug]/page.js
-import React from 'react';
-
-import { getShoesForCategory } from '@/helpers/data';
-import ShoeGrid from '@/components/ShoeGrid';
-
-async function CategoryPage({ params }) {
-  const { categorySlug } = await params;
-  const shoes = await getShoesForCategory(categorySlug);
-
-  return <ShoeGrid shoes={shoes} />;
+async function AccountMenu() {
+  const session = (await cookies()).get('session')?.value;
+  return <Menu session={session} />;
 }
 
-export default CategoryPage;
+export default function Header() {
+  return (
+    <header>
+      <Logo />
+      <Suspense fallback={<MenuSkeleton />}>
+        <AccountMenu />
+      </Suspense>
+    </header>
+  );
+}
 ```
 
-This component is a Server Component, since it doesn't include the `"use client"` directive. This means that it only ever renders on the server.
+Without Cache Components, Suspense still streams async Server Components, but the previous caching and route configuration rules apply. Do not mix examples from the two models without naming which model they target.
 
-In a lot of ways, Server Components are simpler than Client Components. They never re-render; after their first render, they're done.
+## Error boundaries
 
-Server Components are also allowed to be *asynchronous*. Notice that we're using the `async` keyword here, in the function definition. This means that when we render this component, we get back a Promise, and that promise will resolve after the data-fetching is complete and the component has been rendered.
+Add `error.tsx` for uncaught errors in a route segment:
 
-**With Server Components, React can use the *component itself* to track whether the component is ready or not.** 🤯
+```tsx
+// app/shop/[categorySlug]/error.tsx
+'use client';
 
-I recognize, this stuff is really complicated, and I'm probably losing a lot of you. But here's the important takeaway: when we use React Server Components with Suspense, things “Just Work™”. We don't have to use any special libraries, we don't have to `throw` anything. When we put an async Server Component within a Suspense boundary, React will suspend until it's finished rendering.
+import { useEffect } from 'react';
 
-It's really pretty remarkable to me how well all of these modern pieces fit together. It's no accident; the React team undoubtedly worked very hard to come up with a cohesive modern suite of APIs. But my goodness, it's a thing of beauty.
+export default function ErrorView({ error, reset }) {
+  useEffect(() => {
+    reportError(error);
+  }, [error]);
+
+  return (
+    <section role="alert">
+      <h2>We could not load this category</h2>
+      <button type="button" onClick={reset}>
+        Try again
+      </button>
+    </section>
+  );
+}
+```
+
+`error.tsx` must be a Client Component. `reset()` attempts to render the protected segment again.
+
+An error boundary in a segment does not catch an error thrown by that segment's own layout, because the boundary is nested inside the layout. Put the boundary in a parent segment, or use `app/global-error.tsx` for the root layout. A global error component must provide its own `<html>` and `<body>`.
+
+Expected failures such as validation errors or missing records should be represented explicitly. Use `notFound()` for missing resources and return structured errors from Server Actions; reserve error boundaries for uncaught exceptions.
+
+## Avoid common mistakes
+
+- `loading.tsx` does not make slow work cached.
+- `<Suspense>` does not turn an effect-based client fetch into a suspending fetch.
+- One boundary around the root can hide useful shared UI.
+- Too many tiny boundaries can create distracting reveal churn.
+- A fallback without stable dimensions can increase layout shift.
+- A streamed response can still be buffered by deployment infrastructure.
+
+Verify with a production build, a throttled connection, and both direct and client-side navigation.
+
+See the current Next.js guides for [linking and navigation](https://nextjs.org/docs/app/getting-started/linking-and-navigating), [data fetching](https://nextjs.org/docs/app/getting-started/fetching-data), and [error handling](https://nextjs.org/docs/app/getting-started/error-handling).

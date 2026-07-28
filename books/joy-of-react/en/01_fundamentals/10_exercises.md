@@ -1,7 +1,5 @@
 # Exercises
 
-Source: https://courses.joshwcomeau.com/joy-of-react/01-fundamentals/02.05-jsx-exercises
-
 ## Search Form
 
 In this exercise, we'll build an inline search form:
@@ -13,26 +11,12 @@ Below, you'll find the raw HTML code that produces the UI we want. Your job is t
 **Acceptance Criteria:**
 
 - The UI should match the screenshot above.
-- No errors should be shown in the
-  
-  Result
-  
-  pane.
-- No warnings should be logged in the
-  
-  Console
-  
-  pane.
-  
-  - Note:
-    
-    the console isn't cleared automatically when the warnings are fixed. You can refresh the Preview pane with the
-    
-    icon.
+- The page should render without runtime errors.
+- The browser console should contain no React warnings.
+
+  - Reload the page before rechecking, since earlier console messages may still be present.
 
 **Solution:**
-
-> Video skipped.
 
 > Solution code
 >

@@ -1,72 +1,164 @@
-# Exercises
+# Exercise: Build a Small Route Tree
 
-Source: https://courses.joshwcomeau.com/joy-of-react/06-full-stack-react/03.02-initial-exercises
+This exercise turns the minimal project into a small, navigable knowledge base. It practices route mapping, shared layouts, metadata, and the default Server Component boundary.
 
-Alright, let's get some hands-on practice!
+## Starting point
 
-**The exercises in this module work a bit differently.** We can't use the typical embedded playground because Next.js is a full-stack framework, and we need a server!
+Create a fresh project if needed:
 
-Instead, you'll be given two options for most of the exercises in this module:
+```bash
+npx create-next-app@latest route-practice --yes
+cd route-practice
+npm run dev
+```
 
-1. Local development, on your machine
-2. Online, using CodeSandbox
+Work inside `src/app` if the project uses a `src` directory; otherwise use `app`.
 
-### Local Development
+## Requirements
 
-Option 1 is to download the code onto your computer and run a local development server.
+Build these routes:
 
-Fortunately, this process is quite similar to the one we followed when running a local dev server in the [Wordle](https://courses.joshwcomeau.com/joy-of-react/project-wordle) and [Toast Component](https://courses.joshwcomeau.com/joy-of-react/project-toast) projects.
+- `/`: an index that links to two notes.
+- `/notes/rendering`: a note about rendering.
+- `/notes/accessibility`: a note about accessibility.
 
-Here's the flow:
+Add a layout at `notes/layout.tsx` that:
 
-1. Download the code from Github, either by forking the repository, or downloading a
-  
-  .zip
-  
-  file. A link will be provided for each of the exercises below.
-2. cd
-  
-  into the newly-created folder that contains all of the files.
-3. run
-  
-  npm install
-  
-  to install all of the dependencies.
-4. run
-  
-  npm run dev
-  
-  to start a local development server.
+- Shows a “Notes” heading and a link back to `/`.
+- Wraps both note pages.
+- Exports a title template that ends in `| Notes`.
 
-For a more detailed runthrough of these steps, it might be helpful to refer to the [“Local Development” instructions 👀](https://courses.joshwcomeau.com/joy-of-react/project-wordle/03-dev-server) from the Wordle project. That project uses Parcel, not Next.js, but the local development instructions are the same.
+Keep every component as a Server Component. No state, event handler, or `'use client'` directive is needed.
 
-> Minimum Node version
->
-> Next.js requires at least **Node 18.18** to work correctly. If you try to run these projects with a lower version of Node, you'll likely run into cryptic / hard-to-decipher error messagers.
->
-> You can check your current version of Node using the terminal command `node -v`. If the value is less than 18.18, you'll want to upgrade Node to the [current LTS (Long Term Support) version](https://nodejs.org/en).
+The completed route tree should look like this:
 
-### Running on CodeSandbox
+```text
+src/app/
+├── layout.tsx
+├── page.tsx
+└── notes/
+    ├── layout.tsx
+    ├── accessibility/
+    │   └── page.tsx
+    └── rendering/
+        └── page.tsx
+```
 
-For Option 2, you'll need to [sign up for a free account](https://codesandbox.io/signin) with CodeSandbox in order to make any edits.
+Before reading the solution, verify that both note routes load directly after a browser refresh, not only after clicking a link.
 
-I should also warn you, you might run into some issues with CodeSandbox. It uses a VM to run Node.js in the browser, which is an incredible accomplishment, but may still have some kinks.
+## Solution
 
-If you run into any issues with CodeSandbox, you can always run the code locally instead.
+The index uses `Link` so hydrated visits can use client-side navigation while retaining ordinary anchor semantics:
 
-> Viewing your edits on CodeSandbox
->
-> In order for your edits to become viewable in the preview window, you need to either:
->
-> - Save the file using the “Save” shortcut (
->
->   ⌘
->
->   +
->
->   S
->
->   )
-> - Click outside the code editor, so that it loses focus.
->
-> Performing one of these actions should should re-compile the application and update the preview.
+```tsx
+// src/app/page.tsx
+import Link from 'next/link';
+
+const notes = [
+  { href: '/notes/rendering', label: 'Rendering' },
+  { href: '/notes/accessibility', label: 'Accessibility' },
+];
+
+export default function HomePage() {
+  return (
+    <main>
+      <h1>Knowledge Base</h1>
+      <ul>
+        {notes.map((note) => (
+          <li key={note.href}>
+            <Link href={note.href}>{note.label}</Link>
+          </li>
+        ))}
+      </ul>
+    </main>
+  );
+}
+```
+
+The nested layout creates shared structure and metadata:
+
+```tsx
+// src/app/notes/layout.tsx
+import type { Metadata } from 'next';
+import type { ReactNode } from 'react';
+import Link from 'next/link';
+
+export const metadata: Metadata = {
+  title: {
+    default: 'Notes',
+    template: '%s | Notes',
+  },
+};
+
+export default function NotesLayout({
+  children,
+}: {
+  children: ReactNode;
+}) {
+  return (
+    <>
+      <header>
+        <Link href="/">Knowledge Base</Link>
+        <strong>Notes</strong>
+      </header>
+      {children}
+    </>
+  );
+}
+```
+
+Each `page.tsx` makes its containing segment public:
+
+```tsx
+// src/app/notes/rendering/page.tsx
+import type { Metadata } from 'next';
+
+export const metadata: Metadata = {
+  title: 'Rendering',
+};
+
+export default function RenderingPage() {
+  return (
+    <main>
+      <h1>Rendering</h1>
+      <p>Rendering turns application data into a UI description.</p>
+    </main>
+  );
+}
+```
+
+```tsx
+// src/app/notes/accessibility/page.tsx
+import type { Metadata } from 'next';
+
+export const metadata: Metadata = {
+  title: 'Accessibility',
+};
+
+export default function AccessibilityPage() {
+  return (
+    <main>
+      <h1>Accessibility</h1>
+      <p>Semantic HTML gives interactions a reliable foundation.</p>
+    </main>
+  );
+}
+```
+
+## Verification
+
+Run both static checks and the production compiler:
+
+```bash
+npx eslint .
+npm run build
+```
+
+Then confirm:
+
+- The build lists `/`, `/notes/rendering`, and `/notes/accessibility`.
+- The note layout remains visible when moving between the two note pages.
+- Each browser title uses the note title and the `| Notes` suffix.
+- “View page source” contains the note content, even though `Link` enhances later navigation.
+
+If a route returns 404, first check the directory name and whether the segment has a default-exported `page.tsx`.

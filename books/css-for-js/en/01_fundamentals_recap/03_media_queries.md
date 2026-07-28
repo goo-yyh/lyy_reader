@@ -1,12 +1,10 @@
 # Media Queries
 
-Source: https://courses.joshwcomeau.com/css-for-js/00-recap/03-media-queries
-
 The web is an incredibly broad platform: the same HTML and CSS might be tasked with running on a 5" phone screen and a 72" TV!
 
 In order to accommodate screens of different shapes and sizes, CSS features **media queries**, which allow us to apply different CSS in different scenarios.
 
-Responsive design is a *huge* part of modern front-end development, and it's a topic we'll dive deep into, later on in the course. For now, let's focus on the fundamental concepts.
+Responsive design builds interfaces that remain usable across different viewports, input modes, user preferences, and output media. This section starts with viewport-width queries, the most familiar form.
 
 Media queries use the `@media` syntax. You can kinda think of it as an `if` statement in JavaScript:
 
@@ -44,19 +42,11 @@ Let's look at an example:
 
 In this case, the condition is `max-width: 300px`. If the window is between 0px and 300px wide, the CSS within will be applied.
 
-By default, you should see some plain black text, since the window will naturally be larger than 300px wide. You can resize the “Result” area to see the styles get applied:
+By default, a viewport wider than 300px shows plain black text. Resize the browser viewport across the 300px boundary to observe the conditional styles.
 
-> Video skipped.
-
-(Sorry, mobile users — unfortunately, this demo only works on desktop computers!)
-
-> **About these playgrounds**
+> **Media queries inside iframes**
 >
-> Normally, in order to test a media query, you need to resize the entire window. Why is it that we can trigger a media query by resizing the white box inside the playground?
->
-> The playground uses *iframes*. An iframe is an embedded HTML document within the main HTML document. It's a page within a page.
->
-> When you resize the partition between code and preview, you're resizing the embedded document. The media query runs in the context of that inner page.
+> An iframe is an embedded HTML document with its own viewport. A media query in the iframe's stylesheet responds to the iframe viewport, not to the dimensions of the outer page. This is why resizing an embedded preview can trigger its media queries without resizing the entire browser window.
 
 ## Hiding content
 
@@ -152,7 +142,7 @@ In the old days, the typical way of working with media queries was to have separ
 }
 ```
 
-This organizational structure always felt a bit off to me. Rather than group our styles by device type, I would rather keep all of the styles for a given element in 1 spot. This is *especially* worthwhile when working with component-based frameworks like React, as we’ll see later in this course.
+Grouping every breakpoint into a separate block can scatter one component's styles across the stylesheet. Native nesting offers another option: keep a component's default and conditional rules together.
 
 Wouldn’t it be nice if we could do something like this instead?
 
@@ -170,11 +160,9 @@ Wouldn’t it be nice if we could do something like this instead?
 }
 ```
 
-Rather than have three separate `.wrapper` rules spread across three separate chunks of CSS, I’m instead *nesting* the media queries within a single `.wrapper` rule. Way nicer!
+Instead of three `.wrapper` rules in separate sections, the media queries are *nested* inside one `.wrapper` rule.
 
-When I first released this course, this wasn’t considered valid CSS. We needed to use CSS preprocessors like Sass/Less to transform this code into the browser-friendly top-level structure shown above.
-
-**Fortunately, CSS now officially supports nesting!** As I write this update in December 2025, nesting is available across all major browsers, though [it’s still a bit below 90% total support](https://caniuse.com/css-nesting).
+This pattern once required a preprocessor such as Sass or Less. Native CSS now supports nested style rules and nested conditional at-rules, including `@media`.
 
 Here’s a full example, showing how we can nest media queries:
 
@@ -203,6 +191,4 @@ Here’s a full example, showing how we can nest media queries:
 </div>
 ```
 
-I like this a lot more!
-
-Most of this course was created before CSS nesting was widely-available, and even today (in December 2025), I think it’s a good idea to use a preprocessor or some other tool to “flatten” nested styles, to make sure our work displays correctly for the largest percentage of people. We’ll learn all about preprocessors later in the course.
+Nesting can keep a component's base and conditional rules together. Check the browser targets for your product; if older browsers are in scope, a build tool can flatten the nested rules. Native nesting is not identical to every Sass feature—for example, it does not concatenate selector text such as `&__child`.

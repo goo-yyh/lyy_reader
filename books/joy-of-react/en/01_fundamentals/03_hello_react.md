@@ -1,7 +1,5 @@
 # Hello React
 
-Source: https://courses.joshwcomeau.com/joy-of-react/01-fundamentals/01-hello-react
-
 Let's start with a “hello world” React application:
 
 We start with two files: an `index.html` file that includes a barebones HTML document, and an `index.js` file with a minimal React application.
@@ -21,15 +19,9 @@ At the very top of the file, we have two import statements, using the native Jav
 
 If you're wondering why there are two separate packages, this is because React itself is “platform agnostic”. We have the core `react` package, and then there are different platform-specific *renderers*:
 
-- react-dom
-  
-  for the web
-- react-native
-  
-  for mobile (iOS / Android) or desktop (Windows / macOS) applications
-- react-three-fiber
-  
-  for 3D scenes using WebGL and Three.js
+- react-dom for the web
+- react-native for mobile (iOS / Android) or desktop (Windows / macOS) applications
+- `@react-three/fiber` for 3D scenes using WebGL and Three.js
 
 Every platform has its own “primitives”, the set of built-in elements we use to create our UI. On the web, the primitives are HTML elements like `<div>` and `<p>` and `<button>`. By contrast, React Native doesn't have divs, it has `Text` and `View` and `Pressable`. And things get even more wild with react-three-fiber, where the primitives are things like lights, geometries, materials, and cameras.
 
@@ -45,20 +37,8 @@ All of these platforms will use the same core React framework, which comes from 
 >
 > Here's another way to look at it:
 >
-> - When you right-click and
->
->   “View source”
->
->   , you view the HTML, a static document that describes what will be constructed.
-> - When you right-click and
->
->   “Inspect element”
->
->   , to open the
->
->   Elements
->
->   pane, you're interacting with the DOM. You can change attributes and watch the UI update in response.
+> - When you right-click and “View source”, you view the HTML, a static document that describes what will be constructed.
+> - When you right-click and “Inspect element”, to open the Elements pane, you're interacting with the DOM. You can change attributes and watch the UI update in response.
 >
 > When we use a tool like React, it works by interacting with the DOM via JavaScript. It'll create, update, and delete DOM elements as required.
 >
@@ -82,25 +62,22 @@ const element = React.createElement(
 2. The properties we want this element to have.
 3. The element's contents. We can omit this if the element should be empty.
 
-This function returns a “React element”. React elements are plain old JavaScript objects. If we inspect it with `console.log(element)`, we'll see something like this:
+This function returns a React element: an object that describes what should be rendered. Conceptually, its public information looks like this:
 
 ```js
 {
   type: "p",
   key: null,
-  ref: null,
   props: {
     id: 'hello',
     children: 'Hello World!',
-  },
-  _owner: null,
-  _store: { validated: false }
+  }
 }
 ```
 
 This JavaScript object is a *description* of a hypothetical paragraph tag, with an ID of `hello`, containing the text `"Hello World!"`. This information will be used to construct the *actual* paragraph we can see in-browser.
 
-Later in this course, we'll learn about `key` and `ref`. The final two properties, `_owner` and `_store`, are meant to be used internally by React, and can be safely ignored by us. *
+React elements should be treated as opaque and immutable. A logged element may include extra development-only or internal fields, and those details can change between releases. Application code should use JSX or `createElement` to construct elements rather than reading or editing their internal representation.
 
 > DOM hierarchy
 >
@@ -126,21 +103,9 @@ Later in this course, we'll learn about `key` and `ref`. The final two propertie
 >
 > The `<main>` element:
 >
-> - Has
->
->   <body>
->
->   as its parent.
-> - Has a single child, the
->
->   <p>
->
->   element.
-> - Has a single sibling,
->
->   <footer>
->
->   .
+> - Has `<body>` as its parent.
+> - Has a single child, the `<p>` element.
+> - Has a single sibling, `<footer>`.
 >
 > This hierarchy is a big part of the web. We reference it in CSS, when writing selectors like this:
 >
@@ -187,11 +152,11 @@ You can think of the `render` function as a machine that converts React elements
 
 With that DOM element created, it then adds it to the page at the specified root. In essence, this code takes a JavaScript-based description of some HTML, and uses it to produce real-world DOM nodes.
 
-This probably seems like a *very* complicated way to create a paragraph! But, as we'll learn throughout this course, the *real* magic happens when things change. ✨
+This is a complicated way to create a static paragraph. The model becomes useful when state changes and React must keep the DOM synchronized with a new element tree.
 
-> This changed recently!
+> Legacy root API
 >
-> If you've read other React tutorials, you might've seen something that looks like this:
+> Older React examples may use this API:
 >
 > ```js
 > import ReactDOM from 'react-dom';
@@ -202,15 +167,11 @@ This probably seems like a *very* complicated way to create a paragraph! But, as
 > );
 > ```
 >
-> This is how React applications were rendered in version 17 and earlier. Starting in version 18 (released in March 2022), the API was changed to the `createRoot` and `render` combo shown above.
->
-> In some of the videos in this course, you'll catch glimpses of this API, which were recorded before I had upgraded React to the latest version on this course platform.
+> React 17 and earlier used `ReactDOM.render`. New client-rendered applications should import `createRoot` from `react-dom/client`, create the root once, and call `root.render`.
 
 ## Build systems
 
-Video Summary
-
-There's something a bit curious about the playground we've been looking at, in this lesson: **There's no script tag!**
+The example HTML has no hand-written application `<script>` tag:
 
 ```html
 <html>
@@ -224,7 +185,7 @@ How exactly is our code running, when we don't have a `<script src="/index.js"><
 
 The thing to know about React is that it's used within a *build system*. The files we work with are inputs to this system.
 
-We can see this firsthand, by inspecting the HTML in the “Result” `<iframe>`:
+After a build, the browser receives HTML that references generated JavaScript assets. A simplified production document might look like this:
 
 ```html
 <!DOCTYPE html>
@@ -232,18 +193,9 @@ We can see this firsthand, by inspecting the HTML in the “Result” `<iframe>`
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width,initial-scale=1">
-    <title>Sandbox - Josh’s Course Platform</title>
-    <link rel="manifest" href="/manifest.json">
-    <link rel="shortcut icon" href="/favicon.ico">
-    <link rel="mask-icon" href="/csb-ios.svg" color="#fff">
-    <script src="/static/browserfs12/browserfs.min.js" type="text/javascript"></script>
-    <script>
-      (window.process = BrowserFS.BFSRequire('process')),
-        (window.Buffer = BrowserFS.BFSRequire('buffer').Buffer);
-    </script>
-    <link href="/static/js/babel.7.12.12.min.js" rel="prefetch" as="script">
-    <script charset="utf-8" src="/static/js/2.61b71a6f1.chunk.js"></script>
-    <script charset="utf-8" src="/static/js/6.147d49776.chunk.js"></script>
+    <title>React App</title>
+    <link rel="stylesheet" href="/assets/index-a1b2c3.css">
+    <script type="module" src="/assets/index-d4e5f6.js"></script>
   </head>
   <body>
     <div id="root">
@@ -253,26 +205,6 @@ We can see this firsthand, by inspecting the HTML in the “Result” `<iframe>`
 </html>
 ```
 
-The `index.js` file, along with the dependencies (React, React DOM), are bundled into cryptically-named files like `2.61b71a6f1.chunk.js`, and a `<script>` tag is dynamically injected into the HTML.
+The generated JavaScript bundle contains the application modules and runtime code needed by the browser. Build tools may transform JSX, bundle imports, split code into several files, and add content hashes to filenames for caching. The important point is that an active build process transforms the files we write.
 
-I don't expect you to understand what all of this markup is, or why it exists. The important thing to know, for now, is that there's an *active process* that transforms the files we write.
-
-If you haven't used other JS frameworks, this probably seems wildly overengineered to you. Why can't we add our code ourselves, using `<script>` tags, the way we do when working with jQuery and other libraries?
-
-There are a few reasons for this:
-
-- As we'll learn, JSX needs to be compiled into JS
-- It enables quality-of-life improvements, like being able to use bleeding-edge JS features
-- It's necessary for good performance, since React apps often have hundreds or even thousands of JS files that need to be bundled together.
-
-> Video skipped.
-
-We'll learn more about build systems in the [“Tools of the Trade” reference module](https://courses.joshwcomeau.com/joy-of-react/11-tools-of-the-trade).
-
-> About video summaries
->
-> Many of the videos in this course have text summaries available. You can show this summary by clicking the “Video Summary” button underneath the video.
->
-> **Please note, however:** Reading the summaries isn't really an adequate replacement for watching the videos. They're primarily intended to help with review, to remind yourself of what was covered in a video you watched earlier.
->
-> If you have prior React experience, and you think you might already know everything in a video, you can use the summaries as a way to quickly gauge if that's true. But in general, I'd suggest watching the videos. You can always increase the playback speed to go through them more quickly!
+The build step is useful because JSX must be transformed into JavaScript, package imports must be resolved, and production assets can be optimized, split, and hashed for caching. Modern browsers can load native modules directly, so bundling every file into one asset is not a requirement; the tool chooses an output strategy for the application and its deployment target.

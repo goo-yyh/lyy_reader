@@ -1,29 +1,26 @@
 # About This Project
 
-Source: https://courses.joshwcomeau.com/joy-of-react/project-wordle/01-introduction
-
 ![Project Wordle cover](../../images/03_project_wordle_01_cover.png)
 
-In the first two modules of this course, we've learned a lot about how React works, and how to use React state to create dynamic user interfaces. It's time to use those skills to build an app!
+This project combines React components, state, forms, iteration, and conditional styling in a simplified clone of the word game [Wordle](https://www.nytimes.com/games/wordle/index.html).
 
-In this first project, we'll create a clone of popular word game [Wordle](https://www.nytimes.com/games/wordle/index.html):
+## Game rules
 
-Video Summary
+The application chooses a five-letter English word. The player has six attempts, and each submitted five-letter guess receives per-letter feedback:
 
-- How Wordle works. I play a quick example game to demonstrate the rules of the game.
-- The core differences between the real game and our clone:
-  
-  - We'll use a proper text input under the game board instead of a visual keyboard. This is important for accessibility.
-  - In the real game, a new secret word is chosen every day, and shared amongst all players. In our version, the word is randomly selected on page load.
+- Green means the letter and position are both correct.
+- Yellow means the answer contains the letter in another position.
+- Gray means the answer does not contain another unused occurrence of that letter.
 
-> Video skipped.
+The player wins by finding the answer within six attempts and loses after the sixth incorrect guess.
 
-This project is a substantially larger and more in-depth challenge than the exercises we've seen throughout the course so far. This is where the rubber meets the road. It's time to see how to use our newfound skills in a real-world context!
+This version differs from the original game in two main ways:
 
-## Housekeeping
+- It provides a real text input below the board instead of requiring an on-screen keyboard. Native input supports hardware keyboards, input methods, and assistive technology.
+- The original publishes one shared answer each day; this project chooses an answer when the page loads.
 
-I'm eager for you to get started, but there's a little bit of housekeeping to go over first.
+## Project goals
 
-In the very next lesson, we'll talk about the different strategies you can use to approach this project with. This project provides you with several resources, and it's important to figure out how best to apply them!
+The finished application should accept and validate guesses, display a six-row board, evaluate repeated letters correctly, derive the win/loss state, and prevent further submissions after the game ends.
 
-Because this is the first project, we'll also cover some of the fundamentals around local development: downloading the source code, installing dependencies, and running a local dev server.
+The work is divided into five dependent exercises. Each step should leave the current behavior verifiable before the next responsibility is added.

@@ -1,216 +1,160 @@
-# Getting Started
+# Getting Started with Motion
 
-Source: https://courses.joshwcomeau.com/joy-of-react/07-framer-motion/02-framer-motion-basics
+Motion components render ordinary HTML or SVG elements with extra animation props. `motion.div` renders a `<div>`, `motion.button` renders a `<button>`, and both accept the normal attributes for those elements.
 
-Before we get to the dazzling layout animation stuff, I think it'll help if we start with a “Hello World” example. Let's talk about how to slide a DOM node around.
+## A state-driven animation
 
-Video Summary
-
-So our goal is to move a yellow ball whenever we click the button:
-
-Here's the setup we're working with:
+The following component moves a dot when the button is pressed:
 
 ```jsx
-import React from 'react';
+import { useState } from 'react';
+import { motion } from 'motion/react';
 
-function App() {
-  const [isEnabled, setIsEnabled] = React.useState(false);
+export default function MovingDot() {
+  const [moved, setMoved] = useState(false);
 
   return (
-    <>
-      <div className="yellow ball" />
-      <button onClick={() => setIsEnabled(!isEnabled)}>
-        Toggle
+    <section>
+      <div className="track">
+        <motion.div
+          className="dot"
+          initial={false}
+          animate={{ x: moved ? 120 : 0 }}
+          transition={{
+            type: 'spring',
+            stiffness: 320,
+            damping: 28,
+          }}
+        />
+      </div>
+
+      <button
+        type="button"
+        onClick={() => setMoved((current) => !current)}
+      >
+        Move dot
       </button>
-    </>
+    </section>
   );
 }
-
-export default App;
 ```
 
-When `isEnabled` is `true`, I want to move the ball down by 60 pixels.
+`animate` is a declarative target. React renders a new `x` target when `moved` changes, and Motion animates from the current visual value to that target.
 
-The first step is to import the `motion` utility:
+`x` is a transform shortcut. A number means pixels, so Motion applies the equivalent of `translateX(120px)` without changing document layout. Siblings still behave as if the dot occupies its original box.
 
-```jsx
-import { motion } from 'motion/react';
-```
+`initial={false}` disables an entrance animation. The dot starts at the current `animate` target and moves only after state changes.
 
-Then, we need to swap out the element we wish to animate with its `motion` counterpart. Instead of rendering a `<div>`, we'll render a `<motion.div>`:
+## Springs and tweens
 
-```jsx
-<motion.div className="yellow ball" />
-```
+Motion chooses useful defaults based on the property. Physical transforms such as `x` and `scale` commonly use springs, while properties such as opacity use duration-based easing.
 
-`motion.div` is a component that wraps around a primitive `<div>`. It does everything a `<div>` can do, and it'll forward along any attributes I set.
+A physics spring is controlled by:
 
-`motion` can wrap around any HTML tag. If I render a `<motion.button>`, it'll produce an HTML `<button>`.
-
-> Proxy magic
->
-> I thought originally that Motion had this huge index of every valid DOM node, hundreds of nearly-identical component wrappers. It turns out that they're doing something much more clever.
->
-> Using proxies (like we saw with Immer!), Motion is able to intercept the property accessor. It then passes the property along to the Motion component, and it uses that as the tag.
->
-> So, we never have to worry about whether Motion knows about some brand-new or obscure HTML tag. We can even use it with SVG tags!
-
-Motion wrapper components give us a couple of new super-powers. We can apply an animation with the `animate` prop:
-
-In our case, we want the ball to move up and down based on the `isEnabled` prop, and so we'll structure it like this:
+- `stiffness`: how strongly it accelerates toward the target.
+- `damping`: how strongly oscillation is resisted.
+- `mass`: how much inertia the value has.
 
 ```jsx
 <motion.div
-  className="example"
-  animate={{
-    y: isEnabled ? 0 : 60,
-  }}
-/>
-```
-
-When `isEnabled` is `false`, the ball moves down by 60px. Specifically, it'll apply a CSS transform, `translateY(60px)`.
-
-By default, Motion uses *spring physics.* This produces much more fluid, life-like animation compared to the Bézier curves we get with CSS transitions. The default animation is quite nice, but it's very springy, which might not be what we want.
-
-We can customize it using the `transition` property. For example, here's how we set it up to use a Bézier curve:
-
-```jsx
-<motion.div
-  className="example"
-  transition={{
-    type: 'tween',
-    ease: 'easeInOut',
-  }}
-  animate={{
-    y: isEnabled ? 0 : 60,
-  }}
-/>
-```
-
-Instead, though, I strongly recommend sticking with spring physics. We can customize the transition using the `stiffness` and `damping` properties:
-
-```jsx
-<motion.div
-  className="example"
+  animate={{ x: active ? 120 : 0 }}
   transition={{
     type: 'spring',
-    stiffness: 200,
-    damping: 25,
-  }}
-  animate={{
-    y: isEnabled ? 0 : 60,
+    stiffness: 240,
+    damping: 24,
+    mass: 0.8,
   }}
 />
 ```
 
-I realize these numbers probably seem totally random; you can start building an intuition for how spring physics work in my blog post, [A Friendly Introduction to Spring Physics](https://www.joshwcomeau.com/animation/a-friendly-introduction-to-spring-physics/).
-
-But yeah, we're just about done our “Hello World” implementation. There's just one more thing to mention.
-
-When the page first loads, our yellow ball slides down:
-
-This is because the `animate` prop includes an enter animation out-of-the-box. It animates to the initially-specified value.
-
-In many situations, this is actually a good thing, but it won't always be what we want. We can disable this with the `initial` prop:
+Use a tween when a fixed duration and easing curve are the design requirement:
 
 ```jsx
 <motion.div
-  initial={false}
-  className="example"
+  animate={{ opacity: visible ? 1 : 0 }}
   transition={{
     type: 'tween',
-    ease: 'easeInOut',
-  }}
-  animate={{
-    y: isEnabled ? 0 : 60,
+    duration: 0.2,
+    ease: 'easeOut',
   }}
 />
 ```
 
-This is the typical flow with Motion! We import our `motion` utility, swap out the DOM node(s) we want to animate for their `motion.x` counterparts, tweak the transition with the `transition` prop, and customize the animation. The `animate` prop is used when we have specific values, or we can use the `layout` prop, which will be discussed shortly.
+Avoid tuning every available parameter at once. For springs, start with stiffness and damping. Duration-based spring options such as `duration` and `bounce` are overridden when physics options such as stiffness, damping, or mass are supplied.
 
-> Video skipped.
+## Entrance, update, and exit
 
-You can start building an intuition for how spring physics work with my blog post, [A Friendly Introduction to Spring Physics](https://www.joshwcomeau.com/animation/a-friendly-introduction-to-spring-physics/). You can also learn more about the `motion` component in the [Motion docs](https://motion.dev/docs/react-motion-component).
+`initial` and `animate` describe how a component enters and updates:
 
-Here's the final code from the video above:
+```jsx
+<motion.article
+  initial={{ opacity: 0, y: 8 }}
+  animate={{ opacity: 1, y: 0 }}
+/>
+```
 
-> Breaking the big component rule?
->
-> Way back in Module 1, we learned about the [“big component rule”](https://courses.joshwcomeau.com/joy-of-react/01-fundamentals/03.02-basic-syntax): components have to start with a capital letter.
->
-> For example, this doesn't work:
->
-> ```jsx
-> function greeting() {
->   return <p>Hi there!</p>;
-> }
->
-> root.render(<greeting />);
-> ```
->
-> When this JSX gets compiled into JavaScript, it thinks `<greeting>` is a native HTML tag. As a result, it'll use a string, not a reference to our component:
->
-> ```js
-> root.render(React.createElement('greeting'));
-> ```
->
-> To fix this, our component has to start with a capital letter:
->
-> ```jsx
-> function Greeting() { ... }
->
-> root.render(<Greeting />);
-> // Compiles to:
-> // React.createElement(Greeting);
-> ```
->
-> There we go. Now, `Greeting` is a reference to our function.
->
-> But, hmm… The `motion` helper component doesn't have any capital letters! And somehow, it still compiles correctly:
->
-> ```jsx
-> root.render(<motion.div />);
-> // Compiles to:
-> // React.createElement(motion.div);
-> ```
->
-> The reason the “big component rule” exists is so that the compiler can tell whether we want to render a built-in tag like `<button>`, or a custom component like `Button`. **But this rule doesn't apply when our components are properties on an object.**
->
-> In HTML, tags aren't allowed to have periods in them. `<motion.div>` is not valid HTML syntax. And so the compiler doesn't *need* to rely on the capitalization; it knows right away that this has to be a component.
+React removes a component immediately, so an `exit` prop needs `AnimatePresence` to keep the node mounted long enough:
 
-> Motion + styled-components
+```jsx
+import { AnimatePresence, motion } from 'motion/react';
+
+<AnimatePresence>
+  {open && (
+    <motion.dialog
+      key="settings"
+      open
+      initial={{ opacity: 0, scale: 0.98 }}
+      animate={{ opacity: 1, scale: 1 }}
+      exit={{ opacity: 0, scale: 0.98 }}
+    >
+      Settings
+    </motion.dialog>
+  )}
+</AnimatePresence>
+```
+
+Direct children of `AnimatePresence` need stable, meaningful keys. An array index is not a stable identity for a reorderable collection.
+
+## Gesture states
+
+Gesture props temporarily override animated values and return to the current target afterward:
+
+```jsx
+<motion.button
+  type="button"
+  whileHover={{ scale: 1.03 }}
+  whileFocus={{ scale: 1.03 }}
+  whileTap={{ scale: 0.97 }}
 >
-> If you've used styled-components before, this API should look pretty familiar. We use helpers like `styled.div` or `styled.h1` to create mini React components with baked-in styles.
->
-> You might be wondering, how do we use these two tools together?
->
-> We can solve this problem using *composition:*
->
-> ```jsx
-> const RedButton = styled(motion.button)`
->   color: red;
-> `;
-> ```
->
-> `RedButton` will still render a `motion.button`, along with any styles declared.
->
-> In some cases, you may want to render a Motion component selectively, based on some prop. We can do that using the `as` prop:
->
-> ```jsx
-> function Button({ isAnimated, ...delegated }) {
->   return (
->     <RedButton
->       {...delegated}
->       as={isAnimated ? motion.button : 'button'}
->     >
->     </RedButton>
->   )
-> }
->
-> const RedButton = styled.button`
->   color: red;
-> `;
-> ```
->
-> If the `isAnimated` prop is truthy, `RedButton` will use a `motion.button` as the component to style. Otherwise, it’ll produce a plain `<button>`.
+  Save
+</motion.button>
+```
+
+Hover must not be the only way to reveal essential behavior. Include focus treatment for keyboard users, preserve the button’s semantic state, and ensure the interaction remains understandable when transforms are disabled.
+
+## Variants for named states
+
+Variants make repeated or coordinated states easier to read:
+
+```jsx
+const panel = {
+  closed: { opacity: 0, y: -8 },
+  open: { opacity: 1, y: 0 },
+};
+
+<motion.section
+  variants={panel}
+  initial={false}
+  animate={open ? 'open' : 'closed'}
+/>
+```
+
+Variant labels can propagate through descendant Motion components, which is useful for coordinated lists. Use them when names improve the state model; a single element with two values often needs only `animate`.
+
+## Performance boundaries
+
+Transforms and opacity usually avoid document reflow and are good first choices. Filters, large shadows, and large translucent layers can still be expensive to paint. Layout animation performs measurement and projection work, so test representative content and slower devices.
+
+Motion changes presentation; React should continue to own application state. Do not use animation callbacks as the only place where business state becomes correct.
+
+See the current [animation guide](https://motion.dev/docs/react-animation), [transition reference](https://motion.dev/docs/react-transitions), and [`AnimatePresence` reference](https://motion.dev/docs/react-animate-presence).

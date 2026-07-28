@@ -1,40 +1,14 @@
-# Border
+# 边框
 
-Source: https://courses.joshwcomeau.com/css-for-js/01-rendering-logic-1/06-border
+边框位于元素的内边距和外边距之间。与 padding、margin 不同，它带有明确的视觉样式。
 
-在 padding/border/margin 这个三件套里，border 有点特殊；不像另外两个，它带有视觉/装饰性的部分。
+每条边框都有三个组成部分：
 
-border 有三个专属样式：
+- `border-width`，例如 `1px`、`0.125rem` 或 `thin`
+- `border-style`，例如 `solid`、`dashed` 或 `dotted`
+- `border-color`，例如 `hotpink`、`transparent` 或 `currentColor`
 
-- Border width（例如
-  
-  3px
-  
-  ,
-  
-  1em
-  
-  ）
-- Border style（例如
-  
-  solid
-  
-  ,
-  
-  dotted
-  
-  ）
-- Border color（例如
-  
-  hotpink
-  
-  ,
-  
-  black
-  
-  ）
-
-它们可以组合成一个简写：
+简写可以同时设置三者：
 
 ```css
 .box {
@@ -42,150 +16,164 @@ border 有三个专属样式：
 }
 ```
 
-唯一必需的字段是 `border-style`。没有它，就不会显示边框！
+三个值可以按任意顺序书写，不过“宽度—样式—颜色”是最常见的惯例。
+
+## 默认值与简写行为
+
+`border-style` 的初始值是 `none`，所以只设置宽度和颜色不会产生可见边框：
 
 ```css
-.not-good {
-  /* 🙅‍♀️ Won't work – needs a style! */
-  border: 2px pink;
+.missing-style {
+  /* No visible border because border-style remains none. */
+  border-width: 2px;
+  border-color: hotpink;
 }
+```
 
-.good {
-  /* 🙆‍♀️ Will produce a black, 3px-thick border */
+如果只提供样式，省略的部分会使用默认值：
+
+```css
+.default-width-and-color {
+  /* medium solid currentColor */
   border: solid;
 }
 ```
 
-和 padding 一样，你可以用更具体的属性覆盖更宽泛的属性。这对于创建元素的多个“变体”很有用。
+默认宽度是 `medium`，默认颜色是 `currentColor`。
 
-```html
-<style>
-  .box {
-    width: 50px;
-    height: 50px;
-    border: 10px solid black;
-  }
-
-  .box.one {
-    border-color: deeppink;
-  }
-  .box.two {
-    border-color: gold;
-  }
-  .box.three {
-    border-color: turquoise;
-  }
-</style>
-
-<div class="box one"></div>
-<div class="box two"></div>
-<div class="box three"></div>
-```
-
-我们在 `.box` 类上指定了黑色边框，但每个盒子变体都会用自定义颜色覆盖它。
-
-（顺便说一下，如果你在想为什么选择器是 `.box.one` 而不是 `.one`，这是因为我喜欢它在语义上读起来的方式！`.box` 前缀并不是必须的，但它让意图更清楚。）
-
-**这里有个有趣事实：** 如果我们 *没有* 指定 border color，它会默认使用元素的文字颜色！看这个例子：
-
-```html
-<style>
-  .box {
-    /* No border color specified: */
-    border: 4px solid;
-  }
-  .box.one {
-    /* Specify the *text* color: */
-    color: hotpink;
-  }
-  
-  .box.two {
-    color: slateblue;
-  }
-</style>
-
-<div class="box one">One</div>
-<div class="box two">Two</div>
-<div class="box three">Three</div>
-```
-
-如果你想显式指定这种行为，可以使用特殊关键字 `currentColor`。
-
-`currentColor` 永远引用元素最终计算出的文字颜色（不管它是显式设置的，还是继承来的），而且它可以用在任何需要颜色的地方：
+与其他简写一样，`border` 会重置它所包含的属性：
 
 ```css
-.box {
-  color: hotpink;
-  border: 1px solid currentColor;
-  box-shadow: 2px 2px 2px currentColor;
+.card {
+  border-color: hotpink;
+  border: 2px solid;
 }
 ```
 
-## Border radius
+第二条声明会把颜色重置为默认的 `currentColor`，前面的粉色不再生效。`border` 简写还会把 `border-image` 重置掉，因此在扩展现有设计时要有意识地使用它。
 
-CSSWG? 发布过一份他们在 CSS 语言中犯过的 [错误列表](https://wiki.csswg.org/ideas/mistakes)。其中有一条是：
+可以单独设置某个物理方向或逻辑方向：
 
-> border-radius should have been corner-radius.
+```css
+.physical {
+  border-top: 4px solid tomato;
+}
 
-这个理由并不难理解；`border-radius` 属性会让元素圆角化，即使它根本没有 border！
+.logical {
+  border-block-start: 4px solid tomato;
+  border-inline-end-width: 8px;
+}
+```
 
-和 `padding` 一样，`border-radius` 可以为每个方向接受离散值。不过和 `padding` 不同，它关注的是具体的 *角*，而不是具体的边。来看几个例子：
+逻辑方向会跟随书写模式，物理方向则始终固定。
+
+## `currentColor`
+
+`currentColor` 指向元素的 `color` 计算值。借助它，装饰可以跟随文字颜色，而不必重复设计令牌：
+
+```html
+<style>
+  .message {
+    color: rebeccapurple;
+    border: 2px solid currentColor;
+    box-shadow: 0 3px 0 currentColor;
+  }
+
+  .message.warning {
+    color: darkorange;
+  }
+</style>
+
+<p class="message">Saved successfully.</p>
+<p class="message warning">Check this field.</p>
+```
+
+第二条消息只修改了 `color`，文字、边框和阴影就会一起改变。因为 `border-color` 默认就是 `currentColor`，写成 `border: 2px solid` 也会得到相同的边框颜色。
+
+## 边框参与布局
+
+边框属于盒模型的一部分。使用 `content-box` 时，边框加在声明的内容尺寸之外；使用 `border-box` 时，边框包含在声明尺寸之内。
+
+`outline` 则不同：
+
+```css
+.button:focus-visible {
+  outline: 3px solid Highlight;
+  outline-offset: 3px;
+}
+```
+
+轮廓不占据布局空间，并且可以画在边框外侧，因此很适合作为焦点提示。不要在没有提供同等清晰替代方案的情况下移除浏览器焦点轮廓。
+
+## 圆角
+
+`border-radius` 会圆化边框盒，即使元素并没有可见边框：
 
 ```html
 <style>
   .box {
-    width: 100px;
-    height: 100px;
-    border: 4px solid hotpink;
-    border-radius: 25px;
+    width: 120px;
+    height: 80px;
+    background: hotpink;
+    border-radius: 16px;
   }
 </style>
 
 <div class="box"></div>
 ```
 
-```html
-<style>
-  .box {
-    width: 100px;
-    height: 100px;
-    border: 4px solid hotpink;
-    border-radius: 10px 10px 40px 40px;
-  }
-</style>
+一个值应用到四个角。四个值从左上角开始，按顺时针顺序应用：
 
-<div class="box"></div>
+```css
+.box {
+  border-radius: 8px 16px 32px 64px;
+}
 ```
 
-```html
-<style>
-  .box {
-    width: 100px;
-    height: 100px;
-    border: 4px solid hotpink;
-    border-top-left-radius: 8px;
-    border-top-right-radius: 16px;
-    border-bottom-right-radius: 32px;
-    border-bottom-left-radius: 64px;
-  }
-</style>
+它等价于：
 
-<div class="box"></div>
+```css
+.box {
+  border-top-left-radius: 8px;
+  border-top-right-radius: 16px;
+  border-bottom-right-radius: 32px;
+  border-bottom-left-radius: 64px;
+}
 ```
 
-你也可以使用百分比；50% 会把形状变成圆形或椭圆，因为每个角的半径都是总宽度/高度的 50%：
+两个值会交替应用到对角：第一个控制左上角和右下角，第二个控制右上角和左下角。
 
-```html
-<style>
-  .box {
-    width: 100px;
-    height: 100px;
-    border: 4px solid hotpink;
-    border-radius: 50%;
-  }
-</style>
+圆角也有逻辑属性。例如，`border-start-start-radius` 指向块起点边与行内起点边相交的那个角。
 
-<div class="box"></div>
+每个角的水平半径和垂直半径可以不同，斜杠用于分隔两组值：
+
+```css
+.ellipse-like {
+  border-radius: 50% / 30%;
+}
 ```
 
-`border-radius` 可以做出一些很花哨、很狂野的效果，我们会在 [课程后面](https://courses.joshwcomeau.com/css-for-js/09-little-big-details/02-radius) 学到更多。
+`border-radius: 50%` 会把正方形变成圆，把矩形变成椭圆。圆角会裁剪元素自身的背景和边框，却不会自动裁剪溢出的后代内容。只有确实需要裁剪这些内容时，才应添加合适的 `overflow` 值。
+
+## 练习
+
+说明下面规则在从左向右的横排文字中会生成怎样的边框：
+
+```css
+.badge {
+  color: royalblue;
+  border: solid;
+  border-inline-start-width: 8px;
+  border-radius: 12px 4px;
+}
+```
+
+换成从右向左的文字后，什么会改变？
+
+### 解答
+
+四边都是实线和皇家蓝色。三边使用默认的 `medium` 宽度，行内起点侧宽度为 8px。
+
+左上角和右下角半径是 12px；右上角和左下角半径是 4px。
+
+在从右向左的文字中，8px 的逻辑边框会从左侧移到右侧。`border-radius` 给出的物理圆角模式不会镜像；如果圆角也应跟随阅读方向，请改用逻辑圆角属性。

@@ -1,10 +1,8 @@
-# 儿童倡议
+# `children` Prop
 
-Source: https://courses.joshwcomeau.com/joy-of-react/01-fundamentals/03.04-children
+假设要构建一个自定义按钮组件。它的行为与普通 HTML 按钮相同，但使用红色背景和白色文字。
 
-假设我们在建立习俗 *button* 组件。 它应该看起来像一个普通的 HTML 按钮,但它应当有一个红色背景和白色文本。
-
-我们可以这样写:
+一种写法是：
 
 ```jsx
 function RedButton({ contents }) {
@@ -21,7 +19,7 @@ function RedButton({ contents }) {
 }
 ```
 
-...然后我们用它像这样:
+调用时把按钮内容放在 `contents` prop 中：
 
 ```jsx
 root.render(
@@ -29,7 +27,7 @@ root.render(
 );
 ```
 
-这工作... 但感觉有点好笑,不是吗? 这和我们如何使用典型的 HTML 按钮,将内容放在打开和关闭标记之间:
+这能正常工作，却与普通 HTML 按钮的写法差异很大。HTML 通常把内容放在开始标签与结束标签之间：
 
 ```html
 <button>
@@ -37,7 +35,7 @@ root.render(
 </button>
 ```
 
-做为合成糖? React 让我们用我们的定制组件做同样的事情:
+React 提供了一项语法糖，让自定义组件也可以采用相同形式：
 
 ```jsx
 root.render(
@@ -47,7 +45,7 @@ root.render(
 );
 ```
 
-当我们这样做, 我们可以通过 `children` 道具 :
+组件通过 `children` prop 读取标签之间的内容：
 
 ```jsx
 function RedButton({ children }) {
@@ -64,11 +62,11 @@ function RedButton({ children }) {
 }
 ```
 
-这是一个高质量的 生活的东西 React 为我们做。 当我们传递的东西 在开放和关闭标签之间, React 自动向我们提供该值 `children`.
+当调用者在组件的开始标签与结束标签之间传入内容时，React 会自动把它作为 `children` prop 交给组件。
 
-我们通过检查可以看到这一点 React 生成的元素 :
+查看生成的 React 元素可以观察到这一点：
 
-```html
+```jsx
 import React from 'react';
 
 const element = (
@@ -80,11 +78,11 @@ const element = (
 console.log(element);
 ```
 
-`children` 在道具方面是一种特殊价值,是“保留词”。
+在 prop 命名中，`children` 确实有约定好的特殊含义。
 
-**But it's not *那个* special.*"我认为很多新人 React 认为 `children` 与其它道具不同 事实上,这是完全相同的。
+**但它在数据层面并没有特殊类型。** 很多初学者以为 `children` 与其他 prop 完全不同，实际上 React 仍然只是把它放在 props 对象中。
 
-如果我们愿意,我们可以通过 `children` 在"传统"的方式。 它的clunky, 但结果是一样的:
+也可以像普通 prop 一样显式传递 `children`。这种写法不够自然，但结果相同：
 
 ```jsx
 // This element:
@@ -96,20 +94,19 @@ console.log(element);
 </div>
 ```
 
-所以,我们得到了一个特殊的 语法,使 JSX 感觉更像 HTML但从根本上来说, `children` 道具与任何其他道具相同. 没有什么特别或神奇的。
+因此，标签间语法只是为了让 JSX 更接近 HTML；从组件接收数据的角度看，`children` 与其他 prop 一样。
 
-> 如果两者兼有呢?
+> 两种形式同时出现会怎样？
 >
-> 如果我们通过了怎么办? *both* 儿童道具的形式?
+> 如果既写 `children` 属性，又在标签之间提供内容：
 >
-> 好吧,让我们试试:
->
-> ```html
+> ```jsx
 > import React from 'react';
 > import { createRoot } from 'react-dom/client';
 >
 > const element = (
 >   <div children="As an attribute">
+>     Between the brackets
 >   </div>
 > );
 >
@@ -119,9 +116,9 @@ console.log(element);
 > root.render(element);
 > ```
 >
-> 看来 React 选择优先排序 `children` 在打开/关闭标签之间传递。 这似乎是正确的呼唤我, 因为这是更常规的方式 设置元素的孩子。
+> React 会优先使用开始标签与结束标签之间的内容，因为这是更常见的 children 写法。
 >
-> 为了了解这里发生的情况,让我们考虑一下汇编的内容 JavaScript 在这种情况下,代码会看起来像:
+> 编译后的 JavaScript 能更清楚地展示两份数据是如何传入的：
 >
 > ```js
 > const element = React.createElement(
@@ -133,4 +130,4 @@ console.log(element);
 > );
 > ```
 >
-> 那个 `createElement` 函数接收两组孩子,以及 React 决定优先 在一个括号之间。 Discord 用户 西奥找到了 [specific point](https://github.com/facebook/react/blob/main/packages/react/src/jsx/ReactJSXElement.js#L687) 输入 React做决定的源代码。
+> `createElement` 同时收到属性对象中的 `children` 与第三个参数中的 children，React 最终选择标签间的内容。可以在 [React 源码的对应位置](https://github.com/facebook/react/blob/main/packages/react/src/jsx/ReactJSXElement.js#L687)查看这一行为。

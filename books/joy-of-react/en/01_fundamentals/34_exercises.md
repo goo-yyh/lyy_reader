@@ -1,10 +1,8 @@
 # Exercises
 
-Source: https://courses.joshwcomeau.com/joy-of-react/01-fundamentals/09.02-styling-exercises
-
 ## Sidenote types
 
-On this course platform, I have 4 different “types” of Sidenote components, depending on the status of the thing happening:
+This `Sidenote` component supports four semantic variants:
 
 > This is type=“notice”
 >
@@ -42,26 +40,16 @@ In this exercise, you'll implement this pattern using CSS Modules. **All of the 
 
 **Acceptance Criteria:**
 
-- All sidenotes should have the
-  
-  wrapper
-  
-  class applied.
-- The
-  
-  type
-  
-  property of the Sidenote should apply an additional class, which changes the color of the background and border.
+- All sidenotes should have the wrapper class applied.
+- The type property of the Sidenote should apply an additional class, which changes the color of the background and border.
 
 > Never rely on color alone
 >
 > In this exercise, we're using color to distinguish between the different types. **This is insufficient,** because folks who are colorblind can't always differentiate between the colors. In a real application, we'd want a secondary indicator.
 >
-> On my course platform, I use different icons, like the ⚠ icon in this warning. We're skipping it in this exercise to keep things focused on the lesson at hand.
+> A production version should pair each color with a label or icon, such as ⚠ for warnings. This exercise focuses only on the dynamic class-name mechanism.
 
 **Solution:**
-
-Video Summary
 
 To keep things simple, I like to structure things so that the name of the `type` (eg. “notice”) is identical to its corresponding CSS class (eg. `.notice`). That way, I don't have to map the type onto a particular class, I can use the raw value.
 
@@ -92,8 +80,6 @@ The thing that matters is the order of the **definitions in the stylesheet.** Th
 
 This isn't a weird “CSS Modules” thing, this is how it works in CSS.
 
-> Video skipped.
-
 > Solution code
 >
 
@@ -115,7 +101,7 @@ This isn't a weird “CSS Modules” thing, this is how it works in CSS.
 
 > When to use square brackets?
 >
-> In the video above, I mention that we need to make sure to write `styles[type]` and not `styles.type`. But what exactly is the difference? When do we use the dot, and when do we use square brackets?
+> In the example above, I mention that we need to make sure to write `styles[type]` and not `styles.type`. But what exactly is the difference? When do we use the dot, and when do we use square brackets?
 >
 
 >
@@ -131,7 +117,7 @@ This isn't a weird “CSS Modules” thing, this is how it works in CSS.
 > };
 >
 > console.log(messages['warning']); // 'Watch out!'
-> console.log(messages['success']); // 'Yay'
+> console.log(messages['success']); // 'Yay!'
 > console.log(messages['err' + 'or']); // 'Something went wrong!'
 >
 > console.log(messages['type']); // undefined

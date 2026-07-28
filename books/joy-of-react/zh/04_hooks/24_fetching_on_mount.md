@@ -1,41 +1,31 @@
-# 在挂载中获取
+# 挂载时获取数据
 
-Source: https://courses.joshwcomeau.com/joy-of-react/03-hooks/07.02-fetching-on-mount
+上一节介绍了如何响应表单提交等事件来发起网络请求。但有些数据是首屏内容的一部分，需要在组件一出现时就开始获取。
 
-在上一节课中,我们看到如何针对一个事件提出网络请求,就像提交表格一样. 但是如果我们需要 获取数据 充斥 *initial* 风景?
+假设我们正在开发一个天气应用，希望立即显示用户所在地区的当前气温：
 
-例如,让我们假设我们正在建立一个天气应用软件. 我们要向用户显示当前温度所在区域:
+![显示当前气温为 15 摄氏度的页面截图](../../images/04_hooks_24_01_screenshot_showing_that_the_current_temperature_is_15_degrees_celsius.png)
 
-![Screenshot showing that the current temperature is 15 degrees celsius](../../images/04_hooks_24_01_screenshot_showing_that_the_current_temperature_is_15_degrees_celsius.png)
+“在挂载时请求一次数据”听起来只是把请求从事件处理函数移到了组件初始化阶段，实际却会引出不少问题。
 
-我们要显示温度 *immediately*,当组件上架时。
+首先，实现方式本身就有细节需要处理。我们通常会在 `useEffect` 中发起请求，但在 Effect 里使用 async/await 有一个常见陷阱，后面的[相关课程](../12_javascript_primer/18_async_await.md)会专门说明。
 
-**This is a surprisingly thorny problem.** 这似乎有点不同, 继续 *mount* 而不是获取上 *event*但它打开了一大罐蠕虫。
+其次，要把它做成可靠的生产方案，还要考虑许多问题，例如：
 
-首先,人类基因组学很棘手。 为了上山 我们一般会使用 `useEffect` 钩子,但有的用Aync/await 在一个效果(覆盖在一种 [upcoming lesson](https://courses.joshwcomeau.com/joy-of-react/03-hooks/07.04-async-await)).
+- 缓存响应，让应用中的多个组件能够复用同一份数据。
+- 在合适的时机重新验证数据，避免界面长期显示过期内容。
 
-而且,如果我们想以稳健,生产准备的方式解决这个问题, *all sorts* 需要我们关切的一些问题,包括:
+直接在 Effect 中取数，还必须处理竞态、取消、缓存、请求去重、重试和服务端渲染。框架数据加载器或 [TanStack Query](https://tanstack.com/query/latest)、[SWR](https://swr.vercel.app/) 这类维护中的客户端缓存工具，可以一致地处理其中许多问题。
 
-- 缓存
-  
-  反应可以被整个应用程序的多个组件重用。
-- 重新调整
-  
-  数据不会变得太僵硬
+![SWR 官网截图](../../images/04_hooks_24_02_screenshot_of_the_swr_homepage.png)
 
-这是一个兔子洞 我们可以迷路几天。
+下面以 SWR 为例，看看这类工具如何组织挂载取数。
 
-因此,使用工具帮助这些东西成为了社区的标准. 那个 [React docs](https://react.dev/learn/synchronizing-with-effects),* 例如,建议使用类似 [React Query](https://tanstack.com/query/v4/?from=reactQueryV3&original=https://react-query-v3.tanstack.com/) 或 [SWR](https://swr.vercel.app/)事实上,在这个课程平台上,我用SWR来解决所有这些难题!
+## 初识 SWR
 
-![Screenshot of the SWR homepage](../../images/04_hooks_24_02_screenshot_of_the_swr_homepage.png)
+先看一个最小 SWR 实现，代码后会逐步解释：
 
-让我们看看它是如何工作的。
-
-## 介绍给 SWR
-
-这是MVP吗? 执行。 随便摸摸看 我们再看看下面的工作方式
-
-```html
+```jsx
 import React from 'react';
 import useSWR from 'swr';
 
@@ -45,15 +35,15 @@ const ENDPOINT =
 async function fetcher(endpoint) {
   const response = await fetch(endpoint);
   const json = await response.json();
-  
+
   return json;
 }
 
 function App() {
   const { data, error } = useSWR(ENDPOINT, fetcher);
-  
+
   console.log(data, error);
-  
+
   return (
     <p>
       Current temperature:
@@ -69,36 +59,30 @@ function App() {
 export default App;
 ```
 
-> 什么语法?
+> `?.` 是什么语法？
 >
-> 此代码使用 **optional chaining operator** (`?.`). 你可以从我这里学到更多 [“Operator Lookup” tool](https://www.joshwcomeau.com/operator-lookup?match=optional-chaining).
+> 这是**可选链运算符**（optional chaining）。[MDN 可选链参考](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Operators/Optional_chaining)说明了它精确的短路行为。
 
-我们来查查密码:
-
-视频摘要
-
-在2号线上,我们输入 `useSWR` 来自库的函数 :
+首先，从库中导入 `useSWR`：
 
 ```jsx
 import useSWR from 'swr';
 ```
 
-这个是 [custom hook](https://courses.joshwcomeau.com/joy-of-react/03-hooks/06-custom-hooks)我认为,这是 *super cool*我们可以从本质上"借"他们的解决方案,并用一行代码执行它,从团队花费的数百/数千小时开发,战斗测试,以及在其中的延展中受益.
+`useSWR` 是一个[自定义 Hook](../04_hooks/20_custom_hooks.md)。使用成熟的自定义 Hook，可以把库作者反复验证过的数据请求逻辑接入自己的组件，而不必重新实现缓存、重新验证等基础设施。
 
-我们这样使用它:
+调用时需要传入两个参数：
 
 ```jsx
 const { data, error } = useSWR(ENDPOINT, fetcher);
 ```
 
-那个 `useSWR` 钩子需要两样东西:
+1. 一个唯一的键，通常就是要请求的接口地址。
+2. 一个 fetcher 函数，负责真正获取数据。
 
-1. 一个独特的密钥, 典型的终点 您想要请求
-2. 获取器函数
+需要注意，SWR 并不会替我们定义具体的网络请求。`fetch` 仍然由应用代码调用；SWR 负责决定**何时**调用 fetcher，以及如何缓存和管理它返回的结果。
 
-人们觉得,像SWR这样的图书馆 实际上是对我们网络的要求, **but this is a misconception.** 不管我们是否使用这样的图书馆,我们仍然是用手写取号的。 图书馆是 *agnostic* 在数据对比方面。 SWR决定何时执行请求,以及如何处理结果.
-
-获取器功能如下:
+这里的 fetcher 如下：
 
 ```jsx
 async function fetcher(endpoint) {
@@ -109,7 +93,7 @@ async function fetcher(endpoint) {
 }
 ```
 
-不管我们从我们那里回来 `fetcher` 函数将设置为 `data` 内置的变量。 在这种情况下, `json` 等于:
+fetcher 返回什么，`useSWR` 的 `data` 最终就会得到什么。在这个示例中，`json` 类似于：
 
 ```json
 {
@@ -118,43 +102,35 @@ async function fetcher(endpoint) {
 }
 ```
 
-("温"为随机值.
+其中的温度是随机生成的。
 
-在我们 `App` 组件,我们提取 `data` 和 `error` 从 `useSWR`,我们在渲染时使用这些变量。 若为 `data` 它意味着请求已经解决了 我们可以用它来显示温度
+`App` 从 `useSWR` 的返回值中取出 `data` 和 `error`，再根据它们渲染界面。请求成功后，`data` 中会出现温度数据，组件便可以显示它。
 
-何时 `useSWR` 调用我们的获取器函数, 它提供作为第 1 参数的密钥 。 举例来说,这看起来很傻, 当我们可以使用 `ENDPOINT` 但这个想法是 *fetcher functions are meant to be generic*我可以定义一个 `fetcher` 函数在“ helpers.js”文件中并用于 **every** 在应用程序中挂载网络请求。
+SWR 调用 fetcher 时，会把第一个参数中的键传给它。这个示例只有一个接口，直接读取 `ENDPOINT` 似乎也能工作，但接收 `endpoint` 能让 fetcher 保持通用。我们可以在 `helpers.js` 中定义一次，然后让应用中所有同类请求复用它。
 
-现在,这似乎是一个很大的麻烦。 如果我们仍然是提出网络请求的人,这个工具能提供什么好处?
+既然最终还是由我们自己调用 `fetch`，SWR 的价值在哪里？
 
-一个好处是“重新确认”。 在名字里是正确的, SWR代表 Stale While Revalidate。
+其中一个重要能力是**重新验证**（revalidation）。SWR 这个名字来自 *stale-while-revalidate*，也就是“使用旧数据的同时重新验证”。
 
-网络请求将在挂载时立即提出,以获取原始值,但将会 *repeated* 在某些战略时期, 使价值永远不会变得太陈旧。
+组件首次挂载时，SWR 会立即发起请求，取得初始值。之后，它还会在一些合适的时机再次请求，以免数据变得过于陈旧。
 
-例如,假设我们切换标签,我们花一些时间在另一个标签上. 当用户返回时, `useSWR` 将自动重复网络请求,以获取新值,让用户看到最新的温度。
+例如，用户切换到其他标签页，过一会儿再返回时，SWR 可以重新请求最新温度。如果数据已经变化，新结果会替换旧结果。
 
-这叫做 *revalidating*。如果数值已经改变,将立即替换旧值。
+重新请求尚未完成时，界面仍可继续显示缓存中的旧值。换句话说：**重新验证期间继续展示 stale 数据**。这一行为可以配置，SWR 还提供缓存等其他能力。
 
-然而,虽然这一请求尚待处理,但我们继续显示出旧的价值。 **The stale value is shown while revalidating.**
+## 加载与错误状态
 
-这种行为是习惯性的,所以我们可以调整它,满足我们的确切需要。 还有一些其他好处(如缓冲)。
+上面的最小实现还没有呈现加载状态和错误状态。下面补全这两部分。
 
-> 视频跳过 。
+### 加载状态
 
-## 装入和错误状态
-
-上面的MVP不包括加载或错误状态. 让我们看看如何与SWR一起执行.
-
-### 正在装入
-
-除提供 `data` 数值, `useSWR` 钩子还告诉我们请求是否正在装入 。 我们可以拔出 `isLoading` 键 :
+除了 `data`，`useSWR` 还会通过 `isLoading` 告诉我们初始请求是否仍在进行：
 
 ```jsx
 const { data, isLoading } = useSWR(ENDPOINT, fetcher);
 ```
 
-`isLoading` 是一个布尔值。 初始值为 `true`它翻转到 `false` 一旦获取请求完成。
-
-我们可以使用这个值 有条件地使装入UI像这样:
+在这个示例中，初始请求开始时 `isLoading` 为 `true`；请求结束后会变为 `false`。据此可以条件渲染加载界面：
 
 ```jsx
 function App() {
@@ -179,26 +155,24 @@ function App() {
 }
 ```
 
-### 错误
+### 错误状态
 
-为了模拟错误,我们可以在 `ENDPOINT`:
+为了模拟错误，可以给 `ENDPOINT` 添加查询参数：
 
 ```jsx
 const ENDPOINT =
   'https://jor-test-api.vercel.app/api/get-temperature?simulatedError=true';
 ```
 
-这将使服务器返回500 [status code 👀](https://courses.joshwcomeau.com/joy-of-react/10-javascript-primer/18-http-status-codes),而不是200个。 它还将归还以下JSON:
+服务器会返回 500 [状态码](../12_javascript_primer/21_http_status_codes.md)，而不是 200，同时返回下面的 JSON：
 
-```jsx
+```json
 {
   "error": "This request returns an error, because the “simulatedError” query parameter was specified."
 }
 ```
 
-然而,对水资源小组委员会来说,这些事情都不足以将这一点标为错误。
-
-**Remember: we manage the network request!** 我们 `fetcher` 函数负责检索数据,并将其传送给 SWR。 如果我们想把这算作一个错误,我们需要抛出它:
+不过，仅凭这些信息，SWR 不会自动把本次调用标记为失败。网络请求由我们编写的 fetcher 管理，因此也应由 fetcher 判断响应并抛出错误：
 
 ```jsx
 async function fetcher(endpoint) {
@@ -213,11 +187,11 @@ async function fetcher(endpoint) {
 }
 ```
 
-有了这个改变, `data` 将被取消定义, `error` 将是我们从服务器上得到的物体。
+对于这个示例 API，失败响应中没有 `ok: true`。因此修改后，失败时 `data` 为 `undefined`，`error` 则是服务器返回的对象。
 
-> 扔东西?
+> 为什么可以抛出一个对象？
 >
-> 这是传统的 JavaScript 投出一个 `Error`,像这样:
+> JavaScript 通常会抛出 `Error` 实例：
 >
 > ```jsx
 > if (!json.ok) {
@@ -225,7 +199,7 @@ async function fetcher(endpoint) {
 > }
 > ```
 >
-> 然而,在与SWR合作时,我宁愿扔出JSON对象.
+> `throw` 也允许抛出其他值，因此下面的写法在语法和运行时上同样有效：
 >
 > ```jsx
 > if (!json.ok) {
@@ -233,11 +207,11 @@ async function fetcher(endpoint) {
 > }
 > ```
 >
-> 这同样有效 这意味着 `error` 将是一个对象而不是一个 `Error` 举个例子 这样做比较容易,因为我可以访问与错误有关的数据。
+> 这样一来，SWR 返回的 `error` 就是原始 JSON 对象，可以直接读取其中的附加字段。实际项目中应保持错误结构一致，并确保调用方知道自己接收的是普通对象还是 `Error` 实例。
 
-最终执行如下,加载和错误表示:
+下面是同时包含加载、成功和错误状态的完整实现：
 
-```html
+```jsx
 import React from 'react';
 import useSWR from 'swr';
 

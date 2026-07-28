@@ -1,71 +1,65 @@
-# Color Manipulation
+# Color Manipulation with Filters
 
-Source: https://courses.joshwcomeau.com/css-for-js/09-little-big-details/01.01-color-manipulation
+Color filter functions transform every rendered pixel in an element, including text, borders, backgrounds, images, and descendants. This makes them useful for whole-element states, but too broad when only one CSS color should change.
 
-A good chunk of CSS filters manipulate color in some way.
+## Core functions
 
-If you've used image-editing software like Photoshop before, many of these filters will seem familiar.
-
-Here are some examples:
-
-These color-manipulating filters take a percentage. For example, `brightness` has a default value of `100%`, and we can either make it less bright or more bright:
-
-We can apply multiple filters to the same element by space-separating them:
+- `brightness(1)` keeps the original brightness; values below or above `1` darken or brighten it.
+- `contrast(1)` preserves contrast.
+- `saturate(1)` preserves saturation, while `grayscale(1)` removes all color.
+- `hue-rotate(60deg)` rotates hues around the color wheel.
+- `sepia(1)` applies the full sepia conversion.
 
 ```css
-.image {
-  filter:
-    brightness(120%)
-    contrast(110%)
-    grayscale(50%);
+.muted-preview {
+  filter: brightness(0.95) contrast(1.08) saturate(0.7);
 }
 ```
 
-These color-manipulation filters are often used on images, but they work with any DOM nodes!
+Percentages and numbers are equivalent for most of these functions: `120%` is the same as `1.2`. Values are not interchangeable across every function, so check the grammar of the specific function you use.
 
-In this example, we crank up the brightness on hover, using `transition` to animate the effect:
+## Interactive states
+
+Filters can adjust a gradient, image, and text together without reconstructing their individual colors:
 
 ```html
+<button class="action" type="button">Save changes</button>
+
 <style>
-  .btn {
-    /* background: linear-gradient(
-      to top,
-      hsl(260deg 80% 40%),
-      hsl(260deg 80% 50%)
-    ); */
-    transition: filter 600ms;
+  .action {
+    padding: 0.75rem 1rem;
+    border: 0;
+    border-radius: 0.5rem;
+    color: white;
+    background: linear-gradient(135deg, rebeccapurple, deeppink);
+    filter: brightness(1) saturate(1);
+    transition: filter 160ms ease-out;
   }
-  .btn:hover, .btn:focus {
-    transition: filter 250ms;
-    filter: brightness(150%);
+
+  .action:is(:hover, :focus-visible) {
+    filter: brightness(1.12) saturate(1.08);
+  }
+
+  .action:active {
+    filter: brightness(0.9) saturate(1);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .action {
+      transition: none;
+    }
   }
 </style>
-
-<button class="btn">
-  Push me
-</button>
 ```
 
-The effect is similar to animating `background-color`, but more flexible, since it works with gradients and background images as well.
-
-It can also be more performant, because `filter` is hardware-accelerated in some browsers*.
+Always preserve a visible keyboard focus indicator; a brightness change alone is easy to miss and may not satisfy focus-appearance requirements.
 
 ## Hue rotation
 
-The `hue-rotate` filter function is interesting: it shifts the color of every pixel in the element.
+`hue-rotate()` shifts the hue of each pixel while leaving alpha unchanged. A rotation of `60deg` moves a hue sixty degrees around the color wheel:
 
-When we hover over the button, let's mix in some more red:
+![Color wheel illustrating a sixty-degree hue rotation](../../images/10_little_big_details_03_01_color_wheel_showing_a_60_degree_increase.png)
 
-Our background gradient has a hue of `260deg`. Applying `hue-rotate(60deg)` increases the hue of all colours by 60deg, leading to a background gradient with a hue of 320deg.
+The operation works in a color matrix, so it does not behave exactly like selecting a new HSL hue. Complex artwork may also contain skin tones, brand colors, or status colors that should not rotate together. Use it for controlled decorative assets, and verify the complete result rather than assuming every pixel will remain meaningful.
 
-![Color wheel, showing a 60-degree increase](../../images/10_little_big_details_03_01_color_wheel_showing_a_60_degree_increase.png)
-
-> Color-rotated emoji
->
-> Google engineer Surma recently [shared a neat discovery](https://twitter.com/DasSurma/status/1420831971828195328) — The `hue-rotate` filter can be used to change the colors of emoji!
->
-> For example:
->
-
->
-> This is a neat trick, though it's worth remembering that every operating system (and some apps!) will have their own emoji set, and they won't always be the same color. You can use sites like [Emojipedia](https://emojipedia.org/star/) to see screenshots of the same emoji across different environments.
+Color filters do not replace accessibility testing. They can reduce contrast or erase distinctions that users rely on, so check every interactive state and never communicate status by filtered color alone.

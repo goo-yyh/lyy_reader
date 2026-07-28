@@ -1,108 +1,165 @@
 # Exercises
 
-Source: https://courses.joshwcomeau.com/joy-of-react/06-full-stack-react/07.01-rendering-strategies-exercises
+These exercises replace a local-file “hit counter” with production-safe behavior. A deployed application's source filesystem may be read-only, temporary, or isolated per instance. Correctness therefore requires durable storage and atomic updates.
 
-## Fixing our Hit Counter
+## Exercise 1: Build an atomic counter
 
-Earlier, we built a hit counter:
+Create a counter page with:
 
-Unfortunately, this hit counter has the same problem that our “Server Timestamp” has—it works fine in *development*, but gets frozen in time in *production*.
+- A Server Component that reads the current count.
+- A Server Action that increments the count.
+- A durable database or key-value service.
+- An atomic increment operation, not a read-modify-write sequence in application memory.
+- Validation and an accessible pending state.
+- Fresh UI after a successful mutation.
 
-Your mission is to update the code so that it works in production.
+Do not increment during render. React and Next.js may render, retry, prefetch, or revalidate work more than once. A render must remain free of writes.
 
-**Link to exercise code:**
+Start from this interface:
 
-- Download from Github
+```ts
+// src/data/counter.ts
+export async function readCount(): Promise<number> {
+  throw new Error('Not implemented');
+}
 
-No CodeSandbox link this time, sorry! You'll need to do this one locally, so that you can run a local build and serve in production.
+export async function incrementCount(): Promise<number> {
+  throw new Error('Not implemented');
+}
+```
 
-**Acceptance Criteria:**
+The storage implementation should make `incrementCount` atomic. For SQL, that usually means one statement similar to:
 
-- When running the
-  
-  production
-  
-  build (
-  
-  npm run build
-  
-  and then
-  
-  npm run start
-  
-  ), the hit counter should continue to function correctly, increasing by 1 for every page visit.
+```sql
+UPDATE counters
+SET value = value + 1
+WHERE name = 'visits'
+RETURNING value;
+```
 
-**Solution:**
+### Acceptance criteria
 
-> Video skipped.
+- Two simultaneous increments cannot overwrite each other.
+- Refreshing or prerendering the page does not increment the value.
+- A failed write produces an error state and does not claim success.
+- The application still works after restarting the server.
+- The production build passes.
 
-**Note:** We cover some new ground in this video, digging deeper into the `.next` directory and inspecting the build output. I suggest giving this one a watch even if you solved the exercise!
+## Solution
 
-> Solution code
->
+The exact database client varies, but the component boundary can remain stable:
 
->
-> ```jsx
-> // src/app/page.js
-> import React from 'react';
-> import {
->   readFile,
->   writeFile,
-> } from '../helpers/file-helpers';
->
-> const DATABASE_PATH = '/src/database.json';
->
-> export const dynamic = 'force-dynamic';
->
-> function Home() {
->   let { hits } = JSON.parse(
->     readFile(DATABASE_PATH)
->   );
->
->   hits += 1;
->
->   writeFile(
->     DATABASE_PATH,
->     JSON.stringify({ hits })
->   );
->
->   return (
->     <main>
->       <h1>Welcome!</h1>
->       <p>You are visitor number {hits}.</p>
->     </main>
->   );
-> }
->
-> export default Home;
-> ```
+```tsx
+// src/app/counter/actions.ts
+'use server';
 
-> Failed Vercel deploys
->
-> If you try to deploy this solution on Vercel, you'll wind up getting an error:
->
-> Error: ENOENT: no such file or directory, open '/var/task/src/database.json'
->
-> The error message tells us that the `src/database.json` file can't be opened because it doesn't exist. But hm, where did it go? Why doesn't it exist??
->
-> **Here's the problem:** To save time, Vercel doesn't automatically upload *all* of the files in our repository to the live server environment. It only uploads the files that it can tell are being used. It does this through a process known as *file tracing*.
->
-> In this situation, Vercel isn't smart enough to realize that the `/src/database.json` file is actually being used in production. And so, it doesn't get uploaded. When a user visits the page, the app tries to open a file that doesn't exist.
->
-> To solve this problem, we need to explicitly tell Next to include this `database.json` file with the deploy. We can do this by creating (or modifying) a `next.config.js` file, and adding the following configuration:
->
-> ```js
-> module.exports = {
->   outputFileTracingIncludes: {
->     '/*': ['./src/database.json'],
->   },
-> };
-> ```
->
-> `outputFileTracingIncludes` allows us to specify which files should be included on a route-by-route basis. Here, we're saying that the `'/src/database.json'` file should be made available for all routes (represented by the wildcard `/*`).
->
-> Essentially, we're telling Next: *Hey, this application requires this random JSON file, please upload it along with the compiled application during deployment.*
->
-> You can learn more about this configuration option [in the Next.js docs](https://nextjs.org/docs/app/api-reference/next-config-js/output).
->
-> Note that, as [mentioned earlier](https://courses.joshwcomeau.com/joy-of-react/06-full-stack-react/03.02-initial-exercises#production-woes), this hit counter won't *actually* work in production, because all uploaded files are read-only; we can't edit the `database.json` file. You'd need to store the # of hits in a real database.
+import { revalidatePath } from 'next/cache';
+import { incrementCount } from '@/data/counter';
+
+export async function incrementCounter() {
+  await incrementCount();
+  revalidatePath('/counter');
+}
+```
+
+```tsx
+// src/app/counter/increment-button.tsx
+'use client';
+
+import { useFormStatus } from 'react-dom';
+
+export default function IncrementButton() {
+  const { pending } = useFormStatus();
+
+  return (
+    <button type="submit" disabled={pending}>
+      {pending ? 'Incrementing…' : 'Increment'}
+    </button>
+  );
+}
+```
+
+```tsx
+// src/app/counter/page.tsx
+import { readCount } from '@/data/counter';
+import { incrementCounter } from './actions';
+import IncrementButton from './increment-button';
+
+export default async function CounterPage() {
+  const count = await readCount();
+
+  return (
+    <main>
+      <h1>Counter</h1>
+      <p aria-live="polite">Current value: {count}</p>
+
+      <form action={incrementCounter}>
+        <IncrementButton />
+      </form>
+    </main>
+  );
+}
+```
+
+`revalidatePath` invalidates framework output; it does not replace the database transaction. The storage layer remains responsible for atomicity and durability.
+
+If the project has Cache Components enabled, prefer cache tags close to the cached read:
+
+```ts
+// src/data/counter.ts
+import { cacheTag, updateTag } from 'next/cache';
+
+export async function readCount() {
+  'use cache';
+  cacheTag('counter');
+  return db.counter.read('visits');
+}
+
+export async function incrementCount() {
+  const value = await db.counter.increment('visits');
+  updateTag('counter');
+  return value;
+}
+```
+
+Use APIs supported by the installed Next.js version. The older caching model uses `revalidatePath` or `revalidateTag`; Cache Components also provides `updateTag` for read-your-own-writes behavior.
+
+## Exercise 2: Define “page view”
+
+An automatic hit counter is not merely a storage exercise. Decide which events count:
+
+- A direct document request?
+- A client-side navigation?
+- A prefetched route?
+- A browser refresh?
+- A bot or health check?
+- Repeated requests from the same session?
+
+Write a one-paragraph measurement contract, then design the event pipeline. A common shape is:
+
+```text
+browser event -> authenticated or rate-limited endpoint -> durable event store
+              -> aggregation job -> cached report
+```
+
+### Acceptance criteria
+
+- The event has an idempotency key so retries do not double-count.
+- The endpoint validates origin, payload, and rate limits.
+- Raw events and aggregated totals have a retention policy.
+- Analytics failure does not break the primary page.
+- The privacy implications are documented.
+
+This separation matters: an application counter is a transaction, while page-view analytics is an event-processing problem.
+
+## Exercise 3: Prove the deployment assumptions
+
+Run the production application with at least two server processes that share the same durable store:
+
+1. Start both processes on different ports.
+2. Send increments to both.
+3. Restart one process.
+4. Confirm that the total remains correct.
+5. Temporarily make the database unavailable and verify the error behavior.
+
+This test exposes designs that accidentally depend on one process's memory or filesystem.

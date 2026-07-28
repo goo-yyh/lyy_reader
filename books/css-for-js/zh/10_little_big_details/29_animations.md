@@ -1,25 +1,90 @@
-# 动画
+# 为裁剪路径制作动画
 
-Source: https://courses.joshwcomeau.com/css-for-js/09-little-big-details/08.01-animated-clip-path
+当结构兼容时，基本 `clip-path` 形状可以插值。对于 `polygon()`，起始与结束状态应包含数量相同、顺序对应的点。
 
-即使是一个静止的财产, `clip-path` 这很酷。 它可以使用动画 `transition` 或者键框动画更酷!
+```html
+<button class="shape-button" type="button">
+  <span class="shape-button__icon" aria-hidden="true"></span>
+  <span class="visually-hidden">Play</span>
+</button>
+```
 
-**Try focusing or hovering over this triangle** 要看到效果:
+```css
+.shape-button__icon {
+  display: block;
+  inline-size: 2rem;
+  aspect-ratio: 1;
+  background: currentColor;
+  clip-path: polygon(
+    10% 0%,
+    90% 50%,
+    90% 50%,
+    10% 100%
+  );
+  transition: clip-path 180ms ease-out;
+}
 
-为了 `transition` 工作,两者 `polygon` 定义的点数必须相同。 它通过内插每个点来发挥作用;在上述例子中,第一个点从(0%,100%)到(0%,50%),直接向上移动到可用高度的一半.
+.shape-button:hover .shape-button__icon,
+.shape-button:focus-visible .shape-button__icon {
+  clip-path: polygon(
+    0% 0%,
+    100% 0%,
+    100% 100%,
+    0% 100%
+  );
+}
+```
 
-如果您真的想要在两个元素之间以不同的点数进行激活,则需要在同一点上添加多个点来欺骗. 例如,这里介绍如何将四点的“停止”按钮转换成三点的“游戏”按钮:
+视觉上的三角形仍声明了四个点，只是中间两个位于同一位置。因此，它可以插值成四角正方形，而不必在过渡中增减点。
 
-最终状态仍然有4个点,但中间两个点位完全相同,因此似乎产生了3边形.
+点的顺序也要保持一致。如果一个多边形按顺时针前进，另一个却在不相关的角之间跳跃，中间形状就可能扭转并穿过自身。
 
-动画 `clip-paths` 为独特的微互动和动画解锁一吨有趣的选项.
+## 关键帧
 
-> 层层升级
->
-> 你可能注意到一些奇怪的事情: 我们正在改变 `clip-path` 但是我们已经设定 `will-change: transform`为什么不呢? `will-change: clip-path`?
->
-> 在Chrome(可能还有其他浏览器),设置 `will-change: transform` 将促进元素到自己的层次。 奇怪的是,设置 `will-change: clip-path` 没有同样的效果。 因此,需要在每个框架上涂上更大的表面面积.
->
-> 在我的传闻经历中 `will-change: transform` 似乎将平均油漆时间从~20ms减少到~0.5ms。
->
-> 顺便说一句,Chrome已经表示他们是 [working on implementing hardware acceleration for clip-path](https://developer.chrome.com/blog/hardware-accelerated-animations/).
+关键帧可以经过多个兼容轮廓：
+
+```css
+@keyframes pulse-shape {
+  0%,
+  100% {
+    clip-path: polygon(50% 0%, 100% 100%, 50% 82%, 0% 100%);
+  }
+
+  50% {
+    clip-path: polygon(50% 12%, 88% 88%, 50% 100%, 12% 88%);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .status-mark[data-active='true'] {
+    animation: pulse-shape 900ms ease-in-out infinite;
+  }
+}
+```
+
+在减少动态效果模式中，应保留有意义的最终形状或状态，但不执行重复插值。状态含义不能只靠移动传达。
+
+## 焦点与点击目标
+
+裁剪后的可见区域可能小于布局盒，外部部分不能作为可靠指针目标。应让语义按钮保持足够大，并裁剪装饰性子元素，而不是可聚焦元素。这样也能避免焦点轮廓被裁成同一个形状。
+
+## 性能
+
+动画裁剪的渲染路径取决于形状、浏览器、硬件、元素尺寸和周围效果。不要把 `will-change: transform` 当成无关的图层提升技巧；这种行为依赖引擎，可能增加内存消耗，却没有改善真实裁剪动画。
+
+如果性能分析表明预先准备确实有帮助，应提示真正变化的属性，并限制其生命周期：
+
+```css
+.shape-button__icon {
+  will-change: clip-path;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .shape-button__icon {
+    transition: none;
+    will-change: auto;
+  }
+}
+```
+
+对于小图标，`will-change` 可能完全没有必要。应在浏览器性能工具中测量绘制与合成工作；如果涉及很多元素，空闲时移除提示；帧时间不稳定时则优先简化形状或缩短动态效果。

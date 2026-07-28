@@ -1,8 +1,6 @@
 # Pseudo-elements
 
-Source: https://courses.joshwcomeau.com/css-for-js/00-recap/04.02-pseudo-elements
-
-Pseudo-elements are like pseudo-classes, but they don't target a specific state. Instead, they target "sub-elements" within an element.
+Pseudo-elements let a selector target a specific part of an element, such as its placeholder text, or style a generated box that does not require an extra HTML element.
 
 For example, we can style the placeholder text in a form input with `::placeholder`:
 
@@ -25,17 +23,13 @@ For example, we can style the placeholder text in a form input with `::placehold
 </label>
 ```
 
-In terms of syntax, pseudo-elements use two colons instead of one (`::`), though some pseudo-elements also support single-colon syntax.
+Pseudo-elements use two colons (`::`). A few older pseudo-elements also accept the legacy single-colon syntax for compatibility.
 
-If we stop and think about it, something pretty interesting is happening here. We haven't explicitly created a `<placeholder>` element, but by adding the `placeholder` attribute to the `<input>` tag, a pseudo-element is created.
-
-This is why they're called pseudo-*elements* — these selectors target elements in the DOM that we haven't explicitly created with HTML tags.
+`::placeholder` represents the placeholder text while it is visible. It does not create a node in the DOM, and JavaScript cannot select it as though it were an HTML element.
 
 > **Placeholders and accessibility**
 >
-> You may have heard that placeholders are bad for accessibility and shouldn't be used.
->
-> My personal opinion is that they're alright to use *when they're used properly*. The trouble is that many developers use them improperly.
+> Placeholder text may provide an example or formatting hint, but it must not replace a persistent `<label>`. It disappears after the user enters a value and is often rendered with reduced contrast. The example above keeps “Postal Code” as the label and uses the placeholder only to show the expected format.
 
 ## before and after
 
@@ -61,7 +55,7 @@ Here's an example:
 </p>
 ```
 
-These pseudo-elements are added **inside the element**, right before and after the element's content. We could rewrite the above example like so:
+These pseudo-elements generate boxes **inside the element**, before and after its content. The visual result can resemble adding spans:
 
 ```html
 <style>
@@ -77,13 +71,9 @@ These pseudo-elements are added **inside the element**, right before and after t
 </p>
 ```
 
-There is no significant difference in terms of performance between these two examples. `::before` and `::after` are really just secret spans, nothing more. It's syntactic sugar.
+The generated boxes are not DOM nodes and are not exact substitutes for spans. Their `content` may be exposed inconsistently by assistive technologies, so meaningful text and controls belong in HTML.
 
-In general, **we probably shouldn't use these two pseudo-elements.** In a vanilla HTML/CSS world, it can be helpful to "bundle" content in with a CSS selector. In the era of components, however, we have better ways of bundling content.
-
-There are also some accessibility concerns with `::before` and `::after`. Some will try to vocalize the `content`. Others will ignore them entirely. This inconsistency is problematic.
-
-That said, if the effect is entirely decorative (eg. colorful shapes), I believe it's fine to create them with an empty `content` string:
+They are well suited to decorative effects that do not carry information. In that case, use an empty `content` string:
 
 ```html
 <style>
@@ -102,3 +92,5 @@ That said, if the effect is entirely decorative (eg. colorful shapes), I believe
   This paragraph has a decorative circle.
 </p>
 ```
+
+Generated content should not be required to understand or operate the interface. The page should retain the same meaning if these decorative boxes are absent.

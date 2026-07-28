@@ -1,133 +1,108 @@
 # Easing Gradients
 
-Source: https://courses.joshwcomeau.com/css-for-js/09-little-big-details/05.04-easing-gradients
+A two-stop gradient changes at a constant spatial rate. Just as motion can accelerate and decelerate over time, a gradient can be made to change slowly in one region and quickly in another.
 
-Remember how [in Module 8](https://courses.joshwcomeau.com/css-for-js/08-animations/02-transitions#timing-functions), in the context of the CSS `transition` property, we talked about timing functions like linear and ease-out?
+![Diagram comparing a uniform color transition with a spatially eased transition](../../images/10_little_big_details_23_01_visualization_of_the_gradient_changing_colors.svg)
 
-Those timing functions refer to how a value should be interpolated *over time*. But those same functions can also refer to how to interpolate something **over space**.
+The start and end colors remain fixed; only the distribution of intermediate colors changes.
 
-Let's imagine we're moving a box by 100px over 10 seconds. In a linear timing function, it will move by 10px every second.
+## Why overlays reveal linear interpolation
 
-Now, let's imagine we're drawing a gradient from a hue of 0 degrees, to a hue of 40 degrees, over 10rem. In a linear timing function, the color changes by 4 degrees every rem.
+A simple transparent-to-dark overlay often forms a visible band because alpha increases at a constant rate. On a photo, the boundary between the almost-clear and visibly-dark regions can feel abrupt:
 
-![Visualization of the gradient changing colors](../../images/10_little_big_details_23_01_visualization_of_the_gradient_changing_colors.svg)
+![Two dog photos used to compare linear and eased overlay gradients](../../images/10_little_big_details_23_02_two_upside_down_dog_heads.jpg)
 
-But just like we can choose a different timing function for motion, we can also choose a different timing function for gradients!
-
-Here's what this looks like. Play around with the different options to get a feel for it:
-
-Timing Function
-
-linear (default)
-
-ease
-
-ease-in
-
-ease-out
-
-ease-in-out
-
-linear (default)
-
-No matter which timing function you choose, the start and end colors remain constant. We're adjusting how the two colors are mixed in-between.
-
-This turns the corner from "interesting" to "practical" when we apply it to an overlay gradient:
-
-![Two upside-down dog heads](../../images/10_little_big_details_23_02_two_upside_down_dog_heads.jpg)
-
-“
-
-Dogs From Above
-
-”
-
-Timing Function
-
-linear (default)
-
-ease-in-out
-
-ease-in
-
-ease-out
-
-ease
-
-linear (default)
-
-As with motion, a `linear` timing function produces an abrupt, artificial effect. When we apply `ease-in-out`, the gradient becomes smooth and organic. No more harsh line at the top!
-
-### Using easing gradients
-
-Unfortunately, easing gradients aren't a part of the CSS language yet (though there [is an active proposal for it!](https://github.com/w3c/csswg-drafts/issues/1332)).
-
-In the future, hopefully we'll be able to specify them as easily as this:
+Several intermediate stops can approximate an easing curve:
 
 ```css
-.box {
+.caption-overlay {
   background-image: linear-gradient(
     to bottom,
-    hsla(330, 100%, 45%, 1),
-    ease-in-out,
-    hsla(210, 100%, 45%, 1)
+    hsl(0deg 0% 0% / 0) 0%,
+    hsl(0deg 0% 0% / 0.02) 20%,
+    hsl(0deg 0% 0% / 0.08) 40%,
+    hsl(0deg 0% 0% / 0.2) 60%,
+    hsl(0deg 0% 0% / 0.45) 80%,
+    hsl(0deg 0% 0% / 0.8) 100%
   );
 }
 ```
 
-In the meantime, we'll use a tool that will simulate these timing functions by generating *a bunch* of color stops:
+The positions are evenly spaced, but alpha increases slowly at first and more rapidly near the end. This resembles an ease-in curve over space.
+
+## Color hints are a smaller adjustment
+
+A color hint moves the midpoint between two stops:
 
 ```css
-.box {
-  /* Simulated "ease-in-out": */
+.early-midpoint {
   background-image: linear-gradient(
-    to bottom,
-    hsl(330, 100%, 45.1%) 0%,
-    hsl(331, 89.25%, 47.36%) 8.1%,
-    hsl(330.53, 79.69%, 48.96%) 15.5%,
-    hsl(328.56, 70.89%, 49.96%) 22.5%,
-    hsl(324.94, 63.52%, 50.4%) 29%,
-    hsl(319.21, 54.99%, 50.3%) 35.3%,
-    hsl(310.39, 46.14%, 49.68%) 41.2%,
-    hsl(296.53, 39.12%, 49.7%) 47.1%,
-    hsl(280.63, 42.91%, 53.43%) 52.9%,
-    hsl(265.14, 47.59%, 56.84%) 58.8%,
-    hsl(250.13, 52.52%, 59.88%) 64.7%,
-    hsl(235.88, 59.2%, 60.91%) 71%,
-    hsl(225.81, 68.23%, 57.85%) 77.5%,
-    hsl(218.93, 74.97%, 54.21%) 84.5%,
-    hsl(213.89, 79.63%, 49.97%) 91.9%,
-    hsl(210, 100%, 45.1%) 100%
+    to right,
+    deeppink,
+    30%,
+    gold
   );
 }
 ```
 
-The tool I use is this [web-based tool by Andreas Larsen](https://larsenwork.com/easing-gradients/#editor). If you use PostCSS, there's a [plugin](https://github.com/larsenwork/postcss-easing-gradients) you can use as well.
+This is useful when one side should dominate, but a single hint does not describe an arbitrary easing curve. Use multiple explicit stops when the whole progression matters.
 
-![Screenshot of the linked tool](../../images/10_little_big_details_23_03_screenshot_of_the_linked_tool.png)
+## Build and inspect the stops
 
-It's a small detail, but upgrading to easing gradients can really make a product feel polished.
+For a reusable overlay:
 
-> A caveat with this tool
->
-> The tool produces a CSS snippet that looks like this:
->
-> ```css
-> .forNow {
->   linear-gradient(
->     ...
->   );
-> };
-> ```
->
-> Curiously, this snippet is incomplete. `linear-gradient` is a value, but it's missing the property!
->
-> Update it to use `background-image`:
->
-> ```css
-> .forNow {
->   background-image: linear-gradient(
->     ...
->   );
-> };
-> ```
+1. Choose the final opacity required for readable text.
+2. Sample an easing curve at several positions.
+3. Convert each sample to an alpha stop.
+4. Inspect the gradient over the lightest and busiest permitted images.
+5. Add or move stops only where a visible band remains.
+
+More stops are not automatically better. Six to ten well-placed stops are often enough for a smooth overlay, while dozens make the declaration difficult to maintain without a visible benefit.
+
+The overlay still needs contrast testing. Easing removes a harsh transition; it does not guarantee that the final background behind every glyph is dark enough.
+
+## Complete caption example
+
+```html
+<figure class="photo-card">
+  <div class="photo-card__image" role="img" aria-label="Abstract aerial landscape"></div>
+  <figcaption>Landscape from above</figcaption>
+</figure>
+
+<style>
+  .photo-card {
+    position: relative;
+    inline-size: min(30rem, 100%);
+    aspect-ratio: 3 / 2;
+    margin: 0;
+    overflow: hidden;
+    border-radius: 1rem;
+    color: white;
+    background: hsl(190deg 55% 35%);
+  }
+
+  .photo-card__image {
+    position: absolute;
+    inset: 0;
+    background:
+      radial-gradient(circle at 25% 30%, gold, transparent 18%),
+      linear-gradient(145deg, turquoise, royalblue 55%, rebeccapurple);
+  }
+
+  .photo-card figcaption {
+    position: absolute;
+    inset: auto 0 0;
+    padding: 5rem 1.25rem 1.25rem;
+    font: 700 1.4rem/1.2 system-ui;
+    background-image: linear-gradient(
+      to bottom,
+      hsl(0deg 0% 0% / 0) 0%,
+      hsl(0deg 0% 0% / 0.03) 22%,
+      hsl(0deg 0% 0% / 0.12) 44%,
+      hsl(0deg 0% 0% / 0.3) 66%,
+      hsl(0deg 0% 0% / 0.58) 84%,
+      hsl(0deg 0% 0% / 0.82) 100%
+    );
+  }
+</style>
+```

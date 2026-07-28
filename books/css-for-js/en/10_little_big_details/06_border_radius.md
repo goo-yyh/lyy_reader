@@ -1,109 +1,112 @@
 # Border Radius
 
-Source: https://courses.joshwcomeau.com/css-for-js/09-little-big-details/02-radius
+`border-radius` rounds each corner with a quarter ellipse. A corner can have different horizontal and vertical radii:
 
-As we've seen, the `border-radius` property lets us round the corners of our boxes:
+```html
+<article class="card"></article>
 
-Like so much in CSS, this property *appears* simple, but we've only seen the tip of the iceberg. We can do some pretty cool things with `border-radius`!
+<style>
+  .card {
+    inline-size: 18rem;
+    block-size: 9rem;
+    background: white;
+    border-start-start-radius: 2.5rem 1.25rem;
+  }
+</style>
+```
+
+![A corner shown as part of an ellipse](../../images/10_little_big_details_06_01_the_above_playground_with_a_visual_ellipse_to_show_the_corner.svg)
+
+The first radius extends along the horizontal axis; the second extends along the vertical axis. A single value such as `2rem` supplies both.
 
 ## Percentages
 
-Have you ever tried to use a percentage border-radius on a non-square element?
-
-The result is a bit funky:
-
-To understand what's going on here, we need to dig a bit deeper into how this property works.
-
-The `border-radius` property is actually a shorthand for 4 distinct CSS properties:
-
-- border-top-left-radius
-- border-top-right-radius
-- border-bottom-right-radius
-- border-bottom-left-radius
-
-Each of these properties accepts *two values*: the horizontal radius, and the vertical radius.
-
-Check out what happens if I pass two distinct values for the top-left corner:
-
-```html
-<style>
-  .card {
-    width: 300px;
-    height: 150px;
-    background: white;
-    border-top-left-radius: 40px 20px;
-  }
-</style>
-
-<article class="card"></article>
-```
-
-The first value is used as the horizontal radius for an ellipse. The second value is used as the vertical radius:
-
-![The above playground, with a visual ellipse to show the corner](../../images/10_little_big_details_06_01_the_above_playground_with_a_visual_ellipse_to_show_the_corner.svg)
-
-This is how `border-radius` works under-the-hood. When we pass a value like `32px`, that single value is used 8 times:
-
-![The above playground, with a visual ellipse to show the corner](../../images/10_little_big_details_06_02_the_above_playground_with_a_visual_ellipse_to_show_the_corner.svg)
-
-Here's where it gets weird: when we use a percentage, the horizontal radius will be based on the width, and the vertical radius will be based on the height.
-
-For example, here's the corner resulting from `border-radius: 25%`:
-
-![The above playground, with a visual ellipse to show the corner](../../images/10_little_big_details_06_03_the_above_playground_with_a_visual_ellipse_to_show_the_corner.svg)
-
-Here's how to think about it: the ellipse will be proportional to the element itself. If our element has a width of 300px and a height of 150px, it will have an aspect ratio of 2:1. When we use a single percentage value for `border-radius`, it produces an ellipse with the same aspect ratio.
-
-If we set `border-radius` to `50%`, something special happens.
-
-If the radius is 50%, that means the diameter is 100%. So we wind up with an ellipse that is the same width and height as the element itself. As a result, our shape becomes an ellipse:
-
-![The above playground, with a visual ellipse to show the corner](../../images/10_little_big_details_06_04_the_above_playground_with_a_visual_ellipse_to_show_the_corner.svg)
-
-## Full shorthand syntax
-
-So we've seen how `border-radius` actually takes 8 separate values: there are 4 corners, and each corner can specify a horizontal *and* vertical radius.
-
-We can pass all 8 values to the `border-radius` shorthand with our friend, the `/` delimiter:
+Horizontal percentages are resolved against the box width, while vertical percentages are resolved against its height. On a non-square box, equal percentages therefore create an ellipse rather than a circle:
 
 ```css
-.box {
-  border-radius: 10% 20% 30% 40% / 50% 60% 70% 80%;
+.portrait {
+  inline-size: 18rem;
+  block-size: 9rem;
+  border-radius: 50%;
 }
 ```
 
-The first 4 numbers are all *horizontal radiuses*. We specify them in clockwise order, starting from the top-left corner.
+At `50%`, the horizontal diameter spans the width and the vertical diameter spans the height, producing a full ellipse.
 
-The last 4 numbers are the *vertical radiuses*, also specified in clockwise order from the top-left.
+![A 50 percent radius turns a rectangle into an ellipse](../../images/10_little_big_details_06_04_the_above_playground_with_a_visual_ellipse_to_show_the_corner.svg)
 
-If only the first 4 numbers are provided, they're copied over to the last 4:
+Use a square aspect ratio when the result must be a circle:
 
 ```css
-.box {
-  /* These two declarations are equivalent: */
-  border-radius: 10% 20% 30% 40%;
-  border-radius: 10% 20% 30% 40% / 10% 20% 30% 40%;
+.avatar {
+  inline-size: 8rem;
+  aspect-ratio: 1;
+  border-radius: 50%;
 }
 ```
 
-And if only a single value is provided, it's copied over to all 8 values:
+For a pill whose length can change with its label, use a radius larger than the short side:
 
 ```css
-.box {
-  /* These two declarations are equivalent: */
-  border-radius: 100px;
-  border-radius: 100px 100px 100px 100px / 100px 100px 100px 100px;
+.pill {
+  padding: 0.5rem 1rem;
+  border-radius: 100vmax;
 }
 ```
 
-## Blobby shapes
+The browser scales radii down when adjacent radii would overlap. That normalization is why an extremely large value safely resolves to the largest possible rounded end.
 
-By using all 8 border-radius values, we can create some pretty nifty blobby shapes!
+## Shorthand syntax
 
-Check out [this neat tool by 9Elements](https://9elements.github.io/fancy-border-radius):
+Without a slash, one to four values assign corners clockwise using the same expansion rules as margin:
 
-By dragging the handles along the perimeter, we can customize the specific shape for our element. Once we have a value we're satisfied with, we can copy/paste the CSS into our application!
+```css
+.box {
+  /* top-left, top-right, bottom-right, bottom-left */
+  border-radius: 1rem 2rem 3rem 4rem;
+}
+```
 
-[Visit “Fancy Border Radius”](https://9elements.github.io/fancy-border-radius)
+A slash separates horizontal radii from vertical radii:
 
-(Unfortunately, this tool doesn't support keyboard interactions, and requires a pointer device to use.)
+```css
+.blob {
+  border-radius:
+    45% 55% 35% 65%
+    /
+    60% 35% 65% 40%;
+}
+```
+
+The four values on each side run clockwise from the top-left corner. This full syntax can create organic shapes, but it should remain decoration; do not make critical content or hit targets depend on an unpredictable silhouette.
+
+Logical corner properties adapt to writing mode:
+
+```css
+.callout {
+  border-start-start-radius: 1rem;
+  border-start-end-radius: 1rem;
+}
+```
+
+Use physical corner properties only when “top-left” is truly part of the artwork rather than the reading direction.
+
+## Clipping descendants
+
+The radius clips the element's own background and border, but an overflowing descendant can still paint outside the rounded corner. Clip it explicitly when the component requires that boundary:
+
+```css
+.media-card {
+  border-radius: 1rem;
+  overflow: clip;
+}
+
+.media-card img {
+  display: block;
+  inline-size: 100%;
+}
+```
+
+Clipping can also cut off shadows, focus rings, popovers, and positioned children. Apply it to the smallest wrapper that truly owns the visual crop, not automatically to every rounded container.
+
+Test large text, long labels, different writing modes, and nested backgrounds. The most reliable radius is the simplest value that preserves the component's content and interaction boundaries.

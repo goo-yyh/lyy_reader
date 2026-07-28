@@ -1,26 +1,22 @@
-# 基本语法
+# 组件的基本语法
 
-Source: https://courses.joshwcomeau.com/joy-of-react/01-fundamentals/03.02-basic-syntax
+了解完高层概念，下面开始看代码。
 
-好了,够了高层次的想法。 让我们看看一些代码!
+React 组件通常定义为 JavaScript 函数。也可以用 `class` 关键字定义组件，但这是旧式方案，现代 React 应用一般不再推荐。
 
-内 React,组件的定义为: JavaScript 函数。 也可以使用 `class` 关键词,尽管这被认为是 遗产的替代方案 在现代不推荐 React 应用。
+组件通常返回一个或多个 React 元素。
 
-通常情况下, React 组件返回一个或多个 React 元素。
+例如，`FriendlyGreeting` 组件会创建一个描述段落的 React 元素，并带有一些内联样式。这里只是为了简化示例；后面的[样式章节](../01_fundamentals/32_styling_in_react.md)会介绍 React 的其他样式方案。
 
-本部分, `FriendlyGreeting`创建 React 元素描述一段,带有一些内置样式。 简而言之,我们在这里使用内线风格;我们将更多地谈论 React富饶的生态系统 [in an upcoming lesson](https://courses.joshwcomeau.com/joy-of-react/01-fundamentals/09-styling).
+渲染组件的写法与渲染 HTML 标签相似。不同之处在于，我们写的是 `<FriendlyGreeting>`，而不是 `<div>` 或 `<h1>`。
 
-我们以同样的方式 使一个组成部分 HTML 标记。 而不是制作 `<div>` 或一个 `<h1>`,我们制造一个 `<FriendlyGreeting>`.
-
-> 箭头函数对传统函数
+> 箭头函数与传统函数
 >
-> 现代 JavaScript 支持两种不同的语法用于书写函数. 除了传统方式外, `function` 关键字,也可以使用“arrow 函数”。 如果你不熟悉箭头功能 请检查 JavaScript 入门课 [“Arrow Functions” 👀](https://courses.joshwcomeau.com/joy-of-react/10-javascript-primer/04-arrow-functions).
+> 现代 JavaScript 有两种常见函数语法：使用 `function` 关键字的传统函数，以及箭头函数。不熟悉箭头函数时，可以先阅读 JavaScript 入门模块的[“箭头函数”](../12_javascript_primer/05_arrow_functions.md)。
 >
-> 定义时应该使用哪种功能 React 组件? 简短的回答:无所谓. 他们的工作方式完全一样。
+> 定义 React 组件时应该使用哪一种？简短答案是：都可以，React 对它们的处理没有区别。
 >
-
->
-> 反之,这是我们的 React 使用箭头函数写入组件 :
+> 用箭头函数改写 `FriendlyGreeting`：
 >
 > ```jsx
 > const FriendlyGreeting = () => (
@@ -36,52 +32,46 @@ Source: https://courses.joshwcomeau.com/joy-of-react/01-fundamentals/03.02-basic
 > );
 > ```
 >
-> 在箭头函数方面有一些功能限制,比如没有自己的功能 *this* 价值,而不是对构建者友好。 但当它涉及到 React 这些限制都无关紧要。 箭头功能与传统功能一样有效.
+> 箭头函数没有自己的 `this`，也不适合作为构造函数，但这些限制不影响函数组件。
 >
-> 我个人更喜欢用传统功能 React 组件,似乎更常见。 但老实说这没什么区别
+> 选择哪种语法主要是风格问题。传统函数在组件代码中很常见，箭头函数同样完全有效；项目内部保持一致即可。
 
-## 大块块规则
+## 最重要的组件命名规则
 
-在创建组件时没有一吨规则,但有一个铁板: React 组件需要从 *Capital Letter*。这就是如何 JSX 编译器可以分辨我们是否在尝试内置 HTML 标签或自定义 React 组件。
+创建组件的规则并不多，但有一条必须遵守：React 组件名必须以**大写字母**开头。JSX 编译器通过首字母大小写判断我们要渲染的是原生 HTML 标签，还是自定义 React 组件。
 
-比如说,这里有两个 JSX 要素:
+例如：
 
 ```jsx
 const heading = <h1>Hello!</h1>
 const greeting = <FriendlyGreeting />
 ```
 
-......这里是这些相同的元素,被编译成 JavaScript:
+编译成 JavaScript 后：
 
 ```js
 const heading = React.createElement('h1', null, 'Hello!');
 const greeting = React.createElement(FriendlyGreeting, null);
 ```
 
-**A React element is a description of a thing we want to create.** 在某些情况下,我们希望建立一个 DOM 节点,像一个 `<h1>` 或一个 `<p>`。在其他情况下,我们希望创建一个 *component instance*.
+**React 元素是对目标对象的描述。** 有时它描述 `<h1>`、`<p>` 这样的 DOM 节点；有时它描述一个组件实例。
 
-我们传递的第一个论点 `React.createElement` 是我们要创造的东西的“类型”。 对于第一个元素,它是一个字符串(`"h1"`). 对于第二个元素,这是一个 *function!* 这是 `FriendlyGreeting`,而不是 `"FriendlyGreeting"`.
+传给 `React.createElement` 的第一个参数就是目标对象的“类型”。第一个元素传入字符串 `"h1"`，第二个元素传入函数 `FriendlyGreeting`，而不是字符串 `"FriendlyGreeting"`。
 
-公约是用PascalCase? 向所有人开放 React 组件名称,虽然技术上它只是第一个真正重要的字母. 我们 *could* 说吧 `Friendlygreeting`但更传统的是 `Friendly**G**reeting`.
+React 组件名通常使用 PascalCase。严格来说，只要首字母大写即可，但 `FriendlyGreeting` 比 `Friendlygreeting` 更符合社区约定，也更容易辨认单词边界。
 
-> 为什么它是基于字符外壳?
+> 为什么要依赖字母大小写？
 >
-> 乍一看,整个规则 感觉有点不必要的。 当然 React 能分辨出我们是否在试图 HTML 标记还是组件? 只有这么多的内置 HTML 标记,对不对?
+> 乍看之下，React 似乎可以直接维护一份 HTML 标签清单，从而自动判断某个名称是原生标签还是组件。
 >
-> 可悲的是,事情没有看起来那么简单...
->
-
->
-> 让我们假装"资本信"规则不存在,我们有以下 JSX 片断 :
+> 假设不存在“大写字母”规则：
 >
 > ```jsx
 > const element = <button />;
 > ```
 >
-> 如果此编译为内置 `<button>` HTML 标签? 或者,用户是否创建了 *component* 调用 `button`许多组件库毕竟有一个“按钮”组件!
+> 这究竟表示内置 `<button>` 元素，还是用户定义的 `button` 组件？组件库也经常提供自己的按钮组件。
 >
-> 好吧,也许我们可以有一个新的规则: **Components can't share names with HTML tags.** React 会有一个大列表 所有内置 HTML 标记,并被视为“保留词”。
+> 也许可以规定“组件不能与 HTML 标签同名”，但 HTML 规范仍会增加新标签。如果未来新增 `<carousel>`，所有已经使用同名组件的应用都可能突然出错。
 >
-> 这听起来不错,除了 事实,偶尔,我们得到一个新的 HTML 标记! 名单 HTML 标记不是用石头设置的。 想想有多少个 React 如果 W3C 的应用会中断吗 ? 决定明年创建新的 `<carousel>` 标记!
->
-> 归根结底,我觉得利用人物案很有道理 它让我们可以快速识别某个特定元素是否内置 HTML 标签或自定义组件。 我当然没有更好的主意了!
+> 通过大小写区分则没有这种冲突，而且读代码时一眼就能判断元素属于原生 HTML 还是自定义组件。

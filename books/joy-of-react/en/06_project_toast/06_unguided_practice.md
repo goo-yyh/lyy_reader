@@ -1,89 +1,84 @@
 # Unguided Practice
 
-Source: https://courses.joshwcomeau.com/joy-of-react/project-toast/06-whats-next
+Guided exercises teach a known path. Unguided practice asks you to define the goal, split the work, research unfamiliar APIs, and decide whether the result is correct. Both modes are necessary: use guidance to build a foundation, then apply that foundation to a problem whose solution is not already visible.
 
-At this point in the course, we've covered all of the “need-to-know” fundamentals for using React. The first 3 modules were all about the core syntax and features, and the 4th module shared some of the patterns and techniques I use in my real-world work.
+## Extend the Toast system
 
-There's plenty more stuff to cover, but I think it's time to get a bit of *unguided* practice.
+The current project is a strong base for deeper practice. Add one feature at a time and write acceptance criteria before implementation.
 
-In my blog post [“How To Learn Stuff Quickly”](https://www.joshwcomeau.com/blog/how-to-learn-stuff-quickly/), I share the following graph:
+### Lifecycle and queue behavior
 
-![graph shopwing a “guided” line starting high and sloping down, with an “unguided” line starting low and sloping up](../../images/06_project_toast_06_01_graph_shopwing_a_guided_line_starting_high_and_sloping_down_with_an_unguided_lin.png)
+- Automatically dismiss non-critical notifications after a configurable duration.
+- Pause the remaining duration while a Toast or its action has hover or keyboard focus.
+- Limit the visible stack and define what happens to overflow.
+- Deduplicate repeated messages without losing genuinely distinct events.
+- Preserve stable IDs and correct exit animations when items are removed.
 
-This graph shows my approach to learning over time. When I'm just starting out with a new language/framework/whatever, I seek out high-quality guided resources to teach me the fundamentals. As I get more comfortable, I start mixing in some unguided learning.
+Timers require cleanup. Store enough state to resume correctly instead of restarting an arbitrary full duration after every pause.
 
-“Guided” learning is where you're being explicitly guided by an instructor. Most of the content in this course counts as “guided” learning. By contrast, “unguided” learning is where you're setting *your own* goals, creating your own projects, and experimenting with the technology.
+### Actions and persistence
 
-Hopefully, the first few modules of this course have helped build a foundation. I think it's about time you start getting some practice on your own!
+- Add an “Undo” action whose consequence remains available somewhere persistent.
+- Keep errors visible until explicitly dismissed.
+- Provide a notification history panel.
+- Decide which events should use a polite announcement and which are urgent enough to interrupt.
 
-Let's look at some different options for getting unguided practice.
+Do not put an essential decision only inside a short-lived Toast. If the user must respond, use a persistent control or an alert dialog.
 
-## Extending from the course
+### Architecture and quality
 
-In this course, we've built a lot of things, across the various exercises and projects. Maybe you can extend them, adding new functionality?
+- Render the shelf through a portal so it is not clipped by an ancestor.
+- Replace several related state updates with a reducer and explicit events.
+- Split state and commands into separate Context values if profiling shows broad re-renders.
+- Add component tests for create, dismiss, Escape, repeated messages, and live-region markup.
+- Respect `prefers-reduced-motion` in enter and exit animations.
+- Verify the component with keyboard navigation and at least one screen reader.
 
-For example: in Module 2, we built a [gradient generator](https://courses.joshwcomeau.com/joy-of-react/02-state/06.02-state-exercises). This is essentially a “mini version” of the gradient generator [from my blog](https://www.joshwcomeau.com/gradient-generator/).
+Compare your implementation with a maintained primitive such as [Radix Toast](https://www.radix-ui.com/primitives/docs/components/toast). The goal is not to copy its source, but to discover requirements your first design overlooked.
 
-Could you extend the “Gradient generator” exercise to include some of the features found on my blog? Maybe:
+## Build a related component
 
-- Adding an
-  
-  angle
-  
-  number input that lets the user change the gradient's angle.
-- Including CSS output that lets the user copy the CSS snippet, to use the gradient in their code.
-- Implementing color modes or easing functions (if you want a challenge and are willing to do some research!).
+Choose a UI pattern that exercises one new skill:
 
-There are lots of exercises in this course that could be interesting to extend. Give it a shot!
+- an inline status banner that remains in document flow;
+- a progress notification for long-running work;
+- a confirmation dialog for destructive actions;
+- a command palette with focus management;
+- a tooltip that works with hover, focus, touch, and dismissal.
 
-## Building similar things
+Start from the relevant [WAI-ARIA Authoring Practices](https://www.w3.org/WAI/ARIA/apg/patterns/) when a documented pattern exists. Complex widgets require more than visual styling: keyboard interaction, focus ownership, labeling, and announcement behavior are part of the component contract.
 
-In this Toast component project, we went deep into a single UI component. Maybe you can do something similar for other UI components!
+## Build a small product
 
-[Radix Primitives](https://www.radix-ui.com/docs/primitives/overview/introduction) has a list of dozens of different UI components. Try to pick one at random, and see if you can implement it from scratch!
+Pick a problem you actually care about and keep the first version narrow. Examples include:
 
-You might not be able to—some of their components are quite complex—but I bet you'll learn a lot in the process regardless!
+- a reading queue with tags and local persistence;
+- a household inventory with low-stock notifications;
+- a practice tracker with weekly summaries;
+- a file-processing dashboard with progress and retry states.
 
-## Scratching your own itch
+Write three to five user-visible outcomes, implement the smallest end-to-end slice, and then use real interaction to decide what to improve. This exposes gaps that isolated exercises rarely reveal: data modeling, loading and error states, routing, persistence, accessibility, and deployment.
 
-In 2014, I was interested in learning D3, a data-visualization tool. I was also passionate about yoyoing.
+## A deliberate practice loop
 
-I [built a tool](https://github.com/joshwcomeau/CLYWmparison_blogembed) that allowed me to compare the width/diameter/weight of all yoyos from Caribou Lodge Yoyo Works, a Canadian yoyo manufacturer:
+1. Define observable acceptance criteria.
+2. Build the smallest version without looking for a complete solution.
+3. Record the exact point where progress stops.
+4. Research that specific concept using primary documentation.
+5. Finish the feature, then explain why the solution works.
+6. Rebuild the difficult part later without notes.
 
-Because I chose something I was genuinely interested in—yoyoing—I had *way* more motivation. When I got stuck on a bug, it gave me the determination to spend the time it took to get myself unstuck.*
+Difficulty is useful only when it produces feedback. If a problem is too large to diagnose, reduce it to one component, one state transition, or one browser behavior.
 
-There's something to be said for scratching your own itch, for building something that is personally relevant for you.
+## Starting a fresh React project
 
-One more example: A couple years ago, I got really into Beat Saber, a VR rhythm video game. I built my own level editor called [Beatmapper](https://beatmapper.app/):
+For a lightweight client-rendered project, Vite can scaffold the setup:
 
-Before this project, I knew almost nothing about 3D stuff, but I *really* wanted this project to exist. I got stuck on lots of hard problems, but I was motivated enough to see it through.
+```bash
+npm create vite@latest my-app -- --template react
+cd my-app
+npm install
+npm run dev
+```
 
-**What are your hobbies outside of coding?** Are there tools you *wish* existed? If you can find an idea that aligns with your passions, you'll be so much more motivated.
-
-If you can't think of anything, **how about for your friends/family?** Can you build anything to make their life easier or better? This can also be really motivating.
-
-## My recommendation
-
-**Here's what I suggest:** spend a bit of time trying one or more of these “unguided” ideas, before continuing on with the course.
-
-**Why now?** The next module, Module 5, is all about refining the things we've learned in the first 4 modules. I think the concepts in the next module will stick better if you spend some time solidifying what we've learned so far.
-
-Unguided practice is a great way to figure out where your weak spots are. You might realize pretty quickly that your understanding of effects is still pretty shaky. By getting some hands-on practice, you'll strengthen your understanding, and prepare you for the next module of the course.
-
-(Don't forget, you can review the content we've covered so far! Many students have told me that they've found it helpful to go through some of the more dense lessons several times.)
-
-**How much time should I spend on unguided practice?** That's up to you! I would commit to spending at least a couple of days. If it goes well, feel free to spend longer. 😄
-
-I'd also suggest reading my [“How To Learn Stuff Quickly” blog post](https://www.joshwcomeau.com/blog/how-to-learn-stuff-quickly/) in full — there are lots of other little tips and tricks in there, in terms of how to learn effectively!
-
-> Starting a new React project
->
-> Some of my “unguided practice” suggestions involve creating a brand-new React project from scratch. This isn't something we've explicitly seen how to do!
->
-> Later in the course, we cover all of this stuff (starting new projects, deploying, analyzing builds, etc) using Next.js. In the meantime, I suggest using a more lightweight tool.
->
-> The easiest way to get started is to use [CodeSandbox](https://codesandbox.io/s/). You can create a new React project, and it'll scaffold out everything you need.
->
-> You can also use a tool like Vite to bootstrap a new project on your local machine. Follow the instructions in their [“Getting Started” guide](https://vite.dev/guide/), choosing the “React” template.
->
-> If you run into any trouble or have questions, feel free to ask in Discord!
+Use a supported Node.js LTS release and follow the current [Vite getting-started guide](https://vite.dev/guide/). For applications that need routing, server rendering, or server data mutations, evaluate a React framework rather than assembling those capabilities ad hoc.

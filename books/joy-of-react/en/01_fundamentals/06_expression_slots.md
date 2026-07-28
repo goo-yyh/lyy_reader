@@ -1,35 +1,17 @@
 # Expression Slots
 
-Source: https://courses.joshwcomeau.com/joy-of-react/01-fundamentals/02.01-expression-slots
+Expression slots let JSX switch from literal text into JavaScript. They are the bridge between static markup and dynamic values.
 
-Video Summary
+## Core behavior
 
 - In JSX, the content we put between open/close tags is treated as a static string. If we try and reference a variable, it'll print the variable name itself, rather than the value it references.
-- We can create
-  
-  expression slots
-  
-  with curly brackets (
-  
-  {}
-  
-  ). Anything placed in-between curly brackets will be treated as pure JavaScript, instead of a string.
+- We can create expression slots with curly brackets (`{}`). Anything placed between the curly brackets is treated as JavaScript instead of a string.
 - There aren't a lot of rules when it comes to JSX. The compilation process doesn't check if it's even valid! It's the messenger; it forwards the content along to the pure JS output.
-- Because JSX turns into
-  
-  React.createElement()
-  
-  function calls, we'll get a JavaScript syntax error if we try and place a statement in that slot. It has to be an
-  
-  expression
-  
-  .
+- Because JSX turns into `React.createElement()` function calls, we'll get a JavaScript syntax error if we try and place a statement in that slot. It has to be an expression.
 
-> Video skipped.
+For more information about the difference between *statements* and *expressions*, check out the [“Statements Vs. Expressions” lesson 👀](../12_javascript_primer/03_statements_vs_expressions.md) from the JavaScript Primer module.
 
-For more information about the difference between *statements* and *expressions*, check out the [“Statements Vs. Expressions” lesson 👀](https://courses.joshwcomeau.com/joy-of-react/10-javascript-primer/02-statements-vs-expressions) from the JavaScript Primer module.
-
-Here's the sandbox from the video above:
+Here is the complete example:
 
 ## Comments in JSX
 

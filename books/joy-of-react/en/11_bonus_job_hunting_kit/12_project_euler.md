@@ -1,144 +1,73 @@
-# Project Euler
+# Challenge: Smallest Common Multiple
 
-Source: https://courses.joshwcomeau.com/joy-of-react/bonus-job-hunting-kit/05.04-euler
+Implement a function that returns the smallest positive integer divisible by every integer in an inclusive range.
 
-When it comes to front-end developer roles, *most* companies have realized that “Data Structures & Algorithms” questions aren't really relevant for the work we do on the job. Occasionally, however, you might run into these sorts of problems.
+For example, `smallestMultiple(1, 4)` is `12`, because 12 is divisible by 1, 2, 3, and 4.
 
-In this challenge, we're going to solve a problem from a site called [Project Euler](https://projecteuler.net/archives).
+## Acceptance criteria
 
-Project Euler is a list of math-focused programming challenges. They're intended primarily for people with a mathematics background. Specifically, we're going to do a modified version of [Problem 5](https://projecteuler.net/problem=5).
+- Accept two positive integers in either order.
+- Include both endpoints.
+- Return the mathematically smallest common multiple.
+- Reject zero, negative values, non-integers, and results beyond JavaScript's safe-integer range.
+- Avoid checking every candidate number one by one.
 
-Here's the prompt:
+## Hints
+
+1. The least common multiple of `a` and `b` is `a / gcd(a, b) * b`.
+2. Euclid's algorithm finds the greatest common divisor by repeatedly replacing `(a, b)` with `(b, a % b)`.
+3. Fold the range into one result: combine the current least common multiple with the next integer.
+
+## Reference solution
 
 ```js
-/*
-Create a function that takes two parameters, `rangeStart` and `rangeEnd`. The goal is to calculate the smallest possible value which is evenly divisible by all of the numbers between `rangeStart` and `rangeEnd` (inclusive).
+function greatestCommonDivisor(a, b) {
+  let left = a;
+  let right = b;
 
-For example:
-smallestMultiple(1, 4);
-  → 12
+  while (right !== 0) {
+    [left, right] = [right, left % right];
+  }
 
-The answer is 12 because that's the smallest number that can be evenly divisible by 1, 2, 3, and 4:
+  return left;
+}
 
-12 ÷ 1 = 12
-12 ÷ 2 = 6
-12 ÷ 3 = 4
-12 ÷ 4 = 3
-```
+function leastCommonMultiple(a, b) {
+  const result = (a / greatestCommonDivisor(a, b)) * b;
 
-## Difficulty
+  if (!Number.isSafeInteger(result)) {
+    throw new RangeError('Result exceeds the safe-integer range');
+  }
 
-Honestly, I'm not sure! It's a very different problem from the sorts of things we cover in the course. I'd say it's a “medium” difficulty problem *if* you're comfortable with JavaScript, and have some experience with math.
-
-## Rules
-
-- This playground comes with
-  
-  lodash
-  
-  installed, and you're also given the
-  
-  range function
-  
-  in a local
-  
-  /utils.js
-  
-  file. Aside from this, no third-party packages are allowed.
-- Feel free to google math questions.
-
-## Playground
-
-In the playground below, you'll find a mini test app, similar to the one used for [FizzBuzz](https://courses.joshwcomeau.com/joy-of-react/bonus-job-hunting-kit/03.01-fizz-buzz).
-
-The expected output for the provided test case is `2520`.
-
-For questions like these, there's often a focus on performance / efficiency, so if you're able to solve this problem, you should also consider any optimizations.
-
-> Infinite loops
->
-> As you work on your solution, you might introduce an infinite loop. This can happen if the playground reloads while your approach is only half finished.
->
-> To prevent the browser tab from crashing, this playground will automatically bail out if it detects that a loop as run more than 10,000 times. This should mean you can write code without worrying about infinite loops.
->
-> If you do run into any issues, you can [delete your saved snippet](https://courses.joshwcomeau.com/joy-of-react/delete-snippets).
-
-```html
-/*
-Create a function that takes two parameters, `rangeStart` and `rangeEnd`. The goal is to calculate the smallest possible value which is evenly divisible by all of the numbers between `rangeStart` and `rangeEnd` (inclusive).
-
-smallestMultiple(1, 10);
-  → 2520
-*/
+  return result;
+}
 
 function smallestMultiple(rangeStart, rangeEnd) {
-  // TODO
+  if (
+    !Number.isSafeInteger(rangeStart) ||
+    !Number.isSafeInteger(rangeEnd) ||
+    rangeStart < 1 ||
+    rangeEnd < 1
+  ) {
+    throw new TypeError('Range endpoints must be positive integers');
+  }
+
+  const start = Math.min(rangeStart, rangeEnd);
+  const end = Math.max(rangeStart, rangeEnd);
+  let result = 1;
+
+  for (let value = start; value <= end; value += 1) {
+    result = leastCommonMultiple(result, value);
+  }
+
+  return result;
 }
 
 export default smallestMultiple;
 ```
 
-> Hint
->
-> To solve this problem, we want to go through all of the numbers between 1 and infinity, one by one, checking to see if this particular number is our answer.
->
-> We can use a `while` loop to do this.
+If the range contains `n` integers, the loop runs `n` times. Euclid's algorithm is logarithmic in the values being combined, which is dramatically better than brute-force search for ordinary ranges.
 
-> Hint
->
-> For each number, we want to check if it can be divided by all of the values between `rangeStart` and `rangeEnd`.
->
-> You can use the `range` utility to create an array that includes all of the values in this range. Then, you can use the [.every() array method](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Array/every) to get a `true`/`false` answer to whether our main number is divisible by all of these values.
+## Edge cases and tests
 
-> Hint
->
-> In terms of performance optimizations, we want to make sure we aren't doing unnecessary calculations.
->
-> For example, suppose we're checking if our number is divisible by 1 through 4, and that the number in question is 10.
->
-> 10 is divisible by 1 and 2, but it's not divisible by 3. And so, we don't even have to check if it's divisible by 4. We know that 10 can't possibly be the answer, so we can skip the rest of the work.
-
-## My attempt
-
-> Video skipped.
-
-> Attempt code
->
-
->
-> ```js
-> import { range } from './utils';
->
-> /*
->   The `smallestMultiple` function should return the
->   lowest number that is evenly divisible by all of the
->   integers between `rangeStart` and `rangeEnd`.
-> */
-> function checkIfIndexIsAnswer(index, divisors) {
->   return divisors.every(
->     (rangeValue) => index % rangeValue === 0
->   );
-> }
->
-> function smallestMultiple(rangeStart, rangeEnd) {
->   // Start with 1, go up 1 by 1, checking if this
->   // number is the answer.
->   // For each number, check if it can be divided
->   // by all values between rangeStart and rangeEnd.
->   let index = rangeEnd;
->   let answer;
->   const divisors = range(rangeStart, rangeEnd + 1);
->
->   while (!answer) {
->     answer = checkIfIndexIsAnswer(index, divisors);
->
->     if (answer) {
->       return index;
->     } else {
->       index += 1;
->     }
->   }
-> }
->
-> export default smallestMultiple;
-> ```
+Check `smallestMultiple(1, 4) === 12`, `smallestMultiple(1, 10) === 2520`, `smallestMultiple(4, 1) === 12`, and `smallestMultiple(7, 7) === 7`. Confirm that `0`, `-2`, and `2.5` throw. Large exact results eventually exceed `Number.MAX_SAFE_INTEGER`; production code that needs them should use `BigInt` consistently rather than returning an imprecise number.

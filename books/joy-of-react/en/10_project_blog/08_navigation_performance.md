@@ -1,88 +1,84 @@
 # Navigation Performance
 
-Source: https://courses.joshwcomeau.com/joy-of-react/project-blog/05-navigation-perf
+Navigation speed is determined by more than server execution time. A client transition can include route discovery, prefetch policy, network latency, Server Component rendering, payload transfer, JavaScript loading, and hydration of interactive islands.
 
-Several students have noticed something a bit curious about the performance of our blog when deployed: the *initial* load is pretty quick, but *following links* can feel a bit sluggish:
+Start by identifying whether the destination is static or dynamic. The current Next.js [Link documentation](https://nextjs.org/docs/app/api-reference/components/link) defines different default prefetch behavior:
 
-In the previous lesson, we talked a bit about how this process works. When the user clicks to read one of our blog posts on the homepage, the client makes a request to the server, to fetch the content for that page. The server renders our page component, and sends a chunk of JS that React uses to re-render. This JS includes all of the MDX content for the requested blog post.
+- a static route is fully prefetched when its link enters the viewport;
+- a dynamic route is skipped or partially prefetched to its nearest `loading.tsx` boundary;
+- `prefetch={true}` requests the full route for either kind;
+- `prefetch={false}` disables both viewport and hover prefetching;
+- prefetching runs in production, not development.
 
-It doesn't take the server long to do this work; as we saw, it should only take a handful of milliseconds! And so, when we run the production build on our local machine, everything feels pretty snappy, even when throttling our network speeds.
+## Make known articles static
 
-But when we deploy to a service provider like Vercel or Netlify, things get noticeably slower. I believe the issue has to do with *cold starts*.
+When all posts are local files, the complete slug list is available during the build:
 
-Providers like Vercel/Netlify use a “serverless” architecture. If nobody's visited our site for a few minutes, it has to initialize our function, and that setup process can take a while. It isn't really an issue for popular sites with lots of traffic, but it's really noticeable on smaller projects.
+```tsx
+// src/app/[postSlug]/page.tsx
+export async function generateStaticParams() {
+  const posts = await getBlogPostList();
 
-**Fortunately, Discord user Olly found a solution.** We can tell Next to pre-fetch all of this MDX content when the user first visits the page.
+  return posts.map(({ slug }) => ({
+    postSlug: slug,
+  }));
+}
+```
 
-We do this by applying a new prop to the `<Link>` element:
+The ordinary link is then usually sufficient:
 
-```jsx
-import React from 'react';
+```tsx
 import Link from 'next/link';
 
-function BlogSummaryCard({
-  slug,
-  title,
-}) {
-  const href = `/${slug}`;
+export default function BlogSummaryCard({ slug, title }) {
+  return <Link href={`/${slug}`}>{title}</Link>;
+}
+```
+
+Do not add `prefetch={true}` reflexively. On a static route it usually duplicates the default intent. On a dynamic route it can improve click latency, but it also spends server, network, and client-cache resources on destinations the reader may never open.
+
+## Choose a policy for large lists
+
+For a short homepage, automatic viewport prefetch is generally reasonable. An archive with hundreds of links may need a more selective policy. Hover or focus activation is one option:
+
+```tsx
+'use client';
+
+import { useState } from 'react';
+import Link from 'next/link';
+
+export default function IntentPrefetchLink({ href, children }) {
+  const [active, setActive] = useState(false);
 
   return (
-    <Card className={styles.wrapper}>
-      <Link
-        prefetch={true}
-        href={href}
-        className={styles.title}
-      >
-        {title}
-      </Link>
-      {/* Other content trimmed out */}
-    </Card>
+    <Link
+      href={href}
+      prefetch={active ? null : false}
+      onMouseEnter={() => setActive(true)}
+      onFocus={() => setActive(true)}
+    >
+      {children}
+    </Link>
   );
 }
 ```
 
-The `prefetch` prop instructs Next to pre-emptively fetch the content for this link, and cache it. When the user goes to click on the link, the work has already been completed, and the transition is instantaneous:
+Including focus preserves the intent signal for keyboard users. On touch devices there is no hover, so this policy intentionally trades some navigation speed for lower background work.
 
-## Trade-offs
+## Dynamic routes need visible feedback
 
-You might be wondering: given that this `prefetch` prop makes the experience so much better, why isn't this the default value??
+If an article must render at request time, add a meaningful `loading.tsx` so Next.js can partially prefetch the route and show feedback immediately. Alternatively, use `useLinkStatus` for a subtle pending indicator attached to the link. Keep the current page interactive during the transition and avoid blocking the whole interface.
 
-In fact, it *used* to be the default value. When I recorded the solution for this blog, `prefetch` was set to `true` by default, and things felt much snappier!
+The Next.js guide to [Linking and Navigating](https://nextjs.org/docs/app/getting-started/linking-and-navigating) describes the current relationship among prerendering, partial prefetching, streaming, and client transitions.
 
-But nothing in life is free, and there are indeed some trade-offs to consider. Let's talk about them.
+## Diagnose before changing the policy
 
-### Stale pages
+Use a production build and inspect the network panel:
 
-One of the core assumptions with pre-fetching is that the user will quickly follow one of the pre-fetched links. But what if it takes them a while?
+1. Was a route payload requested before the click?
+2. Is the route classified as static or dynamic in build output and developer tools?
+3. Is latency in server response, payload transfer, JavaScript evaluation, or hydration?
+4. Does the destination import a large interactive component eagerly?
+5. Is the result different on a repeat visit with a warm cache?
 
-Suppose that someone visits our homepage, but then they switch tabs. They might not come back for hours, or days, or *weeks.* By then, we might have published significant changes to our blog post, but when the user clicks a link to the post, Next will use the stale cached value, and they'll see the content that was downloaded when they originally loaded the page.
-
-**To address this issue, Next added a time limit to cached pages.** The exact time limit depends on the pre-fetch strategy used:
-
-- The default value,
-  
-  null
-  
-  , only keeps the cache for 30 seconds.
-- true
-  
-  keeps the cache for 5 minutes.
-- false
-  
-  doesn't pre-fetch anything.
-
-And so, if you're building something where fresh data is super important (eg. an app that lets users view stock prices), you'll want to explicitly disable pre-fetching, to ensure that the data is 100% up-to-date.
-
-### Cost considerations
-
-The blog we've been working on only has 4 separate blog posts. What if we had 100 posts listed on the homepage?
-
-With `prefetch={true}`, the browser will make 100 separate requests for 100 chunks of JavaScript. This can eat up a lot of bandwidth, for users on limited network connections.
-
-It can also cost *us* more money. Providers like Vercel charge in part based on the amount of time spent executing serverless functions. When we pre-fetch all of the blog posts, we have to run 100 different serverless functions.
-
-The default pre-fetch behaviour fetches the "shell" for this route, and so it only has to make 1 request, no matter how many blog posts there are; each blog post uses the same layout / loading state, after all!*
-
-**And so, we can pick the pre-fetching value strategically.** For example, we can check the [prefers-reduced-data media query](https://developer.mozilla.org/en-US/docs/Web/CSS/@media/prefers-reduced-data) to see if users care more about data efficiency than speed. Or, we can choose which blog posts to pre-fetch (eg. the first 5 in the list), if we're concerned about our own hosting costs.
-
-Personally, I plan on using `prefetch={true}` as my default strategy, since it offers the best user experience, but I'll be keeping an eye on it, to make sure I'm not pre-fetching *too* much. Think of this as another tool in your toolbelt, a lever you can pull to tweak the experience!
+If the server is slow, profile content loading and MDX compilation. If the payload is large, reduce client boundaries and lazy-load noncritical widgets. If hydration is late, inspect the client bundle. If the route was never prefetched, fix the rendering or link policy. A provider-specific “cold start” is only one possible cause and should not be assumed without timing evidence.

@@ -1,7 +1,5 @@
 # Exercises
 
-Source: https://courses.joshwcomeau.com/joy-of-react/02-state/03.04-use-state-exercises
-
 ## Bastions and Basilisks Bug
 
 You're building an in-browser role-playing game, *Bastions and Basilisks*, but you've hit a snag! The wrong values are being shown to the user when their character levels up.
@@ -10,20 +8,10 @@ Your mission is to fix the bug.
 
 **Acceptance Criteria:**
 
-- When the “Level up” button is clicked, the
-  
-  alert
-  
-  that pops up should show the
-  
-  updated
-  
-  values for strength/dexterity/intelligence.
+- When the “Level up” button is clicked, the alert that pops up should show the updated values for strength/dexterity/intelligence.
 - For example, when clicking the button for the first time, “strength” should be displayed as 7, not 6.
 
 **Solution:**
-
-> Video skipped.
 
 > Solution code
 >

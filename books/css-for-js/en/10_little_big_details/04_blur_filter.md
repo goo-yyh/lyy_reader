@@ -1,83 +1,95 @@
 # Blur Filter
 
-Source: https://courses.joshwcomeau.com/css-for-js/09-little-big-details/01.02-blur-filter
+`blur()` applies a Gaussian blur to the rendered element. Its length controls the standard deviation: `blur(0)` is unchanged, and larger values spread the blur farther.
 
-One of the most useful CSS filters is `blur`. It applies a Gaussian blur to the selected element.
+## Crop soft edges
 
-Here's an example. **Try hovering or focusing the link to unblur the image:**
-
-Blurring can be a very expensive operation, even with hardware acceleration. Be sure to test your effect on low-end devices before trying this sort of thing!
-
-> Blurring is cosmetic
->
-> When we apply a blur to an image, we obfuscate it visually, but this is a purely cosmetic effect. If someone is using a screen reader, they'll be able to access the element, and won't have any idea that the content is meant to be concealed.
->
-> This can be a problem if the blurring serves a functional purpose. For example, if you're building a quiz game, and the answer is heavily blurred until the user submits their response.
->
-> In these cases, you'll need to use the `aria-hidden` attribute to hide the content from screen readers. You can remove the blur filter and the aria-hidden attribute at the same time for a consistent, parallel experience.
-
-The `blur` filter will lead to a soft, blurred edge. If you'd prefer a sharper edge, you can add `overflow: hidden` to the parent container:
+Blurred pixels can extend beyond an element's original border box. Put the effect in an overflow-clipping wrapper when the edge must remain sharp:
 
 ```html
-<style>
-  a {
-    /* Crop the blurred edge */
-    overflow: hidden;
-    /*
-      Move the border-radius up,
-      to preserve the sharp corner
-      as well
-    */
-    border-radius: 8px;
-  }
-</style>
-
-<a href="/">
-  <img
-    alt="A colourful busy street in Tokyo, Japan"
-    src="https://courses.joshwcomeau.com/cfj-mats/akihabara.jpg"
-  />
-</a>
-```
-
-## Blurred glow
-
-There are lots of cool things you can do with the blur filter, but I'm about to share one of my personal favourites. A design secret, if you will.
-
-> Video skipped.
-
-Here's the final result from the video:
-
-```html
-<style>
-  .wrapper {
-    position: relative;
-  }
-  .gradient {
-    position: relative;
-    width: 200px;
-    height: 200px;
-    border-radius: 50%;
-    background-image: linear-gradient(
-      deeppink,
-      red,
-      coral,
-      gold,
-      white
-    );
-  }
-  .blurry {
-    position: absolute;
-    filter: blur(20px);
-    transform: scale(1.3) translateX(10%) rotate(30deg);
-  }
-  .regular {
-    filter: drop-shadow(0px 0px 25px hsl(0deg 0% 0% / 0.3));
-  }
-</style>
-
-<div class="wrapper">
-  <div class="gradient blurry"></div>
-  <div class="gradient regular"></div>
+<div class="preview-frame">
+  <div class="preview-art" aria-hidden="true"></div>
 </div>
+
+<style>
+  .preview-frame {
+    inline-size: 16rem;
+    aspect-ratio: 4 / 3;
+    overflow: hidden;
+    border-radius: 0.75rem;
+  }
+
+  .preview-art {
+    inline-size: 100%;
+    block-size: 100%;
+    background:
+      radial-gradient(circle at 25% 30%, gold 0 8%, transparent 9%),
+      linear-gradient(135deg, deeppink, royalblue);
+    filter: blur(0.35rem);
+    transform: scale(1.04);
+  }
+</style>
 ```
+
+The slight scale keeps the blurred artwork from revealing a transparent seam at the wrapper edge.
+
+## Blur is not concealment
+
+A blur changes presentation only. The text, image, link, or answer remains available in the DOM and accessibility tree. Do not use CSS blur to protect private information or to represent content that is not yet available.
+
+For a disclosure or quiz answer, control the actual state with HTML and JavaScript. The `hidden` attribute removes unrevealed content from rendering and the accessibility tree:
+
+```html
+<button type="button" aria-controls="answer" aria-expanded="false">
+  Reveal answer
+</button>
+<p id="answer" hidden>Paris</p>
+
+<script>
+  const button = document.querySelector('[aria-controls="answer"]');
+  const answer = document.querySelector('#answer');
+
+  button.addEventListener('click', () => {
+    const willShow = answer.hidden;
+    answer.hidden = !willShow;
+    button.setAttribute('aria-expanded', String(willShow));
+  });
+</script>
+```
+
+## Create a blurred glow
+
+A blurred duplicate behind an opaque shape can create a soft glow. Mark the duplicate as decorative and keep it out of the interaction layer:
+
+```html
+<div class="orb">
+  <div class="orb__glow" aria-hidden="true"></div>
+  <div class="orb__face" aria-label="Decorative gradient orb"></div>
+</div>
+
+<style>
+  .orb {
+    position: relative;
+    isolation: isolate;
+    inline-size: 12rem;
+    aspect-ratio: 1;
+  }
+
+  .orb__glow,
+  .orb__face {
+    position: absolute;
+    inset: 0;
+    border-radius: 50%;
+    background: linear-gradient(135deg, deeppink, coral, gold);
+  }
+
+  .orb__glow {
+    z-index: -1;
+    filter: blur(1.5rem);
+    opacity: 0.65;
+    transform: scale(1.12);
+  }
+</style>
+```
+
+Large animated blurs are expensive. Keep the affected area bounded and prefer animating the glow's `opacity` or `transform` instead of its blur radius.

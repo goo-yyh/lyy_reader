@@ -1,38 +1,24 @@
 # 练习
 
-Source: https://courses.joshwcomeau.com/joy-of-react/01-fundamentals/06.03-iteration-exercises
+现在来做一些练习，巩固刚学到的知识。
 
-好吧,让我们去练习!
+## 头像选择
 
-## 神通选择
+下面这个应用会展示多个头像，供用户从中选择。
 
-下面,我们有一个应用程序,显示用户可以从中选择的多个化身.
+`Avatar` 组件已经接入应用，但目前的代码通过复制粘贴、手动传入不同数据来重复渲染它。请使用本节学到的方法改造这段代码。
 
-那个 `Avatar` 组件已经连接了, 但是它正在手动提供, 复制/粘贴不同的数据。 让我们更新它,利用我们学到的这些教训!
+**验收标准：**
 
-**Acceptance Criteria:**
+- 创建一个数组，保存所有头像所需的数据。
+- 遍历这个数组，为数组中的每一项创建一个 `<Avatar />` 元素。
+- 控制台中不应出现与 `key` 有关的警告。
 
-- 您应该创建一个阵列, 以保存所有外观所需的数据 。
-- 这个阵列应该被延长, 创建一个
-  
-  <Avatar />
-  
-  用于数组中每个项目的元素。
-- 应该有
-  
-  无密钥警告
-  
-  在操纵台。
+**解答：**
 
-**Solution:**
+下面的解法使用了模板字符串进行字符串插值。如果你还不熟悉这种语法，可以参阅 [JS Primer 中关于字符串插值的课程 👀](../12_javascript_primer/04_string_interpolation.md)。
 
-> 视频跳过 。
-
-此解决方案使用带有模板字符串的字符串插值. 检查一下 [JS Primer lesson on string interpolation 👀](https://courses.joshwcomeau.com/joy-of-react/10-javascript-primer/03-string-interpolation) 如果你不熟悉这个语法。
-
-> 解决方案代码
->
-
+> 解答代码
 >
 > ```jsx
 > import Avatar from './Avatar';
@@ -73,9 +59,9 @@ Source: https://courses.joshwcomeau.com/joy-of-react/01-fundamentals/06.03-itera
 > export default App;
 > ```
 
-> 使用数组索引作为密钥
+> 使用数组索引作为 key
 >
-> 你可能会想,如果可以做这样的事:
+> 你或许会想到，能否像下面这样使用数组索引：
 >
 > ```jsx
 > <div className="avatar-set">
@@ -92,8 +78,8 @@ Source: https://courses.joshwcomeau.com/joy-of-react/01-fundamentals/06.03-itera
 > </div>
 > ```
 >
-> 当我们打电话 `.map()`中,调用函数作为第一个参数接收项目本身,但也可以作为当前索引 *second* 参数。
+> 调用 `.map()` 时，回调函数的第一个参数是当前项目，**第二个**参数则是它在数组中的索引。
 >
-> 这些数字在数组中确实是独一无二的,但有一个问题: *really* 唯一识别项目本身, 它们只识别项目在数组中的位置 。 这会导致性能问题,以及奇怪的怪异.
+> 这些索引在当前数组中确实互不相同，但问题在于：它们并没有真正唯一标识项目本身，只标识了项目在数组中的位置。这可能导致性能问题和一些难以预料的异常行为。
 >
-> 为了理解这些问题,我们首先需要适应国家如何运作 React我们还没到 所以,让我们把这个 在后燃烧器? 我保证我们会在下一个模块中 深入探索这些东西!
+> 要真正理解这些问题，首先需要熟悉 React 的状态机制，而我们还没有学到那里。因此先记住不要轻易把数组索引用作 `key`；下一模块会深入探讨其中的原理。

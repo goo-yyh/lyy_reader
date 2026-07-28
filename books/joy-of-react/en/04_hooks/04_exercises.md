@@ -1,29 +1,22 @@
 # Exercises
 
-Source: https://courses.joshwcomeau.com/joy-of-react/03-hooks/02.01-rule-exercises
-
 ## Fix the violation
 
-Below, we have a "Search" UI with a conditionally-rendered text input. Clicking the “” icon slides a text input into place:
+Below, we have a search UI with a conditionally rendered text input. Clicking the search toggle reveals or hides the field.
 
-The code below is violating the Rules of Hooks! Your mission is to update the code to comply with the rules.
+The initial code calls `React.useId()` only while the field is visible, so the number of Hook calls changes with state. Update the structure to comply with the Rules of Hooks without changing the interaction.
 
 **Acceptance Criteria:**
 
 - No lint warnings should be shown.
-- Clicking the search button should reveal a search input.
+- Clicking the search button should reveal or hide the search input.
+- While the input is visible, its `id` must match the label's `htmlFor`.
 
 **Solution:**
 
-> Video skipped.
-
-> Solution code
+> There are two valid structures.
 >
-
->
-> There are two possible solutions here.
->
-> The first is to always generate a `searchId` within the `App` component:
+> **Solution 1: always generate the ID in `App`.**
 >
 > ```jsx
 > // Change this code:
@@ -36,7 +29,11 @@ The code below is violating the Rules of Hooks! Your mission is to update the co
 > const searchId = React.useId();
 > ```
 >
-> The second is to extract a `SearchField` component:
+> Every render now has the same Hook sequence. Generating an unused ID while the field is hidden has no meaningful performance cost.
+>
+> **Solution 2: extract a `SearchField` component.**
+>
+> `App` controls whether the child exists. Whenever `SearchField` renders, it calls `useId` unconditionally at the top level of its own component:
 >
 > ```jsx
 > import React from 'react';
@@ -91,3 +88,5 @@ The code below is violating the Rules of Hooks! Your mission is to update the co
 >
 > export default App;
 > ```
+>
+> Both solutions follow the rules. The first is compact when the parent still owns the ID; the second keeps the field's markup and identity together, which is easier to maintain or reuse.

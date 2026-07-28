@@ -1,125 +1,119 @@
-# 练习
+# 练习：编写消息
 
-Source: https://courses.joshwcomeau.com/joy-of-react/05-happy-practices/03.01-deriving-exercises
+构建一个带字符计数器的消息表单：
 
-## 编写图文
+![显示剩余字符数的消息编辑器](../../images/07_happy_practices_06_01_screenshot_of_the_old_twitter_ui_showing_130_characters_left_after_the_user_has.png)
 
-在Twitter的旧版本中,一个数字显示您在留言中有多少字符需要使用:
+消息文本是事实来源，剩余数量必须始终与它一致。
 
-![Screenshot of the old Twitter UI, showing 130 characters left after the user has written 10 characters](../../images/07_happy_practices_06_01_screenshot_of_the_old_twitter_ui_showing_130_characters_left_after_the_user_has.png)
+## 要求
 
-在下面的游乐场里,我们重新创建了这个UI,但是我们的执行并不像它那样好. 你的工作是重构这个代码 改进它
+- 状态中只保存消息文本。
+- 在渲染期间派生剩余字符数。
+- 不要使用 Effect 同步计数。
+- 阻止空白消息或超过限制的消息提交。
+- 为按钮设置明确类型，确保“Clear”绝不提交表单。
+- 把计数器与文本区域关联起来，供辅助技术使用。
 
-**Acceptance Criteria:**
+## 解答
 
-- 剩余字符数应来自
-  
-  消息
-  
-  状态,不存储在状态变量中。
-- 不应使用效果。
-  
-  - 奖金问题:
-    
-    你能想出任何原因,为什么某种效果不是解决问题的正确工具?
+```jsx
+import React from 'react';
 
-**Solution:**
+import VisuallyHidden from './VisuallyHidden';
+import styles from './ComposeMessage.module.css';
 
-> 视频跳过 。
+function ComposeMessage({
+  maxChars = 280,
+  onSubmit,
+}) {
+  const [message, setMessage] =
+    React.useState('');
+  const inputId = React.useId();
+  const counterId = `${inputId}-remaining`;
 
-> 解决方案代码
->
+  const charsRemaining =
+    maxChars - message.length;
+  const isBlank =
+    message.trim().length === 0;
+  const isOverLimit =
+    charsRemaining < 0;
+  const countStatus = isOverLimit
+    ? 'over'
+    : charsRemaining <= 15
+      ? 'warning'
+      : 'normal';
 
->
-> ```jsx
-> import React from 'react';
->
-> import VisuallyHidden from './VisuallyHidden';
-> import styles from './ComposeTweet.module.css';
->
-> function ComposeTweet({ maxChars, handleSubmit }) {
->   const [message, setMessage] = React.useState('');
->   const id = React.useId();
->
->   const charsRemaining = maxChars - message.length;
->
->   return (
->     <form
->       className={styles.wrapper}
->       onSubmit={(event) => {
->         event.preventDefault();
->         handleSubmit(message);
->         setMessage('');
->       }}
->     >
->       <div className={styles.header}>
->         <label htmlFor={id}>Compose Tweet:</label>
->         <span
->           className={styles.count}
->           style={{ color: getCharacterColor(charsRemaining) }}
->         >
->           <VisuallyHidden>Characters remaining: </VisuallyHidden>
->           {charsRemaining}
->         </span>
->       </div>
->
->       <textarea
->         id={id}
->         className={styles.textarea}
->         placeholder="What's happening?"
->         required={true}
->         value={message}
->         onChange={(event) => {
->           setMessage(event.target.value);
->         }}
->       />
->
->       <div className={styles.footer}>
->         <button
->           className={styles.tweetBtn}
->           onClick={(ev) => {
->             ev.preventDefault();
->             setMessage('');
->           }}
->         >
->           Clear
->         </button>
->         <button className={styles.tweetBtn}>Tweet</button>
->       </div>
->     </form>
->   );
-> }
->
-> function getCharacterColor(charsRemaining) {
->   if (charsRemaining < 0) {
->     return 'hsl(0deg 100% 50%)';
->   } else if (charsRemaining < 15) {
->     return 'hsl(30deg 80% 40%)';
->   } else {
->     return 'black';
->   }
-> }
->
-> export default ComposeTweet;
-> ```
->
-> 那个 `useEffect` 钩子在这里不是正确的解决方案,原因有两个:
->
-> 1. 这使得代码比必须的复杂.
-> 2. 它触发一个
->
->   双向渲染
->
->   。每当
->
->   消息
->
->   状态变量变化, React 重新交出整个组件,
->
->   接下来
->
->   它的效应,
->
->   接下来
->
->   它又重新交出来 我们做的2x工作比必须做的还要多.
+  function handleSubmit(event) {
+    event.preventDefault();
+
+    if (isBlank || isOverLimit) {
+      return;
+    }
+
+    onSubmit(message);
+    setMessage('');
+  }
+
+  return (
+    <form
+      className={styles.wrapper}
+      onSubmit={handleSubmit}
+    >
+      <div className={styles.header}>
+        <label htmlFor={inputId}>
+          Message
+        </label>
+        <span
+          id={counterId}
+          className={styles.count}
+          data-status={countStatus}
+        >
+          <VisuallyHidden>
+            Characters remaining:
+          </VisuallyHidden>
+          {charsRemaining}
+        </span>
+      </div>
+
+      <textarea
+        id={inputId}
+        className={styles.textarea}
+        value={message}
+        required
+        aria-describedby={counterId}
+        aria-invalid={isOverLimit}
+        onChange={(event) => {
+          setMessage(event.target.value);
+        }}
+      />
+
+      <div className={styles.footer}>
+        <button
+          type="button"
+          disabled={message.length === 0}
+          onClick={() => {
+            setMessage('');
+          }}
+        >
+          Clear
+        </button>
+        <button
+          type="submit"
+          disabled={isBlank || isOverLimit}
+        >
+          Send
+        </button>
+      </div>
+    </form>
+  );
+}
+
+export default ComposeMessage;
+```
+
+每次按键都会更新 `message` 并触发渲染。`charsRemaining`、`isBlank`、`isOverLimit` 与 `countStatus` 都会在 React 提交 UI 前，根据同一份快照重新计算，因此不会落后于文本区域。
+
+Effect 会在提交之后运行。把计数镜像到状态中会额外触发一次渲染，并短暂产生文本与计数不一致的渲染结果。Effect 用于同当前渲染计算之外的系统同步；减法本身就是渲染的一部分。
+
+提交处理函数会再次检查有效性，因为表单不仅能通过点击禁用按钮提交，还可能通过键盘或代码提交。

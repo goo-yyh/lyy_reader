@@ -1,230 +1,240 @@
 # Flexbox Interactions
 
-Source: https://courses.joshwcomeau.com/css-for-js/04-flexbox/11-flex-interactions
+Flexbox does not operate in isolation. Positioning, overflow, margins, and stacking each have specific interactions with a flex formatting context.
 
-So far, we've been discussing Flexbox on its own. Let's take a look at how Flexbox interacts with other properties and layout modes.
+## Absolute and fixed children leave flex layout
 
-## Positioned flex children
-
-What do you suppose happens when a flex child is given absolute or fixed positioning?
+An absolutely positioned direct child of a flex container is out of flow and does not participate as a flex item:
 
 ```html
-<style>
-  .row {
-    display: flex;
-  }
-
-  .help-btn {
-    flex: 1;
-    position: fixed;
-    right: 0;
-    bottom: 0;
-  }
-</style>
-
-<section class="row">
-  <main>
-    <!-- Stuff here -->
-  </main>
-  <div class="help-btn"></div>
+<section class="page-row">
+  <main>Main content</main>
+  <button class="help-button" type="button">
+    Help
+  </button>
 </section>
 ```
 
-We've put our `.help-btn` element in a bit of a bind, by asking it to participate in the flex layout (with `flex: 1`), but also giving it positioned layout (with `position: fixed`).
+```css
+.page-row {
+  display: flex;
+}
 
-When there is a conflict between layout modes, **positioned layout always wins.** Our help button will become fixed to the bottom-right corner of the viewport, and the `.row` Flex container will ignore it, and act as though it only has one child (`<main>`).
+.page-row main {
+  flex: 1;
+}
 
-As a general rule, elements can't participate in multiple layout modes at once. Either it's using flexbox, or it's using positioned layout. This is ultimately a very good thing, because CSS would be much more complicated if this wasn't true!
-
-See for yourself — try adding various flex properties to `.row` (eg. `justify-content`, `flex-direction`…), and try deleting the `<div class="help-btn">` element. It shouldn't affect anything:
-
-```html
-<style>
-  .row {
-    display: flex;
-  }
-
-  .help-btn {
-    flex: 1;
-    position: relative;
-    right: 0;
-    bottom: 0;
-  }
-</style>
-
-<section class="row">
-  <main>
-    Hello World
-  </main>
-  <div class="help-btn">?</div>
-</section>
+.help-button {
+  position: fixed;
+  inset-inline-end: 1rem;
+  inset-block-end: 1rem;
+}
 ```
 
-> What about relative positioning?
->
-> An exception to this rule is relative positioning, but it's kind of a special case.
->
-> When you give something relative positioning, you're instructing it to move based on its normal position. That normal position is "inherited" from whichever layout mode it happens to be rendered by.
->
-> If you give a flex child relative positioning, that element is technically being rendered in two different layout modes, but they're compatible; the element is first laid out inside the flex container, and then transposed using top/left/right/bottom by positioned layout.
->
-> Similarly, sticky positioning can also work in a flex container, though there is a bit of a "gotcha" there. We'll see it in the next lesson!
+The `main` element is the only in-flow flex item. A `flex` declaration on `.help-button` would not affect its size or reserve a place in the row.
 
-## Margin collapse
+`position: fixed` normally uses the viewport as its containing block. Certain ancestors, including ones with transforms, can establish a different containing block, so a “fixed” control should be tested inside the real application shell.
 
-In Module 1, we learned about [margin collapse](https://courses.joshwcomeau.com/css-for-js/01-rendering-logic-1/11-margin-collapse-intro). When two block-level elements are adjacent or nested, their margins can overlap, or be absorbed.
+An absolutely positioned badge often uses a positioned flex item as its containing block:
 
-*Margin collapse is exclusive to Flow layout.* It doesn't happen when elements are laid out inside a flexbox parent.
+```css
+.card {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
 
-As the "original" layout mode of the web, Flow is built around documents, and margin collapse makes a lot of sense when documents are concerned. But when we're building layouts for dynamic web applications, collapsing margins don't make as much sense.
+.badge {
+  position: absolute;
+  inset-block-start: 0.5rem;
+  inset-inline-end: 0.5rem;
+}
+```
 
-Here's a demo. Try changing `.column`'s "display" property to "block", and watch what happens with the margins!
+`.card` remains a flex item in its own parent and a flex container for its in-flow children. `.badge` is positioned relative to `.card` and occupies no flex space. Reserve padding if the badge must not overlap content.
+
+If an absolutely positioned flex-container child has all insets set to `auto`, Flexbox alignment can influence its static-position rectangle. This is a specialized fallback, not a substitute for explicit insets in production positioning.
+
+The [Flexbox specification's absolutely positioned child section](https://www.w3.org/TR/css-flexbox-1/#abspos-items) defines this behavior.
+
+## Relative positioning keeps the item in flow
+
+`position: relative` does not remove a flex item:
+
+```css
+.status {
+  position: relative;
+  inset-block-start: 0.25rem;
+}
+```
+
+Flexbox first lays out `.status` at its normal position. Positioned layout then paints it with the offset, while siblings continue to reserve space for the original position. Large relative offsets can therefore create visual overlap without changing the flex calculation.
+
+## Sticky positioning remains in flow
+
+A sticky element participates in flex layout and then sticks when its scrolling container crosses the specified inset:
+
+```css
+.article-layout {
+  display: flex;
+  align-items: stretch;
+  gap: 2rem;
+}
+
+.table-of-contents {
+  flex: 0 0 14rem;
+  align-self: flex-start;
+  position: sticky;
+  top: 1rem;
+}
+```
+
+The default cross-axis stretch can make a sidebar as tall as the article, leaving no room for it to travel. `align-self: flex-start` keeps its cross size content-based. An explicit `height: fit-content` can produce a similar result, but the alignment declaration directly states why the item should not stretch.
+
+Sticky behavior is relative to the nearest ancestor with a scrolling mechanism, not always the viewport. Ancestor overflow, insufficient scroll range, and a missing inset such as `top` are common reasons a sticky item appears not to work.
+
+## Flex-item margins do not collapse
+
+Adjacent margins between flex items never collapse. A flex container's margins also do not collapse with the margins of its flex items:
 
 ```html
-<style>
-  .column {
-    flex-direction: column
-  }
-  p {
-    margin: 16px;
-  }
-</style>
-
 <section class="column">
-  <p>This is a paragraph.</p>
-  <p>Because it's in a flex column, its margins won't collapse.</p>
-  <p>This is a good thing, but it can be confusing.</p>
+  <p>First paragraph.</p>
+  <p>Second paragraph.</p>
+  <p>Third paragraph.</p>
 </section>
 ```
 
-## Flexbox and z-index
+```css
+.column {
+  display: flex;
+  flex-direction: column;
+}
 
-Here's a bit of a riddle for you: can you tell why `z-index` appears to work in this example?
+.column p {
+  margin-block: 1rem;
+}
+```
+
+The vertical space between two paragraphs is `2rem`, not `1rem`, because both margins remain. Prefer `gap` on the container when the space represents a relationship between siblings:
+
+```css
+.column {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.column p {
+  margin: 0;
+}
+```
+
+Margins among descendants **inside** a flex item can still collapse if those descendants participate in an ordinary block formatting context. The no-collapse rule applies to the flex items themselves, not every descendant.
+
+## z-index works on flex items without position
+
+A flex item with a non-`auto` `z-index` participates in flex-item stacking and creates a stacking context even when its `position` is `static`:
 
 ```html
-<style>
-  .wrapper {
-    display: flex;
-  }
-
-  .first {
-    z-index: 2;
-    width: 100px;
-    height: 100px;
-    background: slateblue;
-  }
-  .second {
-    /*
-      Change z-index to 3, and watch
-      the order flip! This happens
-      even though these elements are
-      not using Positioned layout.
-    */
-    z-index: 3;
-    width: 100px;
-    height: 100px;
-    background: deeppink;
-    margin-left: -25px;
-    margin-top: 25px;
-  }
-</style>
-
-<section class="wrapper">
+<section class="overlap">
   <div class="first"></div>
   <div class="second"></div>
 </section>
 ```
 
-It's curious, right? Both `.first` and `.second` are statically positioned. If we rely purely on render order, the pink box should sit above the blue one. And yet, because `.first` has `z-index: 2`, it floats above!
+```css
+.overlap {
+  display: flex;
+}
 
-Earlier, we learned that the `z-index` property is used by the Positioned layout algorithm. It has no effect in Flow layout, which is why we need to add `position: relative` in order to set a `z-index`.
+.first,
+.second {
+  width: 6rem;
+  height: 6rem;
+}
 
-It turns out, however, that the Flexbox algorithm *also supports z-index*. If our element is being laid out with Flexbox, it uses `z-index` as if it was rendered with Positioned layout.
+.first {
+  z-index: 2;
+  background: slateblue;
+}
 
-The same thing is true for CSS Grid; a child in Grid layout can use `z-index` without setting `position: relative`.
+.second {
+  z-index: 1;
+  margin-inline-start: -1.5rem;
+  margin-block-start: 1.5rem;
+  background: deeppink;
+}
+```
 
-Remember, CSS is comprised of layout modes, and each layout mode decides what each property should do. Positioned, Flexbox, and Grid all implement support for z-index. Flow layout does not.
+The first item paints above the second despite requiring no `position: relative`. A stacking context still confines descendant stacking; increasing a descendant's `z-index` cannot escape an ancestor stacking context and outrank unrelated contexts.
 
-## Exercises
+## Exercise: One column defines the height
 
-### Combining layout modes
-
-While Flexbox is super powerful, there are certain things it can't do on its own.
-
-Let's say we're trying to build this kind of UI:
-
-Specifically, it has these constraints:
-
-- Two equal width columns
-- The container should be the height of the
-  
-  first column
-  
-  .
-- The second column should scroll vertically, since it won't fit in the shorter container.
-
-This is a tricky exercise!
+Create two equal-width columns. The first column should determine the container's height. The second contains more content and must scroll inside that height.
 
 ```html
-<style>
-  section {
-    display: flex;
-    gap: 32px;
-    border: 3px solid hotpink;
-    overflow: hidden;
-  }
-  
-  .col {
-    flex: 1;
-    padding: 16px;
-  }
-</style>
+<section class="comparison">
+  <article class="column summary">
+    <h2>Summary</h2>
+    <p>This column determines the section's height.</p>
+    <p>Its content remains in normal flow.</p>
+  </article>
 
-<section>
-  <div class="col">
-    <h1>Growing Column</h1>
-    <p>This column will grow very tall indeed, whilst the adjacent one will be clamped to whatever height this one rests at!</p>
-    <p>Lorem Ipsum is simply dummy text of the printing and typesetting industry. Lorem Ipsum has been the industry's standard dummy text ever since the 1500s, when an unknown printer took a galley of type and scrambled it to make a type specimen book.</p>
-  </div>
-  
-  <div class="col">
-    <p>Here is a list of all the letters in the English language:</p>
-    <ol>
-      <li>Item A</li>
-      <li>Item B</li>
-      <li>Item C</li>
-      <li>Item D</li>
-      <li>Item E</li>
-      <li>Item F</li>
-      <li>Item G</li>
-      <li>Item H</li>
-      <li>Item I</li>
-      <li>Item J</li>
-      <li>Item K</li>
-      <li>Item L</li>
-      <li>Item M</li>
-      <li>Item N</li>
-      <li>Item O</li>
-      <li>Item P</li>
-      <li>Item Q</li>
-      <li>Item R</li>
-      <li>Item S</li>
-      <li>Item T</li>
-      <li>Item U</li>
-      <li>Item V</li>
-      <li>Item W</li>
-      <li>Item X</li>
-      <li>Item Y</li>
-      <li>Item Z</li>
-    </ol>
+  <div class="column scroll-shell">
+    <div
+      class="scroll-content"
+      role="region"
+      aria-label="Alphabet list"
+      tabindex="0"
+    >
+      <ol>
+        <li>Item A</li>
+        <li>Item B</li>
+        <li>Item C</li>
+        <li>Item D</li>
+        <li>Item E</li>
+        <li>Item F</li>
+        <li>Item G</li>
+        <li>Item H</li>
+        <li>Item I</li>
+        <li>Item J</li>
+      </ol>
+    </div>
   </div>
 </section>
 ```
 
-**Solution:**
+```css
+.comparison {
+  display: flex;
+  align-items: stretch;
+  gap: 2rem;
+  overflow: hidden;
+  border: 3px solid hotpink;
+}
 
-> Video skipped.
+.column {
+  flex: 1 1 0;
+  min-width: 0;
+}
 
-A common alternative solution is to use absolute positioning (Check out [an example from Poissoj](https://stackblitz.com/edit/js-fagkqf?file=index.html) and [another from Guglielmo](https://codepen.io/guglielmodanna/pen/bGqqPbG)).
+.summary {
+  padding: 1rem;
+}
 
-These solutions work pretty well, but there is one small difference: the cursor has to be positioned over the list for scrolling to work. In the sticky solution, scrolling works anywhere within the pink box.
+.scroll-shell {
+  position: relative;
+}
+
+.scroll-content {
+  position: absolute;
+  inset: 0;
+  overflow: auto;
+  padding: 1rem;
+}
+```
+
+The absolutely positioned `.scroll-content` does not contribute to the section's intrinsic height. The in-flow summary therefore determines the line's cross size, and stretch gives `.scroll-shell` that same height. The positioned child fills the shell and scrolls internally.
+
+This solution deliberately combines two layout modes: Flexbox establishes equal columns and cross size; positioned layout removes the long content from intrinsic height calculation; overflow supplies scrolling. Test keyboard access and visible focus on the scroll region, not only pointer-wheel behavior.

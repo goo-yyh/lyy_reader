@@ -1,43 +1,74 @@
-# String Interpolation
+# Template Literals and String Interpolation
 
-Source: https://courses.joshwcomeau.com/joy-of-react/10-javascript-primer/03-string-interpolation
-
-In earlier versions of JavaScript, if we wanted to dynamically create strings, we needed to use the addition operator (`+`):
+Template literals use backticks and can evaluate expressions inside `${...}`:
 
 ```js
 const userName = 'Mai';
-const dynamicString = 'hello ' + userName + '!';
+const greeting = `Hello, ${userName}!`;
+
+console.log(greeting); // Hello, Mai!
 ```
 
-This works alright, but it feels pretty clunky at times, and can lead to bugs (eg. forgetting the space in `Hello`).
-
-Modern JavaScript allows us to embed variables and other expressions right inside strings:
+The interpolation slot accepts any expression, as described in [Statements and Expressions](./03_statements_vs_expressions.md):
 
 ```js
-const dynamicString = `hello ${userName}!`;
+const quantity = 3;
+const unitPrice = 12;
+
+const message = `${quantity} items cost $${quantity * unitPrice}.`;
 ```
 
-In order to use string interpolation, we need to use backticks (```). If you're using a standard QWERTY North American keyboard, the key is found in the top-left corner, above “Tab”. It shares a key with the tilde (`~`) character.
+The expression is evaluated first, and its result is converted to a string. Objects normally become `"[object Object]"`, so format structured values deliberately.
 
-Strings created with backticks are known as “template strings”. For the most part, they function just like any other string, but they have this one super-power: they can embed dynamic segments.
+## Multiline strings
 
-We create a dynamic segment within our string by writing `${}`. Anything placed between the squiggly brackets will be evaluated as a JavaScript [expression](https://courses.joshwcomeau.com/joy-of-react/10-javascript-primer/02-statements-vs-expressions).
-
-This means that we can do fancy things like this:
+Template literals preserve line breaks:
 
 ```js
-const age = 7;
-console.log(`Next year, you'll be ${age + 1} years old.`);
+const message = `First line
+Second line`;
+
+console.log(message);
 ```
 
-This creates the string “Next year, you'll be 8 years old.”.
+Indentation inside the backticks is also preserved. When generating user-visible text, check that source-code indentation does not add unwanted spaces.
 
-> Why backticks?
->
-> You might be wondering: wouldn't it be simpler if we could do string interpolation in *all* strings, regardless of whether they used single quotes, double quotes, or backticks? Why do we need to use this funky ``` character in order to do string interpolation?
->
-> The problem is **backwards compatibility.**
->
-> The folks who work on web standards really try not to change anything that can break older websites. In earlier versions of JavaScript, the backtick couldn't be used as a string, and so all older websites used either single or double quotes.
->
-> Because backticks were unused for strings, they were able to dedicate this new string character as the way to do string interpolation. That way, developers can "opt in" to this new behaviour by using backticks, without breaking older websites that might, coincidentally, use `${}` within their strings without intending to interpolate anything.
+## Escaping special sequences
+
+Prefix a backtick with a backslash to escape it. Write a backslash before `${` when the interpolation marker should appear literally:
+
+```js
+const documentation = `Write \`Hello\` and \${name}.`;
+
+console.log(documentation);
+// Write `Hello` and ${name}.
+```
+
+Template literals do not make untrusted content safe for HTML, SQL, shell commands, or URLs. Use the escaping or parameterization API required by the destination. For query strings, use `URLSearchParams` rather than manually interpolating raw input.
+
+## Practice
+
+Create the sentence `"Ada has 3 unread messages."` from this data. Use a template literal and make the noun singular when `unreadCount` is `1`.
+
+```js
+const user = {
+  name: 'Ada',
+  unreadCount: 3,
+};
+```
+
+## Solution
+
+```js
+const user = {
+  name: 'Ada',
+  unreadCount: 3,
+};
+
+const noun = user.unreadCount === 1 ? 'message' : 'messages';
+const summary = `${user.name} has ${user.unreadCount} unread ${noun}.`;
+
+console.log(summary);
+```
+
+Both interpolation slots contain expressions. The grammatical choice is calculated separately so the final template remains readable.

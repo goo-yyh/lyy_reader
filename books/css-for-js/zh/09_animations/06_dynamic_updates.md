@@ -1,105 +1,194 @@
-# 动态更新
+# 在运行时控制动画
 
-Source: https://courses.joshwcomeau.com/css-for-js/08-animations/05-dynamic-updates
+CSS 定义动画效果，应用状态决定效果何时存在、是否运行。应当分离这两种职责：类名或属性描述状态，CSS 描述状态对应的视觉反应。
 
-目前为止,我们所看到的所有例子都涉及到一个动画在页面负载(或者在规定延迟之后)上右运行.
+## 使用自定义属性传入运行时参数
 
-不过,这不是一个正确的思考方式。 没有规则说动画需要立即发生!
+自定义属性可以让同一段动画接受测量值或状态相关值：
 
-更准确的说法是,动画一旦有效动画被监听后,动画会立即开始使用. `animation` 属性。 使用 JavaScript,我们可以在任何时刻动态地补充:
-
-当页面加载时, `animation` 属性设定为 `undefined`,所以什么都没有发生。 但是,当用户点击“可动画”按钮时,该属性将被更新到 `jump 1000ms infinite`。此时此刻 `animation` 属性设置为有效值,动画开始。
-
-如果再次点击按钮, `animation` 返回为 `undefined`,则动画被禁用。
-
-## 玩耍和流泪
-
-你可能在上面的例子中注意到: 使动画失效会导致一些漂亮的罐头过渡:
-
-当我们移除 `animation` 财产,所有 CSS 输入 `from` 和 `to` 块立即蒸发。 元素会回到默认状态 CSS.
-
-这被称为“中断”。 `@keyframes` 动画不善处理中断.
-
-在某些情况下,有一种工具可以提供帮助,不过: **play states.**
-
-以下是最新的例子:
-
-```html
-import React from 'react';
-import styled from 'styled-components';
-
-function App() {
-  const [
-    animated,
-    setAnimated
-  ] = React.useState(false);
-  
-  return (
-    <Wrapper>
-      <Box
-        style={{
-          animationPlayState: animated
-            ? 'running'
-            : 'paused',
-        }}
-      />
-      <button
-        onClick={() => {
-          setAnimated(!animated);
-        }}
-      >
-        {animated
-          ? 'Pause animation'
-          : 'Start animation'
-        }
-      </button>
-    </Wrapper>
-  );
+```css
+@keyframes slide-in {
+  from {
+    transform: translateX(var(--enter-distance, 1rem));
+    opacity: 0;
+  }
 }
 
-const Wrapper = styled.div`
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  align-items: center;
-  gap: 32px;
-  height: 100vh;
-`;
-
-const Box = styled.div`
-  width: 80px;
-  height: 80px;
-  background: slateblue;
-  animation: jump 1000ms infinite;
-`
-
-export default App;
+.message {
+  animation:
+    slide-in var(--enter-duration, 220ms) ease-out;
+}
 ```
 
-(快速提醒: 设置时样式为“ 骆驼卡塞” ) JavaScript. `animationPlayState` 设置 CSS 属性 `animation-play-state`.)
+```js
+const message = document.querySelector('.message');
 
-之前,我们一直在积极应用和删除动画。 在这个更新的示例中,动画总是被应用(在 `Box` 样式组件,但我们在运行和暂停之间动态切换它。
+message.style.setProperty('--enter-distance', '24px');
+message.style.setProperty('--enter-duration', '280ms');
+```
 
-`paused` 就像遥控器上的暂停按钮 所有东西都冻结了 把它带回 `running` 会从它留下的地方接起
+把不可信数据写入样式声明前必须验证。更稳妥的做法是接受已知数字，再转换为带明确单位的值。
 
-`animation-play-state` 已经 [excellent browser support](https://caniuse.com/?search=animation-play-state)一路回到IE10
+## 播放与暂停
 
-并不是很多动画需要"暂停"的功能,但在你的后口袋中却是一个整洁的属性!
+`animation-play-state` 会在当前时间位置暂停时间线：
 
-## 动画与过渡
+```css
+@keyframes spin {
+  to {
+    transform: rotate(1turn);
+  }
+}
 
-你可能会在想: 我什么时候用? `@keyframes`,何时使用 `transition`?
+.spinner {
+  animation: spin 800ms linear infinite;
+  animation-play-state: running;
+}
 
-有些东西只是 `@keyframes` 可以做到这一点:
+.spinner[data-paused='true'] {
+  animation-play-state: paused;
+}
+```
 
-- 循环动画
-- 多步动画
-- 可暂停动画
+暂停不会重置动画。当值恢复为 `running` 时，会从相同的当前时间继续播放。
 
-我们 *can* 做一些这些东西从 JS如果我们真的想的话 但通常,它更容易使用 `@keyframes`.
+Web Animations API 可以通过 `getAnimations()` 暴露 CSS 生成的动画：
 
-如果动画在页面加载或组件挂载时需要立即运行,则最容易使用 `@keyframes`.
+```js
+const spinner = document.querySelector('.spinner');
+const [animation] = spinner.getAnimations();
 
-另一方面,我到达 `transition` 当我 CSS 将因某些应用程序状态或用户动作而更改。 我用它来平息 价值观之间的艰难转变。
+animation?.pause();
+animation?.play();
+```
 
-这两种工具都服务于略微不同的目的,需要一些实践来建立直觉,用于何时.
+在请求包含子树时，返回列表可能同时包含后代上的 transition 和动画。复杂组件不应假定数组位置，而应有意识地选择目标效果。
+
+## 不依赖布局技巧地重新启动
+
+在同一次渲染更新中移除再添加类名，可能被浏览器合并。虽然在两次写入之间读取布局可以强制同步布局，但这种重启技巧既脆弱，又可能成本很高。
+
+如果效果已经存在，可以直接控制它的时间线：
+
+```js
+function restartAnimations(element) {
+  for (const animation of element.getAnimations()) {
+    animation.currentTime = 0;
+    animation.play();
+  }
+}
+```
+
+如果需要一个全新的一次性效果，`Element.animate()` 会返回 `Animation` 对象：
+
+```js
+function celebrate(element) {
+  const effect = element.animate(
+    [
+      { transform: 'scale(1)', opacity: 1 },
+      { transform: 'scale(1.12)', opacity: 0.7 },
+      { transform: 'scale(1)', opacity: 1 },
+    ],
+    {
+      duration: 320,
+      easing: 'ease-out',
+    }
+  );
+
+  return effect.finished;
+}
+```
+
+动画被取消时，`finished` promise 会拒绝。允许取消的调用方应处理这条路径。
+
+## 清理与减弱动态效果
+
+组件不再需要动画后，动画对象仍可能保留引用并继续消耗资源。应在清理阶段取消命令式效果：
+
+```js
+const effect = element.animate(keyframes, options);
+
+function cleanup() {
+  effect.cancel();
+}
+```
+
+启动装饰性命令式动画前，应先读取用户偏好：
+
+```js
+const reduceMotion = window.matchMedia(
+  '(prefers-reduced-motion: reduce)'
+).matches;
+
+if (!reduceMotion) {
+  celebrate(element).catch(() => {});
+}
+```
+
+跳过效果时，应用仍然必须设置正确的最终状态。
+
+## 练习
+
+创建一个按钮，用来暂停和继续旋转指示器。即使减弱动态效果 CSS 删除了动画，按钮的 `aria-pressed` 状态和标签也必须保持正确。
+
+## 解答
+
+```html
+<span class="runtime-demo">
+  <span class="runtime-demo__indicator" aria-hidden="true"></span>
+  <button class="runtime-demo__toggle" type="button" aria-pressed="false">
+    Pause indicator
+  </button>
+</span>
+```
+
+```css
+@keyframes runtime-spin {
+  to {
+    transform: rotate(1turn);
+  }
+}
+
+.runtime-demo {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.runtime-demo__indicator {
+  width: 1.25rem;
+  aspect-ratio: 1;
+  border: 0.25rem solid #ccd5df;
+  border-top-color: #2867a3;
+  border-radius: 50%;
+  animation: runtime-spin 800ms linear infinite;
+}
+
+.runtime-demo[data-paused='true'] .runtime-demo__indicator {
+  animation-play-state: paused;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .runtime-demo__indicator {
+    animation: none;
+  }
+}
+```
+
+```js
+const demo = document.querySelector('.runtime-demo');
+const button = demo.querySelector('.runtime-demo__toggle');
+
+button.addEventListener('click', () => {
+  const paused = demo.dataset.paused === 'true';
+  const nextPaused = !paused;
+
+  demo.dataset.paused = String(nextPaused);
+  button.setAttribute('aria-pressed', String(nextPaused));
+  button.textContent = nextPaused
+    ? 'Resume indicator'
+    : 'Pause indicator';
+});
+```
+
+即使动画对象不存在，状态仍然有明确含义。当动效可用时，CSS 再解释这个状态。

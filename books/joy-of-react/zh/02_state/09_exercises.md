@@ -1,33 +1,19 @@
 # 练习
 
-Source: https://courses.joshwcomeau.com/joy-of-react/02-state/03.04-use-state-exercises
+## Bastions and Basilisks 升级错误
 
-## Bastions 和 Basilis 错误
+假设你正在开发浏览器角色扮演游戏 *Bastions and Basilisks*。角色升级时，提示框显示了错误的属性值。
 
-你正在打造一个浏览器角色扮演游戏, *Bastions and Basilisks*但你碰到麻烦了! 当用户的字符级别上升时, 就会向用户显示错误的值 。
+任务是修复这个问题。
 
-你的任务是修复虫子
+**验收条件：**
 
-**Acceptance Criteria:**
+- 点击“Level up”按钮后，弹出的提示框应显示力量、敏捷和智力更新后的值。
+- 例如，第一次点击后，力量应显示为 7，而不是 6。
 
-- 当单击“向上”按钮时,
-  
-  警报
-  
-  弹出应该显示
-  
-  更新
-  
-  强度/强度/智能值。
-- 例如,第一次点击按钮时,“强度”应该显示为7,而不是6。
+**解答：**
 
-**Solution:**
-
-> 视频跳过 。
-
-> 解决方案代码
->
-
+> 解答代码
 >
 > ```jsx
 > import React from 'react';

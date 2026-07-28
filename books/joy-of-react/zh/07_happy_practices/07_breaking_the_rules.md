@@ -1,98 +1,125 @@
-# 违反规则
+# 派生值与独立状态
 
-Source: https://courses.joshwcomeau.com/joy-of-react/05-happy-practices/03.02-breaking-the-rules
+“能派生就派生”是一条关于事实来源的规则，并不是要求删除所有恰好与其他值相关的状态变量。
 
-在“Wordle”克隆项目中,我们有一个 `gameStatus` 状态变量 :
+真正的判断依据是：该值是否完全由当前输入决定。
+
+## 真正可派生的游戏结果
+
+如果单词游戏会在猜对或用完最后一次机会后立即结束，结果就是确定的：
 
 ```js
-function Game() {
-  // running | won | lost
-  const [gameStatus, setGameStatus] = React.useState('running');
-  const [guesses, setGuesses] = React.useState([]);
+function getGameOutcome({
+  guesses,
+  answer,
+  maxAttempts,
+}) {
+  if (guesses.includes(answer)) {
+    return 'won';
+  }
+
+  if (guesses.length >= maxAttempts) {
+    return 'lost';
+  }
+
+  return 'playing';
 }
 ```
 
-有几个学生意识到这个变数是可以衍生出来的! 我们可以完全用 `guesses`,使用这样的逻辑:
+组件只需保存已提交的猜测：
 
-```js
-let gameStatus;
+```jsx
+function Game({
+  answer,
+  maxAttempts = 6,
+}) {
+  const [guesses, setGuesses] =
+    React.useState([]);
 
-// Have they correctly guessed the answer?
-const hasCorrectGuess = guesses.some(guess => (
-  guess === answer
-));
+  const outcome = getGameOutcome({
+    guesses,
+    answer,
+    maxAttempts,
+  });
 
-if (hasCorrectGuess) {
-  // If so, it means they've won!
-  gameStatus = 'won';
-} else if (guesses.length === 6) {
-  // If they have submitted 6 guesses, and none
-  // of them are correct, it means they've lost
-  gameStatus = 'lost';
-} else {
-  // With no right answer and at least 1
-  // guess remaining, the game continues!
-  gameStatus = 'running';
+  return <p>Game outcome: {outcome}</p>;
 }
 ```
 
-我们一直遵循的黄金规则是 如果有什么 *can* 从国家衍生出来,它 *should* 由状态产生。 事实证明,我们可以从 `guesses` 状态变量 !
+如果单独保存 `outcome`，就可能出现 `outcome === 'won'`，但没有任何猜测匹配答案的矛盾状态。派生结果可以消除这种不可能状态。
 
-我不太喜欢这样
+## 工作流状态可以独立存在
 
-游戏的状态似乎与它自己的"事物"类似,形而上学. 感觉巧合的是,它可以从 `guesses` 以当前游戏功能为基础
+现在加入猜测数组无法描述的产品行为：
 
-我可以想象出游戏可以进化的很多方式,
+- 介绍界面等待用户开始；
+- 揭示动画会暂时禁用输入；
+- 用户可以暂停和继续；
+- 服务端可能拒绝提交或要求重试。
 
-- 我们也许想有一个内幕/欢迎屏幕。 最初的状态会像
-  
-  初始数据
-  
-  ,它会翻转到
-  
-  运行
-  
-  当他们点击启动按钮时。
-- 在真实的Wordle游戏中,输入在提交猜测后会禁用一两秒钟,这样动画就可以运行. 这一点可以作为一个单独的地位加以实施(A/C.5/
-  
-  启示 - 猜测
-  
-  ).
-- 如果我们在游戏中添加一个计时器,并想要整合"暂停"事物的能力. 我们需要一个新的状态,
-  
-  暂停
-  
-  .
+这些都是由事件驱动的工作流阶段，而不是对猜测数组的解释：
 
-当然,这些问题今天都不存在,我一般不主张“先发制人”解决问题! 如果/当游戏以其中一种方式演进时,我们总是可以重构事物.
+```jsx
+function Game({
+  answer,
+  maxAttempts = 6,
+}) {
+  const [guesses, setGuesses] =
+    React.useState([]);
+  const [phase, setPhase] =
+    React.useState('ready');
 
-但是,即使我们说游戏是100%完成的,我们永远不会添加任何这些功能...... 我会 *still* 选择保留 `gameStatus` 作为状态变量,而不是从 `guesses`.
+  const outcome = getGameOutcome({
+    guesses,
+    answer,
+    maxAttempts,
+  });
 
-在我的精神模型中, `gameStatus` 这是另一个问题。 我不认为这只是用户猜测的结果! 通过推导 `gameStatus` 从 `guesses`就好像我把这两件事联系起来 当它们应该独立的时候 我希望我的密码能反映我的心理模型
+  const canAcceptGuess =
+    phase === 'playing' &&
+    outcome === 'playing';
 
-![Cute illustration of a blob labeled 'gameStatus' tied with a rope to an anchor labeled 'guesses'](../../images/07_happy_practices_07_01_cute_illustration_of_a_blob_labeled_gamestatus_tied_with_a_rope_to_an_anchor_lab.png)
+  // phase: ready | playing | revealing | paused
+  // outcome: playing | won | lost
 
-**Ultimately, you might disagree, and that's totally valid.** 关于我们的心理模式,没有正确/错误的答案。 我并不想说服你 `gameStatus` 应该是它自己的状态变量。
+  return (
+    <p data-phase={phase}>
+      {canAcceptGuess
+        ? 'Ready for a guess'
+        : `Current result: ${outcome}`}
+    </p>
+  );
+}
+```
 
-最重要的外卖是 *it's OK to break the rules sometimes*.
+`phase` 值得放入状态，因为用户操作、动画完成与网络事件都会独立改变它。`outcome` 仍然保持派生，因为相同的猜测、答案与次数限制必然得到相同结果。
 
-正如我在介绍中提到的,没有“最佳做法”。 衍生状态是95%时间的好主意,但总会有例外! 所以知道这一点很重要 *why* 这些模式是存在的,而不是记起你并不真正理解和毫不怀疑地遵循的规则。
+这种拆分比一个含义过多的 `gameStatus` 更精确。它区分了**工作流**与**游戏结果**，并让二者各自拥有唯一事实来源。
 
-当然,要花点时间来发展对这些事物的深刻直觉。 当我在一个新兵营教书时,我会告诉学生们100%地遵循推荐的做法. 然而,随着你的经验增加,你将开始遇到“最佳做法”觉得你有点尴尬的情况。 在这样的情况下 你绝对应该做对的事!
+## 历史事实不是当前派生值
 
-> 嗯,也许一个微调...
->
-> 想想这个,我想 *best* 方法会是这样的:
->
-> ```js
-> // running | over
-> const [gameStatus, setGameStatus] = React.useState('running');
-> const [guesses, setGuesses] = React.useState([]);
->
-> const isVictorious =
->   gameStatus === 'over' && guesses.some((guess) => guess === answer);
-> ```
->
-> 在这个版本中, `gameStatus` 状态变量与用户胜败无关。 它只跟踪游戏是否运行. 一旦游戏结束,我们就能从中找出他们是否赢或输 `guesses` 数组;如果包含正确的答案,他们就赢了!
->
-> 这对我来说是正确的: 我们把最低数量的东西储存在状态中, 同时仍然忠实于精神模型。 但实际上,我认为,在这个课程中讨论的任何方法都是好的。
+一个值即使在数学上可以重现，也可能代表由事件产生的事实。假设服务端会在提交猜测时记录评分规则版本与所得分数：
+
+```js
+{
+  guess: 'CRANE',
+  awardedPoints: 420,
+  scoringVersion: 3,
+}
+```
+
+如果用今天的评分函数重新计算这条记录，就会改写历史。已保存分数是权威事件数据，而不是冗余 UI 状态。
+
+## 严谨的例外判断
+
+增加看似冗余的状态前，可以依次提问：
+
+1. 纯函数能否根据当前属性与状态确定该值？
+2. 同时保存两个值是否会产生互相矛盾的组合？
+3. 该值是否会因自身的用户、计时器、网络或浏览器事件而变化？
+4. 它是否必须保留过去某一时刻的事实？
+5. 能否把问题拆成一个派生值与一个更小的独立状态？
+
+如果前两个问题的答案都是肯定的，就应派生该值。如果第三或第四个问题的答案是肯定的，它可能是值得保存的独立事实。第五个问题往往能得到最清晰的模型。
+
+React 的[选择状态结构](https://react.dev/learn/choosing-the-state-structure)指南强调避免冗余与矛盾状态，同时仍应组合真正相关的状态。目标不是机械遵守规则，而是让每个事实都拥有一个清晰的负责人。

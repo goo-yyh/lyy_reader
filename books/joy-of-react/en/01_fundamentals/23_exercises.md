@@ -1,7 +1,5 @@
 # Exercises
 
-Source: https://courses.joshwcomeau.com/joy-of-react/01-fundamentals/06.03-iteration-exercises
-
 Alright, let's get some practice!
 
 ## Avatar selection
@@ -13,22 +11,12 @@ The `Avatar` component is already wired up, but it's being rendered manually, co
 **Acceptance Criteria:**
 
 - You should create an array that holds the data needed for all avatars.
-- That array should be iterated over, creating an
-  
-  <Avatar />
-  
-  element for each item in the array.
-- There should be
-  
-  no key warnings
-  
-  in the console.
+- That array should be iterated over, creating an `<Avatar />` element for each item in the array.
+- There should be no key warnings in the console.
 
 **Solution:**
 
-> Video skipped.
-
-This solution uses string interpolation with template strings. Check out the [JS Primer lesson on string interpolation 👀](https://courses.joshwcomeau.com/joy-of-react/10-javascript-primer/03-string-interpolation) if you're not familiar with this syntax.
+This solution uses string interpolation with template strings. Check out the [JS Primer lesson on string interpolation 👀](../12_javascript_primer/04_string_interpolation.md) if you're not familiar with this syntax.
 
 > Solution code
 >
@@ -96,4 +84,4 @@ This solution uses string interpolation with template strings. Check out the [JS
 >
 > These numbers are indeed unique within the context of the array, but there's an issue: they don't *really* uniquely identify the item itself, they only identify the item's position in the array. This can lead to performance problems, as well as strange quirks.
 >
-> In order to understand these issues, we'll first need to become comfortable with how state works in React, and we're not there yet. So, let's put this on the back burner? for now; I promise we'll explore this stuff in depth in the next module!
+> In order to understand these issues, we'll first need to become comfortable with how state works in React, and we're not there yet. So, let's put this on the back burner for now; we'll explore this stuff in depth in the next module.

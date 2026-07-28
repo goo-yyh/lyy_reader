@@ -1,223 +1,206 @@
-# 特莱洛克隆
+# 挑战：无障碍看板移动
 
-Source: https://courses.joshwcomeau.com/joy-of-react/bonus-job-hunting-kit/05.08-trello
+构建一个双列任务看板。桌面指针用户可以把卡片拖到另一列，所有用户也都可以通过明确按钮移动卡片。卡片追加到目标列末尾。
 
-在这项挑战中,你会加入“拖拉机”功能来创建类似Trello的UI:
+## 验收标准
 
-Trello的拖拖拉拉执行是十分复杂的。 要让这个挑战 少一点不可能, 你不必担心放弃牌 *between* 其他的卡片。 上面GIF中的通知,投放的牌总是添加到 *end* 栏目。
+- 用带有稳定 ID 的 React 状态保存列和卡片。
+- 移动卡片时不修改旧状态。
+- 保持每张卡片恰好出现一次这一不变量。
+- 支持桌面端原生拖放。
+- 为键盘、触摸和辅助技术用户提供可见的上一列、下一列按钮。
+- 播报成功移动。
+- 拖到当前列和使用未知 ID 时保持不变。
 
-## 困难
+仅靠原生拖放无法构成无障碍交互。按钮路径是核心要求的一部分，这与 [W3C 键盘可访问原则](https://www.w3.org/WAI/fundamentals/accessibility-principles/)一致。
 
-这个问题对我来说又有点困难了 这种问题所需的状态相当复杂,很容易丢失/不堪重负.
+## 提示
 
-我没有 *think* 这个问题需要超出我们课程范围的一切 相当于课程中的一种外加硬性锻炼.
+1. 添加事件处理器前，先编写纯 `moveCard` 函数。
+2. 先找到来源列和目标列。如果任何一列不存在或二者相同，就返回原数组。
+3. 在 `dragstart` 期间把卡片 ID 写入 `dataTransfer`，在 `drop` 时读取。
 
-## 规则
+## 参考实现
 
-- 不允许使用任何拖放库.
-- 你可以上网浏览你想要的任何东西, 包括从头开始执行拖放的方法。
-- 你可以用来
-  
-  燃烧
-  
-  它被预先安装在这个游乐场。
-- 你不必为这个挑战担心触摸屏的支持.
+```jsx
+import * as React from 'react';
 
-## 游戏场
+const INITIAL_COLUMNS = [
+  {
+    id: 'upcoming',
+    title: 'Upcoming',
+    cards: [
+      { id: 'a', label: 'Audit keyboard navigation' },
+      { id: 'b', label: 'Add loading state' },
+    ],
+  },
+  {
+    id: 'finished',
+    title: 'Finished',
+    cards: [
+      { id: 'c', label: 'Write setup instructions' },
+    ],
+  },
+];
 
-> 提示
->
-> 即使我们到达拖拉和下降之前,我们还需要找出如何追踪状态下的牌.
->
-> 这是我在尝试中想到的国家结构:
->
-> ```jsx
-> const [columns, setColumns] = React.useState([
->   {
->     name: 'Upcoming',
->     columnId: 'column-a',
->     cards: [
->       {
->         id: 'a',
->         label: 'Buy cat food',
->       },
->       {
->         id: 'b',
->         label: 'File taxes',
->       },
->     ],
->   },
->   {
->     name: 'Finished',
->     columnId: 'column-b',
->     cards: [
->       {
->         id: 'c',
->         label: 'Buy Amina’s birthday present',
->       },
->       {
->         id: 'd',
->         label: 'Schedule haircut',
->       },
->     ],
->   },
-> ]);
-> ```
->
-> “拖放”互动将拖动的牌从一个阵列移动到另一个阵列。
+function moveCard(columns, cardId, targetColumnId) {
+  const sourceIndex = columns.findIndex((column) =>
+    column.cards.some((card) => card.id === cardId)
+  );
+  const targetIndex = columns.findIndex(
+    (column) => column.id === targetColumnId
+  );
 
-> 提示
->
-> 您需要跟踪当前被拖动的卡片 。 我建议建立一个 `draggingId` 状态变量。
+  if (
+    sourceIndex === -1 ||
+    targetIndex === -1 ||
+    sourceIndex === targetIndex
+  ) {
+    return columns;
+  }
 
-> 提示
->
-> 有本地HTML5"Drag and Drop" API,但是我个人并不特别喜欢它,尤其是当与 React.
->
-> 相反,我建议利用我们在整个课程中一直从事的活动:
->
-> - 移动下
->
->   用于启动拖动进程
-> - 移动输入
->
->   以触发将牌从一列移动到另一列
-> - 移动时
->
->   执行拖曳
+  const card = columns[sourceIndex].cards.find(
+    (item) => item.id === cardId
+  );
 
-## 我的尝试
+  return columns.map((column, index) => {
+    if (index === sourceIndex) {
+      return {
+        ...column,
+        cards: column.cards.filter((item) => item.id !== cardId),
+      };
+    }
 
-> 视频跳过 。
+    if (index === targetIndex) {
+      return {
+        ...column,
+        cards: [...column.cards, card],
+      };
+    }
 
-**Clarification:** 在这段视频中,我提到我决定添加 `immer` 作为一个依赖, 不幸的是,你不能增加依赖。 但是,这个游乐场确实伴随着 `immer` 已安装。
+    return column;
+  });
+}
 
-我把这些尝试记录下来 之前,我真正想出了 依赖是什么, 因为我第一次解决这个问题。 抱歉弄错了!
+function boardReducer(state, action) {
+  if (action.type !== 'move') {
+    return state;
+  }
 
-> 尝试代码
->
+  const card = state.columns
+    .flatMap((column) => column.cards)
+    .find((item) => item.id === action.cardId);
+  const target = state.columns.find(
+    (column) => column.id === action.targetColumnId
+  );
+  const columns = moveCard(
+    state.columns,
+    action.cardId,
+    action.targetColumnId
+  );
 
->
-> ```jsx
-> import React from 'react';
-> import { produce } from 'immer';
->
-> function App() {
->   const [columns, setColumns] = React.useState([
->     {
->       name: 'Upcoming',
->       columnId: 'column-a',
->       cards: [
->         {
->           id: 'a',
->           label: 'Buy cat food',
->         },
->         {
->           id: 'b',
->           label: 'File taxes',
->         },
->       ],
->     },
->     {
->       name: 'Finished',
->       columnId: 'column-b',
->       cards: [
->         {
->           id: 'c',
->           label: 'Buy Amina’s birthday present',
->         },
->         {
->           id: 'd',
->           label: 'Schedule haircut',
->         },
->       ],
->     },
->   ]);
->   const [draggingId, setDraggingId] = React.useState(null);
->
->   function handleStartDrag(id) {
->     setDraggingId(id);
->   }
->
->   function handleHoverOverColumn(hoveringOverColumnIndex) {
->     if (!draggingId) {
->       return;
->     }
->
->     const { columnId: hoveringOverColumnId } =
->       columns[hoveringOverColumnIndex];
->
->     const draggingFromColumnIndex = columns.findIndex(
->       (column) =>
->         column.cards.some((card) => card.id === draggingId)
->     );
->
->     const draggingFromColumnId =
->       columns[draggingFromColumnIndex].columnId;
->
->     if (draggingFromColumnId === hoveringOverColumnId) {
->       return;
->     }
->
->     const cardIndex = columns[
->       draggingFromColumnIndex
->     ].cards.findIndex((card) => card.id === draggingId);
->
->     const card =
->       columns[draggingFromColumnIndex].cards[cardIndex];
->
->     setColumns(
->       produce(columns, (draftColumns) => {
->         draftColumns[draggingFromColumnIndex].cards.splice(
->           cardIndex,
->           1
->         );
->
->         draftColumns[hoveringOverColumnIndex].cards.push(
->           card
->         );
->       })
->     );
->   }
->
->   return (
->     <main>
->       {columns.map(
->         ({ name, columnId, cards }, columnIndex) => (
->           <section
->             key={columnId}
->             className="column"
->             onMouseEnter={() =>
->               handleHoverOverColumn(columnIndex)
->             }
->             onMouseUp={() => {
->               setDraggingId(null);
->             }}
->           >
->             <header>{name}</header>
->             <div className="cards">
->               {cards.map(({ id, label }) => {
->                 const isDraggingThisCard = id === draggingId;
->                 return (
->                   <button
->                     onMouseDown={() => handleStartDrag(id)}
->                     key={id}
->                     className="card"
->                     style={{
->                       opacity: isDraggingThisCard ? 0.5 : 1,
->                     }}
->                   >
->                     {label}
->                   </button>
->                 );
->               })}
->             </div>
->           </section>
->         )
->       )}
->     </main>
->   );
-> }
->
-> export default App;
-> ```
+  if (columns === state.columns) {
+    return state;
+  }
+
+  return {
+    columns,
+    announcement: `Moved ${card.label} to ${target.title}`,
+  };
+}
+
+function TaskBoard() {
+  const [{ columns, announcement }, dispatch] = React.useReducer(
+    boardReducer,
+    {
+      columns: INITIAL_COLUMNS,
+      announcement: '',
+    }
+  );
+
+  function handleMove(cardId, targetColumnId) {
+    dispatch({
+      type: 'move',
+      cardId,
+      targetColumnId,
+    });
+  }
+
+  return (
+    <main>
+      <h1>Task board</h1>
+      <p aria-live="polite">{announcement}</p>
+
+      <div className="board">
+        {columns.map((column, columnIndex) => (
+          <section
+            key={column.id}
+            onDragOver={(event) => event.preventDefault()}
+            onDrop={(event) => {
+              event.preventDefault();
+              handleMove(
+                event.dataTransfer.getData('text/plain'),
+                column.id
+              );
+            }}
+          >
+            <h2>{column.title}</h2>
+            <ul>
+              {column.cards.map((card) => (
+                <li
+                  key={card.id}
+                  draggable
+                  onDragStart={(event) => {
+                    event.dataTransfer.effectAllowed = 'move';
+                    event.dataTransfer.setData(
+                      'text/plain',
+                      card.id
+                    );
+                  }}
+                >
+                  <span>{card.label}</span>
+                  <div aria-label={`Move ${card.label}`}>
+                    <button
+                      type="button"
+                      disabled={columnIndex === 0}
+                      onClick={() =>
+                        handleMove(
+                          card.id,
+                          columns[columnIndex - 1]?.id
+                        )
+                      }
+                    >
+                      Move left
+                    </button>
+                    <button
+                      type="button"
+                      disabled={columnIndex === columns.length - 1}
+                      onClick={() =>
+                        handleMove(
+                          card.id,
+                          columns[columnIndex + 1]?.id
+                        )
+                      }
+                    >
+                      Move right
+                    </button>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </section>
+        ))}
+      </div>
+    </main>
+  );
+}
+
+export { moveCard, boardReducer };
+export default TaskBoard;
+```
+
+## 边界情况与测试
+
+把 `moveCard` 当作纯函数测试：来源和目标数量分别增减一，所有 ID 仍然唯一，卡片顺序得以保留，无效移动返回同一引用。在界面中测试指针拖放、两个移动按钮、空列和快速重复激活。
+
+这个简化看板不处理列内排序。生产级看板还需要持久化顺序、乐观更新失败恢复、移动后的焦点放置，以及经过设计的触摸交互。采用成熟的拖放库，可能比自行维护所有输入模式更安全。

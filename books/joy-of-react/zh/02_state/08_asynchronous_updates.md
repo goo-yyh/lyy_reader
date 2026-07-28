@@ -1,24 +1,18 @@
-# 同步更新
+# 排队的状态更新
 
-Source: https://courses.joshwcomeau.com/joy-of-react/02-state/03.03-async-updates
+下面来看第一个常见的状态陷阱。
 
-好了,该用第一支国脚枪了吗?
+考虑一段计数器代码：用户第一次点击按钮时，开发者控制台会输出什么值？
 
-考虑以下代码. 当用户在开发者控制台中看到什么值 **clicks the button for the first time?**
+答案是 `0`，而不是直觉中的 `1`。状态初始值是 `0`，点击时虽然请求把它增加为 `1`，但当前事件处理函数读到的仍是本次渲染中的旧值。
 
-> 练习内容跳过 。
+关键在于：**状态 setter 不会立即修改当前渲染中的变量。**
 
-很奇怪,对吧?
+调用 `setCount` 是向 React 提交更新请求。React 会先完成当前操作（这里是点击事件），再应用更新并触发下一次渲染。
 
-当我们创建我们的状态变量, 我们初始化它到 `0`。然后,当我们点击按钮时,我们增加它 1 到 `1`所以它不应该日志 `1`,而不是 `0`?
+最重要的规则是：**状态更新会影响未来某次渲染，不会修改发起更新的这次渲染中的 JavaScript 变量。**
 
-这里的捕捉: **state setters aren't immediate.**
-
-当我们打电话 `setCount`,我们告诉 React 我们想要求改变状态变量 React 不立即丢弃一切;它等待当前操作完成(处理点击),然后更新值并触发重报.
-
-现在,重要的是要知道 **updating a state variable is asynchronous.** 它会影响国家 *for the next render*. 这是一个计划更新。
-
-下面是怎样修补代码,这样我们就可以立刻访问更新值:
+如果当前处理函数也需要使用新值，可以先把它计算出来：
 
 ```jsx
 function App() {
@@ -44,21 +38,17 @@ function App() {
 }
 ```
 
-而不是直接将这个表达式传递到建州功能中, `setCount(count + 1)`我们把它储存在一个变量中来“保存”它。 然后我们就可以用这个变量了 `console.log` 声明,或本协议的其他任何地方 `onClick` 管理者。
+与其直接写 `setCount(count + 1)`，这里先把结果保存为 `nextCount`。然后既可以把它传给 `setCount`，也可以在当前 `onClick` 处理函数的其他位置使用。
 
-我喜欢使用前缀“next”,比如 `nextCount` 或 `nextUser`因为它传达了我们在谈论 *future* 状态值, 是什么 *will* 将在下一个渲染。 归根结底,这是我个人的喜好 随你怎么说都可以
+`nextCount`、`nextUser` 这样的命名能表达“下一次渲染将采用的值”。这不是语法要求，但有助于区分当前快照与计划中的新状态。
 
-## 为什么会这样?
+## 为什么要这样设计？
 
-鉴于这是 *such* 一个常见的绊脚石,值得问它为什么是这样设置的. 如果 React 立即更新状态变量吗 ?
+状态更新的延迟是常见困惑来源。React 为什么不在调用 setter 时立即修改状态？
 
-师便打.
+原因之一是：React 需要把同一操作中的多项更新合并处理。
 
-视频摘要
-
-在这段视频中,我们探索 React 用于多个状态变量的工作。
-
-这是代码:
+考虑包含多个状态变量的组件：
 
 ```jsx
 import React from 'react';
@@ -88,69 +78,35 @@ function App() {
 export default App;
 ```
 
-当用户点击大“ Log Out” 按钮时, 会发生什么 :
+用户点击“Log Out”后：
 
-1. 那个
-  
-  set 用户
-  
-  函数称为。 React 给自己一个比喻
-  
-  贾?
-  
-  罚单。
-  
-  用户
-  
-  将改为
-  
-  无效
-  
-  .
-2. 然后,在下一个线上,
-  
-  状态
-  
-  被称为。 React
-  
-  编辑
-  
-  吉拉的罚单, 指出在下一次的渲染,
-  
-  两个
-  
-  状态变量必须改变。
-3. 终于
-  
-  设置确认
-  
-  被称为。 React 再次编辑票. 它现在知道所有3个状态变量的新值.
+1. `setUser` 请求把 `user` 改为 `null`。
+2. `setStatus` 又把 `status` 的新值加入更新队列。
+3. `setConfirmationMessage` 再加入第三项更新。
 
-一旦这样 `onClick` 处理者结束, React 发挥我们学到的一切 [“Core React Loop” lesson](https://courses.joshwcomeau.com/joy-of-react/02-state/03.01-core-react-loop)它援引 `App` 函数, `user` 初始化为 `null`,然后返回段落。 React 删除 `<button>` DOM 节点,生成新 `<p>` DOM 节点,重排完成.
+`onClick` 处理函数结束后，React 执行[“React 核心循环”](../02_state/06_core_react_loop.md)：再次调用 `App`，让三个状态变量同时采用新值。组件返回段落，React 删除 `<button>` DOM 节点并创建 `<p>`。
 
-**Now, let's imagine if state updates were synchronous.**
+如果每次状态更新都同步触发完整渲染，流程会变成：
 
-当用户点击按钮时,将调用点击处理器, `setUser(null)` 会跑。 React 将 *immediately* 重新投降, 执行我们谈论的所有步骤。 它呼唤 `App` 函数,获取结果,销毁按钮,创建段落。
+1. `setUser(null)` 后立刻重新渲染。
+2. 回到事件处理函数，`setStatus('initial')` 再触发一次渲染。
+3. 最后 `setConfirmationMessage(...)` 触发第三次渲染。
 
-在那之后,它恢复了自己在 `onClick` 管理者。 然后,立即, 又一次的再次投降被触发 `status` 变量。 然后,毕竟, 第三次再次投降 `confirmationMessage`.
+这样不仅做了三倍的渲染工作，还会产生中间状态不一致的问题。
 
-我们不得不做出3x的工作 需要3x的时间 所以,这将是一个业绩责任。 但也会导致UI不一致/破裂!
-
-举例来说,如果我们在第一次投降后重新投降 `setUser` 打电话 `user` 这将是 `null`不过 `confirmationMessage` 因为我们还没有到那里! 因此,我们最终会 与以下 JSX:
+例如，只处理完 `setUser` 时，`user` 已经是 `null`，但 `confirmationMessage` 仍是 `undefined`，组件会暂时生成：
 
 ```jsx
 <p>{undefined}</p>
 ```
 
-因为状态更新是同步的,所以可以 *batched*. React 计划更新,待当前工作完成后立即进行(实际上,这通常在一毫秒或两秒之内,因此感觉完全瞬间)。
+把更新放入队列后，React 可以进行**批处理**（batching）。React 18 及更高版本会在安全时批处理 React 事件以及许多其他异步边界中的更新，再渲染一致结果。具体调度时间属于实现细节；代码应依赖渲染快照和 updater 语义，而不是假定若干毫秒后一定完成。
 
-所以,虽然它确实引起很多混乱, 特别是对于初学者来说,我认为 React 团队做出了正确的决定。
+如果同一批中的多项更新都依赖同一个 state，应传入 updater 函数，例如 `setCount((current) => current + 1)`。React 会按顺序把这些函数应用到待处理值。
 
-> 视频跳过 。
+完整示例：
 
-这是录像里的沙盒:
-
-```html
+```jsx
 import React from 'react';
 
 function App() {

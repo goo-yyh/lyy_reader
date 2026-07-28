@@ -1,59 +1,129 @@
-# An Exciting New World
+# Choosing a Loading Strategy
 
-Source: https://courses.joshwcomeau.com/joy-of-react/06-full-stack-react/09.01-exciting-new-world
+Consider an e-commerce route, `/shop/[categorySlug]`, that reads products from a database:
 
-Video Summary
-
-In this lesson, we explore a few different loading strategies for an e-commerce app.
-
-On the left, we have several different categories. By clicking different categories, we load a different subset of shoes. We get the category from the URL, which uses a [dynamic segment](https://courses.joshwcomeau.com/joy-of-react/06-full-stack-react/04.03-dynamic-segments), `/shop/[categorySlug]`.
-
-In a real app, this would involve a database query, but we're once again faking it in JS. This is unrealistically speedy, so I added an artificial delay:
-
-```jsx
-export async function getShoesForCategory(category) {
-  await delay(2000);
-
-  return SHOES.filter((shoe) =>
-    shoe.categories.includes(category.toLowerCase())
-  );
+```ts
+export async function getProductsForCategory(categorySlug: string) {
+  return db.product.findMany({
+    where: {
+      categories: {
+        some: { slug: categorySlug },
+      },
+    },
+  });
 }
-
-const delay = (ms) =>
-  new Promise((resolve) => setTimeout(resolve, ms));
 ```
 
-With this 2-second delay, the user experience is terrible; the user stares at a blank white screen while we wait for the shoes to load:
+The data source can be slow or fail. The right loading strategy depends on where the data is needed, how often it changes, and whether browser interaction must update it continuously.
 
-In this video, we explore two separate solutions in depth:
+## Strategy 1: block the whole route
 
-1. The “classic” approach, using SWR
-2. A fancy new approach, using modern Next features and React Suspense
+An async page can await the query directly:
 
-**This isn't really the sort of video I know how to transcribe effectively.** I strongly encourage you to watch the whole thing, to see how I implement the two different approaches, and to see the results!
+```tsx
+export default async function CategoryPage({ params }) {
+  const { categorySlug } = await params;
+  const products = await getProductsForCategory(categorySlug);
 
-> Video skipped.
+  return <ProductGrid products={products} />;
+}
+```
 
-Phew, we covered a lot of ground in that one! As I mentioned in the video, don't worry if you're feeling overwhelmed: we'll learn more about how all this stuff works in the lessons ahead.
+This is simple and produces server-rendered content. Without a route loading state, however, a navigation may appear unresponsive while the server works.
 
-(I also recognize that I have yet to actually *define* “Suspense” for you; I thought it would be helpful to start with the practical implications, but rest assured, we'll get to the theory shortly!)
+## Strategy 2: fetch in a Client Component
 
-You can see all of the code for this project [on Github](https://github.com/joy-of-react/next-sole-and-ankle). I've committed the final solution, using Suspense via `loading.js`, but you can see the alternative implementations in [the `/alternatives` directory](https://github.com/joy-of-react/next-sole-and-ankle/tree/main/alternatives).
+Client data libraries remain valuable when the browser owns the interaction:
 
-We touch on a few different Next concepts in this project. You can learn more in the Next docs:
+- Polling or live updates.
+- Optimistic mutations.
+- Offline behavior.
+- Infinite scrolling.
+- Client-only filters that should not navigate.
+- Shared client cache across mounted views.
 
-- Nested layouts
-- Route handlers
-  
-  (for API routes)
-- Using loading.js
+The trade-off is that initial data may require JavaScript hydration and another request before it appears. Server-rendered HTML can mitigate this when the library supports preloaded or dehydrated data.
 
-> Is SWR still useful?
->
-> In the lesson above, we see that modern React, with Server Components and Suspense and Streaming SSR, offers exciting new ways to fetch data. You might be wondering: is there still a place for libraries like SWR / React Query in this strange new world?
->
-> Honestly, I think the jury's still out.
->
-> The stuff we saw in this video is *super new*. SWR is a battle-tested library that can handle a wide set of different scenarios, and it remains to be seen if all this new stuff is as flexible.
->
-> In the meantime, I definitely think it's worth understanding how to use libraries like SWR. If you're looking to get a job as a React developer, the odds are very very good that you'll be working with a client-side data-fetching library like SWR.
+This is not an obsolete strategy. It solves a different lifetime from Server Component fetching.
+
+## Strategy 3: stream server-rendered content
+
+In the App Router, create a route-level fallback:
+
+```tsx
+// src/app/shop/[categorySlug]/loading.tsx
+export default function Loading() {
+  return <ProductGridSkeleton />;
+}
+```
+
+Next.js places the page behind a Suspense boundary. Shared layouts can appear immediately, and the product grid streams when its Server Component is ready.
+
+For finer control, move the slow work into a child:
+
+```tsx
+import { Suspense } from 'react';
+
+async function ProductResults({ categorySlug }) {
+  const products = await getProductsForCategory(categorySlug);
+  return <ProductGrid products={products} />;
+}
+
+export default async function CategoryPage({ params }) {
+  const { categorySlug } = await params;
+
+  return (
+    <main>
+      <CategoryHeader categorySlug={categorySlug} />
+      <Suspense fallback={<ProductGridSkeleton />}>
+        <ProductResults categorySlug={categorySlug} />
+      </Suspense>
+    </main>
+  );
+}
+```
+
+The header no longer waits for the product query. The query still runs on the server, and the result arrives as part of the streamed response.
+
+## Add failure handling
+
+`loading.tsx` does not handle rejected data. Add an error boundary for the route segment:
+
+```tsx
+// src/app/shop/[categorySlug]/error.tsx
+'use client';
+
+export default function ErrorView({ error, reset }) {
+  return (
+    <section role="alert">
+      <h2>Products could not be loaded</h2>
+      <p>Try again, or choose another category.</p>
+      <button type="button" onClick={reset}>
+        Try again
+      </button>
+    </section>
+  );
+}
+```
+
+Log the server-side error with an error-reporting system. Production Server Component errors sent to the browser are intentionally sanitized.
+
+## Decide about caching explicitly
+
+Streaming changes *when UI arrives*; it does not define freshness.
+
+With Cache Components enabled, leave fresh request-time work behind Suspense or mark reusable work with `"use cache"` and `cacheLife`.
+
+Without Cache Components, configure individual `fetch` calls or database queries with the APIs for the previous caching model.
+
+Document the choice next to the data function:
+
+```text
+product catalog: cached, invalidated after catalog mutations
+inventory: request-time, never reused across requests
+recommendations: cached briefly per category
+```
+
+The best result often combines strategies: a server-rendered and streamed initial view, followed by a client data library for highly interactive updates.
+
+See the current Next.js guides for [data fetching](https://nextjs.org/docs/app/getting-started/fetching-data) and [loading UI](https://nextjs.org/docs/app/getting-started/linking-and-navigating).

@@ -1,203 +1,185 @@
-# Positioned Layout
+# Positioned Boxes and Overflow
 
-Source: https://courses.joshwcomeau.com/css-for-js/02-rendering-logic-2/14.3-positioned-layout
+Positioning and overflow are separate systems:
 
-When we talk about managing overflow, we're generally thinking about "in-flow" children, either in Flow layout, or something like Flexbox / Grid.
+- the **containing block** supplies coordinates and size references;
+- the **overflow value** supplies clipping and, sometimes, scrolling;
+- the **stacking context** supplies painting order.
 
-How does overflow work with *positioned* layout, though? Will an absolutely-positioned child trigger a scrollbar if the parent has `overflow: auto`? What about fixed positioning?
+One element can participate in all three systems, but none of the terms can replace the others.
 
-In this lesson, we'll put these ideas under the microscope.
+## An absolute child can enlarge a scroller
 
-## Overflow and containing blocks
-
-Earlier in this module, we learned about [containing blocks](https://courses.joshwcomeau.com/css-for-js/02-rendering-logic-2/04-containing-blocks). Every element is contained by a block. Most of the time, it's the parent, but absolutely-positioned elements ignore their parents unless they, too, use positioned layout.
-
-This dynamic plays a role when it comes to overflow!
-
-Take a look at the following playground, and see if you can figure out why the pink box is peeking outside its parent, despite the `overflow: hidden`:
+When a scroll container is also the absolute child's containing block, a child placed beyond its padding box can contribute to the scrollable overflow area:
 
 ```html
 <style>
-  .wrapper {
-    overflow: hidden;
-    width: 150px;
-    height: 150px;
+  .scroller {
+    position: relative;
+    width: 180px;
+    height: 140px;
+    overflow: auto;
     border: 3px solid;
   }
+
+  .box {
+    position: absolute;
+    top: 180px;
+    left: 24px;
+    width: 120px;
+    height: 80px;
+    background: deeppink;
+  }
+</style>
+
+<div class="scroller">
+  <div class="box"></div>
+</div>
+```
+
+Absolute positioning removes `.box` from normal-flow sizing, but it does not make the box invisible to overflow calculations. The scroller can expose it by changing its scroll position.
+
+This does not mean every visual effect enlarges the scrollable area in every direction. Scroll origins, transforms, unreachable overflow, writing modes, and engine details matter. Measure `scrollWidth` and `scrollHeight` when a component relies on the exact scroll range.
+
+## A containing-block exception to ancestor clipping
+
+CSS has a long-standing rule for absolutely positioned descendants: an overflow-clipping ancestor **between the box and its containing block** does not necessarily clip that box. Consider:
+
+```html
+<style>
+  .page {
+    position: relative;
+    padding: 32px;
+  }
+
+  .clipper {
+    width: 160px;
+    height: 120px;
+    overflow: hidden;
+    border: 3px solid;
+  }
+
   .box {
     position: absolute;
     top: 24px;
-    left: 24px;
+    left: 140px;
+    width: 100px;
+    height: 80px;
     background: deeppink;
-    width: 150px;
-    height: 200px;
   }
 </style>
 
-<div class="wrapper">
-  <div class="box" />
-</div>
+<main class="page">
+  <div class="clipper">
+    <div class="box"></div>
+  </div>
+</main>
 ```
 
-`.box` is *not* being contained by `wrapper`. As a result, it ignores the `overflow: hidden` set on that parent.
+`.page`, not `.clipper`, is the absolute-position containing block. Under the CSS overflow rules, `.clipper` sits between the box and that containing block, so its overflow does not reliably provide the clipping boundary authors often expect.
 
-We can fix this by adding `position: relative` to the parent:
+Make `.clipper` the containing block when it should also own the crop:
 
-```html
-<style>
-.wrapper {
-  /* The missing ingredient: */
+```css
+.clipper {
   position: relative;
-  
   overflow: hidden;
-  width: 150px;
-  height: 150px;
-  border: 3px solid;
 }
-.box {
-  position: absolute;
-  top: 24px;
-  left: 24px;
-  background: deeppink;
-  width: 150px;
-  height: 200px;
-}
-</style>
-
-<div class="wrapper">
-  <div class="box" />
-</div>
 ```
 
-Absolutely-positioned elements act just like static-positioned elements when it comes to overflow. If the parent sets `overflow: auto`, *as long as that parent is the containing block*, it will allow that child to be scrolled into view:
+Now the coordinate system and the clipping owner align.
+
+This exception is useful for understanding old layout bugs, but it is a poor “pop-out tooltip” technique. Transforms, containment, nested scrollers, browser evolution, and collision handling make it fragile. Choose an explicit DOM architecture instead.
+
+## Fixed descendants
+
+A viewport-fixed box whose fixed-position containing block lies outside an ordinary clipping ancestor is similarly not controlled by that ancestor's local overflow:
 
 ```html
 <style>
-.wrapper {
-  position: relative;
-  overflow: auto;
-  width: 150px;
-  height: 150px;
-  border: 3px solid;
-}
-.box {
-  position: absolute;
-  top: 200px;
-  left: 24px;
-  background: deeppink;
-  width: 150px;
-  height: 200px;
-}
-</style>
-
-<div class="wrapper">
-  <div class="box" />
-</div>
-```
-
-This is pretty surprising! In general, absolute positioning is ignored by standard layout algorithms, and yet `overflow: auto` treats it just like any other element!
-
-It's important to realize this so that you don't get caught off guard by this peculiar behaviour.
-
-> Using this knowledge to our advantage
->
-> Here's a common frustration: you have an element that creates a scroll container (eg. through `overflow: hidden`), but you want to let *some* items escape the scroll container. For example, maybe you want to add a tooltip to a scrollable list:
->
-> In general, I recommend solving this problem using portals, as we saw [a few lessons back](https://courses.joshwcomeau.com/css-for-js/02-rendering-logic-2/10-portals). But we can also solve this problem by exploiting the way containing blocks work with scroll containers.
->
-
->
-> Remember, absolutely-positioned elements will be anchored to their containing block. If their containing block sits *above* the scroll container, the element will be free to spill beyond.
->
-> Here's the sort of structure that could work:
->
-> ```html
-> <style>
->   .containing-block {
->     position: relative;
->   }
->
->   .scroll-container {
->     overflow: auto;
->   }
->
->   .tooltip {
->     position: absolute;
->     left: 200px;
->   }
-> </style>
->
-> <div class="containing-block">
->   <div class="scroll-container">
->     <ol>
->       <!-- Imagine a list here -->
->     </ol>
->     <div class="tooltip">
->       Boop
->     </div>
->   </div>
-> </div>
-> ```
->
-> Now, we *will* need to use some JavaScript in order to position the tooltip in the correct spot. This goes beyond the scope of this course, but the strategy is explored in depth in this fantastic CSS Tricks article: [Popping Out Of Hidden Overflow](https://css-tricks.com/popping-hidden-overflow/).
-
-## Fixed positioning
-
-So, here's a question for you.
-
-If we changed the pink box above from `absolute` to `fixed`, what would happen? Would the parent element remain scrollable?
-
-Take a minute and think about it. Then, try it out, and see if it does what you expect:
-
-```html
-<style>
-.wrapper {
-  position: relative;
-  overflow: auto;
-}
-.box {
-  /* Change me to 'fixed': */
-  position: absolute;
-}
-</style>
-
-<div class="wrapper">
-  <div class="box" />
-</div>
-```
-
-This result surprised me at first. Did it surprise you?
-
-When we switch to `position: fixed`, the parent's scrollbars disappear, and the element pops into view, as if `overflow` was set to its default value, `visible`. Why is that?
-
-In order for a child to "trigger" the overflow, it needs to be contained by it. Setting `position: relative` is enough to contain an absolute child, but *fixed* children are only ever contained by the “initial containing block”, a box that exists outside the DOM structure.
-
-In other words: `.wrapper` will only add a scrollbar when one of its *contained* children spills out of its bounds. But regular ol' HTML elements can't contain fixed children.
-
-Similarly, this also means that fixed-position elements are immune from being hidden with `overflow: hidden`:
-
-```html
-<style>
-  .wrapper {
-    position: relative;
+  .panel {
+    width: 180px;
+    height: 120px;
     overflow: hidden;
-    width: 150px;
-    height: 150px;
     border: 3px solid;
   }
-  .box {
+
+  .fixed-note {
     position: fixed;
-    top: 200px;
-    left: 40px;
-    background: deeppink;
-    width: 150px;
-    height: 150px;
+    top: 16px;
+    right: 16px;
   }
 </style>
 
-<div class="wrapper">
-  <div class="box" />
+<div class="panel">
+  <button class="fixed-note" type="button">Viewport note</button>
 </div>
 ```
 
-This is true as long as elements with `position: fixed` are actually being positioned using fixed positioning. As we saw earlier, [certain CSS properties invalidate fixed positioning](https://courses.joshwcomeau.com/css-for-js/02-rendering-logic-2/13-fixed#incompatibility-with-certain-css-properties). So if we were to add `transform: translate(0px)` to `.wrapper`, the inner `.box` would disappear because of `overflow: hidden`, but that's really because the box is behaving like an absolutely-positioned element.
+However, adding a transform or layout/paint containment to `.panel` can make it the fixed-position containing block:
+
+```css
+.panel {
+  transform: translateX(0);
+  overflow: hidden;
+}
+```
+
+The fixed child is now captured in the panel's coordinate and clipping environment. This is why “fixed always escapes overflow” is false.
+
+## Portals change ancestry, not CSS rules
+
+A React portal can help only by placing the rendered DOM node under a target outside the clipping ancestor:
+
+```text
+body
+├── .panel (overflow: hidden)
+│   └── React owner of tooltip
+└── #overlay-root
+    └── portaled tooltip
+```
+
+The tooltip is no longer a CSS descendant of `.panel`. If `#overlay-root` is inside `.panel`, or inside another clipped/low-stacking ancestor, the portal does not solve the problem.
+
+Positioning an overlay relative to an anchor in another DOM subtree also requires geometry work. The implementation must account for:
+
+- `getBoundingClientRect()` coordinates;
+- viewport and nested-scroll movement;
+- zoom and resize;
+- collision with viewport edges;
+- writing direction;
+- focus and dismissal behavior.
+
+Use a tested positioning library or CSS anchor positioning where supported and appropriate instead of assuming a fixed `top` and `left`.
+
+## Top-layer elements have different clipping behavior
+
+An open popover or modal dialog is promoted to the browser's top layer. Ordinary ancestor `overflow` and stacking contexts do not trap the top-layer entry:
+
+```html
+<div class="panel" style="overflow: hidden">
+  <button popovertarget="details-popover">Details</button>
+  <aside id="details-popover" popover>
+    This content is in the top layer while open.
+  </aside>
+</div>
+```
+
+The element remains in the DOM where it was authored, but the browser paints it in the top layer. This is fundamentally different from a portal.
+
+## A debugging matrix
+
+When a positioned box is missing or causes surprising scrollbars, answer each question independently:
+
+| Question | Inspect |
+| --- | --- |
+| Where are its insets measured? | Absolute/fixed containing block |
+| Which ancestor clips it? | Computed `overflow`, containment, clip paths |
+| Can clipped content be scrolled into view? | Scroll container and scrollport |
+| Why is it behind another box? | Stacking-context tree |
+| Did a framework move its DOM node? | Final rendered DOM and portal target |
+| Is it in the browser top layer? | Open dialog/popover state and DevTools |
+
+Do not add `z-index` to fix clipping, and do not add a portal to fix a containing-block mistake. Apply the tool that matches the failed system.
+
+The legacy clipping exception is described in [CSS 2 overflow](https://www.w3.org/TR/CSS2/visufx.html#overflow-clipping), while current scrolling and clipping concepts are defined in [CSS Overflow](https://www.w3.org/TR/css-overflow-3/).

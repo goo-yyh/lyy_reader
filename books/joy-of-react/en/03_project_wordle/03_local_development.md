@@ -1,167 +1,103 @@
 # Local Development
 
-Source: https://courses.joshwcomeau.com/joy-of-react/project-wordle/03-dev-server
+Wordle is a multi-file project, so a complete local environment is useful for editing, dependency management, and end-to-end testing. This section covers obtaining the project files, installing dependencies, starting the development server, and troubleshooting common setup failures.
 
-Throughout this course so far, you've been building your React skills in the embedded code playgrounds within this course platform. This widget is great for smaller self-contained exercises, but it's not quite up to the task here.
-
-Instead, we'll download and run the project on our local development machine.
-
-> Not your first rodeo?
+> Already comfortable with Git and NPM?
 >
-> This lesson is all about getting the project downloaded and running on your local development machine. If you're already familiar with Git and NPM, you can skip this lesson.
->
-> Here's the Github repo URL, for you to clone and run with NPM:
->
-> - https://github.com/joy-of-react/project-wordle
-
-> An online backup
->
-> For best results, I recommend running this project on your local machine. That said, if you’re having trouble getting a development environment up and running, there is a backup option using CodeSandbox:
->
-> - Work on CodeSandbox
->
-> CodeSandbox is an online development environment. You’ll need to create an account in order to create your own editable copy of the project.
->
-> The `README.md` file contains all the info you’ll need to complete this project.
+> Clone the [project-wordle repository](https://github.com/joy-of-react/project-wordle), run `npm install` and `npm run dev` from its root, then use `README.md` as the exercise entry point.
 
 ## Node, NPM, and the command line
 
-In this lesson, we'll be using Node.js via the command line to install dependencies and run a local development server.
+This project invokes Node.js and NPM from the command line. NPM installs dependencies and runs project scripts; Parcel transforms JSX, bundles modules, and starts the local server.
 
-**Not sure how to use these tools?** The [Tools of the Trade](https://courses.joshwcomeau.com/joy-of-react/11-tools-of-the-trade) bonus module covers everything you need to know. Here are the most critical lessons:
+Honor the Node version declared by the repository's `.nvmrc`, `.node-version`, or `package.json` `engines` field. If the repository declares none, use a currently supported Node.js LTS release.
 
-1. The Terminal
-  
-  , and related sub-lessons
-2. Code Editor
-3. Node.js and NPM
-  
-  , and related sub-lessons
+## Getting the project files
 
-If you're relatively new to modern front-end development, I suggest going through the **[entire bonus module](https://courses.joshwcomeau.com/joy-of-react/11-tools-of-the-trade)!**
+The project lives in the [project-wordle GitHub repository](https://github.com/joy-of-react/project-wordle).
 
-If you have any questions, feel free to ask on Discord.
+With Git, fork the repository and clone your copy so that you can preserve commits and synchronize changes.
 
-## Downloading the source code
-
-The project source code exists on Github, at the following URL: [https://github.com/joy-of-react/project-wordle](https://github.com/joy-of-react/project-wordle).
-
-If you're familiar with Git, you can fork this project and clone it onto your own computer.
-
-If you're not familiar with Git, you can download a .zip file containing everything you need:
+Without Git, open the repository's **Code** menu, choose **Download ZIP**, and extract it into a writable directory:
 
 ![Screenshot showing where the “download” button is found on the linked Github page](../../images/03_project_wordle_03_01_screenshot_showing_where_the_download_button_is_found_on_the_linked_github_page.png)
 
-I recommend creating a `/joy-of-react` directory to house this and future Joy of React projects, but you can clone/copy the project wherever works best for you!
+Keep development projects in a dedicated directory, but do not place this project inside another existing Node project; nested dependency and Git boundaries are easy to confuse.
 
 ## Running a local development server
 
-As we've learned so far in the course, modern React applications require some pretty sophisticated tooling. We need to do things like:
+Modern React applications transform JSX into browser-executable JavaScript, resolve modules, and provide fast updates during development. This project uses [Parcel](https://parceljs.org/) for that workflow without requiring manual bundler configuration.
 
-- Compile our JSX into plain JavaScript.
-- Bundle all of our individual
-  
-  .js
-  
-  files together, so the browser doesn't have to download dozens/hundreds of files.
-- Compress and minify our JS so that the bundles are smaller.
-
-These days, fortunately, we don't have to configure any of this manually. There are many wonderful tools that will manage all of this for us, giving us a friendly way to benefit from these features.
-
-In this project, we'll use [Parcel](https://parceljs.org/). It's a modern, super-fast, batteries-included build tool that hides all of this complexity for us.
-
-To run a local development server, we first need to install third-party dependencies (eg. React, Parcel). This can be done by `cd`-ing into the root project folder and running the following command:
+In a terminal, enter the project root—the directory containing `package.json`—and install dependencies:
 
 ```bash
 npm install
 ```
 
-Once the dependencies have been downloaded, you can run a dev server with the following command:
+After installation succeeds, start the development server:
 
 ```bash
 npm run dev
 ```
 
-This will start a local development server. The terminal output should look something like this:
+The terminal prints the actual local address:
 
 ![Terminal output showing a development server successfully booted up](../../images/03_project_wordle_03_02_terminal_output_showing_a_development_server_successfully_booted_up.png)
 
-We can see from this output that a local development server is running at `http://localhost:1234`. In most terminal applications, you should be able to click this URL to visit it in-browser. If clicking it doesn't work, you can copy/paste.
-
-You should see the following:
+Open that address in a browser. It is commonly `http://localhost:1234`, but use the port shown by the current process. The initial page should display “Word Game”:
 
 ![Screenshot of a browser window showing the title “Word Game”, and not much else](../../images/03_project_wordle_03_03_screenshot_of_a_browser_window_showing_the_title_word_game_and_not_much_else.png)
 
-If you're seeing this, you're all set!
+Seeing this page confirms that the dependencies, entry files, and development server are working. Keep the terminal process running; press `Ctrl + C` when you want to stop it.
 
 ## Troubleshooting
 
-### Malloc issue
+Before changing versions or deleting dependencies, confirm the current directory and record `node --version`, `npm --version`, and the complete error. Preserve `package-lock.json`; it defines the dependency tree the project resolved.
 
-Recently, several students have reported hitting this error:
+### malloc error
 
-```
+Some Node and native-dependency combinations can produce an error such as:
+
+```text
 malloc: Incorrect checksum for freed object 0x1234: probably modified after being freed.
 ```
 
-This seems to be an issue with the latest release of Node.js. To fix it, you can switch to the LTS (Long Term Support) version. At the time of writing, that’s version 20.18.
+Native-module errors like this often appear when a project is run with an unsupported Node.js release or when dependencies were installed under a different Node version. Check the repository's `README.md`, `.nvmrc`, and `package.json` `engines` field, then use a currently supported LTS release that satisfies those requirements.
 
-I recommend using [NVM](https://github.com/nvm-sh/nvm) (Node Version Manager), which lets you install and hop between multiple versions of Node/NPM. This is really convenient, since different projects have different Node version requirements.
+On macOS and Linux, [NVM](https://github.com/nvm-sh/nvm) can install and switch between Node versions. On Windows, use WSL with NVM or a Windows-compatible version manager. After switching versions, reinstall the project's dependencies so native packages are built for the active runtime.
 
-If you're a windows user, you'll need to [set up WSL](https://courses.joshwcomeau.com/joy-of-react/11-tools-of-the-trade/01.01-initial-setup#windows-setup) in order to take advantage of NVM.
-
-### win32-x64 issues
+### win32-x64 native-module error
 
 If you're using Windows, you might run into an issue like this:
 
-```
+```text
 Error: The specified module could not be found.
-C:\Users\josh\project-wordle\node_modules\@parcel\fs-search\fs-search.win32-x64-msvc.node
+C:\Users\developer\project-wordle\node_modules\@parcel\fs-search\fs-search.win32-x64-msvc.node
     at Object.Module._extensions..node (internal/modules/cjs/loader.js:1144:18)
   code: 'ERR_DLOPEN_FAILED'
 ```
 
-This can happen if your computer is missing Microsoft Visual C++. You can download it here:
-
-- Visual C++ Redistributable for Visual Studio 2015
-
-**You can also fix this issue by moving to WSL (Windows Subsystem for Linux).** This allows you to run Linux within Windows, and this generally solves a lot of issues, since many packages and tools in the JavaScript community were built with Linux/macOS in mind.
-
-I share instructions for setting up WSL here:
-
-- Tools of the Trade, Windows Setup
+This means a native module could not load. Confirm that the Node architecture matches the operating system and install the Microsoft Visual C++ Redistributable required by the dependency. WSL is another option, but do not share one `node_modules` directory between Windows and WSL; install dependencies inside the environment that runs them.
 
 ### Hot Reload not working
 
-Some students have reported that the “hot reload” feature doesn’t work. When saving their changes, the page wasn’t updating automatically, and they had to kill and restart the dev server to see their changes.
+If saving a file does not update the page, check these conditions in order:
 
-We’ve discovered two main causes for this:
-
-1. If you’re using WSL (Windows Subsystem for Linux), it’s important that the project files are stored within Linux, so that Parcel can manage all of the dev server files. The easiest way to set this up is to run the
-  
-  git clone
-  
-  command directly from the WSL terminal.
-2. Neovim will destroy and recreate files when editing them, which means that Parcel never gets the “edit” signal. You can fix this by running
-  
-  :set backupcopy=yes
-  
-  within Neovim.
+1. The development server is still running and its terminal contains no compile error.
+2. When Parcel runs in WSL, the project is stored in the Linux filesystem rather than a mount such as `/mnt/c`.
+3. The editor does not save by deleting and recreating the file. Neovim users can set `:set backupcopy=yes` so file watchers receive the edit.
+4. The browser is open to the port printed by the current server, not an address left over from a previous run.
 
 ### Missing @parcel/core dependency
 
-Several students have gotten an error like this:
+An incomplete dependency tree or incompatible Node/NPM combination can produce an error like this:
 
-```
+```text
 @parcel/core: Failed to resolve 'public/index.html'
 @parcel/resolver-default: Could not resolve module "@parcel/core" from ".../node_modules/@parcel/resolver-default/node_modules/@parcel/fs/lib/index.js"
 ```
 
-This is an issue with older versions of NPM. If you update to the latest versions of Node/NPM, it should solve this issue.
-
-I recommend using [NVM](https://github.com/nvm-sh/nvm) (Node Version Manager), which lets you install and hop between multiple versions of Node/NPM. This is really convenient, since different projects have different Node version requirements.
-
-If you're a windows user, you'll need to [set up WSL](https://courses.joshwcomeau.com/joy-of-react/11-tools-of-the-trade/01.01-initial-setup#windows-setup) in order to take advantage of NVM.
+This can be caused by an incompatible Node/NPM combination or an incomplete dependency installation. Switch to a supported version that matches the repository requirements, remove the incomplete installation, and install from the lockfile again.
 
 ### Audit warnings
 
@@ -169,17 +105,15 @@ When you first run `npm install`, you'll likely notice some warnings, including 
 
 ![Screenshot of a terminal output showing “2 high severity vulnerabilities”](../../images/03_project_wordle_03_04_screenshot_of_a_terminal_output_showing_2_high_severity_vulnerabilities.png)
 
-**Here's the good news:** No action is required. There aren't any actual vulnerabilities, and this scary message is a false alarm.
+Treat audit output as a prompt to investigate, not as proof that the application is exploitable or safe. Read the linked advisories, determine whether the affected package is used at runtime or only during development, and check whether the vulnerable code path is reachable in this project.
 
-NPM will do a security audit when installing dependencies, but the audit process is deeply flawed right now for React developers, to the point that it's completely untrustworthy.
+Prefer normal dependency updates and review the resulting lockfile and tests. Avoid running `npm audit fix --force` blindly, because it may install breaking major versions. For a production-focused view, `npm audit --omit=dev` excludes development-only packages, but development dependencies can still matter on developer machines and in CI.
 
-99% of the dependencies we're installing will only ever run on our local development machine. They won't be included in our final bundles, or shipped to the end user. And so the actual risk of a vulnerability making it into our applications is negligible.
+## Using the README
 
-If you're curious to learn more, you can read a [deep dive about NPM audit](https://overreacted.io/npm-audit-broken-by-design/) by React core team member Dan Abramov.
+The project's `README.md` is the entry point for its five exercises. Read the current step completely before editing, then compare the result with every acceptance criterion.
 
-## Viewing the README
-
-For the projects in this course, **the `README.md` is your home base.** It includes instructions for each exercise, and includes helpful GIFs that show the expected result.
+In VS Code, run `Markdown: Open Preview` from the command palette to render its headings, lists, code, and images. The preview displays instructions; test the actual application in the browser, including input, submission, win/loss flows, and console errors.
 
 If you use VS Code as your editor, I *strongly* suggest using its built-in markdown renderer:
 

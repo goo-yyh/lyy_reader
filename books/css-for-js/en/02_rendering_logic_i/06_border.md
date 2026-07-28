@@ -1,40 +1,14 @@
 # Border
 
-Source: https://courses.joshwcomeau.com/css-for-js/01-rendering-logic-1/06-border
+A border sits between an element's padding and margin. Unlike padding and margin, it has an explicit visual style.
 
-Border is a bit of an odd duck in the trinity of padding/border/margin—unlike the other two, it has a visual/cosmetic component.
+Every border has three components:
 
-There are three styles specific to border:
+- `border-width`, such as `1px`, `0.125rem`, or `thin`
+- `border-style`, such as `solid`, `dashed`, or `dotted`
+- `border-color`, such as `hotpink`, `transparent`, or `currentColor`
 
-- Border width (eg.
-  
-  3px
-  
-  ,
-  
-  1em
-  
-  )
-- Border style (eg.
-  
-  solid
-  
-  ,
-  
-  dotted
-  
-  )
-- Border color (eg.
-  
-  hotpink
-  
-  ,
-  
-  black
-  
-  )
-
-They can be combined into a shorthand:
+The shorthand accepts all three:
 
 ```css
 .box {
@@ -42,150 +16,164 @@ They can be combined into a shorthand:
 }
 ```
 
-The only required field is `border-style`. Without it, no border will be shown!
+The values can appear in any order, but width–style–color is the conventional order.
+
+## Defaults and shorthand behavior
+
+The initial `border-style` is `none`, so a width and color alone do not produce a visible border:
 
 ```css
-.not-good {
-  /* 🙅‍♀️ Won't work – needs a style! */
-  border: 2px pink;
+.missing-style {
+  /* No visible border because border-style remains none. */
+  border-width: 2px;
+  border-color: hotpink;
 }
+```
 
-.good {
-  /* 🙆‍♀️ Will produce a black, 3px-thick border */
+If only a style is supplied, the omitted values use their defaults:
+
+```css
+.default-width-and-color {
+  /* medium solid currentColor */
   border: solid;
 }
 ```
 
-As with padding, you can overwrite broad properties with specific ones. This is useful for creating several "variants" of an element.
+The default width is `medium`, and the default color is `currentColor`.
 
-```html
-<style>
-  .box {
-    width: 50px;
-    height: 50px;
-    border: 10px solid black;
-  }
-
-  .box.one {
-    border-color: deeppink;
-  }
-  .box.two {
-    border-color: gold;
-  }
-  .box.three {
-    border-color: turquoise;
-  }
-</style>
-
-<div class="box one"></div>
-<div class="box two"></div>
-<div class="box three"></div>
-```
-
-We've specified a black border on the `.box` class, but each box variant overwrites it with a custom color.
-
-(Oh, and if you're wondering why the selector is `.box.one` instead of `.one`, it's because I like the way it reads, semantically! The `.box` prefix isn't necessary, but it makes the intent a bit clearer.)
-
-**Here's a fun fact:** If we *don't* specify a border color, it'll default to using the element's text color! Check it out:
-
-```html
-<style>
-  .box {
-    /* No border color specified: */
-    border: 4px solid;
-  }
-  .box.one {
-    /* Specify the *text* color: */
-    color: hotpink;
-  }
-  
-  .box.two {
-    color: slateblue;
-  }
-</style>
-
-<div class="box one">One</div>
-<div class="box two">Two</div>
-<div class="box three">Three</div>
-```
-
-If you want to specify this behaviour explicitly, it can be done with the special `currentColor` keyword.
-
-`currentColor` is always a reference to the element's derived text color (whether set explicitly or inherited), and it can be used anywhere a color might be used:
+Like other shorthands, `border` resets its component properties:
 
 ```css
-.box {
-  color: hotpink;
-  border: 1px solid currentColor;
-  box-shadow: 2px 2px 2px currentColor;
+.card {
+  border-color: hotpink;
+  border: 2px solid;
 }
 ```
 
+The second declaration resets the color to its default, `currentColor`; the earlier hot-pink value no longer applies. The `border` shorthand also resets `border-image`, so use it knowingly when extending an existing design.
+
+You can set individual physical or logical sides:
+
+```css
+.physical {
+  border-top: 4px solid tomato;
+}
+
+.logical {
+  border-block-start: 4px solid tomato;
+  border-inline-end-width: 8px;
+}
+```
+
+Logical sides follow the writing mode, while physical sides remain fixed.
+
+## `currentColor`
+
+`currentColor` refers to the element's computed `color` value. It lets decoration follow text color without repeating a design token:
+
+```html
+<style>
+  .message {
+    color: rebeccapurple;
+    border: 2px solid currentColor;
+    box-shadow: 0 3px 0 currentColor;
+  }
+
+  .message.warning {
+    color: darkorange;
+  }
+</style>
+
+<p class="message">Saved successfully.</p>
+<p class="message warning">Check this field.</p>
+```
+
+The second message changes its text, border, and shadow together by changing only `color`. Because `border-color` defaults to `currentColor`, writing `border: 2px solid` would produce the same border color.
+
+## Borders participate in layout
+
+Borders are part of the box model. Under `content-box`, they are added outside the declared content size; under `border-box`, they are included inside the declared size.
+
+An `outline` is different:
+
+```css
+.button:focus-visible {
+  outline: 3px solid Highlight;
+  outline-offset: 3px;
+}
+```
+
+Outlines do not consume layout space and can be drawn outside the border edge. This makes them useful for focus indicators. Do not remove a browser focus outline without supplying an equally visible replacement.
+
 ## Border radius
 
-The CSSWG? has published a [list of mistakes](https://wiki.csswg.org/ideas/mistakes) they've made with the CSS language. One of these mistakes is listed:
-
-> border-radius should have been corner-radius.
-
-It's not hard to understand the rationale; the `border-radius` property rounds an element even if it has no border!
-
-Like `padding`, `border-radius` accepts discrete values for each direction. Unlike `padding`, it's focused on specific *corners*, not specific sides. Here are some examples:
+`border-radius` rounds the border box, even when no visible border is present:
 
 ```html
 <style>
   .box {
-    width: 100px;
-    height: 100px;
-    border: 4px solid hotpink;
-    border-radius: 25px;
+    width: 120px;
+    height: 80px;
+    background: hotpink;
+    border-radius: 16px;
   }
 </style>
 
 <div class="box"></div>
 ```
 
-```html
-<style>
-  .box {
-    width: 100px;
-    height: 100px;
-    border: 4px solid hotpink;
-    border-radius: 10px 10px 40px 40px;
-  }
-</style>
+One value applies to all four corners. Four values start at the top-left and move clockwise:
 
-<div class="box"></div>
+```css
+.box {
+  border-radius: 8px 16px 32px 64px;
+}
 ```
 
-```html
-<style>
-  .box {
-    width: 100px;
-    height: 100px;
-    border: 4px solid hotpink;
-    border-top-left-radius: 8px;
-    border-top-right-radius: 16px;
-    border-bottom-right-radius: 32px;
-    border-bottom-left-radius: 64px;
-  }
-</style>
+This expands to:
 
-<div class="box"></div>
+```css
+.box {
+  border-top-left-radius: 8px;
+  border-top-right-radius: 16px;
+  border-bottom-right-radius: 32px;
+  border-bottom-left-radius: 64px;
+}
 ```
 
-You can also use percentages; 50% will turn your shape into a circle or oval, since each corner's radius is 50% of the total width/height:
+Two values alternate across opposite corners: the first controls top-left and bottom-right, and the second controls top-right and bottom-left.
 
-```html
-<style>
-  .box {
-    width: 100px;
-    height: 100px;
-    border: 4px solid hotpink;
-    border-radius: 50%;
-  }
-</style>
+Logical corner properties are also available. For example, `border-start-start-radius` addresses the corner where the block-start and inline-start edges meet.
 
-<div class="box"></div>
+Each corner may have separate horizontal and vertical radii. A slash separates the two sets:
+
+```css
+.ellipse-like {
+  border-radius: 50% / 30%;
+}
 ```
 
-`border-radius` can do some funky and wild stuff, and we'll learn more about it in [later in this course](https://courses.joshwcomeau.com/css-for-js/09-little-big-details/02-radius).
+`border-radius: 50%` makes a square circular and a rectangle elliptical. The radius clips the element's background and border, but it does not automatically clip overflowing descendants. Add an appropriate `overflow` value only when clipping that content is intended.
+
+## Practice
+
+Describe the border produced by this rule in left-to-right horizontal text:
+
+```css
+.badge {
+  color: royalblue;
+  border: solid;
+  border-inline-start-width: 8px;
+  border-radius: 12px 4px;
+}
+```
+
+What changes in right-to-left text?
+
+### Solution
+
+All four sides are solid and royal blue. Three sides use the default `medium` width, while the inline-start side is 8px.
+
+The top-left and bottom-right radii are 12px. The top-right and bottom-left radii are 4px.
+
+In right-to-left text, the 8px logical border moves from the left side to the right side. The physical corner pattern from `border-radius` does not mirror; use logical corner properties if the radii should follow reading direction too.

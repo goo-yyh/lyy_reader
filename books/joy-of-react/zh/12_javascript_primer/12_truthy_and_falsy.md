@@ -1,108 +1,103 @@
-# 真理与法尔西
+# Truthy 与 Falsy 值
 
-Source: https://courses.joshwcomeau.com/joy-of-react/10-javascript-primer/09-truthy-falsy
-
-我们考虑一下 JavaScript 语句 :
+条件接受任意 JavaScript 值。语言会把这个值转换为布尔值，以决定运行哪个分支：
 
 ```js
-const user = {
-  name: 'J. Script',
-};
+const user = { name: 'Ada' };
 
 if (user.name) {
-  console.log('This user has a name!');
+  console.log('The user has a non-empty name');
 }
 ```
 
-我们有一个用户对象,我们希望根据条件运行一个控制台.log. 条件是 JavaScript 表达式 `user.name`.
+`user.name` 是字符串，但非空字符串是 truthy 值。
 
-有趣的是,我们... `user.name` 这不是布尔值。 用户的名字都不是 `true` 也没有 `false`. 在许多编程语言中,这将是非法操作. 语言如何知道一些随机字符串是否足够?
+## Falsy 值
 
-内 JavaScript,每个值要么是"真实"要么是"虚伪". 一个真实值就是 `true` 当涉及到条件。
-
-大多数值在 JavaScript 说实话 列出所有的病态值会更快:
-
-- 虚假
-- 无效
-- 未定义
-- ''
-  
-  (空弦乐)
-- 0
-  
-  (和相关价值,如:
-  
-  0.0
-  
-  和
-  
-  -0
-  
-  )
-- 纳恩
-
-上面的代码, `user.name` 是一个真实值,因为它是一个至少具有1个字符的字符串。 除了每个字符串 `''` 真实的。
-
-有点奇怪, `[]` (空阵列)和 `{}` (空物体)是真实值,而不是虚幻值. 这意味着每个对象/阵列都是真实的.
-
-## 转换为布尔
-
-有时,将真实值转换成 `true`,或向 `false`.
-
-最公开的方式是使用 `Boolean()` 构造器 :
+几乎所有 JavaScript 值都是 truthy。标准 falsy 值如下：
 
 ```js
-Boolean(4); // true
-Boolean(0); // false
+false;
+0;
+-0;
+0n;
+'';
+null;
+undefined;
+NaN;
+```
+
+空数组和空对象是 truthy，因为所有对象都是 truthy：
+
+```js
 Boolean([]); // true
+Boolean({}); // true
+```
+
+空白字符仍然是字符串内容，所以 `' '` 也是 truthy。
+
+## 显式转换为布尔值
+
+`Boolean` 可以清晰表达有意进行的转换：
+
+```js
+Boolean('hello'); // true
 Boolean(''); // false
+Boolean(0); // false
+Boolean(12); // true
 ```
 
-还有另一种更常见的方法可以转换为布尔. 而且,如果你不熟悉它, 它可以看起来有点古怪:
+双重否定也会进行同样的转换：
 
 ```js
-!!4; // true
+!!'hello'; // true
 !!0; // false
-!![]; // true
-!!''; // false
 ```
 
-`!!` 其实不是 JavaScript 运算符; 我们重复 NOT 运算符(`!`)两次.
+第一个 `!` 完成转换并取反，第二个再次取反。应选择在当前代码中最清晰的形式。
 
-我们可以用 `!` 以翻转布尔值 :
+## 缺失值不等于 Falsy 值
+
+使用 `||` 提供默认值会替换所有 falsy 值：
 
 ```js
-!true; // false
-!false; // true
+const savedVolume = 0;
+const volume = savedVolume || 0.5;
+
+console.log(volume); // 0.5, probably unintended
 ```
 
-如果我们使用 `!` 它会将一个真实值翻转到 `false`,或向 `true`:
+如果只有 `null` 或 `undefined` 表示“缺失”，应使用空值合并：
 
 ```js
-!4; // false, since 4 is truthy
-!0; // true, since 0 is falsy
+const volume = savedVolume ?? 0.5;
+
+console.log(volume); // 0
 ```
 
-我们可以堆叠多个 `!` 前后翻转的操作符 :
+空字符串、`false` 和 `0n` 也存在同样的区别。选择 fallback 之前，应先确定业务领域是否把它们视为有效值。
+
+## 练习
+
+实现 `normalizePreferences`，让显式音量 `0` 和显式 compact 值 `false` 保持不变。只有相应值为 nullish 时，才使用 `0.8` 和 `true`。
 
 ```js
-!4; // false
-!!4; // true
-!!!4; // false
-!!!!4; // true
+normalizePreferences({ volume: 0, compact: false });
+// { volume: 0, compact: false }
+
+normalizePreferences({});
+// { volume: 0.8, compact: true }
 ```
 
-来分解这里发生的一切: `!` 被评估,一次一个。 仿佛每集都有画廊,像这样:
+## 解答
 
-```
-!(!(!4))
-    ^^ !4 resolves to `false`
-
-!(!false)
-  ^^^^^^ !false resolves to `true`
-
-!true
-^^^^^ !true resolves to `false`
+```js
+function normalizePreferences(preferences) {
+  return {
+    volume: preferences.volume ?? 0.8,
+    compact: preferences.compact ?? true,
+  };
+}
 ```
 
-我不知道为什么 `!!` 已成为转换为布尔的事实上的标准方式; `Boolean()` 建筑师看起来更直观
+`||` 会错误替换两个有效的 falsy 值。`??` 只会在值为 `null` 或 `undefined` 时回退。

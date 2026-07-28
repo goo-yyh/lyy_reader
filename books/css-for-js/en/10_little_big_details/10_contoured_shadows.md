@@ -1,110 +1,79 @@
 # Contoured Shadows
 
-Source: https://courses.joshwcomeau.com/css-for-js/09-little-big-details/03.01-contoured-shadows
+`box-shadow` follows an element's box. `filter: drop-shadow()` derives a shadow from the alpha channel of the element's rendered result. Transparent pixels do not cast a shadow, so the outline can follow an irregular PNG, SVG, text glyph, or group of descendants.
 
-As we saw earlier, many CSS filters are designed to work well with images. It seems like they're plucked straight from Photoshop!
+![A transparent 3D avatar with a shadow following its visible silhouette](../../images/10_little_big_details_10_01_3d_avatar_of_a_man.png)
 
-`filter: drop-shadow` continues this trend.
+```css
+.avatar {
+  filter: drop-shadow(
+    0.25rem 0.5rem 0.7rem hsl(220deg 40% 10% / 0.4)
+  );
+}
+```
 
-In Photoshop, when you add a drop shadow to a layer, it applies that shadow to the *opaque pixels* in the layer. It doesn't form a rectangle around the layer itself!
+The function accepts horizontal offset, vertical offset, optional blur radius, and color. Unlike `box-shadow`, it has no `inset` mode or spread radius.
 
-This means that if we use `filter: drop-shadow` on an image that supports transparency (eg. png, gif, svg), the shadow will apply to the non-transparent parts of the image:
+## Shadow a composed shape
 
-![3D avatar of a man](../../images/10_little_big_details_10_01_3d_avatar_of_a_man.png)
-
-Shadow
-
-filter
-
-box-shadow
-
-none
-
-This effect isn't limited to images, either—it works for any DOM node!
-
-Check out this example, with child elements spilling over the edge:
-
-## Hi!
-
-Shadow
-
-filter
-
-box-shadow
-
-none
-
-When we apply `filter: drop-shadow` to an element, it contours that element and all of its descendants (even non-contiguous ones, like the smaller circle!), and applies the shadow to that shape.
-
-Here it is in code:
+The filtered image includes an element's painted descendants. Applying one filter to their parent creates a single silhouette:
 
 ```html
-<style>
-  .card {
-    filter: drop-shadow(
-      2px 4px 8px hsl(0deg 0% 0% / 0.4)
-    );
-  }
-</style>
-
-<article class="card">
-  <h2>Hi!</h2>
-  <div class="decoration one"></div>
-  <div class="decoration two"></div>
+<article class="card-cluster">
+  <section class="card">First</section>
+  <section class="card">Second</section>
+  <span class="decoration" aria-hidden="true"></span>
 </article>
 ```
 
-This is pretty remarkable, isn't it?
-
-We can even apply `filter: drop-shadow` to a *group* of elements, to make sure we don't have any "shadow overlap":
-
-```html
-<style>
-  /*
-    Apply the shadow to the grid parent,
-    not the individual grid elements!
-  */
-  .grid {
-    filter: drop-shadow(
-      2px 4px 32px hsl(0deg 0% 0% / 0.4)
-    );
-  }
-</style>
-
-<main class="grid">
-  <div class="item"></div>
-  <div class="item"></div>
-  <div class="item"></div>
-  <div class="item"></div>
-  <div class="item"></div>
-  <div class="item"></div>
-</main>
+```css
+.card-cluster {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  filter: drop-shadow(
+    0.25rem 0.5rem 1.5rem hsl(220deg 40% 10% / 0.28)
+  );
+}
 ```
 
-This can prevent the unsightly overlap that happens when `box-shadow` is used on tightly-grouped siblings:
+This produces one shadow around the visible union of the cards and decoration. Putting a `box-shadow` on each card would produce separate shadows that overlap between siblings.
 
-### box-shadow
+![Separate rectangular box shadows overlap between four boxes](../../images/10_little_big_details_10_02_4_white_boxes_using_box_shadow.png)
 
-![4 white boxes using box-shadow](../../images/10_little_big_details_10_02_4_white_boxes_using_box_shadow.png)
+![One drop shadow follows the outside of the combined group](../../images/10_little_big_details_10_03_4_white_boxes_using_drop_shadow.png)
 
-### filter: drop-shadow
+Choose the filter target deliberately:
 
-![4 white boxes using drop-shadow](../../images/10_little_big_details_10_03_4_white_boxes_using_drop_shadow.png)
+- Filter the image when its transparent silhouette should cast the shadow.
+- Filter a parent when several painted descendants should cast one combined shadow.
+- Use `box-shadow` when the box itself should cast the shadow.
 
-Toggle
+## When `box-shadow` is the better tool
 
-Expand
+`box-shadow` follows border radius, supports inset shadows and spread distance, and usually communicates elevation for ordinary rectangular surfaces more directly:
 
-With this sort of superpower, you might be wondering: what's the point of `box-shadow`? Shouldn't we just use `filter: drop-shadow` all the time?
+```css
+.dialog {
+  box-shadow:
+    0 1rem 3rem hsl(220deg 40% 10% / 0.22),
+    0 0 0 1px hsl(220deg 40% 10% / 0.08);
+}
+```
 
-Not so fast — `box-shadow` has a few unique tricks up its sleeves as well. We'll explore them over the next couple of lessons.
+Multiple `drop-shadow()` functions can be chained, but each later filter processes the output of the earlier stage:
 
-> Safari quirks
->
-> Sometimes, `filter: drop-shadow` produces some really funky effects in Safari.
->
-> For example, I had been using a drop-shadow on the “notes” feature in this course platform. Aravind, a student, pointed out that when annotating certain types of content, some pretty glitchy behaviour could occur:
->
-> Over the past year, I've occasionally noticed quirks with Safari and drop-shadow. It's fine 95% of the time, but you should definitely test your drop shadows on Safari to make sure they aren't glitchy!
->
-> This quirk is specifically with `filter: drop-shadow`. `box-shadow` works consistently.
+```css
+.sticker {
+  filter:
+    drop-shadow(0 1px 1px hsl(0deg 0% 0% / 0.35))
+    drop-shadow(0 8px 12px hsl(220deg 40% 10% / 0.22));
+}
+```
+
+## Layout, clipping, and performance
+
+A non-`none` filter creates a stacking context, which changes how descendant `z-index` values relate to outside content. An ancestor with clipping can also cut off the expanded shadow. Leave enough paint area and test inside every real overflow container.
+
+Filters may require an extra compositing step. Large blur radii over large or animated regions can be expensive, especially during scrolling. Measure representative devices and prefer the simplest shadow that conveys the intended separation.
+
+Visual output can differ slightly across rendering engines and color pipelines. Test important transparent assets in the supported browsers, but keep a semantic fallback: the interface must remain understandable if the shadow is absent.

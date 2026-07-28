@@ -1,170 +1,143 @@
 # Constraints
 
-Source: https://courses.joshwcomeau.com/css-for-js/04-flexbox/06-constraints
+Grow and shrink factors express preferences. Minimum and maximum sizes establish boundaries that the flex algorithm must respect.
 
-We've seen how properties like `flex-grow`, `flex-shrink`, and `flex-basis` can be used to control the *proportions* between siblings in a flex container.
+In a row, the most common constraints are `min-width` and `max-width`; in a column, they are `min-height` and `max-height`. Logical properties such as `min-inline-size` and `max-inline-size` can express the same intent across writing modes.
 
-What if we want to set hard limits, though, rather than ratios?
+## How constraints join the algorithm
 
-Fortunately, a familiar set of properties can help us out here: `min-width`/`max-width` and `min-height`/`max-height`.
-
-In a flex row, `flex-basis` works just like `width`, and it *also* respects the constraints set by `min-width` and `max-width`.
-
-For example: say we have three children with their own ratios, but we want to clamp each one to a minimum width of 75px. Try resizing this playground to see the effect:
-
-We're effectively changing the “minimum content size” to be a hardcoded value, rather than relying on the size of the element's children.
-
-We can also use `max-width` to clamp an element's growth! And, in a column, `min-height` and `max-height` work the same way.
-
-## Exercises
-
-### Sidebar layout
-
-Time for another content + sidebar layout, but this time, with different constraints!
-
-Here are the rules:
-
-- Items should be horizontally centered
-- The nav should be 1/3rd of the total space, but no more than 150px
-- The main content should max out at 500px
-
-```html
-<style>
-  .wrapper {
-    display: flex;
-  }
-
-  nav {
-    /* TODO */
-    flex: 1;
-    max-width: 150px;
-  }
-
-  main {
-    /* TODO */
-    flex: 2;
-    max-width: 500px;
-  }
-</style>
-
-<div class="wrapper">
-  <nav></nav>
-  <main></main>
-</div>
-```
-
-**Solution:**
-
-> Video skipped.
-
-### Facebook-style layout
-
-On their desktop application, Facebook has a 3-column layout. I've added some borders so we can see how the columns flex (as well as a blur, to protect the anonymity of my Facebook friends!):
-
-It's a 3 column layout, and below a certain threshold, the left-hand navigation disappears. It's interesting how things scale, though!
-
-See if you can recreate this effect in the playground below. The media query that hides the sidebar has already been applied.
-
-For our version of it, the nav and sidebar should be the **same size**, and should range between 150px and 250px.
-
-> More than meets the eye
->
-> At first glance, this might not seem like a particularly challenging problem, but the devil is in the details.
->
-> Specifically, watch what happens towards the end of the video, right after the left-hand sidebar disappears. Pay careful attention to how the two remaining columns resize as the viewport shrinks. **You can scrub through the video** to get a precise look.
->
-> Honestly, this is a *surprisingly* complex exercise, involving some out-of-the-box thinking with `flex-shrink` and minimum content sizes. It's intended to be a terrific challenge, and I think it's super valuable even if you can't solve it (*especially* if you can't solve it, actually).
->
-> In the solution video, we'll dig deep into how this works.
-
-```html
-<style>
-  .wrapper {
-    display: flex;
-  }
-  nav, aside.contacts {
-    /* TODO */
-    min-width: 150px;
-    max-width: 250px;
-    flex-shrink: 9999999;
-    flex-basis: 250px;
-  }
-  main {
-    /* TODO */
-    flex: 1;
-    flex-basis: 500px;
-  }
-  
-  @media (max-width: 700px) {
-    nav {
-      display: none;
-    }
-  }
-</style>
-
-<div class="wrapper">
-  <nav></nav>
-  <main></main>
-  <aside class="contacts"></aside>
-</div>
-```
-
-**Solution:**
-
-> Video skipped.
-
-The code from the solution:
+The browser calculates a flex base size, applies min/max constraints to form a hypothetical main size, and freezes items when a constraint is reached during flexible sizing.
 
 ```css
-.wrapper {
+.rail {
+  flex: 1 1 15rem;
+  min-width: 9rem;
+  max-width: 18rem;
+}
+```
+
+This rail prefers to start at `15rem`, may grow or shrink, but cannot finish below `9rem` or above `18rem`.
+
+Constraints can override a ratio. Three items with equal `flex-grow` factors will not stay equal after one hits `max-width`; the remaining positive free space is redistributed to siblings that can still grow.
+
+## The min-width: auto trap
+
+For a flex item whose overflow is not scrollable, the initial `min-width: auto` in a row is often content-based. This protects readable content, but it can also make a nested region overflow unexpectedly:
+
+```html
+<section class="shell">
+  <aside class="sidebar">Filters</aside>
+  <main class="results">
+    <p class="long-value">order-2026-07-28-with-a-very-long-unbroken-identifier</p>
+  </main>
+</section>
+```
+
+```css
+.shell {
   display: flex;
 }
-nav, aside.contacts {
-  min-width: 150px;
-  max-width: 250px;
-  flex-shrink: 9999999;
-  flex-basis: 250px;
-}
-main {
-  flex: 1;
-  flex-basis: 500px;
+
+.sidebar {
+  flex: 0 0 12rem;
 }
 
-@media (max-width: 700px) {
-  nav {
+.results {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.long-value {
+  overflow-wrap: anywhere;
+}
+```
+
+`min-width: 0` permits `.results` to become narrower than its content-based automatic minimum. `overflow-wrap` then defines what the text should do. The two declarations solve different layers of the problem.
+
+In a flex column with a scrollable child, the analogous fix is often `min-height: 0` on the child that must become shorter than its content.
+
+See the [CSS Flexbox specification's automatic minimum-size section](https://www.w3.org/TR/css-flexbox-1/#min-size-auto) for the normative rules.
+
+## Exercise 1: Capped sidebar layout
+
+Requirements:
+
+- center the whole pair when the container is wider than the content;
+- give navigation one share and main content two shares;
+- cap navigation at `9.375rem`;
+- cap main content at `31.25rem`.
+
+```html
+<div class="layout">
+  <nav aria-label="Sections">Navigation</nav>
+  <main>Main content</main>
+</div>
+```
+
+```css
+.layout {
+  display: flex;
+  justify-content: center;
+}
+
+.layout nav {
+  flex: 1 1 0;
+  min-width: 0;
+  max-width: 9.375rem;
+}
+
+.layout main {
+  flex: 2 1 0;
+  min-width: 0;
+  max-width: 31.25rem;
+}
+```
+
+The zero bases make the positive space divisible in a 1:2 ratio. Once either maximum is reached, any remaining space stays outside the pair because `justify-content: center` centers the constrained items.
+
+## Exercise 2: Three-column application shell
+
+Build two equal side rails that prefer `15.625rem`, never become narrower than `9.375rem`, and yield space more aggressively than the main column. Hide the primary navigation below `43.75rem`.
+
+```html
+<div class="app-shell">
+  <nav class="rail primary-nav" aria-label="Primary">
+    Navigation
+  </nav>
+  <main class="feed">Feed</main>
+  <aside class="rail" aria-label="Contacts">
+    Contacts
+  </aside>
+</div>
+```
+
+```css
+.app-shell {
+  display: flex;
+  justify-content: center;
+}
+
+.rail {
+  flex: 1 3 15.625rem;
+  min-width: 9.375rem;
+  max-width: 15.625rem;
+}
+
+.feed {
+  flex: 2 1 31.25rem;
+  min-width: 0;
+  max-width: 50rem;
+}
+
+@media (max-width: 43.75rem) {
+  .primary-nav {
     display: none;
   }
 }
 ```
 
-It's more common to use the `flex` shorthand, likely because it's what the specification recommends. Here's what that looks like:
+The rails have identical declarations, so they stay equal unless their contents impose different constraints. Their larger shrink factor makes them absorb a greater share of negative free space. Because scaled shrink factors also include each base size, “three times the factor” does not mean “exactly three times the pixels” in every layout.
 
-```css
-.wrapper {
-  display: flex;
-}
-nav, aside.contacts {
-  min-width: 150px;
-  max-width: 250px;
-  flex: 0 999999 250px;
-}
-main {
-  flex: 1 1 500px;
-}
+Once a rail reaches its minimum, it freezes and the remaining deficit is recalculated. When the navigation is hidden, it no longer participates and the two remaining columns resolve the space again.
 
-@media (max-width: 700px) {
-  nav {
-    display: none;
-  }
-}
-```
-
-> Is “max-width” really necessary?
->
-> Several students have asked: Do we really need to specify `max-width: 250px` on the two sidebars? The solution seems to work without it!
->
-> It actually does make sense that it wouldn't be necessary in this case: we're setting its hypothetical size (via `flex-basis`) to 250px, and we haven't told it to grow (no `flex-grow`), so it doesn't have any reason to get bigger than 250px!
->
-> In other words, we're constraining it (with `max-width`), but it isn't trying to push past that limit anyway!
->
-> That said, in a real app, I'd probably add the `max-width` anyway. There may be some edge-cases where it can make a difference (eg. depending on the content within these columns), and a little redundancy never hurt!
+Do not use extreme factors as a substitute for a breakpoint when the design has a real mode change. Ratios express relative priority; media or container queries express discrete layout states.

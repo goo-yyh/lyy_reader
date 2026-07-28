@@ -1,24 +1,16 @@
-# Exercises
+# Media-Query Exercises
 
-Source: https://courses.joshwcomeau.com/css-for-js/05-responsive-css/05-exercises
+## Exercise 1: A disappearing sidebar
 
-## Disappearing sidebar
+Start with a two-column page containing navigation and main content. Below `43.75em`, remove the sidebar and let the article fill the available width. Above that point, restore the sidebar and adjust the outer spacing.
 
-Below you'll find a two-column layout: A sidebar with navigation links, and a main content area.
+If the sidebar contains the page's only primary navigation, do not make those destinations unavailable. Add an equivalent menu control for the narrow layout.
 
-Update the code so that the navigation column disappears on windows less than 700px wide:
-
-Feel free to solve this using either mobile-first or desktop-first methodology.
-
-**Solution:**
-
-> Video skipped.
-
-The code from the solution:
+### Solution
 
 ```css
 .wrapper {
-  padding: 32px;
+  padding: 2rem;
 }
 
 .sidebar {
@@ -26,55 +18,115 @@ The code from the solution:
 }
 
 main {
-  border-radius: 16px;
+  min-width: 0;
+  border-radius: 1rem;
 }
 
-@media (min-width: 700px) {
+@media (width >= 43.75em) {
   .wrapper {
-    padding: 32px 0;
+    display: grid;
+    grid-template-columns: 14rem minmax(0, 1fr);
+    padding-inline-end: 0;
   }
 
   .sidebar {
-    display: revert;
+    display: block;
   }
 
   main {
-    border-radius: 16px 0 0 16px;
+    border-radius: 1rem 0 0 1rem;
   }
 }
 ```
 
-## Mobile modal
+The base layout is usable before the query matches. `minmax(0, 1fr)` and `min-width: 0` allow long content to shrink instead of creating horizontal page overflow.
 
-In this exercise, we're given an application with a pre-built modal, and asked to make it mobile-responsive.
+## Exercise 2: A responsive modal
 
-Here's how it currently looks when being shrunk:
+Build a modal that is centered and capped on wide screens, but becomes a full-screen sheet below `40em`.
 
-Your task is to add mobile styles, so that the modal takes up the full screen, and looks like this:
+![A mobile modal occupying the available screen](../../images/06_responsive_css_05_01_a_well_designed_mobile_modal.png)
 
-![A well-designed mobile modal](../../images/06_responsive_css_05_01_a_well_designed_mobile_modal.png)
+Use a native `<dialog>` or a maintained dialog primitive instead of recreating modal behavior with an ordinary `<div>`. A modal needs a label, keyboard focus management, Escape handling, focus restoration, and an inert background—not just fixed positioning.
 
-This exercise will be solved on CodeSandbox:
+### Solution
 
-- Access starter code
+```html
+<button id="open-settings">Open settings</button>
 
-**Solution:**
+<dialog class="settings-dialog" aria-labelledby="settings-title">
+  <form method="dialog" class="settings-dialog__panel">
+    <header>
+      <h2 id="settings-title">Settings</h2>
+      <button value="cancel" aria-label="Close settings">×</button>
+    </header>
 
-> Video skipped.
+    <label>
+      Display name
+      <input name="display-name" autocomplete="name">
+    </label>
 
-- View final solution code
+    <footer>
+      <button value="cancel">Cancel</button>
+      <button value="save">Save</button>
+    </footer>
+  </form>
+</dialog>
 
-## Bonus: Building accessible modals
+<script>
+  const dialog = document.querySelector('.settings-dialog');
+  const openButton = document.querySelector('#open-settings');
 
-> Video skipped.
+  openButton.addEventListener('click', () => dialog.showModal());
+  dialog.addEventListener('click', (event) => {
+    if (event.target === dialog) dialog.close('cancel');
+  });
+</script>
+```
 
-**Note:** In this video, I use Reach UI, but this library is no longer being actively maintained. Instead, I recommend using the `<Dialog>` component from [Radix Primitives](https://www.radix-ui.com/docs/primitives/components/alert-dialog).
+```css
+.settings-dialog {
+  width: min(32rem, calc(100% - 2rem));
+  max-height: min(42rem, calc(100% - 2rem));
+  padding: 0;
+  border: 0;
+  border-radius: 1rem;
+  overflow: auto;
+}
 
-Also, if you don't use React, there are other tools you can use to build accessible modals:
+.settings-dialog::backdrop {
+  background: rgb(0 0 0 / 0.55);
+}
 
-- a11y-dialog
-  
-  A Vanilla JS solution
-- vue-accessible-modal
-  
-  (I haven't personally used this, but I poked at the demo and it seems solid)
+.settings-dialog__panel {
+  display: grid;
+  gap: 1.5rem;
+  padding: 1.5rem;
+}
+
+.settings-dialog header,
+.settings-dialog footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+@media (width < 40em) {
+  .settings-dialog {
+    width: 100%;
+    max-width: none;
+    height: 100%;
+    max-height: none;
+    margin: 0;
+    border-radius: 0;
+  }
+
+  .settings-dialog__panel {
+    min-height: 100%;
+    grid-template-rows: auto 1fr auto;
+  }
+}
+```
+
+Test opening, closing, repeated opening, Escape, Tab and Shift+Tab, screen-reader naming, zoomed text, and the on-screen keyboard. A maintained library can provide extra policy and animation, but it does not remove the need to test the final composition.

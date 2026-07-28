@@ -1,75 +1,124 @@
 # React Cache
 
-Source: https://courses.joshwcomeau.com/joy-of-react/06-full-stack-react/08-react-cache
+A Server Component tree may need the same record in several places. A profile page and `generateMetadata`, for example, can both request one profile:
 
-Video Summary
-
-Earlier, we learned about the [Next metadata API](https://courses.joshwcomeau.com/joy-of-react/06-full-stack-react/05-metadata), and saw how to use the `generateMetadata` function to dynamically calculate the page title from the route segments:
-
-```jsx
+```tsx
 export async function generateMetadata({ params }) {
   const { profileId } = await params;
-
-  const profile = await getProfileInfo(profileId);
-
-  return {
-    title: `${profile.name}’s profile`,
-  };
-}
-```
-
-When the user visits `/profiles/3`, `profileId` will be equal to `"3"`, and we use that parameter to fetch the user's profile info, so we can include the user's name in the document title.
-
-This works well, but the trouble is that it often results in duplicate work being done. The component itself *also* needs to get the profile info!
-
-```jsx
-export async function generateMetadata({ params }) {
-  const { profileId } = await params;
-
-  const profile = await getProfileInfo(profileId);
+  const profile = await getProfile(profileId);
 
   return {
-    title: `${profile.name}’s profile`,
+    title: `${profile.name}'s profile`,
   };
 }
 
-async function ProfilePage({ params }) {
+export default async function ProfilePage({ params }) {
   const { profileId } = await params;
-  const profile = await getProfileInfo(profileId);
+  const profile = await getProfile(profileId);
 
-  // ✂️ Content removed for brevity
+  return <Profile profile={profile} />;
 }
 ```
 
-When a user visits this page, we'll wind up calling `getProfileInfo` twice. 😬
+Without deduplication, the database function may run twice during one server render. React's `cache` API creates a memoized function for Server Components:
 
-Now, this isn't as bad as I originally feared. The `generateMetadata` function runs *in parallel* to the component render. Both operations start at roughly the same time, and run simultaneously.
+```ts
+// src/data/get-profile.ts
+import { cache } from 'react';
+import { db } from '@/data/db';
 
-That said, is still bad. It doubles the amount of strain we're placing on our database. And it could negatively impact performance, since even the same database query can take a variable amount of time. Like the weakest link in the chain, the slower of the two queries slows down the entire request.
-
-Fortunately, there is a solution to this problem: **React.cache**.
-
-Here's what this looks like:
-
-```jsx
-import React from 'react';
-
-export const getProfileInfo = React.cache(
-  async (profileId) => {
-    await delay(Math.random() * 200 + 400);
-    return DATA[profileId];
-  }
-);
+export const getProfile = cache(async (profileId: string) => {
+  return db.profile.findUniqueOrThrow({
+    where: { id: profileId },
+  });
+});
 ```
 
-`React.cache` allows us to memoize a function, so that the work won't be repeated when the function is called multiple times with the same parameters.
+Both callers must import this exact `getProfile` function. For a given server request and argument, React returns the same result or pending Promise instead of repeating the work.
 
-The best explanation I've heard for this is that it's like [React.memo](https://courses.joshwcomeau.com/joy-of-react/03-hooks/08.02-pure-components), but for regular functions instead of components.
+## The cache boundary
 
-`React.cache` is a *per-request* cache. It spins up when a request is made to a particular URL, and dissolves once the HTML is sent to the user. This means that it won't serve a cached value to other users, or to the same user if they refresh the page.
+React invalidates memoized functions for each server request. `cache` is therefore useful for:
 
-The cool thing about this API is that it doesn't require any changes to our React code. The only change we have to make is to wrap any functions that could be called multiple times.
+- Deduplicating database calls during one render.
+- Sharing one consistent snapshot across Server Components.
+- Starting work early and reading the same Promise later.
 
-> Video skipped.
+It is not a persistent application cache and does not reuse data across requests. It has no time-to-live or tag invalidation API.
 
-You can learn more about the `React.cache` API in [the React docs](https://react.dev/reference/react/cache).
+`cache` is only supported for React Server Components. Client Components should use state-management or client data libraries appropriate to their lifetime.
+
+## Define it once
+
+Every call to `cache(fn)` creates an independent memoized function:
+
+```ts
+// Wrong: each component gets a separate cache.
+const getProfileA = cache(loadProfile);
+const getProfileB = cache(loadProfile);
+```
+
+Export one module-level function and reuse it:
+
+```ts
+// src/data/get-profile.ts
+export const getProfile = cache(loadProfile);
+```
+
+Do not call `cache` inside a component. That would create another wrapper as the component renders and prevent sharing.
+
+## Arguments form the key
+
+React compares each argument with `Object.is`. Primitives are the safest keys:
+
+```ts
+await getProfile('profile-42');
+await getProfile('profile-42'); // cache hit
+```
+
+Two separately created objects are different keys even when their contents match:
+
+```ts
+await getProfileByOptions({ id: 'profile-42' });
+await getProfileByOptions({ id: 'profile-42' }); // different object
+```
+
+Prefer primitive arguments or pass the same object reference when identity is intentional.
+
+Errors are cached too. If the function rejects for a key, another call with that key during the same request receives the same rejection. Place an appropriate error boundary around UI that reads fallible data.
+
+## Preload without a second query
+
+Because the pending Promise is cached, a parent can start work before a child needs the value:
+
+```tsx
+function preloadProfile(profileId: string) {
+  void getProfile(profileId);
+}
+
+export default function ProfileRoute({ profileId }) {
+  preloadProfile(profileId);
+
+  return (
+    <>
+      <ProfileHeader profileId={profileId} />
+      <ProfileActivity profileId={profileId} />
+    </>
+  );
+}
+```
+
+Both children can later await `getProfile(profileId)`. Preloading changes when work begins; it does not change its request-scoped lifetime.
+
+## Do not confuse cache layers
+
+| API | Main purpose | Typical lifetime |
+| --- | --- | --- |
+| `React.cache` | Deduplicate Server Component work | One server request/render |
+| Next.js `"use cache"` | Reuse function/component output | Framework-managed, possibly across requests |
+| Next.js cached `fetch` or `unstable_cache` | Persistently cache data in the previous model | Configured revalidation lifetime |
+| `useMemo` | Avoid a client computation across renders | One mounted component |
+
+Use the narrowest layer that matches the correctness requirement. A request deduplication cache must not be described as durable or globally fresh.
+
+See the official [`cache` reference](https://react.dev/reference/react/cache) for the current constraints.

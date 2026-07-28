@@ -1,7 +1,5 @@
 # Rules of Hooks
 
-Source: https://courses.joshwcomeau.com/joy-of-react/03-hooks/02-rules-of-hooks
-
 So, we've talked about how hooks are special functions that allow us to “hook” into React internals. `useState` allows us to hook into a component instance's *state*, for example, while `useId` allows us to create and store a unique identifier on the component instance.
 
 What happens if we try to call these functions outside of a React context?
@@ -22,22 +20,18 @@ First, let's understand that hooks are plain old JavaScript functions. They aren
 
 But, when we call these functions, they "hook into" React internals. And we can catch React off-guard. It expects these hook functions to be used in very specific ways, and if we violate those expectations, bad things happen.
 
-There are two “Rules of Hooks” that we should learn, in order to make sure we're always using hooks as React expects.
+## Two core rules
 
-1. Hooks have to be called within the scope of a React application. We can't call them outside of our React components.
-  
-  *
-2. We have to call our hooks at the
-  
-  top level of the component.
+There are two “Rules of Hooks” that keep hook state associated with the correct component and call position:
+
+1. Call Hooks only from React function components or custom Hooks, not from ordinary JavaScript functions.
+2. Call Hooks at the top level, before any early return. Do not call them inside conditions, loops, nested functions, or event handlers.
 
 That second rule is the one that trips most people up. Let's talk about it.
 
-Video Summary
-
 Suppose we have the following code:
 
-```js
+```jsx
 function TextInput({ id, label, type }) {
   let appliedId = id;
 
@@ -69,9 +63,11 @@ This seems very arbitrary, doesn't it?
 
 Explaining *why* this rule exists requires diving deep into a rabbit hole, and I don't want to go that deep just yet, but let's quickly discuss the general idea.
 
+## Why call order must remain stable
+
 Let's say we're building a component with 2 pieces of state:
 
-```js
+```jsx
 function TextInput({ id, label, type }) {
   const [x, setX] = React.useState();
   const [y, setY] = React.useState();
@@ -84,7 +80,7 @@ We call `useState()` twice, since we have 2 different state variables.
 
 Notice that we aren't giving React any sort of unique ID for each piece of state. We're not doing this:
 
-```js
+```jsx
 const [x, setX] = React.useState({ id: 'x' });
 const [y, setY] = React.useState({ id: 'y' });
 ```
@@ -97,12 +93,14 @@ This leads to *very* confusing bugs, where the `y` variable could be assigned to
 
 This rule applies to *all* hooks, not just `useState`.
 
+## Handling optional values correctly
+
 **So how do we solve our original problem?** Here's the solution:
 
-```js
+```jsx
 function TextInput({ id, label, type }) {
-  let generatedId = React.useId();
-  let appliedId = id || generatedId;
+  const generatedId = React.useId();
+  const appliedId = id ?? generatedId;
 
   return (
     <div className="text-input">
@@ -122,11 +120,9 @@ In this revised version, we're *always* calling `React.useId()`, no matter wheth
 
 It might seem wasteful to be generating an ID even if we don't need it, but fortunately it's a very quick process. It has zero noticeable impact on performance.
 
-> Video skipped.
+Here is the complete example:
 
-Here's the sandbox from the video:
-
-```html
+```jsx
 import React from 'react';
 
 function TextInput({ id, label, type }) {
@@ -139,7 +135,7 @@ function TextInput({ id, label, type }) {
   //
   // ...and here's the fixed code:
   const generatedId = React.useId();
-  const appliedId = id || generatedId;
+  const appliedId = id ?? generatedId;
 
   return (
     <div className="text-input">
@@ -167,8 +163,8 @@ export default TextInput;
 >
 > ```jsx
 > function TextInput({ id, label, type, value, onChange }) {
->   let generatedId = React.useId();
->   let appliedId = id || generatedId;
+>   const generatedId = React.useId();
+>   const appliedId = id ?? generatedId;
 >
 >   return (
 >     <div className="text-input">
@@ -186,4 +182,4 @@ export default TextInput;
 > }
 > ```
 >
-> Later in this course, we'll learn how to [automatically delegate props](https://courses.joshwcomeau.com/joy-of-react/04-component-design/03-delegating-props) in situations like this.
+> Later in this course, we'll learn how to [automatically delegate props](../05_component_design/05_prop_delegation.md) in situations like this.

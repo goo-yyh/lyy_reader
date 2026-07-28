@@ -1,176 +1,194 @@
-# 共享布局练习
+# 练习：完成部件处理器
 
-Source: https://courses.joshwcomeau.com/joy-of-react/07-framer-motion/04.02-shared-layout-exercises
+构建一个双栏处理器。每个部件都有稳定身份，并能在收件箱与发件箱之间移动。
 
-## 正在完成我们不可替换的部件处理器
+## 行为
 
-在上一课中,我们看到如何使用“不可战胜”的方法,使每个部件都有独特的特性。 这样我们可以处理单个部件 :
+- 点击部件后，把它移动到另一栏末尾。
+- “Process next”把收件箱最后一个部件移动到发件箱末尾。
+- “Revert first”把发件箱第一个部件移动到收件箱末尾。
+- 来源栏为空时，批量控件不执行任何操作。
+- 跨栏移动与栏内重排都使用布局动画。
+- 同一页面可以出现多个处理器实例，而且布局身份不会混用。
+- DOM 顺序与可见顺序一致。
 
-我提出的解决方案并不完全完整. 你的任务就是完成这个任务!
+## 状态模型
 
-这段影片解释了你需要做什么:
+为每一栏保存有序 ID。一个状态对象可以保证移动是原子操作：
 
-视频摘要
+```jsx
+const INITIAL_COLUMNS = {
+  inbox: ['A1', 'B2', 'C3', 'D4', 'E5', 'F6'],
+  outbox: [],
+};
+```
 
-这项工作分两部分:
+## 完整解答
 
-1. 将上下箭头连接起来。
-2. 当一个部件在框间移动时,应该放在其新组的末尾。
+```jsx
+import { useId, useState } from 'react';
+import { LayoutGroup, motion } from 'motion/react';
+import styles from './WidgetProcessor.module.css';
 
-对于#1,目标是匹配原始可替换解决方案中的行为. “ 下” 箭头应处理最后一个未处理的部件 。 “ Up” 箭头应打开第一个处理过的部件 。
+const INITIAL_COLUMNS = {
+  inbox: ['A1', 'B2', 'C3', 'D4', 'E5', 'F6'],
+  outbox: [],
+};
 
-对2号来说,很难解释 希望影片能更清晰一点
+const SPRING = {
+  type: 'spring',
+  stiffness: 360,
+  damping: 32,
+};
 
-当我们在收件箱中点击一个部件时,它会跳回收件箱,但它 *remembers its original position*:
+export default function WidgetProcessor() {
+  const groupId = useId();
+  const [columns, setColumns] = useState(INITIAL_COLUMNS);
 
-这感觉很奇怪 相反,当一个部件被处理和还原时,它应该转到 *end* 该组成员:
+  function move(widgetId, from, to) {
+    setColumns((current) => {
+      if (!current[from].includes(widgetId)) {
+        return current;
+      }
 
-更具体地说,逻辑是:
+      return {
+        ...current,
+        [from]: current[from].filter((id) => id !== widgetId),
+        [to]: [
+          ...current[to].filter((id) => id !== widgetId),
+          widgetId,
+        ],
+      };
+    });
+  }
 
-- 当部件被处理时,应将其拉到
-  
-  开始
-  
-  该组成员。
-- 当一个部件未处理/ 返回时, 应将其推到组的末尾 。
+  function processNext() {
+    const widgetId = columns.inbox.at(-1);
 
-> 视频跳过 。
+    if (widgetId) {
+      move(widgetId, 'inbox', 'outbox');
+    }
+  }
 
-**Acceptance Criteria:**
+  function revertFirst() {
+    const widgetId = columns.outbox[0];
 
-- 点击“ 下” 按钮时, 将单个部件标为
-  
-  已处理
-  
-  。它应该在收件箱中选择最后的未处理部件。
-- 单击“ 上” 按钮, 将第一个处理的部件标为
-  
-  未处理
-  
-  .
-- 如果单击 Up/Down 按钮时, 相关框中没有部件, 则应该没有效果 。 不应出错 。
-- 当部件被处理时,它们应该堆放在
-  
-  开始
-  
-  会 议 日 程 和 议 程
-  
-  发件箱
-  
-  .
-- 当部件被还原时,它们应该堆放在
-  
-  结束
-  
-  会 议 日 程 和 议 程
-  
-  输入框
-  
-  .
-- 在单击单个部件时, 以及在使用“ Up” /“ Down” 按钮时, 此开始/ 结束堆栈逻辑都应该应用 。
+    if (widgetId) {
+      move(widgetId, 'outbox', 'inbox');
+    }
+  }
 
-**Solution:**
+  return (
+    <LayoutGroup id={groupId}>
+      <div className={styles.processor}>
+        <WidgetColumn
+          heading="Inbox"
+          widgetIds={columns.inbox}
+          onMove={(widgetId) =>
+            move(widgetId, 'inbox', 'outbox')
+          }
+        />
 
-> 视频跳过 。
+        <div className={styles.actions}>
+          <button
+            type="button"
+            disabled={columns.inbox.length === 0}
+            onClick={processNext}
+          >
+            Process next
+          </button>
+          <button
+            type="button"
+            disabled={columns.outbox.length === 0}
+            onClick={revertFirst}
+          >
+            Revert first
+          </button>
+        </div>
 
-影片中,我简要提到 [“Principle of Least Privilege”](https://courses.joshwcomeau.com/joy-of-react/05-happy-practices/06-principle-of-least-privilege)你可以跳到那个课上 如果你需要快速的复习。
+        <WidgetColumn
+          heading="Outbox"
+          widgetIds={columns.outbox}
+          onMove={(widgetId) =>
+            move(widgetId, 'outbox', 'inbox')
+          }
+        />
+      </div>
+    </LayoutGroup>
+  );
+}
 
-> 解决方案代码
->
+function WidgetColumn({ heading, widgetIds, onMove }) {
+  return (
+    <section className={styles.column}>
+      <h2>{heading}</h2>
+      <div className={styles.grid}>
+        {widgetIds.map((widgetId) => (
+          <motion.button
+            layout
+            layoutId={`widget-${widgetId}`}
+            key={widgetId}
+            type="button"
+            className={styles.widget}
+            transition={SPRING}
+            onClick={() => onMove(widgetId)}
+            aria-label={`Move widget ${widgetId}`}
+          >
+            {widgetId}
+          </motion.button>
+        ))}
+      </div>
+    </section>
+  );
+}
+```
 
->
-> 因为这个解决方案涉及多个文件,所以这里是一个互动游乐场:
+```css
+.processor {
+  display: grid;
+  grid-template-columns: minmax(12rem, 1fr) auto minmax(12rem, 1fr);
+  gap: 1rem;
+  align-items: center;
+}
 
-> 让它可以重用
->
-> 社区成员 *Siddharth* 发现如果我们尝试 制造出多重的解决方案 我们最终会崩溃 `WidgetProcessor` 实例 :
->
-> 如果你愿意的话,花一两秒钟 看看能不能理解为什么会发生这种情况, 并想出一个可能的解决办法。 我们下面讨论。
->
+.column {
+  min-height: 14rem;
+  padding: 1rem;
+  border: 1px solid hsl(220deg 15% 75%);
+  border-radius: 1rem;
+}
 
->
-> 发生这种情况是因为有多个 DOM 页面上相同的节点 `layoutId`。这是一个问题:动议依赖于这个道具来知道什么时候它应该假装两个不同的道具 DOM 节点实际上是同一个节点, 动画从一个到另一个!
->
-> 一个可能的解决办法是使用 `useId` 内钩 `WidgetProcessor`:
->
-> ```jsx
-> function WidgetProcessor({ widgets, processWidget }) {
->   const id = React.useId();
->
->   const unprocessedWidgets = widgets.filter(
->     (widget) => widget.status === 'unprocessed'
->   );
->   const processedWidgets = widgets.filter(
->     (widget) => widget.status === 'processed'
->   );
->
->   return (
->     <LayoutGroup>
->       <div className="wrapper">
->         <div className="inbox">
->           {unprocessedWidgets.map((widget) => {
->             const layoutId = `${id}-${widget.id}`;
->
->             return (
->               <motion.button
->                 layoutId={layoutId}
->                 key={layoutId}
->                 className="widget"
->                 onClick={() =>
->                   processWidget(widget.id, 'processed')
->                 }
->               />
->             );
->           })}
->         </div>
->
->         {/* ✂️ */}
->
->         <div className="outbox">
->           {processedWidgets.map((widget) => {
->             const layoutId = `${id}-${widget.id}`;
->
->             return (
->               <motion.button
->                 layoutId={layoutId}
->                 key={layoutId}
->                 className="widget"
->                 onClick={() =>
->                   processWidget(widget.id, 'unprocessed')
->                 }
->               />
->             );
->           })}
->         </div>
->       </div>
->     </LayoutGroup>
->   );
-> }
-> ```
->
-> 有了这个变化,两个 `WidgetProcessor` 实例共享相同的已处理/ 未处理状态, 但是 *not* 同样的 `layoutId`:
->
-> 这解决了我们的问题,但它确实使代码变得更加复杂。 我不喜欢我们有两个单独的ID 管理这些代码块:
->
-> ```jsx
-> processedWidgets.map((widget) => {
->   const layoutId = `${id}-${widget.id}`;
->
->   return (
->     <motion.button
->       // 1️⃣ — ID for animation:
->       layoutId={layoutId}
->       key={layoutId}
->       className="widget"
->       onClick={() =>
->         // 2️⃣ — ID for business logic:
->         processWidget(widget.id, 'unprocessed')
->       }
->     />
->   );
-> })
-> ```
->
-> 一般来说,我努力使我的所有组件在默认情况下可以重新使用,这样就可以在不引起问题的情况下复制. 但这比硬要求要好
->
-> 如果是这样的话,我会花点时间 考虑一下这个... `WidgetProcessor` 组件会在同一页上被多次使用。 如果有一点可能的话,我会做这个优化。 但如果我确信这永远不会发生 我可能会保留我最初的解决方案
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(4rem, 1fr));
+  gap: 0.75rem;
+}
+
+.actions {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.widget {
+  min-height: 4rem;
+}
+```
+
+## 为什么这种状态结构有效
+
+`move` 函数是唯一会改变成员关系的操作。它在一次状态更新中从来源移除 ID，再追加到目标。每个调用方只收到它需要的较小能力，而不是原始状态设置器。
+
+分组 ID 为局部布局 ID 创建命名空间。每个部件的数据 ID 继续作为 React 键与 `layoutId` 的稳定部分，因此 Motion 能连接正确节点。
+
+## 验证
+
+测试：
+
+- 空栏控件。
+- 快速交替移动。
+- 执行批量移动后再点击单个项目。
+- 并排渲染两个处理器。
+- 每次移动后的 Tab 顺序。
+- 减少动态效果模式。
+
+只有在没有动画时，有序状态与无障碍交互仍然正确，动画才算正确。

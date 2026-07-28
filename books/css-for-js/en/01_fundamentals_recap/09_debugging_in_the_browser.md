@@ -1,20 +1,12 @@
 # Debugging in the Browser
 
-Source: https://courses.joshwcomeau.com/css-for-js/00-recap/09-debugging
+Browser developer tools reveal which rules matched, which declarations lost the cascade, and which values the browser ultimately computed. This makes them the fastest way to replace guesses with evidence while debugging CSS.
 
-Learning to effectively use the developer tools to debug CSS is a critical part of becoming proficient with CSS. We'll learn as we go, but here's a quick intro with some of my favourite tips.
-
-> Video skipped.
-
-Something I neglect to mention in the video: You can pop open the devtools by right-clicking and selecting “Inspect element”, or by using the keyboard shortcut:
+You can open DevTools by right-clicking and selecting “Inspect element”, or by using the keyboard shortcut:
 
 - On Mac, it's `Command` + `Option` + `I`
 - On Windows/Linux, it's `Control` + `Shift` + `I`
 
-> **Hints in Chrome!**
+> **Inactive declaration hints**
 >
-> In the video, I mention that Firefox will warn us about “inactive” CSS declarations, where there's an unmet dependency.
->
-> Chrome recently added support for the exact same feature, starting in v108. So, if you happen to use Chrome as your default browser, you can now enjoy this wonderful feature as well!
->
-> Thanks to Aravind for letting me know.
+> Modern Firefox and Chromium DevTools can flag valid declarations that have no effect in the current layout—for example, `align-items` on a non-flex, non-grid container. Hover the information icon for the missing condition, then confirm the final value in the Computed panel.

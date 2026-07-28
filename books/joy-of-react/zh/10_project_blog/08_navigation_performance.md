@@ -1,88 +1,84 @@
 # 导航性能
 
-Source: https://courses.joshwcomeau.com/joy-of-react/project-blog/05-navigation-perf
+导航速度不只取决于服务端执行时间。一次客户端过渡可能包括路由发现、预取策略、网络延迟、服务端组件渲染、payload 传输、JavaScript 加载和交互岛水合。
 
-一些学生注意到一些关于我们博客表现的好奇: *initial* 荷载很快,但是 *following links* 感觉有点迟钝:
+首先要确认目标是静态还是动态路由。当前 Next.js 的 [Link 文档](https://nextjs.org/docs/app/api-reference/components/link)为它们定义了不同的默认预取行为：
 
-在上一节课中,我们谈到了这一进程是如何运作的。 当用户点击阅读我们主页的博客文章时,客户端向服务器提出请求,以获取该页面的内容. 服务器会制作我们的页面组件,并发送一块 JS 那个 React 用于重交. 这个 JS 包含所有 MDX 内容用于请求的博客文章 。
+- 静态路由的链接进入视口时会完整预取；
+- 动态路由会跳过预取，或者只预取到最近的 `loading.tsx` 边界；
+- `prefetch={true}` 会请求任意类型的完整路由；
+- `prefetch={false}` 会禁用视口预取和悬停预取；
+- 预取只在生产模式运行，不在开发模式运行。
 
-完成这项工作不需要用很长时间;正如我们看到的那样,只需要几毫秒就够了! 所以,当我们在当地的机器上运行生产时, 一切感觉都非常迅速, 即使我们网络的速度减速。
+## 让已知文章成为静态路由
 
-但是,当我们部署到像Vercel或Netlify这样的服务提供商时,事情会变得明显缓慢. 我相信这个问题与 *cold starts*.
+当所有文章都是本地文件时，构建阶段就能得到完整 slug 列表：
 
-Vercel/Netlify等供应商使用“无服务”架构。 如果还没有人访问过我们的网站几分钟,它必须初始化我们的功能,这个设置过程需要一段时间. 这对交通繁忙的热门网站来说并不是个问题, 但对于一些较小的项目来说却非常引人注目。
+```tsx
+// src/app/[postSlug]/page.tsx
+export async function generateStaticParams() {
+  const posts = await getBlogPostList();
 
-**Fortunately, Discord user Olly found a solution.** 在用户第一次访问页面时,我们可以告诉Next到所有这些MDX内容的预选.
+  return posts.map(({ slug }) => ({
+    postSlug: slug,
+  }));
+}
+```
 
-我们用新的道具 `<Link>` 元素 :
+这时普通链接通常已经足够：
 
-```jsx
-import React from 'react';
+```tsx
 import Link from 'next/link';
 
-function BlogSummaryCard({
-  slug,
-  title,
-}) {
-  const href = `/${slug}`;
+export default function BlogSummaryCard({ slug, title }) {
+  return <Link href={`/${slug}`}>{title}</Link>;
+}
+```
+
+不要条件反射式地添加 `prefetch={true}`。对于静态路由，它通常只是重复默认意图；对于动态路由，它可以缩短点击延迟，但也会为读者可能永远不会打开的目标消耗服务端、网络和客户端缓存资源。
+
+## 为大型列表选择策略
+
+对于较短的首页，自动视口预取通常合理。包含数百个链接的归档页可能需要更有选择性的策略。悬停或聚焦时激活就是一种方案：
+
+```tsx
+'use client';
+
+import { useState } from 'react';
+import Link from 'next/link';
+
+export default function IntentPrefetchLink({ href, children }) {
+  const [active, setActive] = useState(false);
 
   return (
-    <Card className={styles.wrapper}>
-      <Link
-        prefetch={true}
-        href={href}
-        className={styles.title}
-      >
-        {title}
-      </Link>
-      {/* Other content trimmed out */}
-    </Card>
+    <Link
+      href={href}
+      prefetch={active ? null : false}
+      onMouseEnter={() => setActive(true)}
+      onFocus={() => setActive(true)}
+    >
+      {children}
+    </Link>
   );
 }
 ```
 
-那个 `prefetch` prop指示下一步先发制人地获取此链接的内容,然后缓存它. 当用户点击链接时,工作已经完成,过渡即时:
+加入 focus 能为键盘用户保留“有意访问”的信号。触摸设备没有 hover，因此这种策略会有意用一部分导航速度换取更少的后台工作。
 
-## 权衡
+## 动态路由需要可见反馈
 
-你可能会在想: 考虑到这个 `prefetch` 道具让经验好得多,为什么这不是默认值?
+如果文章必须在请求时渲染，添加有意义的 `loading.tsx`，让 Next.js 能够部分预取路由并立即显示反馈。也可以使用 `useLinkStatus`，在链接上附加较弱的等待指示。过渡期间要保持当前页面可交互，不要阻塞整个界面。
 
-事实上,它 *used* 为默认值。 当我录下这个博客的解决方案时 `prefetch` 设定为 `true` 默认, 事情感觉更快!
+Next.js 的[链接与导航](https://nextjs.org/docs/app/getting-started/linking-and-navigating)指南介绍了当前预渲染、部分预取、流式渲染和客户端过渡之间的关系。
 
-但是生活中没有任何东西是自由的,确实有一些权衡需要考虑. 让我们谈谈他们。
+## 修改策略前先诊断
 
-### 脚本页面
+使用生产构建并检查网络面板：
 
-具有前置功能的核心假设之一是用户会迅速跟随前置功能链接之一. 但如果他们需要时间呢?
+1. 路由 payload 是否在点击前就已请求？
+2. 构建输出和开发工具把该路由判定为静态还是动态？
+3. 延迟发生在服务端响应、payload 传输、JavaScript 执行还是水合？
+4. 目标页面是否立即导入了很大的交互组件？
+5. 在缓存已预热的再次访问中，结果是否不同？
 
-假设有人访问我们的主页, 然后他们交换标签。 他们可能不会回来 几个小时,或几天,或 *weeks.* 到那时,我们可能已经公布了我们博客帖子的重大修改,但当用户点击一个链接到帖子时,Next会使用 Stale 缓存值,他们会看到最初加载页面时下载的内容.
-
-**To address this issue, Next added a time limit to cached pages.** 具体时限取决于所使用的预选策略:
-
-- 默认值,
-  
-  无效
-  
-  ,只保存缓存30秒。
-- 真实
-  
-  保存缓存5分钟。
-- 虚假
-  
-  没有什么预言。
-
-因此,如果你正在构建一些新鲜数据非常重要的软件(比如让用户查看股票价格的应用程序),你将会希望明确禁用预置,以确保数据100%更新.
-
-### 成本考虑
-
-我们所研究的博客只有4个单独的博客文章. 如果我们有100篇文章 在主页上列出?
-
-与 `prefetch={true}`,浏览器将针对100块的 JavaScript。这可以消耗很多带宽,用于有限网络连接的用户。
-
-也可以花钱 *us* 更多的钱。 提供商如Vercel充电部分基于执行无服务器功能花费的时间. 需要运行100个不同的无服务器功能。
-
-默认的前置行为会获取此路由的" shell" , 所以无论有多少博客帖子, 它只需要提出1个请求; 每个博客帖子毕竟都使用相同的布局/ 加载状态 !
-
-**And so, we can pick the pre-fetching value strategically.** 例如,我们可以检查 [prefers-reduced-data media query](https://developer.mozilla.org/en-US/docs/Web/CSS/@media/prefers-reduced-data) 看看用户是否更关心数据效率而不是速度。 或者,我们可以选择哪些博客贴文来预挑(比如名单的前5位),如果我们担心自己的主办费用.
-
-我个人打算使用 `prefetch={true}` 作为我的默认策略,因为它提供了最好的用户体验, 但我会注意它,以确保我不是预选 *too* 非常喜欢 把这当成工具带里的另一个工具 用来调整经验的杠杆
+如果服务端很慢，就分析内容加载和 MDX 编译。如果 payload 很大，就减少客户端边界，并懒加载非关键组件。如果水合较晚，就检查客户端 bundle。如果路由从未预取，就修正渲染方式或链接策略。服务商特有的“冷启动”只是可能原因之一，在没有耗时证据时不应先入为主。

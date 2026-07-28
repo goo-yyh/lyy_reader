@@ -1,105 +1,68 @@
 # Problems and Solutions
 
-Source: https://courses.joshwcomeau.com/css-for-js/03-components/01-intro
-
 ![Modern Component Architecture cover](../../images/04_modern_component_architecture_01_cover.png)
 
-There are a few “Hard Problems” when it comes to CSS. One of the very hardest has to do with CSS' global nature: how do we structure large applications to avoid specificity wars and naming collisions? How do we identify which styles affect a given element?
+CSS is global by default. In a large application, that can lead to naming collisions, specificity battles, and uncertainty about which rules affect a given element. A maintainable component architecture needs clear answers to two questions:
 
-As it turns out, this doesn't have to be a major pain point! With the right combination of tooling and methodology, these are solved problems.
+- Given some markup, where do its styles come from?
+- Given a style rule, which elements can it affect?
 
-Let's dig into this a bit:
+Modern tooling solves much of this by colocating styles with components and generating scoped class names. The specific library is less important than the underlying principles: styles should have clear ownership, predictable boundaries, and an obvious path from a component to the rules that control it.
 
-> Video skipped.
+## CSS nesting
 
-> CSS Nesting
->
-> In the video above, I mention that preprocessors like Sass allow us to nest styles like this:
->
-> ```css
-> .form {
->   border: 1px solid;
->
->   p {
->     color: red;
->   }
-> }
-> ```
->
-> Since filming this video, browsers have been adding support for *native* CSS nesting. This means that this code is now valid CSS, without any preprocessing!
->
-> As I write this update in December 2025, native CSS nesting is sitting around [85% browser support](https://caniuse.com/css-nesting) according to caniuse*. It’s been supported in all major browsers since late 2023, but there’s still a significant population using an older or more-niche browser. So, I’d say it’s still generally a good idea to use a tool that will convert nested styles into flat styles. Most of the libraries/frameworks/tools we explore in the next lesson will do this for us.
+Preprocessors such as Sass popularized nested styles:
 
-Can you look at a piece of markup and know what it'll look like, when it's rendered? Historically, this hasn't been possible. And similarly, when faced with a chunk of CSS, it was impossible to say which element(s) would be affected if we changed or removed it.
+```css
+.form {
+  border: 1px solid;
 
-Let's talk about how we can answer these questions:
+  p {
+    color: red;
+  }
+}
+```
 
-> Video skipped.
+Browsers now support native CSS nesting, so this is valid CSS without a preprocessor. If a project must support older browsers, a build tool can convert nested rules into flat selectors. Most component-oriented styling tools can perform this transformation.
 
-In this module and throughout the course, we'll use styled-components alongside React to cover CSS fundamentals in a modern context. I can't stress enough that these tools are just *vehicles* for the underlying knowledge: It's OK if you never plan on using styled-components or React, you'll still get a ton out of this module!
+Nesting can make a rule's relationship to its component clearer, but deep nesting recreates the same specificity and coupling problems found in large global stylesheets. Keep selectors shallow and treat nesting as an organizational tool, not as a substitute for component boundaries.
 
-> Maintenance mode
->
-> In March 2025, styled-components maintainer Evan Jacobs announced that [styled-components was entering “maintenance mode”](https://opencollective.com/styled-components/updates/thank-you).
->
-> Initially, I assumed that the library would not receive any significant updates beyond bug fixes. In the year since, I’ve been pleasantly surprised; several improvements have been added to the library, including [support for React Server Components](https://styled-components.com/docs/advanced#react-server-components)!
->
-> So, I would say even in 2026, styled-components is a viable choice. It continues to be popular, with [over 8 million downloads per week](https://npmx.dev/package/styled-components) on NPM.
->
-> I should also note: we use styled-components in this course, but the course isn’t really *about* styled-components. That’s just the vehicle we use to cover CSS concepts.
->
-> Even if you never plan on using a tool like styled-components, most of the lessons in this module are still relevant for you, since they cover core underlying concepts. And the lessons that are strictly about styled-components (eg. the [installation instructions](https://courses.joshwcomeau.com/css-for-js/03-components/04-setup)) have been marked as *Optional*, so feel free to skip them.
+## Using styled-components as an example
 
-> Global and inherited styles
->
-> In the video above, we talked about how it's good to have a strict boundary around our component, that all applied styles should be internal, and not the result of a style “leaking out” of another component.
->
-> There are a couple exceptions, when styles won't be colocated within a component. Fortunately, this doesn't tend to cause major issues, but I'd be neglectful if I didn't mention them.
->
+The examples in this module use React and styled-components, but the architectural lessons apply to CSS Modules, other CSS-in-JS libraries, and many build-time styling systems.
 
->
-> First, to explain what the heck I'm talking about, consider this:
->
-> ```jsx
-> function App() {
->   return (
->     <div style={{ color: 'red' }}>
->       <Kid />
->     </div>
->   )
-> }
->
-> function Kid() {
->   return <p>Hello world</p>
-> }
-> ```
->
-> The `Kid` component sets no styles, but it winds up with red text; this is because `color` happens to be an *inherited property*; all descendants will default to red text.
->
-> This is technically a leak, but it's a pretty harmless one, for a few reasons:
->
-> 1. Any style I set will overrule it, since the specificity of inherited styles is zero. If I explicitly set a property, I can have confidence that it will be applied. The authority still rests with the component.
-> 2. Only a few CSS properties are inheritable, and they're almost exclusively related to typography. Layout properties like
->
->   padding
->
->   or
->
->   border
->
->   aren't inherited. And in general, typographic styles
->
->   should
->
->   be passed along; it would be really annoying to need to re-apply the current font color to every
->
->   <strong>
->
->   or
->
->   <em>
->
->   in a paragraph.
-> 3. If we do inspect these elements in-browser, the devtools make it clear where these styles are coming from.
->
-> In a couple lessons, we'll learn about how to set “global” styles with styled-components, and they follow the same idea: global styles are baseline defaults that are very low specificity, so they will always be overwritten by any explicitly-set styles.
+In March 2025, styled-components maintainer Evan Jacobs announced that the project was entering [maintenance mode](https://opencollective.com/styled-components/updates/thank-you). Maintenance mode means the project prioritizes stability rather than rapid expansion; it does not mean the package is abandoned. The project has continued to receive compatibility improvements, including [React Server Components support](https://styled-components.com/docs/advanced#react-server-components).
+
+The important ideas are not tied to one package:
+
+- colocate a component with the styles it owns;
+- prevent unrelated components from accidentally overriding one another;
+- keep dynamic styling explicit;
+- provide deliberate escape hatches for global defaults and integration points.
+
+## Global and inherited styles
+
+Strong component boundaries do not eliminate CSS inheritance. Consider this example:
+
+```jsx
+function App() {
+  return (
+    <div style={{ color: 'red' }}>
+      <Kid />
+    </div>
+  )
+}
+
+function Kid() {
+  return <p>Hello world</p>
+}
+```
+
+`Kid` declares no styles, but its text is red because `color` is inherited. This is a controlled form of style propagation rather than an unexpected selector collision:
+
+1. An explicitly declared value on `Kid` overrides the inherited value because inherited styles have no selector specificity.
+2. Only a limited group of properties inherit by default, mostly typography-related properties such as `color` and `font-family`. Layout properties such as `padding` and `border` do not inherit.
+3. Inheritance is usually desirable for text. A `<strong>` or `<em>` inside a paragraph should normally use the paragraph's font and color without redeclaring them.
+4. Browser developer tools show which ancestor supplied an inherited value, so the source remains traceable.
+
+Global styles should follow the same principle. Use them for low-specificity baseline defaults, then let each component explicitly own the rules that define its appearance and layout.

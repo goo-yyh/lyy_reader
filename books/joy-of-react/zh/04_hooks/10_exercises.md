@@ -1,42 +1,27 @@
 # 练习
 
-Source: https://courses.joshwcomeau.com/joy-of-react/03-hooks/05.02-initial-effect-exercises
+## 只同步指定状态
 
-好,我们开始练习吧 `useEffect`!
+注册表单包含 `name`、`email`、城市和邮政编码等多个状态。请添加一段 Effect，只在首次提交后以及 `email` 变化后的提交中记录邮箱，而不要因为其他字段变化而运行。
 
-## 登录特定值
+需要注意，带依赖数组的 Effect 仍会在组件首次挂载后执行一次。因此，即使用户尚未编辑邮箱，控制台也会先记录初始值。这个练习的重点是让后续执行只由目标依赖触发。
 
-下面,我们有一个注册表 与几个 React 状态变量。
+**验收条件：**
 
-我们的目标是增加一个 `console.log` 那个火 *only when the value of “email” changes.* 当我们编辑这个字段时,我们应该看到用户的电子邮件登录在控制台上.
+- 首次挂载后记录一次 `email` 的初始值。
+- `email` 每次变化后记录新值。
+- 单独修改城市或邮政编码时，不新增邮箱日志。
+- 同步逻辑写在 Effect 中，不放进输入框的 `onChange`。
 
-**Acceptance Criteria:**
+**进阶目标：**
 
-- 当用户更改“电子邮件”状态变量的值时,新值应登录到控制台。
-- 当用户更改另一个字段(例如他们的城市或邮政编码)时,任何内容都不应登录.
-- 伐木应在某种效果范围内进行,而不是在
-  
-  更改时
-  
-  事件处理器。
+- `name` 变化时也记录最新姓名。
 
-**Stretch Goal:**
+## 解法
 
-- 更新代码
-  
-  名称
-  
-  更改时也会登录。
-
-**Solution:**
-
-> 视频跳过 。
-
-> 解决方案代码
+> 方案一：一个 Effect 处理同一项同步
 >
-
->
-> **Solution 1: A single effect**
+> 如果姓名和邮箱共同组成一条日志，可以让一个 Effect 同时依赖两者：
 >
 > ```jsx
 > React.useEffect(() => {
@@ -44,7 +29,11 @@ Source: https://courses.joshwcomeau.com/joy-of-react/03-hooks/05.02-initial-effe
 > }, [name, email]);
 > ```
 >
-> **Solution 2: Two independent effects**
+> 只要其中任意一个值变化，这条 Effect 就会运行，并记录两者在当前渲染中的值。
+
+> 方案二：两个独立 Effect
+>
+> 如果姓名与邮箱代表两项彼此独立的同步职责，应拆成两个 Effect：
 >
 > ```jsx
 > React.useEffect(() => {
@@ -55,11 +44,13 @@ Source: https://courses.joshwcomeau.com/joy-of-react/03-hooks/05.02-initial-effe
 >   console.log({ name });
 > }, [name]);
 > ```
+>
+> 拆分标准不是“依赖越少越好”，而是每段 Effect 是否负责一个能够独立开始、停止和重新同步的外部过程。
 
-> 这里有什么最佳做法?
->
-> 有几个学生问我们是否应该 *really* 正在使用 `useEffect` 在这里。 不如把日志添加到事件处理器上?
->
+## 应该使用 Effect 还是事件处理函数
+
+如果只想记录“用户编辑了姓名输入框”这个具体动作，日志应靠近动作本身：
+
 > ```jsx
 > <Field
 >   id="name"
@@ -72,13 +63,11 @@ Source: https://courses.joshwcomeau.com/joy-of-react/03-hooks/05.02-initial-effe
 >   }}
 > />
 > ```
->
-> 这里有微妙的语义差异. 这取决于我们是否在乎 *specifically* 关于此输入中的用户编辑文本, 或者如果我们想要更广泛地跟踪状态变量。
->
 
->
-> 在这种特殊情况下,它也一样, 因为只有一个地方,我们正在改变 `name` 状态变量。 但假设状态变量可以在 *multiple* 地方,就像我们 [“Counter 2.0” exercise](https://courses.joshwcomeau.com/joy-of-react/02-state/03.04-use-state-exercises#counter-twozero-2).
->
+事件处理函数表达的是“因为用户做了这件事，所以执行副作用”。它不会因为代码从其他来源恢复草稿、接收服务器数据或重置状态而自动记录一次“编辑”。
+
+如果真正的需求是“无论由什么来源造成，只要 `count` 变化，就把外部系统同步到新值”，Effect 更合适。否则，每个更新入口都要重复同步：
+
 > ```jsx
 > <div className="button-row">
 >   <button
@@ -106,9 +95,12 @@ Source: https://courses.joshwcomeau.com/joy-of-react/03-hooks/05.02-initial-effe
 >   {/* ...and for each of the 6 buttons! */}
 > </div>
 > ```
->
-> 在这种情况下,我显然更喜欢使用效果。 它更“防弹”。 我不必担心忘记在一个地方做, 我可以相信副作用总是会发射 `count` 不管触发器是什么 都会改变
->
-> 现在,当我们只有一个触发器, 就像我们在这 `SignupForm` 练习,我诚实地认为任何方法都是好的。 如果你强迫我选择,我仍然会这样做 效果是,因为它防止任何未来的更改 代码,在哪里 `name` *might* 换个地方
->
-> 我应当指出,我这里的偏好不同于“正式”建议。 那个 [React docs](https://react.dev/learn/you-might-not-need-an-effect#sending-a-post-request) 鼓励您在事件处理器内放置类似的东西 。 我个人不觉得有什么不对 用这样的效果, 所以我会说,你应该做 任何对你最有意义的!
+
+前面的 Counter 2.0 练习就包含多个状态更新入口。
+
+判断时不要只看“现在有几个 setter 调用位置”，而要看副作用的业务原因：
+
+- 用户动作本身是原因：放进事件处理函数。
+- 组件当前出现在屏幕上，或某个状态必须与外部系统一致：使用 Effect。
+
+React 官方的 [You Might Not Need an Effect](https://react.dev/learn/you-might-not-need-an-effect#sending-a-post-request)也建议把由特定交互导致的请求或操作保留在事件处理函数中，避免状态变化间接制造错误的因果关系。

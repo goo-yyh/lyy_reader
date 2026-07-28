@@ -1,7 +1,5 @@
 # The useCallback Hook
 
-Source: https://courses.joshwcomeau.com/joy-of-react/03-hooks/08.04-use-callback
-
 Alright, so that just about covers `useMemo`… what about `useCallback`?
 
 **Here's the short version:** It solves the same “preserved references” problem as `useMemo`, but for *functions* instead of arrays / objects.
@@ -19,7 +17,7 @@ This means that if we define a function within our components, it'll be re-gener
 
 Let's look at an example:
 
-This sandbox depicts a typical counter application, but with a special “Mega Boost” button. This button increases the count by a large amount, in case you're in a hurry and don't want to click the standard button a bunch of times.
+Consider a counter with a “Mega Boost” button that increments by a large amount.
 
 The `MegaBoost` component is a pure component, thanks to `React.memo` (you'll find it wrapping around the default export inside `MegaBoost.js`). This component doesn't receive `count` as a prop, **but it re-renders whenever `count` changes!**
 
@@ -47,7 +45,7 @@ const handleMegaBoost = React.useCallback(() => {
 }, []);
 ```
 
-`useCallback` serves the same purpose as `useMemo`, but it's built specifically for functions. We hand it a function directly, and it memoizes that function, threading it between renders.
+`useCallback` serves the same purpose as `useMemo`, but it is built specifically for functions. React can return the same function reference while its dependencies compare equal with `Object.is`.
 
 Put another way, these two expressions have the same effect:
 
@@ -59,11 +57,13 @@ React.useCallback(function helloWorld(){}, []);
 React.useMemo(() => function helloWorld(){}, []);
 ```
 
-Essentially, `useCallback` is syntactic sugar?. It exists purely to make our lives a bit nicer when trying to memoize callback functions.
+These expressions are equivalent; `useCallback` avoids the extra nested function required by `useMemo`.
+
+Like `useMemo`, `useCallback` is a performance optimization rather than a correctness guarantee. It is useful when a stable function reference lets a memoized child skip work or keeps another Hook dependency stable. React Compiler can preserve many function references automatically.
 
 > State-setter callback
 >
-> In this example, we're using the *alternative syntax* for updating a state variable. If you'd like a refresher on this syntax, check out the [“State-Setter Callback” lesson](https://courses.joshwcomeau.com/joy-of-react/03-hooks/05.08.B-state-setter-callback).
+> In this example, we're using the *alternative syntax* for updating a state variable. If you'd like a refresher on this syntax, check out the [“State-Setter Callback” lesson](../04_hooks/17_state_setter_callback.md).
 >
 > **Why are we using it here?** Well, let's consider what would happen if we used the standard syntax:
 >
@@ -90,14 +90,6 @@ Essentially, `useCallback` is syntactic sugar?. It exists purely to make our liv
 >
 > The alternative syntax allows us to access the freshest value of the `count` state *without* producing a new function whenever `count` changes. We can have our cake and eat it too.
 
-## This stuff is hard!
+## When to use it
 
-When learning React, a lot of developers struggle to get comfortable with `useMemo` and `useCallback`. It's tough!
-
-But here's the good news: **you can build complex, production-ready apps without using either of these hooks!**
-
-These hooks are intended for advanced developers to optimize their applications, but React is already pretty fast out-of-the-box, and the devices that people use continue to get faster and faster.
-
-If you've been struggling with the ideas in these “memoization” lessons, I'd encourage you to set them aside and continue on with the course. You can come back in a few months, when you're more comfortable with React.
-
-In other words, these lessons shouldn't be "blocking". Feel free to move on for now!
+Most components do not need `useCallback`. Start with clear code, profile a real performance problem, and add memoization at the boundary where reference stability avoids meaningful work. If the code only works because a callback remains cached, fix the underlying state or Effect design instead.

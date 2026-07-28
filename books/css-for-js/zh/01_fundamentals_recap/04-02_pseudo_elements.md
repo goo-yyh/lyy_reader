@@ -1,8 +1,6 @@
 # 伪元素
 
-Source: https://courses.joshwcomeau.com/css-for-js/00-recap/04.02-pseudo-elements
-
-伪元素和伪类有点像，但它们并不是选中某个特定状态。相反，它们会选中元素内部的“子元素”。
+伪元素让选择器可以定位元素的特定部分，例如占位文本；也可以生成一个不需要额外 HTML 元素的盒子并为其设置样式。
 
 例如，我们可以用 `::placeholder` 来设置表单输入框中的占位文本样式：
 
@@ -25,17 +23,13 @@ Source: https://courses.joshwcomeau.com/css-for-js/00-recap/04.02-pseudo-element
 </label>
 ```
 
-从语法上看，伪元素使用两个冒号而不是一个冒号（`::`），不过有些伪元素也支持单冒号写法。
+伪元素使用两个冒号（`::`）。少数较早出现的伪元素为了兼容旧代码，也接受单冒号语法。
 
-停下来想想，这里其实发生了一件很有意思的事。我们并没有显式创建一个 `<placeholder>` 元素，但只要给 `<input>` 标签添加 `placeholder` 属性，就会产生一个伪元素。
-
-这也是它们被称为伪 *元素* 的原因：这些选择器选中的，是 DOM 中那些我们没有用 HTML 标签显式创建出来的元素。
+`::placeholder` 表示占位文本当前可见的部分。它不会在 DOM 中创建节点，JavaScript 也不能像选择 HTML 元素那样选中它。
 
 > **占位符与可访问性**
 >
-> 你可能听说过，占位符对可访问性不友好，因此不应该使用。
->
-> 我的个人看法是：*只要使用得当*，占位符是可以用的。问题在于，很多开发者使用方式不正确。
+> 占位文本可以提供示例或格式提示，但不能替代始终可见的 `<label>`。用户输入内容后，占位文本会消失，而且浏览器通常会降低它的对比度。上面的例子保留 “Postal Code” 作为标签，只用占位文本展示预期格式。
 
 ## before 和 after
 
@@ -61,7 +55,7 @@ Source: https://courses.joshwcomeau.com/css-for-js/00-recap/04.02-pseudo-element
 </p>
 ```
 
-这些伪元素会被添加到 **元素内部**，分别位于元素内容的正前方和正后方。上面的例子可以改写成这样：
+这些伪元素会在 **元素内部**、内容之前和之后生成盒子。它们的视觉效果可能类似于添加 span：
 
 ```html
 <style>
@@ -77,13 +71,9 @@ Source: https://courses.joshwcomeau.com/css-for-js/00-recap/04.02-pseudo-element
 </p>
 ```
 
-从性能角度看，这两个例子没有显著区别。`::before` 和 `::after` 本质上只是隐藏的 span，仅此而已。它们是一种语法糖。
+这些生成盒子不是 DOM 节点，也不能完全替代 span。辅助技术对其中 `content` 的暴露方式并不一致，因此有意义的文字和控件应当写在 HTML 中。
 
-一般来说，**我们大概不应该使用这两个伪元素。** 在纯 HTML/CSS 的世界里，把内容和 CSS 选择器“打包”在一起可能会有帮助。但在组件时代，我们有更好的方式来组织内容。
-
-`::before` 和 `::after` 也存在一些可访问性方面的顾虑。有些辅助技术会尝试读出 `content`，另一些则会完全忽略它们。这种不一致会带来问题。
-
-话虽如此，如果效果完全是装饰性的（例如彩色形状），我认为可以用空的 `content` 字符串来创建：
+它们很适合不承载信息的装饰效果。此时可以使用空的 `content` 字符串：
 
 ```html
 <style>
@@ -102,3 +92,5 @@ Source: https://courses.joshwcomeau.com/css-for-js/00-recap/04.02-pseudo-element
   This paragraph has a decorative circle.
 </p>
 ```
+
+理解和操作界面不应依赖生成内容。即使这些装饰盒子没有出现，页面也应保持相同含义。

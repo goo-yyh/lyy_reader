@@ -1,107 +1,105 @@
-# Mobile UX Improvements
+# Mobile Interaction Details
 
-Source: https://courses.joshwcomeau.com/css-for-js/09-little-big-details/06-mobile-ux
+Touch input changes the constraints of an interface. A finger is less precise than a mouse pointer, hover may not exist, and operating-system gestures compete with application gestures. Improvements should preserve browser behavior unless the component supplies an equally clear alternative.
 
-Mobile browsers are remarkably similar to their desktop counterparts, considering they’re running in totally different contexts. But there are some differences that we need to be aware of.
+## Keep targets comfortably large
 
-In this lesson, we'll look at some specific usability improvements for mobile devices.
-
-## Tap rectangles and text selection
-
-When tapping an interactive element on mobile devices, the browser will flash a "tap rectangle" briefly.
-
-For example, here's what happens when we tap the 3D button explored [earlier in the course](https://courses.joshwcomeau.com/css-for-js/08-animations/10-action-driven-animation#pushable-button):
-
-Notice the grey rectangle that flashes quickly? The color varies between iOS and Android, but the effect is constant.
-
-Why does it do this? Well, the box can serve as helpful feedback, to confirm that you've successfully tapped an interactive element. But our button offers plenty of feedback as-is, so we don't need it in this case.
-
-We can remove it with this declaration:
+Make the interactive element itself large whenever the design permits:
 
 ```css
-.pushable {
-  -webkit-tap-highlight-color: transparent;
+.icon-button {
+  display: inline-grid;
+  place-items: center;
+  min-inline-size: 2.75rem;
+  min-block-size: 2.75rem;
+  padding: 0.5rem;
 }
 ```
 
-One more thing: on iOS, if the button is held down for a second, the phone will try and select the text within the button:
+The visible icon can remain small while padding enlarges the clickable button. This also gives the focus background and pressed state enough room to be seen.
 
-The `user-select` property allows us to set an element to be unselectable:
+When a compact visual must remain, a positioned pseudo-element can extend the hit area:
+
+```html
+<button class="compact-action" type="button" aria-label="Add bookmark">
+  <span aria-hidden="true">★</span>
+</button>
+
+<style>
+  .compact-action {
+    position: relative;
+    inline-size: 2rem;
+    block-size: 2rem;
+  }
+
+  .compact-action::before {
+    position: absolute;
+    inset: -0.375rem;
+    content: "";
+  }
+</style>
+```
+
+![Compact icon with a highlighted hit area extending beyond its visible bounds](../../images/10_little_big_details_26_01_highlighted_button_showing_tap_target.png)
+
+The pseudo-element participates in the button's hit testing, creating a `2.75rem` square target without changing layout. Verify that expanded targets do not overlap; overlapping invisible regions can activate a neighboring control unexpectedly.
+
+## Preserve touch feedback
+
+Some WebKit-based browsers draw a tap highlight over links and controls. It confirms that the tap was received. Change it only when the component has another immediate, visible pressed state:
 
 ```css
-.pushable {
+.pressable {
+  -webkit-tap-highlight-color: transparent;
+}
+
+.pressable:active {
+  transform: translateY(1px);
+  filter: brightness(0.92);
+}
+```
+
+`-webkit-tap-highlight-color` is a vendor-specific enhancement, so the component must remain usable when the declaration is ignored.
+
+## Disable selection narrowly
+
+Long presses and drag gestures can select text. `user-select: none` can be appropriate for the label inside a draggable handle or button, but it should not be applied to whole pages, articles, code samples, or values users may need to copy:
+
+```css
+.drag-handle__label {
   user-select: none;
 }
 ```
 
-**With great power comes great responsibility.** We should exercise great caution when disabling browser features meant to improve usability! In this case, I feel pretty confident that we are *improving* the experience, not degrading it, but these properties should be used extremely conservatively.
+Selection is a useful browser feature and an accessibility aid. Remove it only from content whose interaction would otherwise be disrupted.
 
-## Increasing target sizes
+## Do not depend on hover
 
-As we talked about in [Module 5](https://courses.joshwcomeau.com/css-for-js/05-responsive-css/06-other-queries), there are several categories of input devices:
+Hover can supplement a control, but essential actions and explanations must remain available through tap, keyboard focus, or persistent text. Media features can target devices that actually support convenient hover:
 
-- “fine” pointers, like a mouse or trackpad
-- “coarse” pointers, like a finger on a touchscreen or a gesture in front of a Kinect
-- non-pointer devices, like the keyboard
+```css
+@media (hover: hover) and (pointer: fine) {
+  .card:hover .card__actions {
+    opacity: 1;
+  }
+}
 
-It's hard to be precise with a coarse pointer. Given that mobile users typically use a touchscreen with a finger, we need to ensure that our interactive elements have a large tappable area.
+.card:focus-within .card__actions {
+  opacity: 1;
+}
+```
 
-Apple recommends a minimum tap target size of 44 pixels by 44 pixels. This is a minimum, though; it's better to overshoot this target.
+The `:focus-within` rule keeps actions visible for keyboard users, while touch layouts can render them persistently.
 
-Here's a little trade secret, though: **this doesn't mean that we have to make everything visually bigger.**
+## Test real mobile conditions
 
-Consider this example:
+Check the interface with:
 
-Our button has a pseudo-element that extends outwards by 8px in every direction. Our button may only be 32px tall, but the tap target size is 48px:
+- one-handed reach and realistic finger placement;
+- zoom enabled and text enlarged;
+- portrait and landscape orientation;
+- a hardware keyboard and screen reader;
+- slow rendering or delayed network responses;
+- neighboring controls at their expanded hit boundaries.
 
-![Highlighted button showing tap target](../../images/10_little_big_details_26_01_highlighted_button_showing_tap_target.png)
-
-Here's how this works:
-
-1. Make sure the link/button is a containing block for positioned elements by setting
-  
-  position: relative
-  
-  (assuming it's not already being set!)
-2. Add a child pseudo-element, and make it absolutely-positioned.
-3. Set
-  
-  top
-  
-  /
-  
-  left
-  
-  /
-  
-  right
-  
-  /
-  
-  bottom
-  
-  to a negative value, so that it extends outwards.
-
-This trick allows us to increase the size of the tap target without affecting the design, which can be indispensable in some situations.
-
-> Automatically calculating tap targets
->
-> Is there a way to abstract away this calculation, so that our pseudoelements automatically become at least 44px by 44px?
->
-> Discord user Kevin (@third774) came up with a rather clever way to do this, using `calc`:
->
-
->
-> That's one heck of a `calc` equation! Let's explain it by working through an example.
->
-> Suppose our button is 60px by 24px.
->
-> For `left`, the width is 60px, so the `calc` equation becomes `(60px - 44px) / 2`, which equals 8px. We then plug that value into the `min` function, `min(0px, 8px)`, and it gets clamped to 0. We're left with `left: 0px`.
->
-> For `top`, however, the height is only 24px, so the `calc` equation fills in like this: `(24px - 44px) / 2`, resolving to `-10px`. The `min` function chooses -10px, since it's smaller than 0. So the final value is `top: -10px`.
->
-> Essentially, we're figuring out the difference between our minimum size (44px) and the element's actual size. If that value is negative, we apply half of that amount to both sides (top and bottom, or left and right).
->
-> This solution is very clever. Maybe a bit *too* clever, depending on how comfortable/enthusiastic your team is about CSS! It goes to show how powerful modern CSS can be.
->
-> [Check out Kevin's original Codepen](https://codepen.io/third774/pen/XWgXZRY)
+Device emulation is useful for layout, but it does not reproduce finger occlusion, operating-system gestures, or physical reach. Include at least one real touch device in final interaction testing.

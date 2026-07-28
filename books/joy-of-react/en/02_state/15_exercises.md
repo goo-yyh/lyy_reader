@@ -1,7 +1,5 @@
 # Exercises
 
-Source: https://courses.joshwcomeau.com/joy-of-react/02-state/04.04-exercises
-
 ## Controlled Country Picker
 
 The “Big List O’ Countries” select is a staple of e-commerce sites. Let's build one!
@@ -10,23 +8,9 @@ Using the data provided in the `COUNTRIES` object, create a `<select>` tag with 
 
 **Acceptance Criteria:**
 
-- Use the
-  
-  COUNTRIES
-  
-  constant to dynamically generate the set of
-  
-  <option>
-  
-  elements.
-  
-  - In order to map over an object, you'll need to use something like
-    
-    Object.keys()
-    
-    or
-    
-    Object.entries()
+- Use the COUNTRIES constant to dynamically generate the set of `<option>` elements.
+
+  - In order to map over an object, you'll need to use something like `Object.keys()` or `Object.entries()`
 - There should be a "blank" option, selected by default. It shouldn't default to the first country in the list.
 - The indicator at the bottom should update when the user changes their selected country.
 - No warnings in the dev console
@@ -38,8 +22,6 @@ Using the data provided in the `COUNTRIES` object, create a `<select>` tag with 
 > These sorts of geo-political considerations are *wayyy* above my head, and so I've outsourced this calculation. I'm relying on [ISO country codes](https://en.wikipedia.org/wiki/List_of_ISO_3166_country_codes) to make the determination for me.
 
 **Solution:**
-
-> Video skipped.
 
 > Solution code
 >

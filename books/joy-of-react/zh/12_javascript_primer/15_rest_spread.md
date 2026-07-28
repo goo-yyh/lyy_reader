@@ -1,283 +1,209 @@
-# 休息/ 展开
+# Rest 与 Spread 语法
 
-Source: https://courses.joshwcomeau.com/joy-of-react/10-javascript-primer/12-rest-spread
+Rest 和 spread 都使用 `...`，但它们的作用取决于上下文：
 
-在这个课中,我们将涵盖 我最喜欢的两个小节现代 JS 语法 : *rest* 和 *spread*.
+- **rest** 把剩余值收集到一个绑定中；
+- **spread** 把值展开到另一个调用或字面量中。
 
-哲学上,休息和扩散 做相反的事情。 “恢复”将收集一系列单独的价值观,而“扩展”将解开一套收集的价值观。
-
-两种操作都使用相同的语法,一个三元点(`...`). 令人困惑的是,技术上 *not* 接线员,虽然它真的觉得应该! 为了与正式文献保持一致,我将称之为 *syntax* 而不是一个 *operator*.
-
-> 浏览器支持
->
-> 休息参数和扩展语法都有非常好的浏览器支持:它们在所有现代浏览器中都得到了支持.
->
-> 如果您需要支持遗留浏览器, 如 Internet Explorer ? 只要您使用一个像 Babel 这样的编译器, 您就不必担心; 您的代码将被编译成一个更友好的语法, 它在所有浏览器上都有效。
+它们是语法形式，而不是同一个通用 `...` 运算符。
 
 ## 剩余参数
 
-假设我们在写一个需要 *variable number* 参数。
-
-例如,也许我们想创建一个将添加的函数 **all** 无论有多少人:
+剩余参数会把剩余实参收集为一个真正的数组：
 
 ```js
-addNums(1, 1); // 2
-addNums(1, 2, 3, 4); // 10
-addNums(1, 10, 100, 1000, 10000); // 11111
-```
-
-我们可以通过使用 **rest parameters:**
-
-```js
-function addNums(...nums) {
-  let sum = 0;
-
-  nums.forEach(num => {
-    sum += num;
-  });
-
-  return sum;
-}
-```
-
-`nums` 是一个将所有其他参数集合成数组的单一参数:
-
-```js
-function logArgs(...args) {
-  console.log(args);
+function sum(...numbers) {
+  return numbers.reduce(
+    (total, number) => total + number,
+    0
+  );
 }
 
-logArgs(1, 2, 'hi!');
-// logs: [1, 2, 'hi']
+sum(1, 2, 3); // 6
 ```
 
-和任何其他函数参数一样,我们可以随意命名它. 这是常见的 `...rest`但它可能同样容易 `...allTheThings`.
-
-有时,我们会有一个或多个已知/固定的参数,以及几个可变的参数. 我们可以与其他参数同步使用一个休息参数,比如:
+固定参数可以放在前面：
 
 ```js
-function removeFirstArg(first, ...rest) {
-  return rest;
+function logMessage(level, ...parts) {
+  console.log(level, parts.join(' '));
 }
 
-removeFirstArg(1, 2, 3, 4); // Produces [2, 3, 4]
+logMessage('info', 'Server', 'started');
+// info Server started
 ```
 
-这么说 **there are some rules.** 你只能有一个休息参数 它必须最后。
+一个函数只能有一个剩余参数，而且它必须位于最后：
 
-**Neither of these functions are valid:**
-
-```js
-function nope(...firstRest, ...rest) {}
-
-function notAllowed(...rest, second, third) {}
+```text
+function invalid(...first, ...second) {}
+function alsoInvalid(...rest, finalValue) {}
 ```
 
-## 散开语法
+与旧式的类数组 `arguments` 对象不同，剩余参数是数组，也能自然用于箭头函数。
 
-散语法与休息参数相反. 它不是将一组参数收集到一个数组中,而是将一系列数据分散到单个参数中.
+## 解构中的 Rest
 
-例如:
+数组 rest 会收集剩余位置：
 
 ```js
-function createDate(year, month, day) {
-  return new Date(year, month, day);
-}
+const [first, ...remaining] = [10, 20, 30];
 
-const myDateInfo = [2020, 01, 01];
-
-createDate(...myDateInfo);
+console.log(first); // 10
+console.log(remaining); // [20, 30]
 ```
 
-我们"解包" `myDateInfo` 因此它提供了3个单个参数,而不是一个单一的数组参数. 这相当于这样做:
+对象 rest 会收集剩余的自有可枚举属性：
 
 ```js
-const myDateInfo = [2020, 01, 01];
-
-createDate(
-  myDateInfo[0],
-  myDateInfo[1],
-  myDateInfo[2]
-);
-```
-
-还有 *a bunch* 用来做这个的手提箱
-
-例如,我们可以用它把孩子们从一个阵列复制到另一个阵列:
-
-```js
-const myArray = [1, 2, 3, 4];
-
-const arrayCopy = [...myArray];
-
-console.log(arrayCopy); // [1, 2, 3, 4];
-console.log(myArray === arrayCopy); // false. Different arrays.
-```
-
-那个 `...myArray` 语法将扩展为单个值。 因为我们把它包在方括号里`[ ]`),它将创建一个全新的阵列来持有这些扩展的值.
-
-同样,我们可以使用它来合并两个阵列:
-
-```js
-const myNumbers = [1, 2, 3];
-const yourNumbers = [4, 5, 6];
-
-const ourNumbers = [...myNumbers, ...yourNumbers];
-
-console.log(ourNumbers); // [1, 2, 3, 4, 5, 6]
-```
-
-### 对对象的使用
-
-这个语法的最早版本只和数组一起工作,但现在我们也可以和对象一起使用!
-
-例如,我们可以创建一个现有对象的新副本:
-
-```js
-const originalObject = {
-  latitude: 1.234,
-  longitude: 4.321,
+const user = {
+  id: 'u1',
+  name: 'Ada',
+  passwordHash: 'secret-value',
 };
 
-const clonedObj = { ...originalObject };
+const { passwordHash, ...publicUser } = user;
+
+console.log(publicUser);
+// { id: 'u1', name: 'Ada' }
 ```
 
-我们可以将现有的对象扩展为具有额外属性的新对象:
+这很适合塑造数据，但不能构成完整安全边界。只有经过明确批准的字段才应该离开可信服务端。
+
+## 函数调用与数组中的 Spread
+
+可迭代对象可以展开为函数实参：
 
 ```js
-const sharedCharacteristics = {
-  species: 'human',
-  location: 'earth',
+const values = [4, 9, 2];
+const maximum = Math.max(...values);
+
+console.log(maximum); // 9
+```
+
+数组 spread 可以复制、组合或插入值：
+
+```js
+const first = [1, 2];
+const second = [3, 4];
+
+const combined = [0, ...first, ...second, 5];
+// [0, 1, 2, 3, 4, 5]
+```
+
+字符串和其他可迭代对象也可以展开到数组中：
+
+```js
+const letters = [...'cat'];
+// ['c', 'a', 't']
+```
+
+## 对象 Spread 与覆盖顺序
+
+对象 spread 会把自有可枚举属性复制到一个新对象中：
+
+```js
+const defaults = {
+  theme: 'system',
+  pageSize: 20,
 };
 
-const human1 = {
-  ...sharedCharacteristics,
-  name: 'Tina',
-  eyeColor: 'green',
+const saved = {
+  pageSize: 50,
 };
 
-const human2 = {
-  ...sharedCharacteristics,
-  name: 'James',
-  eyeColor: 'brown',
+const settings = {
+  ...defaults,
+  ...saved,
+};
+
+console.log(settings);
+// { theme: 'system', pageSize: 50 }
+```
+
+属性从左到右应用。后面出现的同名属性会覆盖前面的属性：
+
+```js
+const settings = {
+  ...saved,
+  pageSize: 10,
 };
 ```
 
-我们可以合并两个或两个以上这样的物体:
+这里显式的 `pageSize` 总会胜出。
+
+## 拷贝是浅层的
+
+数组和对象 spread 会创建新的外层容器，但嵌套对象仍然保留原有身份：
 
 ```js
-const myObj = { hi: 5 };
-const yourObj = { bye: 10 };
+const original = {
+  profile: { name: 'Ada' },
+};
 
-const ourObj = { ...myObj, ...yourObj };
-console.log(ourObj); // { hi: 5, bye: 10 }
+const copy = { ...original };
+
+console.log(copy !== original); // true
+console.log(copy.profile === original.profile); // true
 ```
 
-### 冲突
-
-当我们分散阵列时,我们不必担心冲突. 我们总是会得到一个新的阵列,它包括每个散射阵列的每个项目:
+进行不可变更新时，应复制每一层发生变化的结构：
 
 ```js
-const arr1 = [1, 2, 3];
-const arr2 = [3, 4, 5];
-
-const merged = [...arr1, ...arr2];
-
-console.log(merged);
-// [1, 2, 3, 3, 4, 5] <- 6 items
+const updated = {
+  ...original,
+  profile: {
+    ...original.profile,
+    name: 'Grace',
+  },
+};
 ```
 
-物体有点不一样 当多个对象定义同一个密钥时会发生什么?
+Spread 不会保留 class 实例、Date、Map 或 Set 的特殊内部槽。应使用适合这些类型的 API。
+
+## 练习
+
+合并 `defaults` 和 `saved`，让保存过的标量设置优先，但按顺序保留两个对象中的标签。不要修改任何来源对象。
 
 ```js
-const obj1 = {
-  color: 'red',
-  border: '2px solid',
-  zIndex: 5,
-};
-const obj2 = {
-  fontSize: '2rem',
-  fontWeight: 500,
-  zIndex: 10,
+const defaults = {
+  theme: 'system',
+  pageSize: 20,
+  tags: ['new'],
 };
 
-const merged = { ...obj1, ...obj2 };
-
-console.log(merged);
-/*
-  {
-    color: 'red',
-    border: '2px solid',
-    fontSize: '2rem',
-    fontWeight: 500,
-    zIndex: ???,
-  }
-*/
+const saved = {
+  theme: 'dark',
+  tags: ['returning'],
+};
 ```
 
-威尔 `zIndex` 设为5还是10? 它如何解决冲突?
-
-它解决了这些问题,将以后的项目优先放在先前的项目之上。 所以在这种情况下, `zIndex` 将设定为 **10**.
-
-我是这样想的: 散开的语法有用 *sequentially*我们传播第一个物体, *then* 第二个对象。
-
-了解这个逻辑,它可以让我们创建可以覆盖的"默认":
+## 解答
 
 ```js
-const defaultValues = {
-  type: 'user',
-  password: '12345',
+const defaults = {
+  theme: 'system',
+  pageSize: 20,
+  tags: ['new'],
 };
 
-const firstUser = {
-  ...defaultValues,
-  username: 'helloWorld',
+const saved = {
+  theme: 'dark',
+  tags: ['returning'],
 };
 
-const secondUser = {
-  ...defaultValues,
-  username: 'cheeseCrackers',
-  password: 'salty-5%-heroic-cheesy-adventure'
+const settings = {
+  ...defaults,
+  ...saved,
+  tags: [...defaults.tags, ...saved.tags],
 };
 
-console.log(firstUser);
-/*
-  {
-    type: 'user',
-    password: '12345',
-    username: 'helloWorld',
-  }
-*/
-
-console.log(secondUser);
-/*
-  {
-    type: 'user',
-    username: 'cheeseCrackers',
-    password: 'salty-5%-heroic-cheesy-adventure',
-  }
-*/
+console.log(settings);
+// {
+//   theme: 'dark',
+//   pageSize: 20,
+//   tags: ['new', 'returning']
+// }
 ```
 
-`firstUser` 没有定义密码,所以它会使用默认密码, `12345`. `secondUser` *does* 提供密码,从而覆盖默认值。
-
-重要的是我们传播默认值 *first*。否则,逻辑会被翻转,所有用户都会使用默认密码!
-
-```js
-const whoops = {
-  username: 'misterSkydive',
-  password: '10,000-free-falling-watermelons :O'
-  ...defaultValues,
-};
-
-console.log(whoops);
-/*
-  {
-    username: 'misterSkydive',
-    type: 'user',
-    password: '12345',
-  }
-*/
-```
-
-休息/散开的语法非常有力。 我们将看到许多例子,说明如何在整个课程中有效地使用它。
+显式 `tags` 属性放在最后，因此它会用一个新组合数组替换从 `saved` 复制来的数组。

@@ -1,9 +1,5 @@
 # Bonus: Input Cheatsheet
 
-Source: https://courses.joshwcomeau.com/joy-of-react/02-state/11-bonus-cheatsheet
-
-## (Optional lesson)
-
 There are lots of different form controls on the web, and it can be hard to remember exactly which properties each one takes.
 
 This lesson is an appendix that details how to use the most common form inputs.
@@ -28,7 +24,7 @@ const [email, setEmail] = React.useState();
 const [email, setEmail] = React.useState('');
 ```
 
-For more information about why this is necessary, check out the [“Data Binding” lesson](https://courses.joshwcomeau.com/joy-of-react/02-state/04.01-data-binding#controlled-vs-uncontrolled-inputs).
+For more information about why this is necessary, check out the [“Data Binding” lesson](../02_state/12_data_binding.md).
 
 ### Text input variants
 
@@ -50,7 +46,7 @@ const [secret, setSecret] = React.useState('');
 />
 ```
 
-In addition to text input variants, the `<input>` tag can also shape-shift into entirely separate form controls. Later in this lesson, we'll talk about [radio buttons](https://courses.joshwcomeau.com/joy-of-react/02-state/11-bonus-cheatsheet#radio-buttons), [checkboxes](https://courses.joshwcomeau.com/joy-of-react/02-state/11-bonus-cheatsheet#checkboxes), and [specialty inputs](https://courses.joshwcomeau.com/joy-of-react/02-state/11-bonus-cheatsheet#specialty-inputs) like sliders and color pickers.
+In addition to text input variants, the `<input>` tag can also shape-shift into entirely separate form controls. Later in this lesson, we'll talk about [radio buttons](../02_state/26_bonus_input_cheatsheet.md), [checkboxes](../02_state/26_bonus_input_cheatsheet.md), and [specialty inputs](../02_state/26_bonus_input_cheatsheet.md) like sliders and color pickers.
 
 ## Textareas
 
@@ -58,12 +54,12 @@ In React, `<textarea>` elements work exactly like text inputs. We set `value` to
 
 Here's how to use a controlled textarea:
 
-```html
+```jsx
 import React from 'react';
 
 function App() {
   const [comment, setComment] = React.useState('');
-  
+
   return (
     <>
       <form
@@ -84,7 +80,7 @@ function App() {
           }}
         />
       </form>
-      
+
       <p>
         <strong>Current value:</strong>
         {comment || '(empty)'}
@@ -116,7 +112,7 @@ The `defaultChecked` property can be used to set the *initial* value without mak
 
 ### Minimal controlled example
 
-```html
+```jsx
 import React from 'react';
 
 function App() {
@@ -133,7 +129,7 @@ function App() {
           <legend>
             Do you agree?
           </legend>
-          
+
           <input
             type="radio"
             name="agreed-to-terms"
@@ -148,7 +144,7 @@ function App() {
             Yes
           </label>
           <br />
-          
+
           <input
             type="radio"
             name="agreed-to-terms"
@@ -164,7 +160,7 @@ function App() {
           </label>
         </fieldset>
       </form>
-      
+
       <p>
         <strong>Has agreed:</strong>
         {hasAgreed || "undefined"}
@@ -194,7 +190,7 @@ This is also required when the options themselves are dynamic (eg. fetched from 
 
 Here's an example:
 
-```html
+```jsx
 import React from 'react';
 
 function App() {
@@ -214,7 +210,7 @@ function App() {
           <legend>
             Select language:
           </legend>
-          
+
           {VALID_LANGUAGES.map(option => (
             <div key={option}>
               <input
@@ -234,7 +230,7 @@ function App() {
           ))}
         </fieldset>
       </form>
-      
+
       <p>
         <strong>Selected language:</strong>
         {language || "undefined"}
@@ -285,7 +281,7 @@ This is known as “shadowing”, and it essentially means that we've lost acces
 For this reason, I like to use the generic `option` name when iterating over possible options:
 
 ```jsx
-VALID_LANGUAGES.map(option => {
+VALID_LANGUAGES.map(option => (
   <input
     type="radio"
     name="current-language"
@@ -296,7 +292,7 @@ VALID_LANGUAGES.map(option => {
       setLanguage(event.target.value);
     }}
   />
-})
+))
 ```
 
 ## Checkboxes
@@ -309,7 +305,7 @@ With checkboxes, the approach differs depending on whether we're working with a 
 
 ### Single checkbox example
 
-```html
+```jsx
 import React from 'react';
 
 function App() {
@@ -352,7 +348,7 @@ Things get trickier when we need to drive *multiple* checkboxes.
 
 There are several ways to do this, but my favourite is to use a map-like object. Here's an example:
 
-```html
+```jsx
 import React from 'react';
 
 const initialToppings = {
@@ -368,9 +364,9 @@ function App() {
   ] = React.useState(initialToppings);
 
   // Get a list of all toppings.
-  // ['anchovies', 'chicken', 'tomato'];
+  // ['anchovies', 'chicken', 'tomatoes'];
   const toppingsList = Object.keys(initialToppings);
-  
+
   return (
     <>
       <form
@@ -382,7 +378,7 @@ function App() {
           <legend>
             Select toppings:
           </legend>
-          
+
           {/*
             Iterate over those toppings, and
             create a checkbox for each one:
@@ -435,7 +431,7 @@ const initialToppings = {
 
 In the JSX, we map over the keys from this object, and render a checkbox for each one. In the iteration, we look up whether this particular option is selected, and use it to control the checkbox with the `checked` attribute.
 
-We also pass a function to `onChange` that will flip the value of the checkbox in question. Because React state needs to be immutable, we solve this by creating a near-identical new object, with the option in question flipped between true/false. I'm doing this with the help of the [“spread” syntax 👀](https://courses.joshwcomeau.com/joy-of-react/10-javascript-primer/12-rest-spread).
+We also pass a function to `onChange` that will flip the value of the checkbox in question. Because React state needs to be immutable, we solve this by creating a near-identical new object, with the option in question flipped between true/false. I'm doing this with the help of the [“spread” syntax 👀](../12_javascript_primer/15_rest_spread.md).
 
 Here's a table showing each attribute's purpose:
 
@@ -448,7 +444,7 @@ Here's a table showing each attribute's purpose:
 
 (We can also specify a `name`, as with radio buttons, though this isn't strictly necessary when working with controlled inputs.)
 
-It may help to revisit the [lessons on complex state](https://courses.joshwcomeau.com/joy-of-react/02-state/06-complex-state).
+It may help to revisit the [lessons on complex state](../02_state/17_complex_state.md).
 
 ## Select
 
@@ -458,7 +454,7 @@ For *uncontrolled* select tags, the initial value can be set with `defaultValue`
 
 Here's how to use a controlled select:
 
-```html
+```jsx
 import React from 'react';
 
 function App() {
@@ -474,7 +470,7 @@ function App() {
         <label htmlFor="age-select">
           How old are you?
         </label>
-        
+
         <select
           id="age-select"
           value={age}
@@ -496,7 +492,7 @@ function App() {
           </option>
         </select>
       </form>
-      
+
       <p>
         <strong>Selected value:</strong>
         {age}
@@ -532,7 +528,7 @@ This is a smelly fish. One small typo, and we risk running into some *very* conf
 
 To avoid this potential footgun, I prefer to generate the `<option>` tags dynamically, using a single source of truth:
 
-```html
+```jsx
 import React from 'react';
 
 // The source of truth!
@@ -570,7 +566,7 @@ function App() {
         <label htmlFor="age-select">
           How old are you?
         </label>
-        
+
         <select
           id="age-select"
           value={age}
@@ -592,7 +588,7 @@ function App() {
           ))}
         </select>
       </form>
-      
+
       <p>
         <strong>Selected value:</strong>
         {age}
@@ -610,32 +606,20 @@ As we've seen, the `<input>` HTML tag can take many different forms. Depending o
 
 In fact, MDN lists [22 different valid values](https://developer.mozilla.org/en-US/docs/Web/HTML/Element/input#input_types) for the `type` attribute. Some of these are “special”, and have a unique appearance:
 
-- Sliders (with
-  
-  type="range"
-  
-  )
-- Date pickers (with
-  
-  type="date"
-  
-  )
-- Color pickers (with
-  
-  type="color"
-  
-  )
+- Sliders (with type="range")
+- Date pickers (with type="date")
+- Color pickers (with type="color")
 
 **Fortunately, they all follow the same pattern as text inputs.** We use `value` to lock the input to the state's value, and `onChange` to update that value when the input is edited.
 
 Here's an example using `<input type="range">`:
 
-```html
+```jsx
 import React from 'react';
 
 function App() {
   const [volume, setVolume] = React.useState(50);
-  
+
   return (
     <>
       <form
@@ -657,7 +641,7 @@ function App() {
           }}
         />
       </form>
-      
+
       <p>
         <strong>Current value:</strong>
         {volume}

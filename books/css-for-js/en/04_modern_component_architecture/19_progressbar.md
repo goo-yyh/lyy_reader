@@ -1,51 +1,120 @@
 # ProgressBar
 
-Source: https://courses.joshwcomeau.com/css-for-js/03-components/18-workshop-progress
+A progress indicator communicates how much of a long-running task has completed. The visual treatment is small, but the component has to handle numeric data, clipping, animation, and accessibility together.
 
-Let's build a `ProgressBar`!
+![A rounded progress bar](../../images/04_modern_component_architecture_18_01_screenshot_of_a_progress_bar.png)
 
-> Video skipped.
+## Prefer native semantics
 
-[View the solution code on Github](https://github.com/css-for-js/mini-component-library/blob/solution/src/components/ProgressBar/ProgressBar.js)
-
-## Native vs. custom
-
-HTML comes with a `<progress>` element. In some cases, you may wish to use that element rather than build something custom from scratch.
-
-[Progress elements can be styled](https://css-tricks.com/html5-progress-element/), but only on Chrome and Safari. Even then, support for animations is limited, and there are likely many designs that will not be possible using native `<progress>`.
-
-If we choose to build our own element, as we do in this workshop, we need to make sure our alternative is just as usable and accessible as the native element. [This MDN doc](https://developer.mozilla.org/en-US/docs/Web/Accessibility/ARIA/Roles/progressbar_role) explains how to use this role correctly.
-
-## Trimmed corners
-
-We can use wrapping elements to trim corners of all children with `overflow: hidden`.
+HTML provides a [`<progress>` element](https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/progress). Use it when its styling hooks can produce the required design:
 
 ```jsx
+<>
+  <label htmlFor="upload-progress">Uploading files</label>
+  <progress id="upload-progress" value={42} max={100}>
+    42%
+  </progress>
+</>
+```
+
+The native element supplies progress semantics and exposes its value to assistive technology. A custom design can use `role="progressbar"`, but then the component must recreate the accessible name and value attributes itself.
+
+## A complete custom component
+
+This version supports determinate values. It clamps the value to the declared range, converts it to a ratio, and passes that ratio to CSS through a custom property:
+
+```jsx
+import styled from 'styled-components';
+
+function ProgressBar({
+  value,
+  min = 0,
+  max = 100,
+  label,
+  style,
+  ...delegated
+}) {
+  if (max <= min) {
+    throw new RangeError('ProgressBar requires max to be greater than min.');
+  }
+
+  const safeValue = Math.min(Math.max(value, min), max);
+  const ratio = (safeValue - min) / (max - min);
+
+  return (
+    <Track
+      {...delegated}
+      role="progressbar"
+      aria-label={label}
+      aria-valuemin={min}
+      aria-valuemax={max}
+      aria-valuenow={safeValue}
+      style={{
+        ...style,
+        '--progress-ratio': ratio,
+      }}
+    >
+      <Trimmer>
+        <Bar />
+      </Trimmer>
+    </Track>
+  );
+}
+
+const Track = styled.div`
+  box-sizing: border-box;
+  padding: 0.125rem;
+  border: 1px solid hsl(220deg 15% 65%);
+  border-radius: calc(0.5rem + 0.125rem);
+  background: hsl(220deg 20% 94%);
+`;
+
 const Trimmer = styled.div`
-  border-radius: 16px;
+  height: 0.75rem;
   overflow: hidden;
+  border-radius: 0.5rem;
+`;
+
+const Bar = styled.div`
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  background: hsl(245deg 75% 55%);
+  transform: scaleX(var(--progress-ratio));
+  transform-origin: left;
+  transition: transform 200ms ease;
+
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+  }
 `;
 ```
 
-This is useful in our ProgressBar because it allows us to round the edges of the `<Bar />` element in exactly the right way, as it approaches 100%.
+The label is required even when it is not displayed visually. If visible text already labels the bar, accept a label ID and use `aria-labelledby` instead. According to the [`progressbar` role requirements](https://developer.mozilla.org/en-US/docs/Web/Accessibility/ARIA/Reference/Roles/progressbar_role), `aria-valuenow` should be omitted for an indeterminate operation; a component that supports that state should model it explicitly rather than inventing a numeric value.
 
-## Concentric circles
+## Clipping rounded corners
 
-When we nest elements that use `border-radius`, we need to tweak the outer element to be *more curved* than the inner one.
+`Trimmer` owns the inner radius and uses `overflow: hidden` to clip `Bar`. At 100%, the fill reaches the edge but cannot protrude beyond the rounded track. This is more reliable than trying to calculate a different radius for every fill width.
 
-We discuss this strategy in depth [in Module 9](https://courses.joshwcomeau.com/css-for-js/09-little-big-details/02-radius).
+The outer radius is the inner radius plus the surrounding padding:
 
-## Alternative approaches
+```css
+border-radius: calc(0.5rem + 0.125rem);
+```
 
-Several students have suggested using a linear-gradient to create the progress-bar aesthetic. This removes the need for `BarWrapper`, since we don't have to trim the corners of a child element.
+That relationship produces concentric corners. Reusing the same radius for both boxes would make the gap appear thinner near each corner.
 
-There are two reasons I've opted not to use that approach here:
+## Why animate a transform?
 
-1. If we wanted to animate this progress bar, the transform-based solution will be more fluid and performant.
-2. Creating a sharp edge with a gradient is a bit tricky, and it's beyond what we've seen in the course so far. We'll learn more about this approach in
-  
-  Module 9
-  
-  .
+`Bar` always occupies the full track width; `scaleX()` changes only its visual scale. This keeps the progress value in one CSS custom property and avoids recalculating a width declaration for each update. `transform-origin: left` makes the fill grow from the left edge. For a right-to-left interface, switch the origin to the right so the visual direction matches the document.
 
-Those caveats aside, it's totally valid to use gradients to create a progress bar! If you've gone with this approach, you don't have to change anything. 💯
+The reduced-motion media query removes the interpolation for people who request less animation. The value still updates immediately, so no information depends on motion.
+
+## Exercise
+
+Render the component at its minimum, midpoint, and maximum values. Then:
+
+1. Pass an out-of-range value and confirm that the visual and `aria-valuenow` values are both clamped.
+2. Inspect the accessibility tree and verify that the bar has a name, minimum, maximum, and current value.
+3. Enable reduced motion and confirm that updates no longer animate.
+4. Add an explicit indeterminate mode that omits `aria-valuenow` and uses a non-value-based visual treatment.

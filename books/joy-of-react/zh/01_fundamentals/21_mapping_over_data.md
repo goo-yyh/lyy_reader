@@ -1,204 +1,137 @@
-# 绘制数据
+# 映射数据
 
-Source: https://courses.joshwcomeau.com/joy-of-react/01-fundamentals/06.01-mapping
+假设 CRM 中的联系人数据保存在 `data` 数组里。我们的目标是为数组中的每位联系人创建一个 `<ContactCard>` 元素，并传入姓名、职位和电子邮件。
 
-假设我们的CRM的数据 被保存在一个阵列中,像这样:
-
-我们想创造一个 `<ContactCard>` 中每个联系人的元素 `data` 数组,以名称/工作/电子邮件传递。
-
-在Vue和Angular等其他框架中,为进行迭代提供了特殊的语法. 内 React然而,我们完全依靠 JavaScript。没有“React 语法”用于进行这种重复。
-
-如果你觉得冒险,就花几分钟,看看能不能想办法解决这个问题! 如果你不确定就没事了 实验,看看会发生什么! 这是建立直觉的最佳方法。
-
-我将在下面分享我的方法。
+Vue、Angular 等框架会提供专门的模板指令来完成迭代；React 则直接使用 JavaScript，没有额外的“React 循环语法”。
 
 > 提示
 >
-> 您可以在 JSX, React 帮你解开
+> JSX 可以直接渲染数组，React 会依次处理其中的每个元素。
 >
-> 您可以在 [“Array Iteration Methods” 👀](https://courses.joshwcomeau.com/joy-of-react/10-javascript-primer/08-array-iteration-methods) 奖金课!
+> 如果不熟悉数组方法，可以先阅读 [“数组迭代方法”](../12_javascript_primer/10_array_iteration_methods.md)。
 
-## 我的方法
+## 使用 `.map()` 创建元素
 
-视频摘要
+- React 不需要 `v-for` 或 `#each` 一类模板指令。
+- JSX 可以接收数组。例如，渲染 `{['hello', 'world']}` 会在 DOM 中得到文本 `helloworld`。
+- 因此，只要创建一个 React 元素数组，再把它放进 JSX 即可。
+- 创建数组有许多方式，最常用的是 `.map()`。我们可以调用 `data.map()`，为每条联系人数据返回一个 `<ContactCard>`，并把结果放入 `<ul>` 的表达式插槽。
+- `.slice()`、`.filter()` 等普通 JavaScript 数组方法也可以先筛选数据，再交给 JSX 渲染。
 
-- 与其他模板语言不同,没有类似指令
-  
-  v 对
-  
-  或
-  
-  每个
-  
-  帮助进行迭代。
-- 还有一件事 React 确是供养我们的,我们可以过一个阵列, React 准备把每件东西都拆了 给我们做 例如,我们可以使
-  
-  [你好,世界]
-  
-  我们将看到内容“helloworld”包含在 DOM.
-- 因此,解决办法是创建一系列 React 元素,然后将数组传递到 React 输入 JSX.
-- 我们有很多方法可以创造一系列要素:
-  
-  (单位:千美元)
-  
-  例如,循环。 但迄今为止,最常见的方法是使用
-  
-  地图
-  
-  方法。
-- 我们可以打电话
-  
-  数据.地图
-  
-  产生
-  
-  <ContactCard>
-  
-  每个元素。 然后,我们可以在
-  
+完整解答如下：
+
+```jsx
+import ContactCard from './ContactCard';
+
+const data = [
+  {
+    id: 'sunita-abc123',
+    name: 'Sunita Kumar',
+    job: 'Electrical Engineer',
+    email: 'sunita.kumar@acme.co',
+  },
+  {
+    id: 'henderson-def456',
+    name: 'Henderson G. Sterling II',
+    job: 'Receptionist',
+    email: 'henderson-the-second@acme.co',
+  },
+  {
+    id: 'aio-ghi789',
+    name: 'Aoi Kobayashi',
+    job: 'President',
+    email: 'kobayashi.aoi@acme.co',
+  },
+];
+
+function App() {
+  return (
+    <ul>
+      {data.map((contact) => (
+        <ContactCard
+          key={contact.id}
+          name={contact.name}
+          job={contact.job}
+          email={contact.email}
+        />
+      ))}
+    </ul>
+  );
+}
+
+export default App;
+```
+
+每个列表元素还需要稳定且唯一的 `key`。上例使用联系人已有的 `id`；下一节会详细说明 `key` 的作用。
+
+## 箭头函数中的隐式返回
+
+下面的写法不会渲染任何联系人卡片：
+
+```jsx
+return (
   <ul>
-  
-  以接收该数组。
-  
-  - 我们确实在开发者控制台收到关于缺少密钥的警告. 下课时我们会处理这个警告
-- 这是美丽的事情 React。我们不需要学习“魔法”新语法,我们可以使用 JavaScript 我们知道和爱! 举例来说,
-  
-  切点
-  
-  让我们制作出数组的子集。
+    {data.map((contact) => {
+      <ContactCard
+        name={contact.name}
+        job={contact.job}
+        email={contact.email}
+      />
+    })}
+  </ul>
+);
+```
 
-> 视频跳过 。
+问题在于回调函数使用了花括号，却没有显式 `return`。要让 `.map()` 得到 `<ContactCard>` 元素，必须返回它：
 
-那个 JavaScript 初等奖模块对这种方法有一些相关的经验教训:
+```jsx
+return (
+  <ul>
+    {data.map((contact) => {
+      return (
+        <ContactCard
+          key={contact.id}
+          name={contact.name}
+          job={contact.job}
+          email={contact.email}
+        />
+      );
+    })}
+  </ul>
+);
+```
 
-- 箭头函数
-  
-  👀
-- 矩阵迭代方法
-  
-  👀
-  
-  (特别是
-  
-  地图
-  
-  方法)
+箭头函数有两种常见写法：
 
-> 解决方案代码
->
+- 使用花括号时，函数体可以包含多条语句，但必须显式写 `return`。
+- 省略花括号时，只能提供一个表达式，该表达式会被隐式返回。为了方便排版，通常会用圆括号包住多行 JSX。
 
->
-> ```jsx
-> import ContactCard from './ContactCard';
->
-> const data = [
->   {
->     id: 'sunita-abc123',
->     name: 'Sunita Kumar',
->     job: 'Electrical Engineer',
->     email: 'sunita.kumar@acme.co',
->   },
->   {
->     id: 'henderson-def456',
->     name: 'Henderson G. Sterling II',
->     job: 'Receptionist',
->     email: 'henderson-the-second@acme.co',
->   },
->   {
->     id: 'aio-ghi789',
->     name: 'Aoi Kobayashi',
->     job: 'President',
->     email: 'kobayashi.aoi@acme.co',
->   },
-> ];
->
-> function App() {
->   return (
->     <ul>
->       {data.map((contact) => (
->         <ContactCard
->           name={contact.name}
->           job={contact.job}
->           email={contact.email}
->         />
->       ))}
->     </ul>
->   );
-> }
->
-> export default App;
-> ```
+更多细节可参考 JavaScript 入门模块的 [“箭头函数”](../12_javascript_primer/05_arrow_functions.md)。
 
-> 父母对squiggles?
->
-> 这里有一个很常见的 战术上的CAGHA。 考虑以下代码:
->
-> ```jsx
-> return (
->   <ul>
->     {data.map((contact) => {
->       <ContactCard
->         name={contact.name}
->         job={contact.job}
->         email={contact.email}
->       />
->     })}
->   </ul>
-> );
-> ```
->
-> 而不是用括号, `(` 和 `)`我们的括号很模糊 `{` 和 `}`。这似乎是一个非常无害的改变,但它在这里造成了大问题:没有任何联系卡会出现!
->
-> **Here's what's going on:** 以备 `<ContactCard>` 有待提供的要素, *they need to be returned* 从 `.map()` 调用。
->
-> 我们可以通过增加 `return` 关键字 :
->
-> ```jsx
-> return (
->   <ul>
->     {data.map((contact) => {
->       return <ContactCard
->         name={contact.name}
->         job={contact.job}
->         email={contact.email}
->       />
->     })}
->   </ul>
-> );
-> ```
->
-> 这是箭头函数的“长形式”写法。 平滑的括号让我们有空间增加1个或更多 JavaScript 发言。 我们需要使用 `return` 关键词,控制什么得到返回。
->
-> 还有用于箭头函数的"短形"语法. 在这种替代格式中,我们省略了尖括号。 我们只能通过一个表达式,它会自动返回. 为格式化目的,增加了括号。
->
-> 我们更深入地研究这个 [“Arrow Functions” 👀](https://courses.joshwcomeau.com/joy-of-react/10-javascript-primer/04-arrow-functions) 课程 JavaScript 初标.
+## JSX 中的 JavaScript，再回到 JSX
 
-## JSX 内部 JS 内部 JSX
-
-闲逛的时候 React像这样的建筑 也不少见
+React 中经常出现这样的嵌套结构：
 
 ```jsx
 <ul>
-  {items.map(item => (
-    <li>{item}</li>
+  {items.map((item) => (
+    <li key={item.id}>{item.label}</li>
   ))}
 </ul>
 ```
 
-在第二行,我们使用卷曲括号来添加一些"香草" JS" 我们 JSX但是,然后我们使用 JSX 那些卷曲的括号里! 一些开发商因为这"合法"而陷入戒备状态.
-
-那个 JSX 编译器能够解析“ 取消 ” JSX 电话没有问题。 最终的结果是这样的:
+外层是 JSX，花括号创建 JavaScript 表达式插槽，`.map()` 回调里又返回 JSX。JSX 编译器可以正常处理这种嵌套。其结果大致等价于：
 
 ```js
 React.createElement(
   'ul',
   {},
-  items.map(item => (
+  items.map((item) =>
     React.createElement(
       'li',
-      {},
-      item
+      { key: item.id },
+      item.label
     )
-  ))
+  )
 );
 ```

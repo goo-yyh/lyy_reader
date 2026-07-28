@@ -1,114 +1,159 @@
-# 练习
+# 练习：套餐价格
 
-Source: https://courses.joshwcomeau.com/joy-of-react/05-happy-practices/01.01-key-exercises
+一个价格选择器目前使用 `price` 作为动画 key：
 
-## 烧伤
+```jsx
+function PriceDisplay({ price }) {
+  return (
+    <p className={styles.wrapper}>
+      <span
+        key={price}
+        className={styles.animated}
+      >
+        ${price}
+      </span>
+    </p>
+  );
+}
+```
 
-我们在上一课中提出的解决办法有一个潜在问题:如果多个计划共享 *same price*价格不会动静:
+当用户在两个价格相同但身份不同的套餐之间切换时，这种做法会失效。所选套餐已经变化，但 key 没有变化。
 
-将沙盒更新到下面,以便当用户改变计划时价格动画,即使这些计划的价格相同。
+## 要求
 
-**Acceptance Criteria:**
+- 每当所选套餐身份变化时，重新启动价格动画。
+- 让 `PriceDisplay` 保持独立，不依赖完整套餐对象。
+- 使用 `fieldset` 与 `legend` 把套餐选项实现为受控单选组。
+- 使用稳定的套餐 ID 生成单选框 ID、列表 key 与动画身份。
+- 尊重用户的减少动态效果偏好。
 
-- 显示的价格应激活
-  
-  只要用户改变计划,
-  
-  即使价格不变。
+## 解答
 
-**Solution:**
+```jsx
+// PlanSelection.js
+import React from 'react';
 
-> 视频跳过 。
+import PriceDisplay from './PriceDisplay';
+import styles from './PlanSelection.module.css';
 
-> 解决方案代码
->
+function PlanSelection({ plans }) {
+  const groupName = React.useId();
+  const [
+    selectedPlanId,
+    setSelectedPlanId,
+  ] = React.useState(plans[0]?.id ?? null);
 
->
-> ```jsx
-> // PlanSelection.js
-> import React from 'react';
->
-> import PriceDisplay from './PriceDisplay';
-> import styles from './PlanSelection.module.css';
->
-> function PlanSelection({ plans }) {
->   const id = React.useId();
->
->   const [plan, setPlan] = React.useState(plans[0]);
->
->   return (
->     <>
->       <PriceDisplay id={plan.id} price={plan.price} />
->
->       <fieldset className={styles.fieldset}>
->         <legend>Select plan:</legend>
->         <div className={styles.optionGroup}>
->           {plans.map((plan) => {
->             const uniquePlanId = `${id}-${plan.id}`;
->
->             return (
->               <div className={styles.option} key={plan.id}>
->                 <input
->                   type="radio"
->                   name={id}
->                   id={uniquePlanId}
->                   value={plan.value}
->                   onChange={() => setPlan(plan)}
->                 />
->                 <label htmlFor={uniquePlanId}>
->                   {plan.label}
->                 </label>
->               </div>
->             );
->           })}
->         </div>
->       </fieldset>
->     </>
->   );
-> }
->
-> export default PlanSelection;
-> ```
->
-> ```jsx
-> // PriceDisplay.js
-> import React from 'react';
-> import styles from './PriceDisplay.module.css';
->
-> function PriceDisplay({ id, price }) {
->   const formattedPrice = new Intl.NumberFormat('en-US', {
->     style: 'currency',
->     currency: 'USD',
->   }).format(price);
->
->   return (
->     <div className={styles.wrapper}>
->       <div key={id} className={styles.animated}>
->         {formattedPrice}
->       </div>
->     </div>
->   );
-> }
->
-> export default PriceDisplay;
-> ```
+  const selectedPlan =
+    plans.find(
+      (plan) => plan.id === selectedPlanId
+    ) ??
+    plans[0] ??
+    null;
 
-> 通过整个“计划”?
->
-> 我们 `PriceDisplay` 组件正在使用 3 属性中的 2 。 `plan` 对象(均为) `id` 和 `price`). 你可能会想,也许它有点简单 通过整个 `plan` 通过?
->
-> ```jsx
-> // Instead of this…
-> <PriceDisplay id={plan.id} price={plan.price} />
->
-> // …why not do this?
-> <PriceDisplay plan={plan} />
-> ```
->
-> 在最后一个模块中,我们了解到 [“Spectrum of Components” 👀](https://courses.joshwcomeau.com/joy-of-react/04-component-design/01-spectrum-of-components)我分享了我的思维模式,即每个组件如何在通用、可重复使用的LEGO砖块和高级商业逻辑模板类似组件之间的频谱上完美地搭配。
->
-> 那个 `PriceDisplay` 构件对我来说就像一个相当低级的构件;我可能用它来展示一个格式精美的动画价格。
->
-> 如果我们通过整个 `plan` 物体进入,我们 *saddling* 联合国 `PriceDisplay` 组件。 它现在必须确切知道这个物体的结构, 它有一个 `id` 字段和 a `price` 字段。
->
-> 我更喜欢在这样的情况下通过个人道具,使低级组件与任何特定的高级使用案例保持断开.
+  if (selectedPlan === null) {
+    return <p>No plans are available.</p>;
+  }
+
+  return (
+    <section>
+      <PriceDisplay
+        animationKey={selectedPlan.id}
+        price={selectedPlan.price}
+      />
+
+      <fieldset className={styles.fieldset}>
+        <legend>Select a plan</legend>
+        <div className={styles.optionGroup}>
+          {plans.map((plan) => {
+            const optionId =
+              `${groupName}-${plan.id}`;
+
+            return (
+              <div
+                key={plan.id}
+                className={styles.option}
+              >
+                <input
+                  id={optionId}
+                  type="radio"
+                  name={groupName}
+                  value={plan.id}
+                  checked={
+                    plan.id === selectedPlan.id
+                  }
+                  onChange={() => {
+                    setSelectedPlanId(plan.id);
+                  }}
+                />
+                <label htmlFor={optionId}>
+                  {plan.label}
+                </label>
+              </div>
+            );
+          })}
+        </div>
+      </fieldset>
+    </section>
+  );
+}
+
+export default PlanSelection;
+```
+
+```jsx
+// PriceDisplay.js
+import styles from './PriceDisplay.module.css';
+
+const priceFormatter = new Intl.NumberFormat(
+  'en-US',
+  {
+    style: 'currency',
+    currency: 'USD',
+  }
+);
+
+function PriceDisplay({
+  animationKey,
+  price,
+}) {
+  return (
+    <p
+      className={styles.wrapper}
+      aria-live="polite"
+    >
+      <span
+        key={animationKey}
+        className={styles.animated}
+      >
+        {priceFormatter.format(price)}
+      </span>
+    </p>
+  );
+}
+
+export default PriceDisplay;
+```
+
+```css
+/* PriceDisplay.module.css */
+@keyframes price-enter {
+  from {
+    opacity: 0;
+    transform: translateY(0.25rem);
+  }
+}
+
+.animated {
+  animation: price-enter 300ms ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animated {
+    animation: none;
+  }
+}
+```
+
+`selectedPlanId` 是唯一的选择状态，`selectedPlan` 则由该 ID 与当前套餐列表计算得到。单独传入 `animationKey`，可以让低层显示组件使用身份信息，而不必了解套餐对象的结构。
+
+key 被放在播放动画的 span 上，因此只有这个节点会被替换。把 `key={selectedPlan.id}` 放在 `PriceDisplay` 上也能重新启动动画，但它会重置组件的整棵子树，而不只是最小的必要节点。

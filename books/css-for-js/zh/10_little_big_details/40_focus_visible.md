@@ -1,70 +1,91 @@
-# 焦点可见
+# `:focus-visible`
 
-Source: https://courses.joshwcomeau.com/css-for-js/09-little-big-details/11.01-focus-visible
+焦点表示键盘输入和许多辅助技术命令接下来会作用于哪里。它可以通过 Tab 导航、指针交互、脚本、autofocus 或浏览器行为移动。
 
-在任何特定时刻,页面上完全有一个要素将被视为“主动的”。 我们将此视为重点要素。
+对于无法通过指针推断焦点的人，可见焦点指示器至关重要。不要只因为浏览器默认焦点环与设计风格不同就移除它。
 
-焦点在要素之间可以移动的有多种方式,包括:
+## 焦点不等于焦点可见
 
-1. 将“ Tab” 键输入下一个互动要素
-2. 点击交互元素可将其聚焦
-
-浏览器有内置的方法让用户知道哪个元素被聚焦. 我于2023年1月在 macOS Chrome 上写道:
-
-焦点指标在浏览器和操作系统之间各不相同,多年来变化很大. 常被表现为蓝色的光芒,或黑色的轮廓.
-
-**These indicators are important**如果没有他们,没有指针设备的导航人员将无法知道哪个元素被选中,或者他们在页面上的位置!
-
-但这些视觉轮廓对设计师来说也有点像宠物尿尿. “这些蓝色的戒指与我们精密的美学相冲突!” “把他们赶走!”
-
-为了帮助解决这个问题,增加了一个新的伪类: `:focus-visible`。这个伪类与 `:focus`,但仅在元素被聚焦时才匹配 *and* 用户正在使用非指针输入设备(如键盘,划桨,吸管和插管开关,.).
-
-想法是开发者可以消除默认的焦点样式,并将其重新添加到 `:focus-visible`,这样他们就不会被显示给人们使用鼠标,跟踪板或触摸屏.
-
-但一两年前,浏览器开始更新其用户代理样式表. 这些天 **focus indicators are applied to `:focus-visible` instead of `:focus`:**
+`:focus` 匹配当前获得焦点的元素；当用户代理判断需要显示指示器时，`:focus-visible` 才会匹配：
 
 ```css
-/* This is what browsers do nowadays: */
-button:focus-visible {
-  outline: 5px auto -webkit-focus-ring-color;
+.button:focus-visible {
+  outline: 3px solid var(--focus-ring);
+  outline-offset: 3px;
 }
 ```
 
-换句话说 那些烦人的蓝色戒指 *already removed* 给使用指针设备的人! 我们不需要做任何开发者。
+这套启发式判断有意比“键盘还是鼠标”更细致。键盘导航通常会让它匹配，而文本输入框即使由指针点击，也可能仍需要指示器。脚本移动焦点时，还可能延续此前交互的 focus-visible 状态。
 
-使用这些互动元素进行实验,让自己看到:
+不要对输入设备做简单假设。浏览器会综合元素类型、导航历史、操作系统偏好和其他信号。
+
+## 保留可靠的默认值
+
+现代用户代理样式通常会在适当时提供焦点指示器，自定义 CSS 并非必需：
 
 ```html
-<section>
-  <a href="">Link One</a>
-  <a href="">Link Two</a>
-  <a href="">Link Three</a>
-  <br />
-  <button>Button One</button>
-  <button>Button Two</button>
-  <br />
-  <input /> <input />
-</section>
+<a href="/settings">Settings</a>
+<button type="button">Save changes</button>
+<label>
+  Display name
+  <input name="displayName">
+</label>
 ```
 
-(如果你使用萨法里,你需要等待) `Option` 来选择链接和按钮。 )
-
-在我对Windows和macOS上所有主要浏览器的测试中,焦点环在点击链接和按钮时不再出现. 他们 *do* 仍然显示在文本输入上, 但这似乎是一件好事; 您需要知道在打字时哪些元素是焦点 !
-
-由于现代的网络 **there is no longer any reason to remove focus outlines!**下列代码应当 *not exist* 在您的代码库中,除非您正在替换默认的焦点指示器, 换成一个更连续的。
+如果原生指示器在每种主题中都清楚可见，就保留它。如果产品需要替换，自定义状态必须至少同样清楚：
 
 ```css
-button {
+:where(a, button, input, select, textarea):focus-visible {
+  outline: 0.2rem solid var(--focus-ring);
+  outline-offset: 0.2rem;
+}
+```
+
+这条规则不需要配套的 `outline: none`；它只会在 `:focus-visible` 匹配时覆盖指示器。下面这种全局重置会删除关键反馈，不应存在：
+
+```css
+/* Do not do this. */
+*:focus {
   outline: none;
 }
 ```
 
-> 跟踪重点
->
-> 您可以跟踪哪个元素被聚焦于 JavaScript 与 `document.activeElement`.
->
-> Chrome devtools允许您设置"活表达式". 此表达方式将每秒接受多次民意测验,结果在控制台中显示:
->
-> 这可用于在互动过程中(如打开/关闭模式)测试重点。
->
-> [Learn more about live expressions](https://developer.chrome.com/docs/devtools/console/live-expressions/) 在Chrome文档。
+## 不同交互状态具有不同含义
+
+不要把焦点、悬停、激活、选中和禁用合并成一种样式：
+
+```css
+.button:hover {
+  background: var(--button-hover);
+}
+
+.button:active {
+  translate: 0 1px;
+}
+
+.button:focus-visible {
+  outline: 3px solid var(--focus-ring);
+  outline-offset: 3px;
+}
+```
+
+Hover 回答“指针下面是什么”，Focus 回答“下一次键盘操作会作用在哪里”。一个控件可以同时处于两种状态。
+
+## 测试焦点
+
+在不使用指针的情况下测试：
+
+1. 从浏览器工具栏开始，按 Tab 进入页面。
+2. 使用 Tab 和 Shift+Tab 前后移动。
+3. 根据控件语义使用 Enter 或 Space 激活。
+4. 打开并关闭菜单和对话框，验证初始焦点与返回焦点。
+5. 确认粘性区域、裁剪和滚动不会隐藏指示器。
+6. 在浅色、深色、缩放和强制颜色模式中重复测试。
+
+在 JavaScript 中，`document.activeElement` 有助于调试：
+
+```js
+console.log(document.activeElement);
+```
+
+Shadow DOM 或嵌入文档会增加焦点边界，因此需要检查对应的根。只有在交互改变上下文时才用 JavaScript 管理焦点；焦点的可见呈现仍应由 CSS 负责。

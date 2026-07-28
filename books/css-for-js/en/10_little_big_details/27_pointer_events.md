@@ -1,71 +1,92 @@
-# Pointer Events
+# Pointer Hit Testing
 
-Source: https://courses.joshwcomeau.com/css-for-js/09-little-big-details/07-pointer-events
+The CSS `pointer-events` property controls whether an element can become the target of pointer hit testing. It is related to, but distinct from, the browser's Pointer Events JavaScript API.
 
-When you send a tweet on Twitter, a little toast notification lets you know that it was successful. It also creates an invisible barrier:
-
-If we dig into the code, we'll discover the problem: that small blue toast notification is housed in a much larger container:
-
-![annotated diagram of Twitter's 'tweet success' message](../../images/10_little_big_details_27_01_annotated_diagram_of_twitter_s_tweet_success_message.png)
-
-Now, we *could* solve this problem by updating the structure to not *need* a big honking parent container. Using fixed positioning and the [auto-margin trick](https://courses.joshwcomeau.com/css-for-js/02-rendering-logic-2/03-centering-trick), we could add the toast element without a larger invisible parent:
-
-But what if we couldn't? What if we *needed* a parent, so that we could use CSS Grid to set up a complex layout of floating elements?
-
-That's where the magic of pointer events comes in.
-
-> Browser support
->
-> `pointer-events` has [magnificent browser support](https://caniuse.com/pointer-events) — all modern browsers, plus IE11.
-
-## Disabling pointer events
-
-The `pointer-events` property allows us to set an element to be a hologram: you can see it, but you can't touch it.
-
-Try clicking this button to see what I mean:
+With `pointer-events: none`, a visible element is skipped when the browser chooses the target beneath a mouse, pen, or touch point:
 
 ```html
-<style>
-  button {
-    pointer-events: none;
-  }
-</style>
+<button class="covered-button">Open settings</button>
+<div class="visual-overlay" aria-hidden="true"></div>
+```
 
-<button>
-  Try clicking me!
+```css
+.visual-overlay {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(
+    to bottom,
+    transparent,
+    hsl(220deg 50% 10% / 0.2)
+  );
+}
+```
+
+The overlay remains visible, but the button underneath can receive the pointer interaction.
+
+## A non-blocking notification layer
+
+A full-viewport layer is useful for positioning multiple toasts, but its empty area should not block the application:
+
+```html
+<button>Continue editing</button>
+
+<section class="toast-layer" aria-label="Notifications">
+  <article class="toast" role="status">
+    Draft saved.
+    <button type="button">Dismiss</button>
+  </article>
+</section>
+```
+
+```css
+.toast-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  display: grid;
+  place-items: end center;
+  padding: 1rem;
+  pointer-events: none;
+}
+
+.toast {
+  pointer-events: auto;
+}
+```
+
+The layer's empty space is skipped during hit testing, while the toast and its dismiss button restore `pointer-events: auto`.
+
+An important event detail remains: if a descendant is targeted, its event still travels through the normal capture and bubble path. A listener on `.toast-layer` can therefore observe an event from `.toast` even though the layer itself was not the hit target.
+
+## It is not a disabled state
+
+`pointer-events: none` affects pointer targeting only. It does not necessarily:
+
+- Remove an element from sequential keyboard focus.
+- Prevent keyboard activation of an already focusable control.
+- Hide content from accessibility APIs.
+- Communicate that a control is unavailable.
+- Stop code from calling `.click()`.
+
+To disable a native form control, use its `disabled` attribute. To make a subtree temporarily non-interactive, consider `inert` when its focus and accessibility behavior matches the product requirement. For a custom control that uses `aria-disabled="true"`, JavaScript must also prevent activation while preserving the intended focus behavior.
+
+Do not use `pointer-events: none` as the only way to disable a button:
+
+```html
+<button type="submit" disabled>
+  Saving…
 </button>
 ```
 
-We can still focus the button using the keyboard, and we can still select the text in some browsers. But we can't trigger a click event on it. Clicks pass right through.
+## Debugging unexpected clicks
 
-Here's the really wild thing, though: **we can ‘undo’ pointer-events in descendants!**
+When a visible control does not respond:
 
-We can set a parent to ignore pointer-events, but then restore the default value (`auto`) to a child. The child will support clicks/taps, but the parent won't.
+1. Inspect which element is actually under the pointer.
+2. Check `pointer-events` on the target and its overlapping siblings.
+3. Check stacking contexts and `z-index`.
+4. Look for transparent fixed or absolute overlays.
+5. Test keyboard access separately.
 
-Let's use this delightful behavior to our advantage in our toast-notification problem:
-
-```html
-<style>
-  .toast-wrapper {
-    pointer-events: none;
-  }
-  
-  .toast {
-    pointer-events: auto;
-  }
-</style>
-
-<button class="random">
-  Random button
-</button>
-
-<div class="toast-wrapper">
-  <div class="toast">
-    Your tweet was sent.
-  </div>
-</div>
-```
-
-The `.toast-wrapper` will ignore clicks, so that we can click the `.random` button behind it. But its child, `.toast` will happily accept pointer interactions.
-
-Being able to selectively ignore clicks *without* locking anything in for the element's descendants is a pretty wild super-power. This trick has gotten me out of a few jams now.
+Use hit-testing changes narrowly. Restructuring an oversized overlay is often simpler, but `pointer-events` is appropriate when the visual layer genuinely needs to cover a larger region than its interactive children.

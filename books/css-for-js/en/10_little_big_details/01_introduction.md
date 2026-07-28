@@ -1,15 +1,15 @@
-# Introduction
+# Little Big Details
 
-Source: https://courses.joshwcomeau.com/css-for-js/09-little-big-details/00-introduction
+![Collage of polished interface details](../../images/10_little_big_details_01_cover.png)
 
-![Little Big Details cover](../../images/10_little_big_details_01_cover.png)
+Small visual and interaction choices can have a large effect on clarity. A shadow can explain which surface is above another; a focus outline can make keyboard navigation possible; a stable scrollbar can prevent an entire layout from shifting.
 
-For the past 9 modules, we've been focused on building a solid foundation in CSS. We've seen how to use a bunch of different layout modes, how to build interfaces for all sorts of devices and screen sizes, and how to integrate it all into a JavaScript framework.
+This collection focuses on details that improve both appearance and behavior:
 
-In this final module, we're adding frosting and sprinkles to our cake. 😄
+- filters, radii, shadows, and gradients;
+- color contrast and native control accents;
+- touch targets, clipping, and motion;
+- scrolling, focus, and modern selectors;
+- text wrapping with floats where it remains appropriate.
 
-We'll learn about cosmetic properties like gradients and shadows, and how to wield these weapons to produce beautiful, eye-catching interfaces. But it's not just about aesthetics. We'll also see how to use CSS to add "functional polish" to our applications, to make sure users have the best possible experience.
-
-We'll go deeper into properties and functions we've already seen, and learn how to truly get the most out of them.
-
-This is probably the most *straight-up fun* module in the course, and I'm so excited you've made it here!
+Polish should preserve semantics, responsiveness, and user preferences. Treat every effect as progressive enhancement: the content and controls must still work when a visual feature is unsupported, colors are overridden, motion is reduced, or input comes from a keyboard or assistive technology.

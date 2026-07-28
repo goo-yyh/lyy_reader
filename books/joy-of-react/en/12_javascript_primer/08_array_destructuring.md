@@ -1,73 +1,118 @@
 # Array Destructuring
 
-Source: https://courses.joshwcomeau.com/joy-of-react/10-javascript-primer/06-array-destructuring
-
-Suppose we have some data that lives in an array, and we want to pluck it out and assign it to a variable.
-
-Traditionally, this has been done by accessing an item by index, and assigning it a value with a typical assignment statement:
-
-```js
-const fruits = ['apple', 'banana', 'cantaloupe'];
-const firstFruit = fruits[0];
-const secondFruit = fruits[1];
-```
-
-**Destructuring assignment** offers us a nicer way to accomplish this task:
+Array destructuring extracts values by position:
 
 ```js
 const fruits = ['apple', 'banana', 'cantaloupe'];
 const [firstFruit, secondFruit] = fruits;
+
+console.log(firstFruit); // apple
+console.log(secondFruit); // banana
 ```
 
-The first time you see it, those array brackets before the `=` look pretty wild.
-
-Here's how I think about it: when the `[` `]` characters are used *after* the assignment operator (`=`), they're used to package items into an array. When they're used *before*, they do the opposite, and they *unpack* items from an array:
+The pattern on the left unpacks values from the iterable on the right:
 
 ```js
-// Packing 3 values into an array:
-const array = [1, 2, 3];
-
-// Unpacking 3 values from an array:
-const [first, second, third] = array;
+const coordinates = [12, 48];
+const [x, y] = coordinates;
 ```
 
-Ultimately, this isn't really a game-changer, but it's a neat little party trick that can tidy things up a bit.
+Unlike object destructuring, variable names are independent of the source. Position determines which value is assigned.
 
-> Skipping items
->
-> What if we only wanted to grab the second item, and *not* the first? Can we use destructuring assignment in that case?
->
-> In fact, we can:
->
+## Skipping values, defaults, and rest
 
->
-> ```js
-> const fruits = ['apple', 'banana', 'cantaloupe'];
-> const [, secondFruit] = fruits;
-> ```
->
-> We've removed `firstFruit`, but kept the comma. Essentially, we've left a gap where the first variable used to be. If you're familiar with sheet music, you can think of it like a rest.
->
-> Technically, we can leave many gaps, picking and choosing the items we want:
->
-> ```js
-> const fruits = [
->   'apple',
->   'banana',
->   'cantaloupe',
->   'durian',
->   'eggplant'
-> ];
->
-> const [, secondFruit,,, fifthFruit] = fruits;
->
-> console.log(secondFruit); // ‘banana’
-> console.log(fifthFruit); // ‘eggplant’
-> ```
->
-> This is an interesting little trick with destructuring assignment, but honestly I don't know if it's a *great* idea in complex cases like this. It feels simpler to me to use the standard notation:
->
-> ```js
-> const secondFruit = fruits[1];
-> const fifthFruit = fruits[4];
-> ```
+Leave an empty position to skip an item:
+
+```js
+const colors = ['red', 'green', 'blue'];
+const [, secondColor] = colors;
+
+console.log(secondColor); // green
+```
+
+For distant positions, direct indexing is often clearer than several consecutive gaps.
+
+Defaults apply when the corresponding item is missing or `undefined`:
+
+```js
+const dimensions = [320];
+const [width = 0, height = 180] = dimensions;
+
+console.log(width); // 320
+console.log(height); // 180
+```
+
+A rest element gathers all remaining values and must come last:
+
+```js
+const scores = [98, 91, 87, 84];
+const [highest, ...otherScores] = scores;
+
+console.log(highest); // 98
+console.log(otherScores); // [91, 87, 84]
+```
+
+## Swapping and returned tuples
+
+Destructuring can swap two bindings without a temporary variable:
+
+```js
+let left = 'L';
+let right = 'R';
+
+[left, right] = [right, left];
+```
+
+It is also common for a function or hook to return a fixed-position tuple:
+
+```js
+function createCounter() {
+  let value = 0;
+  const increment = () => {
+    value += 1;
+  };
+
+  return [() => value, increment];
+}
+
+const [getValue, increment] = createCounter();
+```
+
+Tuples are concise when positions have stable meanings. An object is clearer when consumers should select values by name or when the return shape may grow.
+
+## Practice
+
+Extract the status, first error, and remaining errors. Use `"unknown"` when status is missing and `"No error"` when the first error is missing.
+
+```js
+const result = [
+  'failed',
+  'Invalid email',
+  'Password too short',
+  'Terms not accepted',
+];
+```
+
+## Solution
+
+```js
+const result = [
+  'failed',
+  'Invalid email',
+  'Password too short',
+  'Terms not accepted',
+];
+
+const [
+  status = 'unknown',
+  firstError = 'No error',
+  ...remainingErrors
+] = result;
+
+console.log(status); // failed
+console.log(firstError); // Invalid email
+console.log(remainingErrors);
+// ['Password too short', 'Terms not accepted']
+```
+
+The rest element creates a new array containing everything after the first two positions.

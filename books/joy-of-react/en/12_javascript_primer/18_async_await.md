@@ -1,135 +1,139 @@
-# Async / Await
+# Promises and `async` / `await`
 
-Source: https://courses.joshwcomeau.com/joy-of-react/10-javascript-primer/15-async-await
+Asynchronous operations finish later without blocking the JavaScript thread while they wait. A Promise represents that future result.
 
-JavaScript is infamous for its tricky asynchronous code. Fortunately, it's gotten *way* nicer to work with over the past decade!
-
-The newest tool in the toolbox is the pair of `async` and `await` keywords. Using these keywords, we can write asynchronous code that looks and feels like the synchronous code we know and love.
-
-In this lesson, we'll learn how async/await works.
-
-> Assumed knowledge
->
-> This lesson assumes you're familiar with JavaScript promises. You can learn about promises [on web.dev](https://web.dev/promises).
->
-> This lesson also assumes you know the difference between synchronous and asynchronous code. If you're not exactly sure, check out [“Introducing asynchronous JavaScript”](https://developer.mozilla.org/en-US/docs/Learn/JavaScript/Asynchronous/Introducing) on MDN.
-
-## Basic idea
-
-Let's suppose we want to write a function that copies a URL to the user's clipboard, so they can easily paste it and go.
-
-The following code *looks* good, but it doesn't actually work properly:
+A promise is **pending**, then settles exactly once as either **fulfilled** with a value or **rejected** with a reason:
 
 ```js
-function copyUrlToClipboard(url) {
-  try {
-    navigator.clipboard.writeText(url)
-      .then(() => {
-        console.info('Successfully copied URL');
-      });
-  } catch (err) {
-    return { error: err }
-  }
-
-  return { success: true }
-}
-```
-
-**Here's the problem:** That `writeText` produces a *promise*.
-
-Promises are asynchronous, meaning that they don't "block" the code. Our program doesn't wait to see if the operation completes successfully or not, it immediately goes onto the next line.
-
-This means that our program will **always** return `{ success: true }`, even if the method fails!
-
-*In general*, we can't use try/catch with asynchronous code. By the time the exception is thrown, we've already resolved the try/catch statement!
-
-Here's the order that the code runs in:
-
-![Illustrated diagram of the code snippet above showing the order of operations](../../images/12_javascript_primer_18_01_illustrated_diagram_of_the_code_snippet_above_showing_the_order_of_operations.svg)
-
-Hard to follow, right?
-
-Here's the same code, using async/await:
-
-```js
-async function copyUrlToClipboard(url) {
-  try {
-    await navigator.clipboard.writeText(url);
-
-    console.info('Successfully copied URL');
-  } catch (err) {
-    return { error: err }
-  }
-
-  return { success: true }
-}
-```
-
-By switching to async/await, we fix both problems:
-
-1. The try/catch now works as intended. If the
-  
-  writeText
-  
-  method throws an exception, we'll return that error.
-2. The code runs in the order we'd expect, from the first line to the last.
-
-## How it works
-
-The first step when using async/await is that we need to declare that the function is an “async function”, by prefixing the keyword `async` before the function.
-
-This works with both standard functions and arrow functions:
-
-```js
-// Standard function:
-async function doSomethingAsynchronous() { }
-
-// Arrow function:
-const doSomethingAsynchronous = async () => { }
-```
-
-Within an async function, the `await` keyword can be used to "pause" the function until the async operation has completed:
-
-```js
-async function doMultipleThings() {
-  await doFirstThing();
-  await doSecondThing();
-  return "done!"
-}
-```
-
-In this example, we wait until `doFirstThing` has resolved before moving on to `doSecondThing`. Then, we wait until `doSecondThing` is done before returning.
-
-(Technically speaking, this code is still asynchronous. We're not blocking anything, and it's just as performant as promises!)
-
-The `await` expression also produces a value, and we can assign that value to a variable:
-
-```js
-// This function adds two numbers together,
-// but instead of doing the work synchronously,
-// it returns a promise.
-//
-// (This is a silly thing to do! But more-realistic
-// examples are annoyingly complicated.)
-function addNumsAsync(num1, num2) {
+function delay(milliseconds) {
   return new Promise((resolve) => {
-    resolve(num1 + num2);
-  })
+    window.setTimeout(resolve, milliseconds);
+  });
 }
 
-async function doTheMath() {
-  const result = await addNumsAsync(1, 2);
+delay(500).then(() => {
+  console.log('Finished waiting');
+});
+```
 
-  console.log(result); // 3
+`then` handles fulfillment, `catch` handles rejection, and `finally` runs after either outcome.
+
+## Async functions always return promises
+
+Adding `async` makes a function return a promise:
+
+```js
+async function getAnswer() {
+  return 42;
+}
+
+const answerPromise = getAnswer();
+```
+
+`answerPromise` fulfills with `42`. Throwing inside an async function rejects its returned promise:
+
+```js
+async function fail() {
+  throw new Error('No result');
 }
 ```
 
-When we `await` a promise, it waits to see how that promise will resolve, and forwards the resolved value along, letting us assign it to a variable!
+Callers must `await`, return, or otherwise handle that promise. Ignoring a rejected promise can produce an unhandled-rejection error.
 
-Ultimately, async/await is “syntactic sugar”?. We can do all of the same stuff using promises. But, in my opinion, async/await is *significantly* friendlier and easier to follow. I've been using async/await as my preferred tool for async code for a few years now, and it's been incredibly helpful and worthwhile.
+## `await` pauses only the async flow
 
-> Browser support?
->
-> async/await has been available in mainstream browsers since 2016/2017.
->
-> The only browser missing support these days is IE10/11. If you need to support Internet Explorer, you'll need to include a polyfill in order to use async/await.
+Inside an async function, `await` waits for a promise to settle and produces its fulfilled value:
+
+```js
+async function run() {
+  console.log('A');
+  await delay(500);
+  console.log('B');
+}
+```
+
+The function suspends, but the browser remains free to process input, rendering, and other tasks. `await` does not block the JavaScript thread.
+
+Awaiting a non-promise still resumes asynchronously with that value:
+
+```js
+const value = await 42;
+console.log(value); // 42
+```
+
+Top-level `await` is available in modules. In ordinary scripts, use it inside an async function.
+
+## Error handling
+
+A rejected awaited promise behaves like a thrown error, so `try`/`catch` works:
+
+```js
+async function saveSettings(settings) {
+  try {
+    await writeSettings(settings);
+    return { ok: true };
+  } catch (error) {
+    return {
+      ok: false,
+      message: error instanceof Error
+        ? error.message
+        : 'Unknown error',
+    };
+  }
+}
+```
+
+Catch an error only where the code can recover, add context, or convert it into an intentional result. Otherwise let it propagate to a boundary that can handle it.
+
+## Sequential and concurrent work
+
+Await sequentially when the second operation depends on the first:
+
+```js
+const user = await getUser();
+const permissions = await getPermissions(user.id);
+```
+
+Start independent work together and await it with `Promise.all`:
+
+```js
+const userPromise = getUser();
+const settingsPromise = getSettings();
+
+const [user, settings] = await Promise.all([
+  userPromise,
+  settingsPromise,
+]);
+```
+
+`Promise.all` preserves input order and rejects when any input rejects. It does not cancel the other operations automatically. Use `Promise.allSettled` when every outcome is needed even if some operations fail.
+
+## Practice
+
+`getProfile` and `getNotifications` are independent. Load them concurrently and return one object. If either fails, return `{ ok: false, error }`.
+
+## Solution
+
+```js
+async function loadDashboard() {
+  try {
+    const [profile, notifications] = await Promise.all([
+      getProfile(),
+      getNotifications(),
+    ]);
+
+    return {
+      ok: true,
+      profile,
+      notifications,
+    };
+  } catch (error) {
+    return {
+      ok: false,
+      error,
+    };
+  }
+}
+```
+
+Both operations start before either is awaited. The function's returned promise always fulfills with a discriminated result object; callers should inspect `ok`.

@@ -1,192 +1,163 @@
-# Rendering Contexts
+# 3D Rendering Contexts
 
-Source: https://courses.joshwcomeau.com/css-for-js/08-animations/14-3d-rendering-contexts
+A stacking context and a 3D rendering context answer different questions. A stacking context groups ordinary painting order. A 3D rendering context lets transformed planes share a coordinate space so depth can affect how they intersect and sort.
 
-So far, we've seen how to make something *appear* 3D, with the `perspective` property.
+## Establishing shared 3D space
 
-Here's an example of how this property can be used, alongside 3D transforms, to build “tilting” cards. **Hover/focus the cards** to see them tilt:
+`transform-style: preserve-3d` allows transformed descendants to participate in shared depth:
 
-This demo combines a bunch of stuff we've been learning through this module:
+```css
+.scene {
+  perspective: 900px;
+}
 
-- On hover/focus, each card is rotating by -35 degrees along the X axis. We're animating the effect using
-  
-  the “transition” property
-  
-  .
-- We want the cards to pivot along their top edge, and so we've set the
-  
-  “transform-origin”
-  
-  to change the element's origin.
-- We want all cards to share the same
-  
-  perspective projection
-  
-  , and so we set
-  
-  perspective: 500px
-  
-  on the shared
-  
-  .wrapper
-  
-  parent. Cards on the left and right sides will tilt towards the center.
+.object {
+  transform-style: preserve-3d;
+}
 
-**There are a number of problems with this demo, however.**
+.object__front {
+  transform: translateZ(30px);
+}
 
-You might've noticed the biggest issue: cards on the right tilt *in front* of their siblings:
+.object__back {
+  transform: translateZ(-30px);
+}
+```
 
-**Why does this happen?** Well, we're rotating the cards in 3D space, but they're still being stacked according to the [stacking context stuff](https://courses.joshwcomeau.com/css-for-js/02-rendering-logic-2/07-stacking-contexts) we learned in Module 2. Specifically, because we haven't used `z-index`, the stacking order is determined by DOM order; the 5th card sits in front of the 4th, the 4th in front of the 3rd, etc.
+The perspective belongs on the ancestor that views the scene. The preserve-3d value belongs on the transformable element whose descendants need shared depth.
 
-So, hm. We *could* solve this by manually tweaking the `z-index` on each card, so that the middle card is in front… Maybe something like this?
+`transform-style` is not inherited. Every intermediate transformable ancestor that must extend the same 3D context needs `preserve-3d`.
 
-![Screenshot of the above UI, showing the middle card with z-index 3, the cards on either side with z-index 2, and the cards at each end with z-index 1](../../images/09_animations_15_01_screenshot_of_the_above_ui_showing_the_middle_card_with_z_index_3_the_cards_on_either_side_with_z_index_2_and_the_cards_at_each_end_with_z_index_1.png)
+## Flattening
 
-This could work, **but there's a better option.**
+The initial value is `flat`. A flat element renders its descendants as a group before that group participates in its parent's 3D scene. Their internal Z differences no longer sort against content outside the flattened group.
 
-Introducing the `transform-style` property:
+```css
+.scene {
+  perspective: 900px;
+}
+
+.group {
+  transform-style: flat;
+}
+```
+
+Flattening is useful when a component should behave as one card. It is a bug when a child was expected to pass in front of or behind a sibling elsewhere in the scene.
+
+## Grouping properties that force flattening
+
+Some effects require descendants to be rendered into one intermediate image. On an element that specifies `preserve-3d`, these values force the used transform style to `flat`. Important examples include:
+
+- `opacity` below `1`;
+- a non-`none` `filter`;
+- clipping through `clip-path`, masks, or legacy `clip`;
+- `isolation: isolate` or non-normal `mix-blend-mode`;
+- paint containment;
+- `overflow` values other than `visible` or `clip`.
+
+The precise grouping list belongs to the transform and related specifications and can evolve. When depth unexpectedly disappears, inspect every ancestor between the plane and the scene.
+
+## Use wrappers to separate responsibilities
+
+Do not ask the same element to preserve depth, clip content, fade as a group, and apply filters. Split those jobs:
 
 ```html
-<style>
-  .wrapper {
-    transform-style: preserve-3d;
-    perspective: 500px;
-  }
-</style>
-
-<div class="wrapper">
-  <a href="/" class="card-link">
-    <article class="card">
-      <img
-        src="https://courses.joshwcomeau.com/images/logos/chrome.svg"
-      />
-    </article>
-  </a>
-  <a href="/" class="card-link">
-    <article class="card">
-      <img
-        src="https://courses.joshwcomeau.com/images/logos/firefox.svg"
-      />
-    </article>
-  </a>
-  <a href="/" class="card-link">
-    <article class="card">
-      <img
-        src="https://courses.joshwcomeau.com/images/logos/safari.png"
-      />
-    </article>
-  </a>
-  <a href="/" class="card-link">
-    <article class="card">
-      <img
-        src="https://courses.joshwcomeau.com/images/logos/edge.svg"
-      />
-    </article>
-  </a>
-  <a href="/" class="card-link">
-    <article class="card">
-      <img
-        src="https://courses.joshwcomeau.com/images/logos/opera.svg"
-      />
-    </article>
-  </a>
+<div class="scene-clip">
+  <div class="scene">
+    <div class="object">
+      <div class="object__layer object__layer--near"></div>
+      <div class="object__layer object__layer--far"></div>
+    </div>
+  </div>
 </div>
 ```
 
-> Glitchy on Firefox
->
-> If you're using Firefox, you might notice that the hover event triggers inconsistently. It's not very pleasant!
->
-> We'll address this issue in the next lesson, [Gotchas](https://courses.joshwcomeau.com/css-for-js/08-animations/15-gotchas)
+```css
+.scene-clip {
+  overflow: hidden;
+  border-radius: 1rem;
+}
 
-Much better!
+.scene {
+  perspective: 900px;
+}
 
-When we set `transform-style: preserve-3d`, we opt into a different stacking algorithm. Instead of being based purely on stacking contexts and `z-index` layers, we *position the elements in 3D space!*
+.object {
+  position: relative;
+  min-height: 12rem;
+  transform-style: preserve-3d;
+}
 
-With `transform-style: preserve-3d`, the `z-index` property can still be used to set the default position, but the moment we start tilting or moving an item in 3D space, that takes precedence.
+.object__layer {
+  position: absolute;
+  inset: 2rem;
+}
 
-**This is a big deal.** It essentially gives us a legit 3D engine to work with in CSS! We can do things that aren't otherwise possible with `z-index`:
+.object__layer--near {
+  background: rgb(255 175 75 / 0.8);
+  transform: translateZ(50px);
+}
 
-```html
-<style>
-  @keyframes move-around {
-    from {
-      transform: translateZ(50px);
-    }
-    to {
-      transform: translateZ(-50px);
-    }
-  }
-  
-  .wrapper {
-    perspective: 500px;
-    transform-style: preserve-3d;
-  }
-  .red-box {
-    transform: rotateX(45deg);
-  }
-  .yellow-circle {
-    animation:
-      move-around 2000ms ease-in-out
-      infinite alternate;
-  }
-</style>
-
-<div class="wrapper">
-  <div class="red-box"></div>
-  <div class="yellow-circle"></div>
-</div>
+.object__layer--far {
+  background: rgb(55 120 210 / 0.8);
+  transform: translateZ(-30px);
+}
 ```
 
-In this example, a yellow circle is moving forwards and backwards in 3D space. A red rectangle has been tilted backwards, so that the circle will intersect it at an angle.
+Clipping happens outside the element that preserves depth. The scene provides projection, and the object owns the shared 3D context.
 
-Here's the same animation, but rotated so that we can see what's going on more clearly:
+## Depth order is not ordinary `z-index`
 
-Pretty cool, right?
+Within one 3D rendering context, accumulated Z position and plane intersection influence rendering. `z-index` still participates in stacking rules, but it is not a universal override for 3D depth.
 
-## 3D rendering contexts
+At the boundary of a flattened group or another stacking context, the entire group is compared with outside content. If a plane must cross that boundary, restructure the scene rather than escalating arbitrary `z-index` values.
 
-When we apply `transform-style: preserve-3d`, we create a **3D rendering context**.
+## Browser differences and testing
 
-It's a bit like how certain CSS properties like `position: fixed` create a *stacking* context. With `transform-style: preserve-3d`, we allow the element's children to be repositioned in 3D space. When one element moves closer, it'll be painted above its siblings in the 3D rendering context.
+Complex intersecting planes, clipping, filters, text rasterization, and backface edges have historically exposed rendering differences. Parsing support does not prove identical output.
 
-I feel like it's really easy to get `perspective` and `transform-style` mixed up, but they accomplish different goals:
+Test:
 
-- perspective
-  
-  is all about the visuals of how items are presented. By default, CSS uses
-  
-  orthographic projection
-  
-  , like that “Where's Waldo?” drawing, but we can flip to
-  
-  perspective projection
-  
-  with the
-  
-  perspective
-  
-  attribute.
-- transform-style
-  
-  creates a 3D rendering context, which allows items to be moved around in 3D space, changing which elements show up “in front”, and allowing elements to intersect.
+- each target engine at multiple device pixel ratios;
+- the middle of an animation, not only endpoints;
+- zoom and text scaling;
+- focus outlines and hit testing;
+- reduced-motion state;
+- screenshots for critical visual geometry.
 
-We've already seen what happens when we set `perspective` without setting `transform-style`: elements will appear to rotate and move in 3D space, but it's a purely visual effect. The layering / paint order is still determined by things like `z-index` and DOM order.
+Keep a flat fallback when the 3D effect is ornamental.
 
-And if we set `transform-style` without setting `perspective`, elements can move in 3D space, but they still appear flat:
+## Practice
 
-```html
-<style>
-  .wrapper {
-    /* perspective: 500px; */
-    transform-style: preserve-3d;
-  }
-</style>
+The following object has lost depth. Identify the cause and restructure it:
 
-<div class="wrapper">
-  <div class="red-box"></div>
-  <div class="yellow-circle"></div>
-</div>
+```css
+.scene {
+  perspective: 800px;
+}
+
+.stack {
+  overflow: hidden;
+  transform-style: preserve-3d;
+}
 ```
 
-Unfortunately, there are quite a few gotchas with 3D rendering contexts, and 3D transforms in general. We'll discuss them in the next lesson.
+## Solution
+
+`overflow: hidden` is a grouping value, so it forces `.stack` to flatten. Move clipping to an outer wrapper:
+
+```css
+.clipper {
+  overflow: hidden;
+}
+
+.scene {
+  perspective: 800px;
+}
+
+.stack {
+  transform-style: preserve-3d;
+}
+```
+
+The corresponding hierarchy is `.clipper > .scene > .stack`. Each element now has one rendering responsibility.

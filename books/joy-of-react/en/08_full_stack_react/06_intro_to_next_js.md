@@ -1,50 +1,58 @@
-# Intro to Next.js
+# Introduction to Next.js
 
-Source: https://courses.joshwcomeau.com/joy-of-react/06-full-stack-react/03-nextjs
+Next.js is a full-stack React framework. It combines React with a file-system router, server execution, bundling, streaming, caching controls, and production deployment conventions.
 
-As I mentioned at the top of the module, Next.js (commonly shortened to just Next) is a popular full-stack React meta-framework. As I write this in mid-2023, it's the *only* framework to fully take advantage of React's new full-stack model, including React Server Components.
+This chapter uses **Next.js 16 and the App Router**. The App Router is built around Server Components, Suspense, and Server Functions.
 
-In this chunk of lessons, we'll learn about the fundamental structure of Next applications. You'll learn how to create pages and layouts, how to structure server vs. client components, and learn how to avoid some of the gotchas with server-side rendering.
+## What the framework coordinates
 
-> Two different Nexts
->
-> An important thing to know about Next is that it changed *dramatically* in 2023.
->
-> On May 4th 2023, Next released v13.4, which marked the official stable release of the “App Router”. This is essentially a total rewrite of Next.js, done to integrate all of the new React features like React Server Components.
->
-> **In this course, we're going to focus exclusively on the new App Router.** This is the future of Next.js, and honestly, I think it's a big improvement.
->
-> I want to teach you the latest and greatest stuff, so that the skills you learn in this course last as long as possible. The trade-off here is that you'll be *ahead* of many educational resources out there. It can be harder to troubleshoot issues with Next 13.4+, because there just aren't that many tutorials / StackOverflow answers / etc.
->
-> The “original” version of Next is called the *Pages Router.* It hasn't officially been deprecated yet, but I imagine that it's only a matter of time.
->
-> **How can you tell if an online resource is out of date?** Here are some things to watch out for:
->
-> - A directory structure that involves the
->
->   /pages
->
->   directory.
-> - Methods named
->
->   getServerSideProps
->
->   and
->
->   getStaticProps
->
->   .
-> - Files named
->
->   _app.js
->
->   and
->
->   _document.js
->
->   .
-> - “API Routes”.
->
-> If you see these things in an online tutorial, it means they're using the classic *Pages* Router; anything related to routing will be out-of-date.
->
-> These days, the current major version of Next is 15, released in October 2024. Fortunately, things have been *relatively* static since the App Router’s introduction, so you don’t have to worry as much about discrepancies in online resources.
+A Next.js application can contain:
+
+- Server Components that read data and produce UI outside the browser.
+- Client Components that hold state and respond to browser events.
+- Route Handlers that expose HTTP endpoints.
+- Server Functions that let client interactions invoke trusted server work.
+- Static assets, metadata, optimized images, and fonts.
+- Prerendered, dynamically rendered, cached, and streamed route segments.
+
+These features share one route tree. A folder identifies a URL segment, and special files define how that segment renders, loads, fails, and handles missing data.
+
+Common App Router files include:
+
+- `page.tsx`: makes a route publicly accessible.
+- `layout.tsx`: provides shared UI around descendant routes.
+- `loading.tsx`: supplies a Suspense fallback while a segment streams.
+- `error.tsx`: provides a client-side error boundary.
+- `not-found.tsx`: renders a missing-resource state.
+- `route.ts`: handles HTTP requests without rendering a page.
+
+Files colocated in an `app` folder are not automatically public. A segment becomes reachable only when it contains a `page` or `route` file.
+
+## App Router and Pages Router
+
+Next.js still supports two routing systems:
+
+- The **App Router** uses the `app` directory and modern React server features.
+- The **Pages Router** uses the `pages` directory and APIs such as `getServerSideProps`.
+
+The Pages Router remains supported, so its APIs are not simply “wrong.” They belong to a different router and should not be mixed into an App Router route. When reading an example, identify its router before copying code.
+
+For this chapter:
+
+- Import App Router navigation Hooks from `next/navigation`.
+- Treat `params` and `searchParams` as Promises in current page APIs.
+- Expect pages and layouts to be Server Components unless a client boundary is declared.
+- Check current documentation before applying caching advice from an older version.
+
+## What Next.js does not decide for you
+
+A framework provides capabilities, not an application architecture. You still need to decide:
+
+- Which data is safe to send to the browser.
+- Where authentication and authorization are enforced.
+- Which work can be cached and how it is invalidated.
+- Which interactions deserve a Client Component.
+- How errors, slow data, and empty states should appear.
+- Whether the chosen deployment supports all runtime features.
+
+The [App Router documentation](https://nextjs.org/docs/app) is the authoritative starting point. The [project structure reference](https://nextjs.org/docs/app/getting-started/project-structure) lists every current file convention.

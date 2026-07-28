@@ -1,299 +1,171 @@
 # Object Destructuring
 
-Source: https://courses.joshwcomeau.com/joy-of-react/10-javascript-primer/05-object-destructuring
-
-Object destructuring offers a sleek way to extract some variables from an object.
-
-Here's a quick example:
+Object destructuring extracts properties into bindings:
 
 ```js
 const user = {
-  name: 'François Bouchard',
-  city: 'Saint-Louis-du-Ha! Ha!',
-  province: 'Québec',
+  id: 'u1',
+  name: 'François',
   country: 'Canada',
-  postalCode: 'A1B 2C3',
 };
 
 const { name, country } = user;
 
-console.log(name); // ‘François Bouchard’
-console.log(country); // ‘Canada’
+console.log(name); // François
+console.log(country); // Canada
 ```
 
-This is effectively the same thing as doing this:
+Property names determine what gets extracted; property order does not matter.
+
+## Renaming and defaults
+
+Use `property: localName` to avoid a naming collision or create a clearer local binding:
 
 ```js
-const name = user.name;
-const country = user.country;
+const name = 'Application name';
+const user = { name: 'Mei', role: 'admin' };
+
+const { name: userName, role } = user;
+
+console.log(name); // Application name
+console.log(userName); // Mei
 ```
 
-We can pluck out as many or as few values as we want.
-
-## Renaming extracted values
-
-Consider this situation:
+A default applies only when the property value is `undefined`:
 
 ```js
-const name = 'Hello!';
+const settings = {
+  language: undefined,
+  theme: null,
+};
 
-const user = { name: 'Marie-Hélene Pelletier' };
+const {
+  language = 'en',
+  theme = 'light',
+  density = 'comfortable',
+} = settings;
 
-const { name } = user;
-// Uncaught SyntaxError:
-// Identifier 'name' has already been declared
+console.log(language); // en
+console.log(theme); // null
+console.log(density); // comfortable
 ```
 
-We tried to destructure the `name` property into its own variable, but we run into an issue: there's already a variable called `name`!
+`null` is an explicit value, so it does not trigger the destructuring default.
 
-In these cases, we can *rename* the value as we unpack it:
+## Nested destructuring
+
+Patterns can follow an object's shape:
 
 ```js
-const name = 'Hello!';
+const order = {
+  id: 'o1',
+  shipping: {
+    city: 'Shanghai',
+    country: 'China',
+  },
+};
 
-const user = { name: 'Marie-Hélene Pelletier' };
-
-const { name: userName } = user;
-
-console.log(name); // ‘Hello!’
-console.log(userName); // ‘Marie-Hélene Pelletier’
+const {
+  id,
+  shipping: { city, country },
+} = order;
 ```
 
-## Default values
-
-Here's a question: what happens if we try to destructure a key from an object which isn't defined?
+The pattern requires `shipping` to be non-nullish. When it may be missing, provide a default object:
 
 ```js
-const user = { name: 'Marie-Hélene Pelletier' };
-
-const { status } = user;
-
-console.log(status); // ???
+const {
+  shipping: {
+    city = 'Unknown',
+  } = {},
+} = order;
 ```
 
-Well, `user.status` isn't defined, and so `status` will be set to `undefined`.
+This handles `shipping === undefined`, but not `shipping === null`. Normalize nullable data before destructuring when both are possible.
 
-If we want, we can set a default value using the assignment operator:
+## Object rest
+
+Object rest gathers the remaining own enumerable properties into a new object:
 
 ```js
-const { status = 'idle' } = user;
+const product = {
+  id: 'p1',
+  name: 'Keyboard',
+  price: 120,
+  internalCost: 75,
+};
+
+const { internalCost, ...publicProduct } = product;
+
+console.log(publicProduct);
+// { id: 'p1', name: 'Keyboard', price: 120 }
 ```
 
-if the `user` object has a `status` property, that value will be plucked out and assigned to the new `status` constant. Otherwise, `status` will be assigned to the string `"idle"`.
+The copy is shallow. Nested objects remain shared references.
 
-In other words, it's a modern version of this:
+## Destructuring parameters
 
-```js
-const status = typeof user.status === 'undefined'
-  ? 'idle'
-  : user.status;
-```
-
-## Destructuring function parameters
-
-Let's suppose we have a function which takes an object as its first parameter:
+Functions often accept one options object and destructure it at the boundary:
 
 ```js
-function validateUser(user) {
-  if (typeof user.name !== 'string') {
-    return false;
-  }
-
-  if (user.password.length < 12) {
-    return false;
-  }
-
-  return true;
+function createRequest({
+  method = 'GET',
+  retries = 2,
+  signal,
+} = {}) {
+  return { method, retries, signal };
 }
+
+createRequest();
+createRequest({ method: 'POST', retries: 0 });
 ```
 
-If we wanted, we could destructure these values at the top of the function:
+The outer `= {}` handles a missing argument. Property defaults handle missing or `undefined` properties inside that object.
 
-```js
-function validateUser(user) {
-  const { name, password } = user;
-
-  if (typeof name !== 'string') {
-    return false;
-  }
-
-  if (password.length < 12) {
-    return false;
-  }
-
-  return true;
-}
-```
-
-Using *parameter destructuring*, we can do this destructuring right in the function parameters:
-
-```js
-function validateUser({ name, password }) {
-  if (typeof name !== 'string') {
-    return false;
-  }
-
-  if (password.length < 12) {
-    return false;
-  }
-
-  return true;
-}
-```
-
-All 3 of these code snippets are equivalent, but many developers enjoy using function parameter destructuring. It's especially popular in React to destructure the props in our components.
-
-> Named arguments
->
-> Some languages have "named arguments", where the developer can choose to label the arguments they're passing into a function.
->
-> JavaScript doesn't have this feature, and as a result, it can be difficult to understand what role different arguments play.
->
-> For example, suppose you're working on a codebase, and you stumble upon this code:
->
-> ```js
-> trackSession(user.id, 5, null);
-> ```
->
-> Why does this function receive a `5` and a `null`? It's totally mysterious. We'd need to hunt down the file where this function is defined to understand what these values are.
->
-> Suppose, though, that `trackSession` took an *object* as its only argument.
->
-> Then it would look like this:
->
-> ```js
-> trackSession({
->   userId: user.id,
->   version: 5,
->   additionalMetadata: null,
-> });
-> ```
->
-> By supplying an object, we effectively have to label each value! This works quite a lot like “named arguments” in other languages!
->
-> When I write a function, I'll often use parameter destructuring specifically so that I can pass an *object* in, rather than a bunch of individual arguments. That way, it's easier to understand what the provided data is.
-
-### Renaming function parameters
-
-Earlier in this lesson, we saw how to use destructuring to rename the newly-created variables:
+React components commonly destructure props:
 
 ```jsx
-const name = 'Hello!';
-
-const user = { name: 'Marie-Hélene Pelletier' };
-
-// Pluck out the `name` property, but define the
-// variable as `userName` instead:
-const { name: userName } = user;
-
-console.log(name); // ‘Hello!’
-console.log(userName); // ‘Marie-Hélene Pelletier’
+function IconButton({ icon: Icon, label, disabled = false }) {
+  return (
+    <button type="button" disabled={disabled}>
+      <Icon aria-hidden="true" />
+      {label}
+    </button>
+  );
+}
 ```
 
-A nice bit of symmetry here is that we can *also* do this with function parameter destructuring. I think it'll be clearest with an example:
+Renaming `icon` to `Icon` creates the capitalized binding JSX requires for a component.
+
+## Practice
+
+Implement `summarizeUser`. It should accept no argument, support a missing `preferences` object, rename `name` to `displayName`, and default the theme to `"system"`.
 
 ```js
-function validateName({
-  name: userName,
-}) {
-  return userName.length > 0;
-}
-
-validateName({
-  name: 'Joyce',
+summarizeUser({
+  name: 'Ada',
+  preferences: { theme: 'dark' },
 });
+// { displayName: 'Ada', theme: 'dark' }
+
+summarizeUser({ name: 'Lin' });
+// { displayName: 'Lin', theme: 'system' }
 ```
 
-We provide `validateName` with an object, `{ name: 'Joyce' }`. We extract the `name` property from this object, but we also rename it to `userName`. Within the `validateName` function, `name` is undefined and `userName` is assigned to `Joyce`.
-
-This is a pretty niche thing, but it can come in handy. In React, components needs to start with a Capital Letter, and so we can use this trick to convert lowercase props.
-
-Here's a quick preview from Module 4:
-
-```jsx
-// Renames the `icon` prop so that it is accessed as `Icon`
-// within the component:
-function IconButton({ icon: Icon }) {
-  console.log(Icon); // “ArrowRight” component
-}
-
-// Rendered as:
-<IconButton icon={ArrowRight} />
-```
-
-### Default parameter values
-
-Like with typical object destructuring, we can supply default values to be used for parameters.
-
-Here's a quick example:
+## Solution
 
 ```js
-function sendApiRequest({ method = 'GET', numOfRetries }) {
-  // Stuff
+function summarizeUser({
+  name: displayName = 'Anonymous',
+  preferences: {
+    theme = 'system',
+  } = {},
+} = {}) {
+  return {
+    displayName,
+    theme,
+  };
 }
 ```
 
-When I call this function, I can supply my own value for `method`:
-
-```js
-sendApiRequest({ method: 'PUT', numOfRetries: 4 });
-```
-
-…Or, if I want it to be equal to `GET`, I can omit it entirely:
-
-```js
-sendApiRequest({ numOfRetries: 4 });
-```
-
-> Gotcha: argument must be provided
->
-> Let's suppose we add default values for *both* of the properties in our function:
->
-> ```js
-> function sendApiRequest({ method = 'GET', numOfRetries = 5 }) {
->   // Stuff
-> }
-> ```
->
-> We then call this function without specifying an argument, since we want to use all of the default values:
->
-> ```js
-> sendApiRequest();
-> ```
->
-> Unfortunately, we get an error:
->
-> Uncaught TypeError: Cannot read properties of undefined (reading 'method')
->
-> Here's the problem: we're destructuring the `method` and `numOfRetries` properties from an object, but when we call the `sendApiRequest` function, we're not *providing* an object.
->
-> Here's another example of the same issue, which might make it clearer:
->
-> ```js
-> function sendApiRequest(properties) {
->   // `properties` is undefined, and so we'll get the same
->   // error when we try and extract values from it:
->   const {
->     method = 'GET',
->     numOfRetries = 5
->   } = properties;
-> }
->
-> sendApiRequest();
-> ```
->
-> To solve this problem, we can set a default value for the first parameter, the object we're destructuring from:
->
-> ```js
-> function sendApiRequest(
->   { method = 'GET', numOfRetries = 5 } = {}
-> ) {
->   // Stuff
-> }
->
-> sendApiRequest(); // ✅ No problem!
-> ```
->
-> When we call `sendApiRequest` without passing in any arguments, the first parameter gets initialized to an empty object. Then, the `method` and `numOfRetries` properties are initialized using their default values, since they weren't defined in that empty object.
->
-> **This stuff gets pretty complex.** You certainly don't *need* to take advantage of all of this modern syntax. I just wanted to let you know that this is an issue you might run into.
+There are two independent defaults: the outer one protects a missing function argument, and the nested one protects a missing `preferences` property.
